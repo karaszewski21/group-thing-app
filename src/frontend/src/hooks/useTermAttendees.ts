@@ -8,9 +8,9 @@ import {
 } from "../api/groups";
 import { extractProblemMessage, hasStatus } from "../api/problem";
 import { getTerm, type TermResponse } from "../api/terms";
+import { GROUP_KEY } from "./useGroupDetails";
 import { TERM_KEY } from "./useTerm";
 
-const GROUP_KEY = "group";
 /** Query-key prefix of a term's attendee list. */
 export const TERM_ATTENDEES_KEY = "termAttendees";
 

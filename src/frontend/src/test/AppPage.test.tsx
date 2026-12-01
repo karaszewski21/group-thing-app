@@ -149,11 +149,31 @@ vi.mock("../api/locations", () => ({
   deleteLocation: vi.fn(),
 }));
 
-// Plain functions, so they survive `vi.resetAllMocks()`: no published scenes.
-vi.mock("../api/scenes", () => ({
-  getSceneTemplates: () => Promise.resolve({ templates: [], default_template_id: null }),
-  getMeetingAvatar: () => Promise.resolve(null),
-}));
+// Plain functions, so they survive `vi.resetAllMocks()`: no published scenes,
+// a template-less organizer scene and no scene editor plugin.
+vi.mock("../api/scenes", () => {
+  const organizerScene = (target: "group" | "term") =>
+    Promise.resolve({
+      target,
+      inherits: false,
+      template: null,
+      layout: null,
+      layout_customized: false,
+      background: null,
+      avatar: null,
+      background_fit: null,
+      background_dim: 30,
+      scene_updated_at: null,
+      own_template_id: null,
+    });
+  return {
+    getSceneTemplates: () => Promise.resolve({ templates: [], default_template_id: null }),
+    getMeetingAvatar: () => Promise.resolve(null),
+    getOrganizerScene: organizerScene,
+    restoreOrganizerScene: organizerScene,
+  };
+});
+vi.mock("../api/plugins", () => ({ getPlugins: () => Promise.resolve([]) }));
 vi.mock("../api/search", () => ({ searchPublic: vi.fn() }));
 
 vi.mock("../api/events", () => ({

@@ -1,6 +1,7 @@
 """Term scenes: inheritance from the group (term → group → admin default),
 overrides, `null` back to inheriting, the public term and `/access`
-(`viewer_party_id`) and the constant statement count of a group's terms."""
+(`viewer_party_id`) and the constant statement count of a group's terms,
+customized ones included."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from tests.test_group_scenes import (
     patch_scene,
     register,
 )
+from tests.test_scene_privacy import customize_group, seed_scene_media
 
 
 async def _create_term(
@@ -133,17 +135,27 @@ async def test_listGroupTerms_scenes_queryCountIndependentOfTermCount(
     group_scene_id = await create_template(db_session, "Grupowa")
     override_id = await create_template(db_session, "Nadpisana")
     assert (await patch_scene(client, token, group, group_scene_id)).status_code == 200
+    await customize_group(db_session, group["id"], "tscene-count")
     await _create_term(client, token, group["id"], 1)
     url = f"/api/groups/{group['id']}/terms"
 
     with count_queries(engine) as one_term_statements:
         one = await client.get(url, headers=auth(token))
     await _create_term(client, token, group["id"], 2, scene_template_id=override_id)
-    await _create_term(client, token, group["id"], 3)
+    customized = await _create_term(client, token, group["id"], 3)
+    await seed_scene_media(
+        db_session, "SCENE_AVATAR", "media/tscene-count/term-av", term_id=customized.json()["id"]
+    )
+    await db_session.commit()
     with count_queries(engine) as three_term_statements:
         three = await client.get(url, headers=auth(token))
 
     assert one.json()["items"][0]["scene"]["id"] == group_scene_id
     scenes = sorted(row["scene"]["id"] for row in three.json()["items"])
     assert scenes == sorted([group_scene_id, group_scene_id, override_id])
+    assert sorted(row["scene"]["customized"] for row in three.json()["items"]) == [
+        False,
+        True,
+        True,
+    ]
     assert len(three_term_statements) == len(one_term_statements)

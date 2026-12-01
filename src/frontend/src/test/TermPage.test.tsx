@@ -64,6 +64,8 @@ const SCENE: SceneResponse = {
   avatar: null,
   dark: false,
   is_published: true,
+  background_dim: 0,
+  customized: false,
 };
 
 const circle: PublicCircleResponse = {

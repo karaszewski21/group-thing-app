@@ -57,7 +57,7 @@ import { hasStatus, serverMessageOr } from "../../api/problem";
 import { setItemFeatured as saveItemFeatured, setItemListingPreference, type ItemVisibility } from "../../api/itemListingPreferences";
 import { descriptionRequestValue, isDescriptionTooLong, type GroupFormValue } from "../groups/GroupFormFields";
 import { EMPTY_EVENT_DRAFT, type EventDraft } from "../events/eventDraft";
-import { newTermDraft, type TermDraft } from "../terms/termDraft";
+import { newTermDraft, type TermEditDraft } from "../terms/termDraft";
 import { useFirstTermStepper } from "../terms/hooks/useFirstTermStepper";
 import { createEmptyItemQuickAddValue, type ItemEditDraft, type ItemQuickAddValue } from "../../utils/itemQuickAdd";
 import { defaultVisibility, ITEM_MODE_TO_RESERVATION_TYPE, RESERVATION_TYPE_TO_ITEM_MODE, type GuestTermCard, type ItemMode, type ModalKind, type NewFamilyMember, capacityText, circleTermPath, parseCapacity, parsePayment, priceText } from "../../utils/appHelpers";
@@ -187,7 +187,7 @@ function useAppDataValue() {
   // --- /terms/:termId/edit and the first-term stepper — kept here for the
   // same trip. `termEdit` (seeded once per term) is cleared on save and
   // cancel; the stepper's draft lifecycle lives in `useFirstTermStepper`. ---
-  const [termEdit, setTermEdit] = useState<{ termId: string; draft: TermDraft } | null>(null);
+  const [termEdit, setTermEdit] = useState<{ termId: string; draft: TermEditDraft } | null>(null);
   const firstGroup = myGroups[0];
   const firstTermDefaults = useMemo(
     () =>

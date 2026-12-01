@@ -11,10 +11,12 @@ import uuid
 from typing import Any
 
 from httpx import AsyncClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.events.models import EventBanner
-from app.media.models import MediaKind
+from app.groups.models import Group
+from app.media.models import Media, MediaKind
 from app.moderation.status import ModerationStatus
 from app.scenes.models import SceneCategory, SceneTemplate
 from tests.conftest import count_queries
@@ -65,6 +67,40 @@ async def _avatar_template(db_session: AsyncSession, name: str) -> tuple[str, st
     db_session.add(template)
     await db_session.commit()
     return str(template.id), avatar_key
+
+
+async def _scene_media(
+    db_session: AsyncSession,
+    group_id: str,
+    kind: MediaKind,
+    status: ModerationStatus = ModerationStatus.APPROVED,
+    *,
+    term_id: str | None = None,
+) -> str:
+    """An organizer's scene image of the group, or of its term with
+    `term_id`, owned by the group's party; returns its storage key."""
+    group = await db_session.get(Group, uuid.UUID(group_id))
+    assert group is not None
+    media = Media(
+        owner_party_id=group.party_id,
+        kind=kind,
+        storage_key=f"media/{group.party_id}/{uuid.uuid4()}",
+        size_bytes=1000,
+        content_sha256=uuid.uuid4().hex * 2,
+        status=status,
+        uploaded_by_user_id=await _uploader_id(db_session),
+        scene_group_id=None if term_id else group.id,
+        scene_term_id=uuid.UUID(term_id) if term_id else None,
+    )
+    db_session.add(media)
+    await db_session.flush()
+    return media.storage_key
+
+
+async def _group_fit(db_session: AsyncSession, group_id: str, fit: dict[str, float]) -> None:
+    await db_session.execute(
+        update(Group).where(Group.id == uuid.UUID(group_id)).values(custom_background_fit=fit)
+    )
 
 
 async def _search(client: AsyncClient, token: str | None, q: str) -> list[dict[str, Any]]:
@@ -236,21 +272,25 @@ async def test_searchTerm_sceneAvatar_equalsTermResponseSceneAvatar(
 async def _populate(
     client: AsyncClient, db_session: AsyncSession, word: str, count: int, template_id: str
 ) -> None:
-    """`count` organizations, each with a scened group and term, an event
-    with an APPROVED banner and an APPROVED logo and cover."""
+    """`count` organizations, each with a scened group and term customized
+    by the organizer (own group avatar, own term background, group fit), an
+    event with an APPROVED banner and an APPROVED logo and cover."""
     uploader = await _uploader_id(db_session)
     for index in range(count):
         token, _ = await register(client, f"sscene.{word.lower()}{index}@example.com")
         _, party_id = await _organization(client, token, f"{word} fundacja {index}")
         group = await create_group(client, token, f"{word} krąg {index}")
         assert (await patch_scene(client, token, group, template_id)).status_code == 200
-        await _create_term(client, token, group["id"], index + 1)
+        term_id = (await _create_term(client, token, group["id"], index + 1)).json()["id"]
         event_id = await _event(client, token, f"{word} wydarzenie {index}", index + 2)
         await _banner(db_session, event_id, ModerationStatus.APPROVED)
         for kind in (MediaKind.LOGO, MediaKind.COVER):
             await create_and_save_media(
                 db_session, party_id, uploader, kind, ModerationStatus.APPROVED, minutes=index
             )
+        await _scene_media(db_session, group["id"], MediaKind.SCENE_AVATAR)
+        await _scene_media(db_session, group["id"], MediaKind.SCENE_BACKGROUND, term_id=term_id)
+        await _group_fit(db_session, group["id"], {"zoom": 1.5, "x": 10.0, "y": 20.0})
 
 
 async def test_search_withScenesAndImages_statementCountConstantAtMostSeven(
@@ -324,9 +364,7 @@ async def test_adminDefault_unscenedGroupAndTerm_sameAvatarOnEverySurface_cleare
     async def surfaces() -> list[Any]:
         found = await _search(client, token, "brzdące")
         schedule = await client.get(f"/api/public/organizations/{slug}/layout/SCHEDULE")
-        group_terms = await client.get(
-            f"/api/public/organizations/{slug}/groups/{group_id}/terms"
-        )
+        group_terms = await client.get(f"/api/public/organizations/{slug}/groups/{group_id}/terms")
         listed = await client.get("/api/groups", headers=auth(token))
         term = await client.get(f"/api/terms/{term_id}", headers=auth(token))
         group_row = next(row for row in listed.json() if row["id"] == str(group_id))
@@ -369,3 +407,68 @@ async def test_unpublishedAfterAssignment_tilesKeepTheAssignedAvatar(
     assert _by_kind(found, "group")[group["id"]]["scene_avatar"] == expected
     assert _by_kind(found, "term")[term_id]["scene_avatar"] == expected
     assert tile["scene_avatar"] == expected
+
+
+async def test_searchTerm_ownAvatar_termsOwnElseInheritedGroupsOwn(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, _ = await register(client, "sscene.ownterm@example.com")
+    group = await create_group(client, token, "Własnołapki")
+    assert (
+        await patch_scene(client, token, group, await create_template(db_session, "Baza"))
+    ).status_code == 200
+    owning = (await _create_term(client, token, group["id"], 1)).json()["id"]
+    inheriting = (await _create_term(client, token, group["id"], 2)).json()["id"]
+    group_avatar = await _scene_media(db_session, group["id"], MediaKind.SCENE_AVATAR)
+    term_avatar = await _scene_media(
+        db_session, group["id"], MediaKind.SCENE_AVATAR, term_id=owning
+    )
+
+    terms = _by_kind(await _search(client, token, "własnołapki"), "term")
+
+    assert terms[owning]["scene_avatar"] == _avatar(term_avatar)
+    assert terms[inheriting]["scene_avatar"] == _avatar(group_avatar)
+
+
+async def test_searchGroup_ownBackgroundWithoutOwnAvatar_backgroundInItsOwnCrop(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, _ = await register(client, "sscene.owngroup@example.com")
+    group_id = str(await _circle(client, token, "Kadrówki"))
+    await _create_term(client, token, group_id, 3)
+    template_id, _ = await _avatar_template(db_session, "Z awatarem")
+    assert (
+        await patch_scene(client, token, {"id": group_id, "name": "Kadrówki"}, template_id)
+    ).status_code == 200
+    background = await _scene_media(db_session, group_id, MediaKind.SCENE_BACKGROUND)
+    fit = {"zoom": 2.0, "x": 30.0, "y": 40.0}
+    await _group_fit(db_session, group_id, fit)
+
+    groups = _by_kind(await _search(client, token, "kadrówki"), "group")
+
+    assert groups[group_id]["scene_avatar"] == {**_avatar(background), "fit": fit}
+
+
+async def test_searchTiles_rejectedOwnImages_fallBackToTemplateAvatarOrBackground(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, _ = await register(client, "sscene.rejected@example.com")
+    with_avatar = {"id": str(await _circle(client, token, "Odrzutki górne"))}
+    with_background = {"id": str(await _circle(client, token, "Odrzutki dolne"))}
+    with_avatar["name"], with_background["name"] = "Odrzutki górne", "Odrzutki dolne"
+    avatar_template, template_avatar = await _avatar_template(db_session, "Awatarowa")
+    background_template = await create_template(db_session, "Tłowa")
+    for group, template in ((with_avatar, avatar_template), (with_background, background_template)):
+        assert (await patch_scene(client, token, group, template)).status_code == 200
+        await _create_term(client, token, group["id"], 2)
+        for kind in (MediaKind.SCENE_AVATAR, MediaKind.SCENE_BACKGROUND):
+            await _scene_media(db_session, group["id"], kind, ModerationStatus.REJECTED)
+
+    found = await _search(client, token, "odrzutki")
+
+    template_background = _avatar(await _background_key(db_session, background_template))
+    groups, terms = _by_kind(found, "group"), _by_kind(found, "term")
+    assert groups[with_avatar["id"]]["scene_avatar"] == _avatar(template_avatar)
+    assert groups[with_background["id"]]["scene_avatar"] == template_background
+    term_avatars = {meta["scene_avatar"]["url"] for meta in terms.values()}
+    assert term_avatars == {_avatar(template_avatar)["url"], template_background["url"]}

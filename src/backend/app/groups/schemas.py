@@ -16,6 +16,7 @@ from pydantic import (
     ConfigDict,
     Field,
     StrictBool,
+    StrictInt,
     field_validator,
     model_validator,
 )
@@ -28,7 +29,8 @@ from .infrastructure.locations_acl import (
     LocationRefResponse,
     PublicLocationResponse,
 )
-from .infrastructure.scenes_acl import SceneResponse
+from .infrastructure.media_acl import OwnerMediaResponse
+from .infrastructure.scenes_acl import BackgroundFit, SceneLayout, SceneResponse
 from .models import (
     GroupRoleType,
     GroupVisibility,
@@ -1171,3 +1173,43 @@ class CancelTransactionResponse(BaseModel):
     reservation_id: uuid.UUID
     status: str
     already_resolved: bool = False
+
+
+# --- Organizer scene editor (`/api/{groups|terms}/{id}/scene`) ---------------
+
+
+class UpdateOwnerSceneRequest(BaseModel):
+    """A full replace of the owner's custom layout, crop and dim. Ranges are
+    checked by the scenes validators in the service (Polish 400s);
+    `scene_updated_at` is the token the editor read (`null` before the
+    first write)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    layout: SceneLayout
+    background_fit: BackgroundFit | None
+    background_dim: StrictInt
+    scene_updated_at: datetime | None
+
+
+class OrganizerSceneResponse(BaseModel):
+    """The organizer's editable scene of a group or term. `inherits`: a term
+    that does not own its scene yet, shown with its group's values (the
+    first write copies them). `template` is the effective template alone;
+    `background`/`avatar` the owner's newest scene image of each kind in any
+    status (an inheriting term: the group's APPROVED ones);
+    `scene_updated_at` is always the target row's token; `own_template_id`
+    the target row's own `scene_template_id` (null on a term that inherits
+    its group's template, unlike `template`)."""
+
+    target: Literal["group", "term"]
+    inherits: bool
+    template: SceneResponse | None
+    layout: SceneLayout | None
+    layout_customized: bool
+    background: OwnerMediaResponse | None
+    avatar: OwnerMediaResponse | None
+    background_fit: BackgroundFit | None
+    background_dim: int
+    scene_updated_at: datetime | None
+    own_template_id: uuid.UUID | None

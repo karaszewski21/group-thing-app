@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CloseIcon } from "./appIcons";
 import { useRegisterOpenSheet } from "./openSheets";
 import { trapFocus } from "./trapFocus";
@@ -12,21 +12,34 @@ import { trapFocus } from "./trapFocus";
  * element that had it, or to `main` when that element is gone.
  * `registerAsPageSheet={false}` keeps a sheet out of the open-sheet count
  * (for the app-wide host that waits on that count).
+ * `size="wide"` is a large centered dialog on desktop and full height on a
+ * phone; its body is a flex child that can host a full-height iframe. While
+ * it is open the page under it does not scroll (`overflow: hidden` on `html`).
+ * `subtitle` sits under the title and `headerActions` before ✕. The dialog
+ * is named by `ariaLabel`, else by its title heading.
  */
 export function ModalSheet({
   title,
   ariaLabel,
   onClose,
   registerAsPageSheet = true,
+  size = "default",
+  subtitle,
+  headerActions,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   ariaLabel?: string;
   onClose: () => void;
   registerAsPageSheet?: boolean;
+  size?: "default" | "wide";
+  subtitle?: string;
+  headerActions?: ReactNode;
   children: ReactNode;
 }) {
+  const wide = size === "wide";
   const dialogRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   // Captured on first render, before a child's autoFocus moves focus; no document on the server.
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement));
   useRegisterOpenSheet(registerAsPageSheet);
@@ -42,6 +55,18 @@ export function ModalSheet({
       }
     };
   }, [opener]);
+
+  // A wide sheet covers the whole phone screen, so the page under it must
+  // not scroll or keep its scrollbar strip; the previous value comes back on close.
+  useEffect(() => {
+    if (!wide) return;
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = previous;
+    };
+  }, [wide]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Tab") {
@@ -62,25 +87,42 @@ export function ModalSheet({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={ariaLabel ?? title}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabel === undefined ? titleId : undefined}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
-        className="max-h-[88vh] w-full max-w-[430px] overflow-y-auto rounded-t-[24px] bg-paper p-5 outline-none min-[520px]:max-h-[80vh] min-[520px]:rounded-[24px]"
+        className={
+          wide
+            ? "flex h-dvh w-full flex-col bg-paper outline-none min-[520px]:h-[90vh] min-[520px]:max-w-[1100px] min-[520px]:rounded-[24px]"
+            : "max-h-[88vh] w-full max-w-[430px] overflow-y-auto rounded-t-[24px] bg-paper p-5 outline-none min-[520px]:max-h-[80vh] min-[520px]:rounded-[24px]"
+        }
       >
-        <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-serif text-lg font-semibold text-ink">{title}</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Zamknij"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-cream text-ink-soft hover:bg-danger-soft hover:text-danger"
-          >
-            <CloseIcon />
-          </button>
+        <div
+          className={
+            wide
+              ? "flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3"
+              : "mb-4 flex items-center justify-between"
+          }
+        >
+          <div className="min-w-0">
+            <h3 id={titleId} className={`font-serif text-lg font-semibold text-ink${wide ? " truncate" : ""}`}>{title}</h3>
+            {subtitle && <p className="truncate text-sm text-ink-soft">{subtitle}</p>}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {headerActions}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Zamknij"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-cream text-ink-soft hover:bg-danger-soft hover:text-danger"
+            >
+              <CloseIcon />
+            </button>
+          </div>
         </div>
 
-        {children}
+        {wide ? <div className="flex min-h-0 flex-1 flex-col">{children}</div> : children}
       </div>
     </div>
   );

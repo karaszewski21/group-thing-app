@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edycja grupy – sekcja sceny z „Dostosuj” — Product Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    #status { font-size: 0.8rem; color: #4a4; font-weight: 500; }
+    #status.disconnected { color: #a44; }
+
+    /* Screen navigation */
+    .screen-nav {
+      background: #fafafa;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 0.5rem 1.5rem;
+    }
+    .nav-screens {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.25rem;
+    }
+    .nav-screen {
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      text-decoration: none;
+      color: #555;
+      font-size: 0.8rem;
+      background: #eee;
+      transition: background 0.15s;
+    }
+    .nav-screen:hover { background: #ddd; }
+    .nav-screen.active { background: #333; color: #fff; }
+    .nav-prevnext {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+    .nav-arrow {
+      font-size: 0.8rem;
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .nav-arrow:hover { text-decoration: underline; }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      padding: 1rem 0;
+    }
+    .gallery-card {
+      display: block;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .gallery-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+    .gallery-card-title {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #eee;
+      background: #fafafa;
+    }
+    .gallery-card-preview {
+      height: 230px;
+      overflow: hidden;
+      position: relative;
+      background: #0e0f11;
+    }
+    /* The screen renders in a private iframe at desktop width, scaled down to a
+       thumbnail. pointer-events off so the whole card stays a single click target. */
+    .gallery-frame {
+      width: 1280px;
+      height: 820px;
+      border: 0;
+      transform: scale(0.27);
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    /* Mockup content */
+    main {
+      max-width: 1200px;
+      margin: 1.5rem auto;
+      padding: 1.5rem;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      min-height: 300px;
+      position: relative;
+    }
+    .placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      color: #999;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.8;
+    }
+    .annotation-tooltip {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      pointer-events: none;
+      max-width: 250px;
+      z-index: 1000;
+      line-height: 1.3;
+    }
+    .annotation-tooltip::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 10px;
+      width: 8px;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      transform: rotate(45deg);
+    }
+
+    /* Interactive screen-to-screen navigation */
+    [data-screen] { cursor: pointer; }
+    [data-screen]:hover { outline: 2px solid #0066cc; outline-offset: 2px; border-radius: 2px; }
+
+    /* Annotation toggle */
+    .annotations-hidden .annotation-tooltip { display: none; }
+    #annotation-toggle {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #f0f0f0;
+      cursor: pointer;
+      margin-left: 0.75rem;
+    }
+    #annotation-toggle:hover { background: #e0e0e0; }
+    #annotation-toggle.active { background: #333; color: #fff; border-color: #333; }
+    #gallery-link {
+      display: inline-block; margin-right: 0.5rem; padding: 0.35rem 0.75rem;
+      border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem;
+      color: #333; text-decoration: none; background: #f5f5f5;
+    }
+    #gallery-link:hover { background: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Edycja grupy – sekcja sceny z „Dostosuj”</h1>
+    <div>
+      <a href="/" id="gallery-link" title="Back to the gallery of all screens">⊞ Gallery</a>
+      <button id="annotation-toggle" class="active" title="Toggle annotation tooltips">Annotations</button>
+      <span id="status">Connected</span>
+    </div>
+  </header>
+
+  <nav class="screen-nav"><div class="nav-screens"><a href="/screen/edycja-grupy-sekcja-sceny-z-dostosuj" class="nav-screen active">Edycja grupy – sekcja sceny z „Dostosuj”</a><a href="/screen/okno-edytora-sceny-komputer-scene-editor" class="nav-screen">Okno edytora sceny – komputer (scene.editor)</a><a href="/screen/okno-edytora-sceny-telefon-i-zamkni-cie-w-trakcie-zapisu" class="nav-screen">Okno edytora sceny – telefon i zamknięcie w trakcie zapisu</a><a href="/screen/edycja-terminu-jak-w-grupie-szablon-dostosowano" class="nav-screen">Edycja terminu – „Jak w grupie”, szablon, dostosowano</a><a href="/screen/strona-terminu-i-kafle-scena-dostosowana-grupa-private" class="nav-screen">Strona terminu i kafle – scena dostosowana, grupa PRIVATE</a></div><div class="nav-prevnext"><span></span><a href="/screen/okno-edytora-sceny-komputer-scene-editor" class="nav-arrow">Okno edytora sceny – komputer (scene.editor) &rarr;</a></div></nav>
+
+  <main id="mockup-container">
+    <style>
+:root{--primary:#1b8168;--on-primary:#fff;--primary-soft:#dcf5ec;--accent:#a9c24f;--cream:#f4f8f0;--stage:#edf1ea;
+--line:#e2eadf;--line-strong:#cbdac7;--paper:#fff;--ink:#1e2e27;--ink-soft:#5c7069;--orange:#ff6a0d;--danger:#b23b3b;--warn-soft:#fdf1dc;--warn:#8a5a00}
+*{box-sizing:border-box}
+body{font-family:Figtree,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--stage);margin:0}
+h1,h2,h3,h4{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;margin:0}
+.page{max-width:1180px;margin:0 auto;padding:20px}
+.muted{color:var(--ink-soft);font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);background:var(--paper);color:var(--ink);border-radius:12px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer}
+.btn.sm{padding:5px 10px;font-size:13px;border-radius:10px}
+.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.danger{color:var(--danger)}
+.btn.dangerfill{background:var(--danger);border-color:var(--danger);color:#fff}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:18px}
+.scene-a{background:linear-gradient(180deg,#203a5a 0%,#2b4d6e 45%,#3c6b3a 46%,#2f5a2e 100%)}
+.scene-b{background:linear-gradient(180deg,#8fd0f0 0%,#bfe6f7 40%,#4caf50 41%,#3e9444 100%)}
+.scene-d{background:linear-gradient(180deg,#0f3b2e 0%,#1b5e45 100%)}
+.own{background:radial-gradient(circle at 30% 30%,#f7c873 0 12%,transparent 13%),linear-gradient(160deg,#c4733b 0%,#8f4a2a 40%,#5a3a2a 41%,#3e2a20 100%)}
+.own2{background:radial-gradient(circle at 70% 25%,#fff3 0 10%,transparent 11%),linear-gradient(200deg,#6d5bd0 0%,#3d3289 55%,#2a2360 100%)}
+.ownav{background:radial-gradient(circle at 50% 38%,#ffd9a8 0 18%,transparent 19%),linear-gradient(180deg,#e85d3a,#9b2f1f)}
+.brand{background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-family:"Bricolage Grotesque";font-size:42px;font-weight:800}
+.ratio45{aspect-ratio:4/5;position:relative;overflow:hidden;border-radius:18px}
+.dim{position:absolute;inset:0;background:rgba(10,20,15,.3)}
+.dots{position:absolute;inset:0}
+.dots i{position:absolute;width:9%;aspect-ratio:1;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.2);transform:translate(-50%,-50%)}
+.dots i.pad{width:11.9%;background:rgba(255,255,255,.32);border:0}
+.dots i.org{background:var(--orange);border-color:#fff}
+.dots i.sel{outline:3px solid #ffd84d;outline-offset:2px}
+.dots .rest{position:absolute;transform:translate(-50%,-50%);background:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800}
+.form{max-width:720px;margin:0 auto}
+.field{margin-bottom:16px}
+.field label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.input{background:var(--paper);border:1px solid var(--line-strong);border-radius:12px;padding:10px 12px}
+.sec h3{font-size:18px;margin-bottom:4px}
+.cat{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);margin:14px 0 6px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(min-width:720px){.tiles{grid-template-columns:repeat(5,1fr)}}
+.opt{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:6px;position:relative;cursor:pointer}
+.opt .ratio45{border-radius:12px}
+.opt b{display:block;font-size:13px;margin-top:6px}
+.opt span{font-size:11px;color:var(--ink-soft)}
+.opt.on{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.opt.on:after{content:'✓';position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;background:var(--primary);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;font-weight:800}
+.first{display:flex;gap:12px;align-items:center;background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:8px;margin:8px 0}
+.first .ratio45{width:64px;border-radius:10px;flex:none}
+.first.on{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.info{background:var(--primary-soft);border-radius:12px;padding:8px 12px;font-size:13px;margin-top:10px}
+.warn{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:8px 12px;font-size:13px}
+.tag{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800}
+.tag.custom{background:var(--primary-soft);color:var(--primary)}
+.tag.rej{background:#f6e4e2;color:var(--danger)}
+.tag.rev{background:var(--warn-soft);color:var(--warn)}
+.custombox{display:flex;gap:14px;align-items:center;border:2px solid var(--primary);box-shadow:0 0 0 3px var(--primary-soft);border-radius:16px;padding:10px;background:var(--paper)}
+.custombox .ratio45{width:92px;flex:none;border-radius:12px}
+.custombox ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--ink-soft)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.overlay{background:rgba(20,30,25,.55);padding:24px;border-radius:18px}
+.sheet{background:var(--paper);border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
+.sheet-h{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.sheet-h h2{font-size:18px}
+.x{width:34px;height:34px;border-radius:50%;border:1px solid var(--line-strong);display:flex;align-items:center;justify-content:center;font-weight:800;background:var(--paper)}
+.save{font-size:13px;font-weight:700;color:var(--ink-soft);display:inline-flex;align-items:center;gap:6px}
+.save i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
+.save.busy i{background:#e0a800}
+.frame{border:2px dashed var(--line-strong);border-radius:14px;margin:12px;position:relative}
+.frame-label{position:absolute;top:-10px;left:14px;background:var(--paper);padding:0 6px;font-size:11px;font-weight:800;color:var(--ink-soft);letter-spacing:.04em;text-transform:uppercase}
+.editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;padding:18px}
+.panel h4{font-size:15px;margin:0 0 8px}
+.group{border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.slider{height:6px;border-radius:999px;background:var(--line);position:relative;margin:12px 0 6px}
+.slider b{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--primary)}
+.slider u{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--primary);transform:translate(-50%,-50%)}
+.kv{display:flex;justify-content:space-between;font-size:13px}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.num{border:1px solid var(--line-strong);border-radius:10px;padding:6px 10px;font-weight:700}
+.thumb{display:flex;gap:10px;align-items:center}
+.thumb .ratio45{width:56px;border-radius:10px;flex:none}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:10px;overflow:hidden}
+.seg span{padding:5px 10px;font-size:13px;font-weight:700}
+.seg span.on{background:var(--primary);color:#fff}
+.dialog{background:var(--paper);border-radius:18px;padding:18px;max-width:420px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.dialog h3{font-size:18px;margin-bottom:8px}
+.dialog p{font-size:14px;color:var(--ink-soft);margin:0 0 14px}
+.phone{width:360px;border:10px solid #1c1c1c;border-radius:36px;overflow:hidden;background:var(--paper)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
+.caption{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);margin:0 0 8px}
+.tile{position:relative;aspect-ratio:4/5;border-radius:18px;overflow:hidden;color:#fff}
+.tile .grad{position:absolute;inset:auto 0 0 0;height:55%;background:linear-gradient(transparent,rgba(0,0,0,.72));}
+.tile .txt{position:absolute;left:12px;right:12px;bottom:12px}
+.tile .txt b{display:block;font-family:"Bricolage Grotesque";font-size:17px}
+.tile .txt span{font-size:12px;opacity:.9}
+.tile .date{position:absolute;top:10px;left:10px;background:#fff;color:var(--ink);border-radius:10px;padding:4px 8px;font-size:12px;font-weight:800}
+</style>
+<div id="mockup-content">
+<div class="page"><div class="grid2">
+<div class="form card">
+<p class="caption">A. Grupa na szablonie (przed dostosowaniem)</p>
+<h2 style="font-size:22px;margin-bottom:14px">Edytuj grupę</h2>
+<div class="field"><label>Nazwa</label><div class="input">Piłka w sobotę</div></div>
+<div class="sec"><h3 id="sc">Scena spotkań</h3><p class="muted">Wybierz scenę albo dostosuj ją do swojej grupy.</p>
+<div class="cat">Miejsca publiczne</div>
+<div class="tiles" role="radiogroup" aria-labelledby="sc" style="grid-template-columns:repeat(3,1fr)">
+<div class="opt on" role="radio" aria-checked="true"><div class="ratio45 scene-b"><div class="dots"><i class="org" style="left:50%;top:30%"></i><i class="" style="left:28%;top:52%"></i><i class="" style="left:42%;top:56%"></i><i class="" style="left:58%;top:56%"></i><i class="" style="left:72%;top:52%"></i><i class="" style="left:22%;top:70%"></i><i class="" style="left:40%;top:76%"></i></div></div><b>Boisko</b><span>12 miejsc</span></div>
+<div class="opt" role="radio" aria-checked="false"><div class="ratio45 scene-a"><div class="dots"><i class="org" style="left:50%;top:30%"></i><i class="" style="left:28%;top:52%"></i><i class="" style="left:42%;top:56%"></i><i class="" style="left:58%;top:56%"></i><i class="" style="left:72%;top:52%"></i></div></div><b>Ognisko</b><span>12 miejsc</span></div>
+<div class="opt" role="radio" aria-checked="false"><div class="ratio45 scene-d"></div><b>Choinka</b><span>20 miejsc</span></div>
+</div>
+<div class="row" style="margin-top:12px"><span class="btn" data-screen="okno-edytora-sceny-komputer-scene-editor">🎨 Dostosuj scenę</span><span class="muted">Ustaw miejsca, własne tło i awatar.</span></div>
+</div>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px"><span class="btn">Anuluj</span><span class="btn primary">Zapisz</span></div>
+</div>
+
+<div class="form card">
+<p class="caption">B. Grupa z dostosowaną sceną</p>
+<h2 style="font-size:22px;margin-bottom:14px">Edytuj grupę</h2>
+<div class="sec"><h3>Scena spotkań</h3>
+<div class="custombox"><div class="ratio45 own"><div class="dim"></div><div class="dots"><i class="pad" style="left:50%;top:30%"></i><i class="pad" style="left:28%;top:52%"></i><i class="pad" style="left:42%;top:56%"></i><i class="pad" style="left:58%;top:56%"></i><i class="pad" style="left:72%;top:52%"></i><i class="pad" style="left:22%;top:70%"></i><i class="pad" style="left:40%;top:76%"></i><i class="pad" style="left:60%;top:76%"></i><i class="pad" style="left:78%;top:70%"></i><i class="org" style="left:50%;top:30%"></i><i class="" style="left:28%;top:52%"></i><i class="" style="left:42%;top:56%"></i><i class="" style="left:58%;top:56%"></i><i class="" style="left:72%;top:52%"></i><i class="" style="left:22%;top:70%"></i><i class="" style="left:40%;top:76%"></i><i class="" style="left:60%;top:76%"></i><i class="" style="left:78%;top:70%"></i></div></div>
+<div><div class="row"><b>Boisko</b><span class="tag custom">✓ Dostosowano</span></div>
+<ul><li>Własny układ: 9 miejsc + reszta 3</li><li>Własne tło (przyciemnienie 30%)</li><li>Awatar: tło sceny</li></ul></div></div>
+<div class="row" style="margin-top:12px"><span class="btn" data-screen="okno-edytora-sceny-komputer-scene-editor">🎨 Dostosuj scenę</span><span class="btn danger" data-screen="okno-edytora-sceny-telefon-i-zamkni-cie-w-trakcie-zapisu">↺ Przywróć szablon</span></div>
+<div class="cat">Zmień szablon</div>
+<div class="tiles" style="grid-template-columns:repeat(3,1fr)">
+<div class="opt on"><div class="ratio45 scene-b"><div class="dots"><i class="org" style="left:50%;top:30%"></i><i class="" style="left:28%;top:52%"></i><i class="" style="left:42%;top:56%"></i><i class="" style="left:58%;top:56%"></i><i class="" style="left:72%;top:52%"></i><i class="" style="left:22%;top:70%"></i><i class="" style="left:40%;top:76%"></i></div></div><b>Boisko</b><span>12 miejsc</span></div>
+<div class="opt"><div class="ratio45 scene-a"><div class="dots"><i class="org" style="left:50%;top:30%"></i><i class="" style="left:28%;top:52%"></i><i class="" style="left:42%;top:56%"></i><i class="" style="left:58%;top:56%"></i><i class="" style="left:72%;top:52%"></i></div></div><b>Ognisko</b><span>12 miejsc</span></div>
+<div class="opt"><div class="ratio45 scene-d"></div><b>Choinka</b><span>20 miejsc</span></div>
+</div>
+</div>
+</div>
+</div>
+
+<div class="grid2" style="margin-top:18px">
+<div class="overlay"><div class="dialog">
+<h3>Zmienić szablon?</h3>
+<p>Twoje ustawienie miejsc zostanie zastąpione układem szablonu „Ognisko”. Własne tło i awatar zostają.</p>
+<div class="row" style="justify-content:flex-end"><span class="btn">Anuluj</span><span class="btn dangerfill">Zmień szablon</span></div>
+</div><p class="muted" style="color:#fff;margin-top:8px">Klik w inny szablon przy dostosowanej scenie</p></div>
+<div class="overlay"><div class="dialog">
+<h3>Przywrócić szablon?</h3>
+<p>Usuniemy własny układ miejsc, własne tło i własny awatar sceny. Grupa i terminy bez własnej sceny wrócą do szablonu „Boisko”.</p>
+<div class="row" style="justify-content:flex-end"><span class="btn">Anuluj</span><span class="btn dangerfill">Przywróć szablon</span></div>
+</div><p class="muted" style="color:#fff;margin-top:8px">„Przywróć szablon” – zapis od razu, bez przycisku Zapisz</p></div>
+</div>
+</div></div>
+  </main>
+
+  <script>
+    // SSE client for live refresh. It must NOT hijack the user's location — during a
+    // multi-screen batch that would repeatedly yank the browser to the newest screen and
+    // make it impossible to browse the gallery. On the gallery/latest we reload in place
+    // (so new cards appear live); on an individual screen we show a dismissible toast so a
+    // reader is never interrupted mid-review.
+    const statusEl = document.getElementById('status');
+    const evtSource = new EventSource('/events');
+    function showRefreshToast() {
+      if (document.getElementById('refresh-toast')) return;
+      const t = document.createElement('button');
+      t.id = 'refresh-toast';
+      t.textContent = '↻ Screens updated — click to refresh';
+      t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;'
+        + 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 13px Inter,sans-serif;'
+        + 'cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+      t.onclick = function(){ window.location.reload(); };
+      document.body.appendChild(t);
+    }
+    evtSource.onmessage = function(e) {
+      if (e.data !== 'refresh') return;
+      if (window.location.pathname === '/' || window.location.pathname === '/latest') {
+        window.location.reload();
+      } else {
+        showRefreshToast();
+      }
+    };
+    evtSource.onopen = function() {
+      statusEl.textContent = 'Connected';
+      statusEl.className = '';
+    };
+    evtSource.onerror = function() {
+      statusEl.textContent = 'Reconnecting...';
+      statusEl.className = 'disconnected';
+    };
+
+    // Annotation overlay rendering
+    const annotations = [{"selector":".custombox","text":"Podsumowanie z GET /api/groups/{id}/scene; zastępuje kafelek wybranego szablonu"},{"selector":".btn.danger","text":"DELETE …/scene/custom; pliki usuwa outbox"},{"selector":".dialog","text":"ConfirmDeleteDialog (tone danger), polskie etykiety"}];
+    function renderAnnotations() {
+      const container = document.getElementById('mockup-container');
+      annotations.forEach(function(ann) {
+        if (!ann.selector) return;
+        const target = container.querySelector(ann.selector);
+        if (!target) return;
+        const text = ann.note || ann.text || '';
+        if (!text) return;
+        const rect = target.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const tooltip = document.createElement('div');
+        tooltip.className = 'annotation-tooltip';
+        tooltip.textContent = text;
+        tooltip.style.top = (rect.bottom - containerRect.top + 6) + 'px';
+        tooltip.style.left = (rect.left - containerRect.left) + 'px';
+        container.appendChild(tooltip);
+      });
+    }
+    if (annotations.length > 0) requestAnimationFrame(renderAnnotations);
+
+    // Annotation toggle with localStorage persistence
+    var toggleBtn = document.getElementById('annotation-toggle');
+    var container = document.getElementById('mockup-container');
+    var annotationsVisible = localStorage.getItem('annotations-visible') !== 'false'; // default: true
+    function updateToggle() {
+      if (annotationsVisible) {
+        container.classList.remove('annotations-hidden');
+        toggleBtn.classList.add('active');
+      } else {
+        container.classList.add('annotations-hidden');
+        toggleBtn.classList.remove('active');
+      }
+    }
+    updateToggle();
+    toggleBtn.addEventListener('click', function() {
+      annotationsVisible = !annotationsVisible;
+      localStorage.setItem('annotations-visible', annotationsVisible);
+      updateToggle();
+    });
+
+    // Screen-to-screen navigation: clicking elements with data-screen="slug" navigates to that screen
+    document.getElementById('mockup-container').addEventListener('click', function(e) {
+      var target = e.target.closest('[data-screen]');
+      if (target) {
+        e.preventDefault();
+        window.location.href = '/screen/' + target.getAttribute('data-screen');
+      }
+    });
+  </script>
+</body>
+</html>

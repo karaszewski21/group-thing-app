@@ -1,6 +1,13 @@
 import { useEffect, useRef } from "react";
 import type { ExtensionPointType } from "../extensionPoints";
-import { ADD_EVENT, MENU_MAIN, PRODUCT_DETAIL_INFO, PRODUCT_DETAIL_TABS, PRODUCT_LIST_FILTERS } from "../extensionPoints";
+import {
+  ADD_EVENT,
+  MENU_MAIN,
+  PRODUCT_DETAIL_INFO,
+  PRODUCT_DETAIL_TABS,
+  PRODUCT_LIST_FILTERS,
+  SCENE_EDITOR,
+} from "../extensionPoints";
 import { iframeRegistry } from "../host/iframeRegistry";
 
 interface PluginFrameProps {
@@ -20,6 +27,7 @@ const CONTEXT_TYPE_PREFIX: Record<ExtensionPointType, string> = {
   [PRODUCT_LIST_FILTERS]: "FILTER",
   [PRODUCT_DETAIL_INFO]: "PRODUCT_DETAIL",
   [ADD_EVENT]: "RENDER",
+  [SCENE_EDITOR]: "RENDER",
 };
 
 function buildContextString(props: PluginFrameProps): string {

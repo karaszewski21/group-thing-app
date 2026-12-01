@@ -25,3 +25,6 @@ Thumbs.db
 
 # Exported ML models (src/backend)
 src/backend/models/
+
+# Local database dumps (may contain account data)
+*.dump

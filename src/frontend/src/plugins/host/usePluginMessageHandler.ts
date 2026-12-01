@@ -15,6 +15,7 @@ export function usePluginMessageHandler(options: MessageHandlerOptions): void {
     const handler = createMessageHandler(iframeRegistry, {
       onFilterChange: (pluginId, payload) => optionsRef.current.onFilterChange?.(pluginId, payload),
       onDone: (pluginId, payload) => optionsRef.current.onDone?.(pluginId, payload),
+      onSaveState: (pluginId, state) => optionsRef.current.onSaveState?.(pluginId, state),
     });
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);

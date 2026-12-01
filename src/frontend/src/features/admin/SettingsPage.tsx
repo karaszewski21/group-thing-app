@@ -229,7 +229,7 @@ function SettingsEditor({
             >
               <option value="">Brak</option>
               {scenes.templates.map((template) => (
-                <option key={template.id} value={template.id}>
+                <option key={template.id} value={template.id ?? ""}>
                   {template.name}
                 </option>
               ))}

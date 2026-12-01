@@ -98,3 +98,19 @@ def test_validate_validValues_roundedAndNormalized() -> None:
     assert layout.validate_sort_order(999) == 999
     assert tuple(member.value for member in SceneCategory) == layout.CATEGORY_ORDER
     assert list(layout.CATEGORY_LABELS) == list(layout.CATEGORY_ORDER)
+
+
+DIM = "Przyciemnienie musi być od 0 do 60%."
+
+
+@pytest.mark.parametrize("value", [61, -1, 30.0, "30", None, True])
+def test_validateDim_outOfRangeOrNotInt_raisesPolishValueError(value: object) -> None:
+    with pytest.raises(ValueError) as caught:
+        layout.validate_dim(value)
+
+    assert str(caught.value) == DIM
+
+
+def test_validateDim_bounds_accepted() -> None:
+    assert (layout.validate_dim(0), layout.validate_dim(60)) == (0, 60)
+    assert layout.DEFAULT_DIM == 30

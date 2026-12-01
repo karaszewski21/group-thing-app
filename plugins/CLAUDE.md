@@ -207,6 +207,21 @@ Renders your plugin inside the host's `/add/event` panel page (reached from the 
 - Upload images with `hostApp.uploadImage` and call `thisPlugin.done({ name })` when the flow finishes (the host shows a toast and returns to `/add`)
 - Use your own CSS mirroring the host tokens instead of `plugin-ui.css` (see [UI & Styling](#ui--styling))
 
+### `scene.editor` -- Scene Editor Modal
+
+Renders your plugin inside the host's scene editor modal (`features/scenes/SceneEditorModal.tsx`), opened by the active organizer from „🎨 Dostosuj scenę” in the group edit form or „🎨 Dostosuj dla tego terminu” in the term edit form. `plugins/scenes` declares it for its `/customize` page.
+
+```json
+{ "type": "scene.editor", "label": "Scena", "path": "/customize", "priority": 50 }
+```
+
+- Context: `RENDER{"pluginId":"...","pluginName":"...","hostOrigin":"...","target":"group","id":"<uuid>"}`. Read them with `thisPlugin.getContext().target` (`"group"` or `"term"`) and `.id` (the group or term id); the SDK drops a `target` that is not one of the two and an `id` that is not a string
+- The host shows the button only to the active organizer on edit screens, and only while an enabled plugin declares `scene.editor`; without one, „Dostosuj” is hidden and the rest of the scene feature works
+- **Modal host.** A wide `ModalSheet` (large centered dialog on desktop, full height on a phone) with a full-height iframe (`title="Kreator sceny"`). The host owns the chrome: the title, the save status („Zapisywanie…”, „Zapisano”, „Nie zapisano”) driven by your `thisPlugin.saveState(...)`, and the **„Gotowe”** button that closes the modal. Do not send `thisPlugin.done()`; the modal has no done handler
+- Gotowe, ✕, the overlay and Esc pressed in host chrome take one guarded close: while your last `saveState` is not `"idle"`, the host asks „Wróć do edycji” / „Zamknij mimo to”. Esc pressed inside the iframe never reaches the host. After every close the host refreshes its scene data, so the plugin needs no reload message
+- The modal mounts the page's only plugin message listener while it is open and **ignores `routeChange`**: the address bar of the edit form is never rewritten
+- Call the organizer scene API (`/api/{groups|terms}/{id}/scene…`) with `hostApp.fetch`, and upload images with `hostApp.uploadImage` (see the allowlist below)
+
 ## SDK API
 
 Load in your `index.html` `<head>`:
@@ -235,7 +250,8 @@ thisPlugin.productId                        // Current product ID (product-scope
 
 // Full context object (sync) — use shortcuts above instead
 thisPlugin.getContext()
-// Returns: { extensionPoint, pluginId, pluginName, hostOrigin, productId? }
+// Returns: { extensionPoint, pluginId, pluginName, hostOrigin, productId?, target?, id? }
+// target ("group" | "term") and id: scene.editor only
 
 // Product-specific plugin data (namespaced per plugin)
 await thisPlugin.getData(productId)         // Get this plugin's data on a product
@@ -291,14 +307,15 @@ const res = await hostApp.uploadImage(`/api/events/${eventId}/banner`, file);
 - Allowlisted URLs only, each with its own size limit; anything else rejects:
   - `/api/events/{uuid}/banner` — max 5 MB (event banner)
   - `/api/admin/scene-templates/{uuid}/background` and `/api/admin/scene-templates/{uuid}/avatar` — max 15 MB (scene uploads)
+  - `/api/groups/{uuid}/scene/background`, `/api/groups/{uuid}/scene/avatar`, `/api/terms/{uuid}/scene/background` and `/api/terms/{uuid}/scene/avatar` — max 15 MB (organizer scene uploads)
 - MIME types `image/jpeg`, `image/png`, `image/webp`
 - 60 s timeout (every other SDK call: 10 s): a slow upload can still reject on the client even though the server stored the file, so treat a timeout as "unknown" and let the user retry (a retry replaces the banner)
 
-**`thisPlugin.done(payload?)`** is fire-and-forget. Only panel hosts with a done handler act on it (the `/add/event` page shows a toast with `payload.name` and returns to `/add`); other hosts, such as admin pages, ignore it.
+**`thisPlugin.done(payload?)`** is fire-and-forget. Only panel hosts with a done handler act on it (the `/add/event` page shows a toast with `payload.name` and returns to `/add`); other hosts, such as admin pages and the `scene.editor` modal (closed by its own „Gotowe”), ignore it.
 
-**`thisPlugin.saveState(state)`** is fire-and-forget too (the `saveState` message; any value other than `"idle"`, `"saving"` or `"error"` is ignored). The host keeps one state per plugin. While it is not `"idle"`, the admin plugin page (`/admin/plugins/{pluginId}/…`) asks before navigating to a path outside the plugin and before the document is left (reload, closed tab), using the host's unsaved-changes dialog; navigation inside the plugin's own base path is not held back. Send `"saving"` while a save or its debounce is pending, `"error"` after a failed save, and `"idle"` once everything is saved. The host resets the state to `"idle"` when the plugin page unmounts. This needs a host built with the current SDK (rebuild `web` in compose).
+**`thisPlugin.saveState(state)`** is fire-and-forget too (the `saveState` message; any value other than `"idle"`, `"saving"` or `"error"` is ignored). The host keeps one state per plugin. While it is not `"idle"`, the admin plugin page (`/admin/plugins/{pluginId}/…`) asks before navigating to a path outside the plugin and before the document is left (reload, closed tab), using the host's unsaved-changes dialog; navigation inside the plugin's own base path is not held back. Send `"saving"` while a save or its debounce is pending, `"error"` after a failed save, and `"idle"` once everything is saved. The host resets the state to `"idle"` when the plugin page unmounts. The `scene.editor` modal also shows the state as its save status and asks before closing while it is not `"idle"`. This needs a host built with the current SDK (rebuild `web` in compose).
 
-**`thisPlugin.routeChange(path)`** is fire-and-forget (the `routeChange` message). Send the plugin's own path relative to its base (React Router's `useLocation().pathname` under a `basename`) whenever it changes. The admin plugin page rewrites its URL to `/admin/plugins/{pluginId}{path}` without reloading the frame, so a reload or a shared link opens the same screen (the host already passes that path to the frame on load). Anything other than an absolute path of plain characters (`A–Z a–z 0–9 - . _ ~ /`, at most 256 characters, no `//` prefix, no `..` segment) is ignored, and so are other hosts. `plugins/scenes/src/main.tsx` (`RouteReporter`) is the reference.
+**`thisPlugin.routeChange(path)`** is fire-and-forget (the `routeChange` message). Send the plugin's own path relative to its base (React Router's `useLocation().pathname` under a `basename`) whenever it changes. The admin plugin page rewrites its URL to `/admin/plugins/{pluginId}{path}` without reloading the frame, so a reload or a shared link opens the same screen (the host already passes that path to the frame on load). Anything other than an absolute path of plain characters (`A–Z a–z 0–9 - . _ ~ /`, at most 256 characters, no `//` prefix, no `..` segment) is ignored, and so are other hosts. `plugins/scenes/src/main.tsx` (`RouteReporter`) is the reference. Only the admin plugin page acts on it; the `scene.editor` modal ignores it.
 
 ## Data Storage Patterns
 
@@ -441,8 +458,10 @@ The host passes context to your plugin via the iframe's URL hash fragment. The S
 - **Base path.** `vite.config.ts` sets `base: "/plugins/scenes/"` for `vite build` and `"/"` for the dev server; `src/main.tsx` passes `import.meta.env.BASE_URL` to `BrowserRouter` as `basename`. The host's `PluginFrame` resolves a manifest `path` relative to the manifest `url`, so a `url` with a base path keeps it.
 - **SDK and CSS from literal same-origin paths.** `index.html` loads `<script src="/assets/plugin-sdk.js">` (a classic script, not `type="module"`, so Vite leaves it unbundled) and `<link rel="stylesheet" href="/assets/plugin-ui.css">`. In production nginx sends `/assets/*` to `web`, which serves both from `public/assets`. In dev, `server.proxy: { "/assets": "http://localhost:5173" }` forwards them to the host's dev server; the plugin's own build assets live under `/plugins/scenes/assets/`, so they never collide.
 - **Why not `.env.*` files** with a `VITE_…` host URL: the root `.gitignore` and `.dockerignore` exclude `**/.env*`, so the nginx image build would never see them. Keep the URLs literal.
-- **Shared code.** The plugin imports `src/frontend/src/features/scenes/sceneLayout.ts` (dependency-free) by relative path; `server.fs.allow` includes the repo root for the dev server, and the nginx image copies that file to the same relative path before `npm run build`.
-- **Registration.** Dev: `PUT /api/plugins/scenes/manifest -d @plugins/scenes/manifest.json` (`url` `http://localhost:3005`). Every other environment registers the same manifest with its absolute URL including the trailing slash, e.g. `"url": "https://<host>/plugins/scenes/"`.
+- **Shared code.** The plugin imports `src/frontend/src/features/scenes/sceneLayout.ts` (geometry) and `sceneCopy.ts` (the „Przywróć szablon” confirm copy) by relative path. Both must stay import-free (the plugin's `tsc -b` follows every import), `server.fs.allow` includes the repo root for the dev server, and `src/frontend/nginx.Dockerfile` copies both files to the same relative path before `npm run build`. Check a new shared file with the plugin's `npx tsc -b` and `npx vite build`.
+- **Autosave errors.** In `useSceneAutosave` only a 409 on the scene PUT (stale token) is a conflict („Odśwież”, queue cleared). A 409 on an upload or DELETE (duplicate image, storage off) is an ordinary error: the server message is shown, the failed op is dropped and queued layout PUTs are kept for „Ponów”.
+- **Registration.** Dev: `PUT /api/plugins/scenes/manifest -d @plugins/scenes/manifest.json` (`url` `http://localhost:3005`). Every other environment registers the same manifest with its absolute URL including the trailing slash, e.g. `"url": "https://<host>/plugins/scenes/"`. Re-register after the manifest changes: it declares `menu.main` (`/`, the admin template editor) and `scene.editor` (`/customize`, the organizer's editor).
+- **SDK bundle.** `src/frontend/public/assets/plugin-sdk.js` is git-ignored and rebuilt by `npm run build:sdk` (run by `predev`/`prebuild`), so a change to the SDK (such as the `{target, id}` context) reaches production only with a rebuilt `web` image.
 - **Tests.** `npm test` (`vitest run`) with `environment: "jsdom"` and `src/test/setup.ts`, which loads `@testing-library/jest-dom/vitest` and stubs `window.PluginSDK` with `vi.fn()`s before any module calls `getSDK()`; tests use `fireEvent` (no `user-event`). The Vitest/Testing Library versions are pinned to `src/frontend`'s.
 
 ## Reference Plugins

@@ -10,6 +10,12 @@
       "icon": "drama",
       "path": "/",
       "priority": 50
+    },
+    {
+      "type": "scene.editor",
+      "label": "Scena",
+      "path": "/customize",
+      "priority": 50
     }
   ]
 }

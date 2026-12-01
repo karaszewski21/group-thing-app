@@ -47,18 +47,25 @@ class SceneAvatarResponse(BaseModel):
 
 
 class SceneResponse(BaseModel):
-    """The embedded and public shape of a template."""
+    """The embedded and public shape of a scene: a template, with the
+    organizer's customization on top when embedded. `id`, `name` and
+    `category` are the template's, `None` only for a custom scene without
+    one. `background_dim` (percent) is non-zero only with the organizer's
+    own background; `customized` tells whether a custom layout or an own
+    image is shown."""
 
-    id: uuid.UUID
-    name: str
-    category: SceneCategory
+    id: uuid.UUID | None
+    name: str | None
+    category: SceneCategory | None
     organizer_role: str | None
     layout: SceneLayout
     background: SceneBackgroundResponse | None
     background_fit: BackgroundFit | None
+    background_dim: int
     avatar: SceneAvatarResponse | None
     dark: bool
     is_published: bool
+    customized: bool
 
 
 class SceneTemplateListResponse(BaseModel):
@@ -69,6 +76,9 @@ class SceneTemplateListResponse(BaseModel):
 class SceneTemplateAdminResponse(SceneResponse):
     """`updated_at` is the token of the next PUT."""
 
+    id: uuid.UUID
+    name: str
+    category: SceneCategory
     sort_order: int
     avatar_uploaded: bool
     is_default: bool

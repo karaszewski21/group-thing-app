@@ -285,7 +285,14 @@ async def get_public_circle_view(
         )
         location = await locations_acl.get_location(db, term.location_id)
         counts = await repository.count_active_attendances_by_term(db, [cast(uuid.UUID, term.id)])
-        scenes = await scenes_acl.load_term_scenes(db, storage, [cast(uuid.UUID, term.id)])
+        # Reached for a PRIVATE group only with `include_private_content`.
+        scenes = await scenes_acl.load_term_scenes(
+            db,
+            storage,
+            [cast(uuid.UUID, term.id)],
+            viewer_party_id=viewer_party_id,
+            own_media_visible=group.visibility == GroupVisibility.PUBLIC or include_private_content,
+        )
         term_response = PublicTermResponse(
             id=cast(uuid.UUID, term.id),
             occurs_on=term.occurs_on,

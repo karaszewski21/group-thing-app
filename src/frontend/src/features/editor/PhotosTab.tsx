@@ -24,7 +24,7 @@ const TEXT_BUTTON =
 const ICON_BUTTON =
   "flex h-11 w-11 flex-none items-center justify-center rounded-[10px] text-ink-soft hover:bg-paper hover:text-ink disabled:opacity-40";
 
-type SlotKind = Exclude<MediaKind, "GALLERY">;
+type SlotKind = Exclude<MediaKind, "GALLERY" | "SCENE_BACKGROUND" | "SCENE_AVATAR">;
 
 const SLOT_COPY: Record<SlotKind, { title: string; empty: string; add: string; change: string }> = {
   LOGO: {

@@ -23,9 +23,11 @@ SCENE_KEYS = {
     "layout",
     "background",
     "background_fit",
+    "background_dim",
     "avatar",
     "dark",
     "is_published",
+    "customized",
 }
 ADMIN_KEYS = SCENE_KEYS | {
     "sort_order",
@@ -101,6 +103,7 @@ async def test_createTemplate_admin_returns201DraftAdminShape(
     assert created["layout"] == LAYOUT
     assert (created["is_published"], created["dark"], created["sort_order"]) == (False, False, 0)
     assert created["background"] is None and created["avatar"] is None
+    assert (created["background_dim"], created["customized"]) == (0, False)
     assert (created["avatar_uploaded"], created["is_default"]) == (False, False)
     fetched = await client.get(f"{BASE}/{created['id']}", headers=headers)
     assert fetched.status_code == 200
@@ -190,4 +193,7 @@ async def test_publicList_anonymous_onlyPublishedWithDefaultId(
     ids = [t["id"] for t in before.json()["templates"]]
     assert shown["id"] in ids and draft["id"] not in ids
     assert all(set(t) == SCENE_KEYS and t["is_published"] for t in before.json()["templates"])
+    assert all(
+        (t["background_dim"], t["customized"]) == (0, False) for t in before.json()["templates"]
+    )
     assert after.json()["default_template_id"] == shown["id"]

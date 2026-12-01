@@ -5,6 +5,8 @@ import type { BackgroundFit, SceneCategory, SceneLayout } from "../../../src/fro
 export const MESSAGES = {
   loadFailed: "Nie udało się wczytać scen.",
   templateLoadFailed: "Nie udało się wczytać szablonu.",
+  sceneLoadFailed: "Nie udało się wczytać sceny.",
+  conflict: "Ktoś inny zmienił tę scenę.",
   createFailed: "Nie udało się utworzyć szablonu.",
   saveFailed: "Nie udało się zapisać",
   session: "Sesja wygasła — zaloguj się ponownie.",
@@ -44,6 +46,68 @@ export interface SceneTemplate {
 }
 
 export type MediaKind = "background" | "avatar";
+
+/** What the autosave queue sends for one editor: the draft PUT, uploads and DELETEs. */
+export interface SceneAutosaveAdapter<V, R, C extends string> {
+  save(value: V, token: string | null): Promise<R>;
+  upload(slot: MediaKind, file: File): Promise<R>;
+  clear(slot: C): Promise<R>;
+  /** The next PUT's token from any response. */
+  tokenOf(result: R): string | null;
+  /** The draft after an upload or a DELETE (a new or removed background resets the fit). */
+  afterMedia(draft: V, result: R): V;
+}
+
+export type ModerationStatus = "PENDING" | "NEEDS_REVIEW" | "APPROVED" | "REJECTED";
+
+/** `OwnerMediaResponse`: an organizer's own scene image in any moderation status. */
+export interface OwnerMedia {
+  id: string;
+  kind: string;
+  status: ModerationStatus;
+  url: string;
+  thumb_url: string;
+  sort_order: number;
+}
+
+/** The effective template inside `OrganizerSceneResponse`, without custom data. */
+export interface OwnerSceneTemplate {
+  id: string | null;
+  name: string | null;
+  organizer_role: string | null;
+  layout: SceneLayout;
+  background: SceneImage | null;
+  background_fit: BackgroundFit | null;
+  avatar: SceneAvatar | null;
+  dark: boolean;
+}
+
+/** `GET /api/{groups|terms}/{id}/scene`; `scene_updated_at` is the next PUT's token. */
+export interface OrganizerScene {
+  target: "group" | "term";
+  /** A term that does not own its scene yet: the group's scene is shown and the first write copies it. */
+  inherits: boolean;
+  template: OwnerSceneTemplate | null;
+  layout: SceneLayout | null;
+  layout_customized: boolean;
+  background: OwnerMedia | null;
+  avatar: OwnerMedia | null;
+  background_fit: BackgroundFit | null;
+  background_dim: number;
+  scene_updated_at: string | null;
+  /** The target row's own template id; null on a term that inherits its group's template. */
+  own_template_id: string | null;
+}
+
+/** What the organizer edits: the layout, the own background's crop and its dim. */
+export interface OwnerSceneValue {
+  layout: SceneLayout;
+  fit: BackgroundFit | null;
+  dim: number;
+}
+
+/** `custom` is „Przywróć szablon”. */
+export type OwnerClearSlot = MediaKind | "custom";
 
 /** A failed host call; `message` is the server's top-level text when it sent one. */
 export class ApiError extends Error {
@@ -93,6 +157,16 @@ async function request(run: () => Promise<HostResponse>, ok: number, fallback: s
     throw new ApiError(res.status, message);
   }
   return body;
+}
+
+function isOrganizerScene(value: unknown): value is OrganizerScene {
+  return (
+    isRecord(value) &&
+    (value.target === "group" || value.target === "term") &&
+    typeof value.inherits === "boolean" &&
+    (value.scene_updated_at === null || typeof value.scene_updated_at === "string") &&
+    (value.layout === null || (isRecord(value.layout) && Array.isArray(value.layout.seats)))
+  );
 }
 
 async function templateRequest(run: () => Promise<HostResponse>, ok: number, fallback: string): Promise<SceneTemplate> {
@@ -161,6 +235,69 @@ export function clearAvatar(id: string): Promise<SceneTemplate> {
     MESSAGES.saveFailed,
   );
 }
+
+/** The admin template editor's queue: PUT, uploads and the avatar DELETE of one template. */
+export function templateAutosave(id: string): SceneAutosaveAdapter<SceneTemplate, SceneTemplate, "avatar"> {
+  return {
+    save: (template, token) => updateTemplate(template, token ?? template.updated_at),
+    upload: (slot, file) => uploadMedia(id, slot, file),
+    clear: () => clearAvatar(id),
+    tokenOf: (template) => template.updated_at,
+    afterMedia: (draft, saved) => ({ ...draft, background_fit: saved.background_fit }),
+  };
+}
+
+/** `/api/groups/{id}/scene` or `/api/terms/{id}/scene`, from the host's `scene.editor` context. */
+function ownerSceneUrl(): string {
+  const { target, id } = getSDK().thisPlugin.getContext();
+  if ((target !== "group" && target !== "term") || !id) throw new ApiError(0, MESSAGES.sceneLoadFailed);
+  return `/api/${target === "group" ? "groups" : "terms"}/${encodeURIComponent(id)}/scene`;
+}
+
+async function ownerSceneRequest(run: (url: string) => Promise<HostResponse>, fallback: string): Promise<OrganizerScene> {
+  const url = ownerSceneUrl();
+  const body = await request(() => run(url), 200, fallback);
+  if (!isOrganizerScene(body)) throw new ApiError(0, fallback);
+  return body;
+}
+
+export function getOwnerScene(): Promise<OrganizerScene> {
+  return ownerSceneRequest((url) => getSDK().hostApp.fetch(url), MESSAGES.sceneLoadFailed);
+}
+
+/** A full replace of the custom layout, crop and dim, guarded by the token the client read. */
+export function putOwnerScene(value: OwnerSceneValue, token: string | null): Promise<OrganizerScene> {
+  const payload = {
+    layout: value.layout,
+    background_fit: value.fit,
+    background_dim: value.dim,
+    scene_updated_at: token,
+  };
+  return ownerSceneRequest((url) => getSDK().hostApp.fetch(url, jsonRequest("PUT", payload)), MESSAGES.saveFailed);
+}
+
+export function uploadOwnerSceneImage(slot: MediaKind, file: File): Promise<OrganizerScene> {
+  return ownerSceneRequest((url) => getSDK().hostApp.uploadImage(`${url}/${slot}`, file), MESSAGES.saveFailed);
+}
+
+/** „Usuń tło” / „Użyj tła sceny”; on an inheriting term the server copies the group's scene first. */
+export function clearOwnerSceneImage(slot: MediaKind): Promise<OrganizerScene> {
+  return ownerSceneRequest((url) => getSDK().hostApp.fetch(`${url}/${slot}`, { method: "DELETE" }), MESSAGES.saveFailed);
+}
+
+/** „Przywróć szablon”: clears the custom layout, crop, dim and own images. */
+export function restoreOwnerScene(): Promise<OrganizerScene> {
+  return ownerSceneRequest((url) => getSDK().hostApp.fetch(`${url}/custom`, { method: "DELETE" }), MESSAGES.saveFailed);
+}
+
+/** The organizer editor's queue over the `/scene` routes of the context's group or term. */
+export const ownerSceneAutosave: SceneAutosaveAdapter<OwnerSceneValue, OrganizerScene, OwnerClearSlot> = {
+  save: putOwnerScene,
+  upload: uploadOwnerSceneImage,
+  clear: (slot) => (slot === "custom" ? restoreOwnerScene() : clearOwnerSceneImage(slot)),
+  tokenOf: (scene) => scene.scene_updated_at,
+  afterMedia: (draft, scene) => ({ ...draft, fit: scene.background_fit }),
+};
 
 /** The host refuses other files outright; this names the reason first. */
 export function validateUpload(file: File): string | null {

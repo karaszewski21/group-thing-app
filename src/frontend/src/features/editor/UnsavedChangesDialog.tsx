@@ -4,6 +4,8 @@ import { useRegisterOpenSheet } from "../../components/shared/openSheets";
 interface UnsavedChangesDialogProps {
   /** What would be lost; defaults to the appearance editor's draft. */
   body?: string;
+  /** The discard button's label. */
+  discardLabel?: string;
   onDiscard: () => void;
   onKeepEditing: () => void;
 }
@@ -13,6 +15,7 @@ interface UnsavedChangesDialogProps {
  * organizer's theme scope. It is the page's only focus trap. */
 export function UnsavedChangesDialog({
   body = "Wybrany układ i kolory nie zostały zapisane.",
+  discardLabel = "Odrzuć",
   onDiscard,
   onKeepEditing,
 }: UnsavedChangesDialogProps) {
@@ -68,7 +71,7 @@ export function UnsavedChangesDialog({
             onClick={onDiscard}
             className="min-h-[44px] flex-1 rounded-full bg-danger px-4 py-2.5 text-sm font-extrabold text-paper"
           >
-            Odrzuć
+            {discardLabel}
           </button>
         </div>
       </div>

@@ -115,6 +115,15 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
         r"^/api/groups/[^/]+/terms/[^/]+/attendees/[^/]+/payment$",
         ("EDIT", "mcp:edit"),
     ),  # 71
+    # 85: the organizer's scene editor (app.groups `application/scene.py`):
+    # the PUT and the image/restore DELETEs, which rows 26-27/32-33 (GET/POST
+    # only) would leave to the catch-all; the GET and the uploads stay on
+    # those rows. The active-organizer check lives in the service.
+    (
+        _methods("PUT", "DELETE"),
+        r"^/api/(groups|terms)/[^/]+/scene(/(background|avatar|custom))?$",
+        ("EDIT", "mcp:edit"),
+    ),  # 85
     # 26-47: app.party / app.inventory — added beyond spec.md's original 25
     # rows for the Organizer/Circle/Family + Wypożyczalnia domain. Ownership
     # checks the matrix itself can't express (active organizer, own-family

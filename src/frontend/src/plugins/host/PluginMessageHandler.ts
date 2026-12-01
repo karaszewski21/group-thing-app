@@ -65,6 +65,11 @@ const UPLOAD_IMAGE_RULES: readonly UploadImageRule[] = [
     maxBytes: SCENE_UPLOAD_MAX_BYTES,
     mimeTypes: IMAGE_MIME_TYPES,
   },
+  {
+    pattern: new RegExp(`^/api/(groups|terms)/${UUID}/scene/(background|avatar)$`, "i"),
+    maxBytes: SCENE_UPLOAD_MAX_BYTES,
+    mimeTypes: IMAGE_MIME_TYPES,
+  },
 ];
 
 type IframeRegistry = typeof IframeRegistryType;

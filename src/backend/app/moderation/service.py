@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import Row, Select, String, func, literal, null, select, union_all
+from sqlalchemy import Row, Select, String, case, func, literal, null, select, union_all
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,7 @@ from app.auth.models import User
 from app.core.auth_deps import Principal
 from app.core.errors import EntityNotFoundException
 from app.core.pagination import PageParams
+from app.groups.models import Group, Term
 from app.media import service as media_service
 from app.media.models import Media, MediaKind
 from app.organizations.models import Organization
@@ -102,13 +103,23 @@ def _photo_branch() -> Select[Any]:
 
 
 def _media_branch() -> Select[Any]:
-    """The owner's name: the Organization's, else the person's."""
+    """The owner's name: the Organization's, else the person's; a scene image
+    (owned by the group's party) names its target: „Scene: <group>” or
+    „Scene: <group> · term <YYYY-MM-DD>”. The group is reached through the
+    target ids, so only scene rows join it and each joins at most one row."""
+    scene_label = case(
+        (
+            Media.scene_term_id.is_not(None),
+            "Scene: " + Group.name + " · term " + func.to_char(Term.occurs_on, "YYYY-MM-DD"),
+        ),
+        (Media.scene_group_id.is_not(None), "Scene: " + Group.name),
+    )
     return (
         select(
             Media.id,
             literal(ModerationSubjectType.MEDIA.value, String),
             null().cast(postgresql.UUID(as_uuid=True)),
-            func.coalesce(Organization.name, UserProfile.display_name, ""),
+            func.coalesce(Organization.name, UserProfile.display_name, scene_label, ""),
             Media.storage_key,
             Media.status,
             Media.created_at,
@@ -116,6 +127,8 @@ def _media_branch() -> Select[Any]:
         )
         .outerjoin(Organization, Organization.party_id == Media.owner_party_id)
         .outerjoin(UserProfile, UserProfile.party_id == Media.owner_party_id)
+        .outerjoin(Term, Term.id == Media.scene_term_id)
+        .outerjoin(Group, Group.id == func.coalesce(Media.scene_group_id, Term.circle_group_id))
     )
 
 

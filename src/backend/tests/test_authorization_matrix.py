@@ -662,3 +662,45 @@ def test_resolveRequirement_row71_matchesOnlyPaymentPut() -> None:
     )
     assert resolve_requirement("PUT", "/api/groups/g1/terms/t1/attendees/p1/presence") == EDIT
     assert resolve_requirement("GET", "/api/groups/g1/terms/t1/attendees") == READ
+
+
+_SCENE_PATTERN = r"^/api/(groups|terms)/[^/]+/scene(/(background|avatar|custom))?$"
+
+
+@pytest.mark.parametrize("target", ["groups", "terms"])
+def test_resolveRequirement_organizerSceneRoutes_putDeleteRow85_getPostRows26To33(
+    target: str,
+) -> None:
+    """Row 85: the organizer scene PUT/DELETE routes need EDIT/mcp:edit; the
+    GET falls to the blanket READ row and the uploads to the EDIT POST row
+    of their resource (26/32, 27/33)."""
+    base = f"/api/{target}/x1/scene"
+    for path in (base, f"{base}/background", f"{base}/avatar", f"{base}/custom"):
+        for method in ("PUT", "DELETE"):
+            entry = next(
+                e
+                for e in AUTHORIZATION_MATRIX
+                if (e.methods is None or method in e.methods) and e.pattern.match(path)
+            )
+            assert entry.pattern.pattern == _SCENE_PATTERN
+            assert entry.requirement == EDIT
+    assert resolve_requirement("GET", base) == READ
+    assert resolve_requirement("POST", f"{base}/background") == EDIT
+    assert resolve_requirement("POST", f"{base}/avatar") == EDIT
+    blanket = r"^/api/groups(/.*)?$" if target == "groups" else r"^/api/terms(/.*)?$"
+    get_row = next(
+        e for e in AUTHORIZATION_MATRIX if e.pattern.match(base) and "GET" in (e.methods or ())
+    )
+    assert get_row.pattern.pattern == blanket
+    assert resolve_requirement("PUT", f"{base}/other") == "AUTHENTICATED"
+    assert resolve_requirement("DELETE", f"/api/{target}/x1/scenes") == "AUTHENTICATED"
+
+
+def test_matrix_sceneRow85_nextToRows70And71_beforeRows26And32() -> None:
+    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
+    row_71 = patterns.index(_PAYMENT_PATTERN)
+    row_85 = patterns.index(_SCENE_PATTERN)
+    assert row_85 == row_71 + 1
+    assert row_85 < patterns.index(r"^/api/groups(/.*)?$")
+    assert row_85 < patterns.index(r"^/api/terms(/.*)?$")
+    assert AUTHORIZATION_MATRIX[row_85].methods == frozenset({"PUT", "DELETE"})

@@ -39,9 +39,11 @@ SCENE_KEYS = {
     "layout",
     "background",
     "background_fit",
+    "background_dim",
     "avatar",
     "dark",
     "is_published",
+    "customized",
 }
 UNPUBLISHED_MESSAGE = "Wybierz opublikowaną scenę."
 

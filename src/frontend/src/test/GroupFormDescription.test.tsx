@@ -8,11 +8,12 @@ import * as locationsApi from "../api/locations";
 import * as organizationsApi from "../api/organizations";
 import * as peopleApi from "../api/people";
 import * as pledgesApi from "../api/pledges";
+import * as pluginsApi from "../api/plugins";
 import * as scenesApi from "../api/scenes";
 import { AppDataProvider } from "../features/panel/AppDataContext";
 import { GroupCreateView } from "../features/groups/GroupCreateView";
 import { GroupEditView } from "../features/groups/GroupEditView";
-import { makeScene, makeSceneList } from "./fixtures/scenes";
+import { makeOrganizerScene, makeScene, makeSceneList } from "./fixtures/scenes";
 import { createQueryWrapper } from "./queryClient";
 import { renderWithRoute } from "./renderWithRoute";
 
@@ -52,7 +53,13 @@ vi.mock("../api/locations", () => ({
   updateLocation: vi.fn(),
   deleteLocation: vi.fn(),
 }));
-vi.mock("../api/scenes", () => ({ getSceneTemplates: vi.fn(), getMeetingAvatar: vi.fn() }));
+vi.mock("../api/scenes", () => ({
+  getSceneTemplates: vi.fn(),
+  getMeetingAvatar: vi.fn(),
+  getOrganizerScene: vi.fn(),
+  restoreOrganizerScene: vi.fn(),
+}));
+vi.mock("../api/plugins", () => ({ getPlugins: vi.fn() }));
 vi.mock("../api/organizations", () => ({ getMyOrganization: vi.fn() }));
 vi.mock("../api/pledges", () => ({ getMyPledges: vi.fn(), withdrawPledge: vi.fn() }));
 vi.mock("../api/itemListingPreferences", () => ({ setItemListingPreference: vi.fn() }));
@@ -138,20 +145,22 @@ beforeEach(() => {
   vi.mocked(locationsApi.getMyLocations).mockResolvedValue([]);
   vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(makeSceneList([OGNISKO], OGNISKO.id));
   vi.mocked(scenesApi.getMeetingAvatar).mockResolvedValue(null);
+  vi.mocked(scenesApi.getOrganizerScene).mockResolvedValue(makeOrganizerScene(null));
+  vi.mocked(pluginsApi.getPlugins).mockResolvedValue([]);
 });
 
-describe("Group form — Wygląd grupy", () => {
+describe("Group form — Scena spotkań", () => {
   it("shows the picker only when editing, and the PATCH carries the picked scene", async () => {
     renderCreate();
     await screen.findByLabelText("Opis");
-    expect(screen.queryByRole("heading", { name: "Wygląd grupy" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Scena spotkań" })).not.toBeInTheDocument();
     cleanup();
 
     vi.mocked(groupsApi.updateGroup).mockResolvedValue(group);
     renderEdit();
     expect(await screen.findByRole("radio", { name: "Domyślna scena (Ognisko)" })).toHaveAttribute("aria-checked", "true");
     // Where the layout select was: after Opis, before Widoczność grupy.
-    const picker = screen.getByRole("radiogroup", { name: "Wygląd grupy" });
+    const picker = screen.getByRole("radiogroup", { name: "Scena spotkań" });
     const follows = Node.DOCUMENT_POSITION_FOLLOWING;
     expect(screen.getByLabelText("Opis").compareDocumentPosition(picker) & follows).toBeTruthy();
     expect(picker.compareDocumentPosition(screen.getByLabelText("Widoczność grupy")) & follows).toBeTruthy();

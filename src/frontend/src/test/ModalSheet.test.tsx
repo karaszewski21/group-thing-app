@@ -127,6 +127,117 @@ describe("ModalSheet", () => {
 
     expect(screen.getByRole("button", { name: "Zamknij" })).toHaveClass("h-9", "w-9");
   });
+
+  it("size wide is a large dialog, full height on a phone, with the subtitle and header actions before ✕", () => {
+    render(
+      <ModalSheet
+        title="Scena grupy"
+        subtitle="Szablon: Boisko · zmiany zapisują się same"
+        headerActions={<button type="button">Gotowe</button>}
+        size="wide"
+        onClose={() => {}}
+      >
+        <iframe title="Kreator sceny" />
+      </ModalSheet>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Scena grupy" });
+    expect(dialog).toHaveClass("h-dvh", "min-[520px]:h-[90vh]", "min-[520px]:max-w-[1100px]");
+    expect(dialog).not.toHaveClass("max-w-[430px]", "rounded-t-[24px]");
+    expect(screen.getByText("Szablon: Boisko · zmiany zapisują się same")).toBeInTheDocument();
+
+    const done = screen.getByRole("button", { name: "Gotowe" });
+    const close = screen.getByRole("button", { name: "Zamknij" });
+    expect(done.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTitle("Kreator sceny").parentElement).toHaveClass("flex-1", "min-h-0");
+  });
+
+  it("names the dialog by a rich title heading when no ariaLabel is given", () => {
+    render(
+      <ModalSheet title={<span>Scena <em>terminu</em></span>} onClose={() => {}}>
+        <p>Treść</p>
+      </ModalSheet>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Scena terminu" });
+    const heading = screen.getByRole("heading", { name: "Scena terminu" });
+    expect(dialog).toHaveAttribute("aria-labelledby", heading.id);
+    expect(dialog).not.toHaveAttribute("aria-label");
+  });
+
+  it("prefers ariaLabel over the title heading", () => {
+    render(
+      <ModalSheet title={<span>Krótki</span>} ariaLabel="Pełny tytuł" onClose={() => {}}>
+        <p>Treść</p>
+      </ModalSheet>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Pełny tytuł" });
+    expect(dialog).not.toHaveAttribute("aria-labelledby");
+  });
+
+  it("locks the page scroll while a wide sheet is open and restores it on close", () => {
+    document.documentElement.style.overflow = "auto";
+    const { unmount } = render(
+      <ModalSheet title="Scena" size="wide" onClose={() => {}}>
+        <p>Treść</p>
+      </ModalSheet>,
+    );
+    expect(document.documentElement.style.overflow).toBe("hidden");
+
+    unmount();
+    expect(document.documentElement.style.overflow).toBe("auto");
+    document.documentElement.style.overflow = "";
+  });
+
+  it("leaves the page scroll alone for a default sheet", () => {
+    render(
+      <ModalSheet title="Arkusz" onClose={() => {}}>
+        <p>Treść</p>
+      </ModalSheet>,
+    );
+
+    expect(document.documentElement.style.overflow).toBe("");
+  });
+
+  it("skips controls hidden by CSS when wrapping, once the sheet has a layout", () => {
+    const shown = [new DOMRect(0, 0, 100, 40)] as unknown as DOMRectList;
+    const none = [] as unknown as DOMRectList;
+    const rects = vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.hidden === "true" ? none : shown;
+    });
+    try {
+      render(
+        <ModalSheet title="Arkusz" onClose={() => {}}>
+          <button>Zapisz</button>
+          <button data-hidden="true">Na telefonie</button>
+        </ModalSheet>,
+      );
+      const close = screen.getByRole("button", { name: "Zamknij" });
+      const save = screen.getByRole("button", { name: "Zapisz" });
+
+      close.focus();
+      fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+      expect(save).toHaveFocus();
+
+      fireEvent.keyDown(save, { key: "Tab" });
+      expect(close).toHaveFocus();
+    } finally {
+      rects.mockRestore();
+    }
+  });
+
+  it("keeps the default size unchanged", () => {
+    render(
+      <ModalSheet title="Arkusz" onClose={() => {}}>
+        <p>Treść</p>
+      </ModalSheet>,
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Arkusz" });
+    expect(dialog).toHaveClass("max-h-[88vh]", "max-w-[430px]", "rounded-t-[24px]", "overflow-y-auto", "p-5");
+    expect(dialog).not.toHaveClass("h-dvh");
+  });
 });
 
 describe("openSheets registry", () => {

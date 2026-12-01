@@ -44,6 +44,8 @@ function template(id: string, name: string): SceneResponse {
     avatar: null,
     dark: false,
     is_published: true,
+    background_dim: 0,
+    customized: false,
   };
 }
 

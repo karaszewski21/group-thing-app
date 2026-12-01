@@ -1,7 +1,7 @@
+import type { ReactNode } from "react";
 import type { GroupVisibility } from "../../api/groups";
 import { CapacityField, Field, INPUT_CLASS, PaidFields } from "../../components/shared/appComponents";
 import { LocationPicker, type FallbackLocation } from "../../components/shared/LocationPicker";
-import { ScenePicker, type SceneSource } from "../scenes/ScenePicker";
 
 const DESCRIPTION_MAX = 500;
 const DESCRIPTION_HINT = "Widoczny na stronie terminów grupy i w wyszukiwarce. Bez linków i danych kontaktowych.";
@@ -46,14 +46,14 @@ interface GroupFormFieldsProps {
   onChange: (next: GroupFormValue) => void;
   idPrefix: string;
   fallbackLocation?: FallbackLocation | null;
-  /** The saved group being edited: shows "Wygląd grupy" (the edit form only). */
-  savedScene?: SceneSource;
+  /** The "Scena spotkań" section, shown by the edit form only. */
+  scene?: ReactNode;
 }
 
 /** The group fields shared by the add and edit group pages, always in one
  * order: name, description, (scene), visibility, place, capacity, price,
  * payment link. */
-export function GroupFormFields({ value, onChange, idPrefix, fallbackLocation, savedScene }: GroupFormFieldsProps) {
+export function GroupFormFields({ value, onChange, idPrefix, fallbackLocation, scene }: GroupFormFieldsProps) {
   function set(patch: Partial<GroupFormValue>) {
     onChange({ ...value, ...patch });
   }
@@ -97,15 +97,7 @@ export function GroupFormFields({ value, onChange, idPrefix, fallbackLocation, s
           </p>
         )}
       </Field>
-      {savedScene && (
-        <ScenePicker
-          variant="group"
-          value={value.sceneTemplateId}
-          onChange={(sceneTemplateId) => set({ sceneTemplateId })}
-          idPrefix={idPrefix}
-          saved={savedScene}
-        />
-      )}
+      {scene}
       <Field label="Widoczność grupy">
         <select
           aria-label="Widoczność grupy"

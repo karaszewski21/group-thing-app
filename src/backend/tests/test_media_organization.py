@@ -458,10 +458,14 @@ async def test_raceH2_replaceUpload_doesNotDeleteJustApprovedRow(
     reject_duplicate = media._reject_duplicate
 
     async def cron_approves_then_dedup(
-        db: AsyncSession, owner_party_id: uuid.UUID, kind: MediaKind, sha256: str
+        db: AsyncSession,
+        owner_party_id: uuid.UUID,
+        kind: MediaKind,
+        sha256: str,
+        target: media.SceneTarget | None = None,
     ) -> None:
         await _set_status(db, pending["id"], ModerationStatus.APPROVED)
-        await reject_duplicate(db, owner_party_id, kind, sha256)
+        await reject_duplicate(db, owner_party_id, kind, sha256, target)
 
     monkeypatch.setattr(media, "_reject_duplicate", cron_approves_then_dedup)
 
@@ -504,7 +508,11 @@ async def test_uploadLogo_racingPendingRow_integrityBackstopReturns409_newFilesD
     pending = await _uploaded(client, token, org_id, "LOGO", _image(1))
 
     async def replace_missed(
-        db: AsyncSession, owner_party_id: uuid.UUID, kind: MediaKind, sha256: str
+        db: AsyncSession,
+        owner_party_id: uuid.UUID,
+        kind: MediaKind,
+        sha256: str,
+        target: media.SceneTarget | None = None,
     ) -> None:
         """A writer that slipped past the slot replace (the lock is the guard)."""
 

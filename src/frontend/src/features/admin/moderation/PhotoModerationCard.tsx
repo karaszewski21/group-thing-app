@@ -17,6 +17,8 @@ const MEDIA_KIND_LABELS: Record<NonNullable<ModerationQueueEntry["media_kind"]>,
   AVATAR: "Avatar",
   COVER: "Cover",
   GALLERY: "Gallery",
+  SCENE_BACKGROUND: "Scene background",
+  SCENE_AVATAR: "Scene avatar",
 };
 
 const TITLES: Record<ModerationSubjectType, (entry: ModerationQueueEntry) => string> = {

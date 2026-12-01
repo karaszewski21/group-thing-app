@@ -468,6 +468,9 @@ def _row(
     scene_avatar_key: Any = None,
     scene_background_key: Any = None,
     scene_background_fit: Any = None,
+    scene_own_avatar_key: Any = None,
+    scene_own_background_key: Any = None,
+    scene_own_background_fit: Any = None,
     banner_key: Any = None,
     logo_key: Any = None,
     cover_key: Any = None,
@@ -497,18 +500,25 @@ def _row(
         column(scene_avatar_key, String, "scene_avatar_key"),
         column(scene_background_key, String, "scene_background_key"),
         column(scene_background_fit, postgresql.JSONB, "scene_background_fit"),
+        column(scene_own_avatar_key, String, "scene_own_avatar_key"),
+        column(scene_own_background_key, String, "scene_own_background_key"),
+        column(scene_own_background_fit, postgresql.JSONB, "scene_own_background_fit"),
         column(banner_key, String, "banner_key"),
         column(logo_key, String, "logo_key"),
         column(cover_key, String, "cover_key"),
     ]
 
 
-def _scene_keys(template: Any) -> dict[str, Any]:
-    """The `_row` columns of the joined scene template that the avatar is built from."""
+def _scene_keys(template: Any, owner: dict[str, ColumnElement[Any]]) -> dict[str, Any]:
+    """The `_row` columns the avatar is built from: the joined scene
+    template's and the owner's own images (`scenes_acl.*_owner_columns`)."""
     return {
         "scene_avatar_key": template.avatar_media_key,
         "scene_background_key": template.background_media_key,
         "scene_background_fit": template.background_fit,
+        "scene_own_avatar_key": owner["scene_own_avatar_key"],
+        "scene_own_background_key": owner["scene_own_background_key"],
+        "scene_own_background_fit": owner["scene_own_background_fit"],
     }
 
 
@@ -600,7 +610,7 @@ def _terms_branch(
                 organization_name=organization.c.name,
                 organization_slug=organization.c.slug,
                 attendance_points=term.attendance_points,
-                **_scene_keys(template),
+                **_scene_keys(template, scenes_acl.term_owner_columns(term, group)),
             )
         )
         .select_from(term)
@@ -713,7 +723,7 @@ def _groups_branch(
                 terms_page=terms_page,
                 organization_name=organization.c.name,
                 organization_slug=organization.c.slug,
-                **_scene_keys(template),
+                **_scene_keys(template, scenes_acl.group_owner_columns(group)),
             )
         )
         .select_from(group)
@@ -807,7 +817,14 @@ def _thumb_url(storage: ObjectStorage | None, key: str | None) -> str | None:
 def _scene_avatar(
     storage: ObjectStorage | None, row: Row[Any]
 ) -> scenes_acl.SceneAvatarResponse | None:
+    """Own avatar → own background (own crop) → template avatar → template
+    background."""
     return scenes_acl.scene_avatar(
+        storage,
+        row.scene_own_avatar_key,
+        row.scene_own_background_key,
+        row.scene_own_background_fit,
+    ) or scenes_acl.scene_avatar(
         storage, row.scene_avatar_key, row.scene_background_key, row.scene_background_fit
     )
 

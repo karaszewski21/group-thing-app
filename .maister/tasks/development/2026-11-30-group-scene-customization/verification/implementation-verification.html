@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Verification — Group scenes phase 2 (organizer scene customization)</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+
+header .meta { color:var(--dim); font-size:12.5px; }
+.verdict { border-left:5px solid var(--warn); background:var(--warn-soft); border-radius:var(--radius);
+  padding:14px 18px; margin:10px 0 4px; }
+.verdict .v { font-size:18px; font-weight:700; color:var(--warn); }
+.verdict .sub { margin-top:4px; }
+.tldr ul { margin:6px 0; padding-left:20px; } .tldr li { margin:3px 0; }
+.tldr h3 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:14px 0 4px; }
+.toc { font-size:13px; color:var(--dim); margin:8px 0 0; }
+.scroll { overflow-x:auto; }
+.st { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; white-space:nowrap; }
+.st.resolved { background:var(--ok-soft); color:var(--ok); }
+.st.residual { background:var(--warn-soft); color:var(--warn); }
+.st.accepted { background:var(--accent-soft); color:var(--accent); }
+.st.open { background:var(--crit-soft); color:var(--crit); }
+.cyc { font-size:11px; color:var(--dim); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+tr.group td { background:var(--accent-soft); font-weight:650; font-size:12px; }
+td.num { text-align:right; font-variant-numeric:tabular-nums; }
+.check { list-style:none; padding-left:0; } .check li { margin:4px 0; }
+.check .done::before { content:"\2611  "; color:var(--ok); }
+.check .todo::before { content:"\2610  "; color:var(--dim); }
+@media (max-width:640px) { .crumbs a.md { margin-left:0; } }
+</style>
+</head>
+<body>
+
+<nav class="crumbs">
+  <a href="../dashboard.html">&larr; Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a>
+  <a href="../implementation/implementation-plan.html">Plan</a>
+  <span class="here">Verification</span>
+  <a href="implementation-verification.md" target="_blank" rel="noopener" class="md">md twin &#8599;</a>
+</nav>
+
+<header>
+  <span class="badge">Implementation Verification</span>
+  <h1>Group scenes phase 2 (organizer scene customization)</h1>
+  <div class="meta">Cycle 3, after two fix rounds &middot; source: <a href="implementation-verification.md" target="_blank" rel="noopener">implementation-verification.md</a></div>
+</header>
+
+<section class="tldr card" id="tldr">
+  <div class="verdict">
+    <div class="v">&#9888;&#65039; Passed with Issues</div>
+    <div class="sub">Cycle 3 &middot; <b>0 critical</b>, <b>0 code warnings</b>. Plan 100 % (103/103), full suites equal to the baseline, standards followed, docs complete.</div>
+  </div>
+
+  <h3>TL;DR</h3>
+  <ul>
+    <li>All 13 cycle-1 warnings and the cycle-2 findings (W4 data loss, W1 timeout, I9&ndash;I12) are resolved; production readiness <b>GO with mitigations (91 %)</b>.</li>
+    <li>Remaining: accepted risks (no scan of scene images, PRIVATE images public-read, takedown not reaching term copies) and <b>no live run yet</b> &mdash; Phase 12 E2E covers that.</li>
+    <li>3 info items from the cycle-3 focused review:
+      <span class="sev info">info</span>I-A slow two-phase upload may still 504 while committing;
+      <span class="sev info">info</span>I-B dropped pick not announced;
+      <span class="sev info">info</span>I-C pre-existing template race.</li>
+  </ul>
+
+  <h3>Open Questions / Risks</h3>
+  <ul>
+    <li>W4 can lose an organizer's customization without a confirm (fixable: reset the pick when the editor closes or disable &bdquo;Dostosuj&rdquo; while a pick is unsaved).</li>
+    <li>W1: nginx may answer 504 while the backend still commits; &bdquo;Ponów&rdquo; then shows a false conflict (fixable: <code>proxy_read_timeout 120s</code> on the scene routes or tighter per-call limits on the copy path).</li>
+    <li>Accepted risks stay: no automated scan of scene images; takedown does not reach term copies; PRIVATE images are public-read (only the URL is secret); Esc inside the iframe does not close the editor.</li>
+    <li>New files are untracked; images built from a clean checkout need them committed (user approval).</li>
+  </ul>
+</section>
+
+<div class="tiles">
+  <div class="tile"><b style="color:var(--warn)">&#9888;&#65039;</b><span>passed w/ issues</span></div>
+  <div class="tile"><b>0</b><span>critical</span></div>
+  <div class="tile"><b>0</b><span>code warnings</span></div>
+  <div class="tile"><b>3</b><span>cycle-3 info</span></div>
+  <div class="tile"><b>103/103</b><span>plan steps</span></div>
+  <div class="tile"><b>91 %</b><span>prod readiness</span></div>
+</div>
+
+<nav class="toc">Contents:
+  <a href="#summary">Summary</a> &middot;
+  <a href="#issues">Issues</a> &middot;
+  <a href="#reviews">Reviews</a> &middot;
+  <a href="#tests">Tests</a> &middot;
+  <a href="#history">Fix history</a> &middot;
+  <a href="#recs">Recommendations</a> &middot;
+  <a href="#checklist">Checklist</a>
+</nav>
+
+<main>
+
+<h2 id="summary">Executive summary</h2>
+<div class="card">
+  <p style="margin-top:0">All 14 task groups, every spec-audit resolution and all 12 verification fixes are implemented and pinned by tests. The second cycle confirmed the fixes and found one new data-loss path in the form/editor interaction (W4) plus a residual timeout mismatch (W1); everything else is informational.</p>
+  <table>
+    <tr><th style="width:200px">Check</th><th>Result</th></tr>
+    <tr><td>Implementation plan</td><td><span class="pass">103/103 steps</span>; all 12 verification fixes found in code with tests (<a href="completeness-report.md" target="_blank" rel="noopener"><code>completeness-report.md</code></a>, cycle 2: 0 critical / 0 warning / 5 info).</td></tr>
+    <tr><td>Standards compliance</td><td><span class="pass">19 applicable standards of 21</span> checked in the fixed code, all followed.</td></tr>
+    <tr><td>Documentation</td><td>architecture.md (runbook 0119&ndash;0120 incl. widened grep, 429 check, pinned-template rollback note, RESTRICT hard-delete step, PRIVATE URL risk, lock-hold bound), INDEX.md, CHANGELOG, plugins/CLAUDE.md (shared <code>sceneCopy.ts</code>, autosave 409 rule), docs/feature-sceny-grupy.md (<code>own_template_id</code>), work-log entry for the verification fixes.</td></tr>
+  </table>
+</div>
+
+<h2 id="issues">Issues requiring attention</h2>
+<div class="card scroll">
+  <p style="margin-top:0"><b>Cycle 3 status:</b> W4, W1, I9, I10, I11, I12 <span class="st resolved">resolved</span> (<a href="code-review-reverify-2.md" target="_blank" rel="noopener"><code>code-review-reverify-2.md</code></a>, 35/35 targeted tests); new info I-A, I-B, I-C only.</p>
+  <table>
+    <tr><th>#</th><th>Severity</th><th>Source</th><th>Description</th><th>Location</th><th>Fixable</th><th>Cycle 3</th></tr>
+    <tr><td><b>W4</b></td><td><span class="sev warning">warning</span></td><td>code review</td><td>Unsaved scene pick (term &bdquo;Jak w grupie&rdquo;/other template, group other template) made before opening the editor is sent on &bdquo;Zapisz&rdquo; after the editor customized the scene &mdash; wipes layout/images without confirm</td><td><code>TermEditForm.tsx:93-116, 206-208</code> <code>GroupEditView.tsx:38-45</code> <code>SceneCustomizeControls.tsx:88-96</code></td><td>yes &mdash; reset pick on editor close or disable &bdquo;Dostosuj&rdquo; while a pick is unsaved; regression test</td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td><b>W1</b></td><td><span class="sev warning">warning</span> <span class="cyc">reduced</span></td><td>code review / production</td><td>Stuck storage call during copy-on-write &asymp;95 s &gt; nginx 60 s <code>proxy_read_timeout</code> &rarr; 504 while backend commits; retry shows false conflict</td><td><code>groups/application/scene.py:215-243</code> <code>nginx.conf</code></td><td>yes &mdash; <code>proxy_read_timeout 120s</code> on scene routes or tighter copy-path limits</td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td>&mdash;</td><td><span class="sev warning">warning</span></td><td>reality</td><td>Not run live</td><td>env</td><td>Phase 12 E2E</td><td><span class="st open">open</span></td></tr>
+    <tr><td><b>I9</b></td><td><span class="sev info">info</span></td><td>code review</td><td><code>FOR SHARE</code> source select has no <code>ORDER BY</code></td><td><code>media/service.py:701-715</code></td><td>yes &mdash; <code>.order_by(Media.id)</code></td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td><b>I10</b></td><td><span class="sev info">info</span></td><td>code review</td><td>ModalSheet with a ReactNode title and no <code>ariaLabel</code> gets no accessible name</td><td><code>ModalSheet.tsx:76</code></td><td>yes &mdash; <code>aria-labelledby</code> on the <code>&lt;h3&gt;</code></td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td><b>I11</b></td><td><span class="sev info">info</span></td><td>code review / reality / production</td><td>Upload limit 6 r/min burst 3 per IP (POST + DELETE) can trip during active editing or shared NAT; recovers via &bdquo;Ponów&rdquo;</td><td><code>nginx.conf:9,77-80</code></td><td>yes &mdash; e.g. <code>burst=6</code></td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td><b>I12 / N1</b></td><td><span class="sev info">info</span></td><td>code review / pragmatic / reality</td><td>Host term restore text uses <code>term.scene_template_id</code>, plugin uses <code>own_template_id</code>; can differ briefly</td><td><code>TermEditForm.tsx:92</code> <code>CustomizePage.tsx:82-85</code></td><td>yes &mdash; shared <code>restoreTemplateName</code> in <code>sceneCopy.ts</code> from <code>own_template_id</code></td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td><b>I1&ndash;I3</b></td><td><span class="sev info">info</span></td><td>completeness</td><td>audit IDs in comments; generic <code>{target}</code> route; 5 candidate standards not yet proposed</td><td>various</td><td>yes</td><td>&mdash;</td></tr>
+    <tr><td><b>I-A</b></td><td><span class="sev info">info</span></td><td>cycle-3 review</td><td>Slow two-phase upload may still 504 while committing</td><td>&mdash;</td><td>&mdash;</td><td><span class="st open">new</span></td></tr>
+    <tr><td><b>I-B</b></td><td><span class="sev info">info</span></td><td>cycle-3 review</td><td>Dropped pick not announced</td><td>&mdash;</td><td>&mdash;</td><td><span class="st open">new</span></td></tr>
+    <tr><td><b>I-C</b></td><td><span class="sev info">info</span></td><td>cycle-3 review</td><td>Pre-existing template race</td><td>&mdash;</td><td>&mdash;</td><td><span class="st open">new</span></td></tr>
+  </table>
+</div>
+
+<h2 id="reviews">Optional reviews (cycle 2)</h2>
+<div class="card scroll">
+  <table>
+    <tr><th>Review</th><th>Status</th><th>Critical</th><th>Warning</th><th>Info</th><th>Report</th></tr>
+    <tr><td>Code review</td><td><span class="sev warning">issues found</span></td><td class="num">0</td><td>2 (W4 new, W1 residual)</td><td>4 new + 7 carried</td><td><a href="code-review-reverify.md" target="_blank" rel="noopener"><code>code-review-reverify.md</code></a></td></tr>
+    <tr><td>Pragmatic review</td><td><span class="pass">appropriate</span></td><td class="num">0</td><td>0</td><td>4</td><td><a href="pragmatic-reverify.md" target="_blank" rel="noopener"><code>pragmatic-reverify.md</code></a></td></tr>
+    <tr><td>Production readiness</td><td><span class="pass">GO with mitigations (91 %)</span></td><td class="num">0</td><td>2 (accepted: no scan, PRIVATE public-read)</td><td>6</td><td><a href="production-readiness-reverify.md" target="_blank" rel="noopener"><code>production-readiness-reverify.md</code></a></td></tr>
+    <tr><td>Reality check</td><td><span class="sev warning">issues found</span> live run pending</td><td class="num">0</td><td>1 (W2 live run &rarr; E2E)</td><td>7</td><td><a href="reality-reverify.md" target="_blank" rel="noopener"><code>reality-reverify.md</code></a></td></tr>
+    <tr><td>Completeness</td><td><span class="sev warning">passed with issues</span></td><td class="num">0</td><td>0</td><td>5</td><td><a href="completeness-report.md" target="_blank" rel="noopener"><code>completeness-report.md</code></a></td></tr>
+  </table>
+</div>
+
+<h2 id="tests">Test suite results (cycle 2)</h2>
+<div class="card scroll">
+  <p style="margin-top:0">Source: <a href="test-suite-results.md" target="_blank" rel="noopener"><code>test-suite-results.md</code></a> &mdash; every runner matches its baseline.</p>
+  <table>
+    <tr><th>Runner</th><th>Total</th><th>Pass</th><th>Fail</th><th>Baseline</th></tr>
+    <tr><td>Backend pytest (28 min)</td><td class="num">2255</td><td class="num">2253</td><td class="num">2</td><td><span class="pass">same 2 names</span></td></tr>
+    <tr><td>mypy app</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">15</td><td><span class="pass">15</span></td></tr>
+    <tr><td>ruff check app tests</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">34</td><td><span class="pass">34</span></td></tr>
+    <tr><td>Frontend vitest</td><td class="num">2468</td><td class="num">2419</td><td class="num">49 / 11 files</td><td><span class="pass">same files, counts and names</span></td></tr>
+    <tr><td>tsc</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">0</td><td><span class="pass">0</span></td></tr>
+    <tr><td>eslint</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">39 (10/29)</td><td><span class="pass">39</span></td></tr>
+    <tr><td>Plugin vitest</td><td class="num">33</td><td class="num">33</td><td class="num">0</td><td>&mdash;</td></tr>
+    <tr><td>Plugin tsc -b</td><td class="num">&mdash;</td><td class="num">&mdash;</td><td class="num">0</td><td><span class="pass">0</span></td></tr>
+  </table>
+</div>
+
+<h2 id="history">Fix &amp; Re-Verification History</h2>
+<div class="card scroll">
+  <table>
+    <tr><th>Issue</th><th>Fix applied</th><th>Outcome</th></tr>
+    <tr class="group"><td colspan="3">Cycle-1 issues &rarr; cycle-2 outcome</td></tr>
+    <tr><td><b>CR-W2</b> copy vs concurrent rejection</td><td>source rows <code>FOR SHARE</code> + <code>populate_existing</code></td><td><span class="st resolved">resolved</span> concurrency test</td></tr>
+    <tr><td><b>CR-W3</b> <code>lock_owner</code> FOR UPDATE</td><td><code>FOR NO KEY UPDATE</code></td><td><span class="st resolved">resolved</span> FK-insert test</td></tr>
+    <tr><td><b>CR-W1 / PR-W2</b> storage under locks</td><td>botocore 5 s / 30 s / 3 attempts</td><td><span class="st residual">residual</span> reduced (&asymp;95 s worst case vs nginx 60 s)</td></tr>
+    <tr><td><b>RC-W1</b> plugin 409 handling</td><td>only PUT 409 is a conflict</td><td><span class="st resolved">resolved</span> 2 tests</td></tr>
+    <tr><td><b>PG-W1</b> restore text drift</td><td>shared <code>sceneCopy.ts</code>, owner wording</td><td><span class="st resolved">resolved</span> + <code>own_template_id</code> fix 12</td></tr>
+    <tr><td><b>PG-W3</b> import cycle</td><td><code>hooks/organizerSceneKey.ts</code></td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td><b>PR-W1</b> runbook grep</td><td>widened <code>grep -E</code></td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td><b>PR-W4</b> no upload rate limit</td><td>nginx <code>scene_uploads</code></td><td><span class="st resolved">resolved</span> new info I11 on strictness</td></tr>
+    <tr><td><b>PG-W2</b> duplicated sections</td><td><code>SceneCustomizeControls</code></td><td><span class="st resolved">resolved</span> review found W4 in the shared pick flow</td></tr>
+    <tr><td><b>PG-W4</b> matchMedia</td><td>CSS spans, visible-button focus</td><td><span class="st resolved">resolved</span> new info I10</td></tr>
+    <tr><td><b>PR-W5</b> PRIVATE public-read wording</td><td>architecture.md accepted risk (3)</td><td><span class="st resolved">resolved</span> documented</td></tr>
+    <tr><td><b>PR-W3</b> no scan</td><td>&mdash;</td><td><span class="st accepted">accepted risk</span> process</td></tr>
+    <tr><td><b>RC-W2</b> live run</td><td>&mdash;</td><td><span class="st open">open</span> &rarr; Phase 12</td></tr>
+    <tr class="group"><td colspan="3">Cycle-2 issues &rarr; cycle-3 outcome</td></tr>
+    <tr><td><b>W4</b> unsaved pick wipes customization</td><td><code>onEditorClosed</code> resets the pick on every editor close (group &rarr; saved id, term &rarr; saved)</td><td><span class="st resolved">resolved</span> 3 regression tests</td></tr>
+    <tr><td><b>W1</b> residual nginx 60 s</td><td><code>proxy_read/send_timeout 120s</code> on scene upload and <code>&hellip;/scene</code> locations</td><td><span class="st resolved">resolved</span> for one stuck call (info I-A for two slow phases)</td></tr>
+    <tr><td><b>I9</b> ORDER BY</td><td><code>.order_by(Media.id)</code> before FOR SHARE</td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td><b>I10</b> dialog name</td><td><code>aria-labelledby</code> via <code>useId</code> when no <code>ariaLabel</code></td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td><b>I11</b> burst</td><td><code>burst=6</code></td><td><span class="st resolved">resolved</span></td></tr>
+    <tr><td><b>I12</b> restore text parity</td><td>shared <code>restoreTemplateName</code> in <code>sceneCopy.ts</code></td><td><span class="st resolved">resolved</span></td></tr>
+  </table>
+</div>
+
+<h2 id="recs">Recommendations</h2>
+<div class="card">
+  <ol style="margin:0;padding-left:20px">
+    <li>Fix W4 (data loss) with a regression test; fix W1 with <code>proxy_read_timeout 120s</code> on the scene routes.</li>
+    <li>Cheap info fixes: I9, I10, I12; consider <code>burst=6</code> (I11).</li>
+    <li>Run Phase 12 E2E against a migrated local DB with the manifest re-registered.</li>
+    <li>Propose the candidate standards (paired scene columns, hook constants at module load, own conflict-token column, party locks <code>FOR NO KEY UPDATE</code>, storage timeouts under locks, files shared with plugins import-free and copied in nginx.Dockerfile).</li>
+  </ol>
+</div>
+
+<h2 id="checklist">Verification checklist</h2>
+<div class="card">
+  <ul class="check" style="margin:0">
+    <li class="done">Completeness, test suite, code, pragmatic, production, reality &mdash; cycle 2</li>
+    <li class="done">All reports on disk</li>
+    <li class="done">Canonical report rewritten with fix history</li>
+    <li class="done">W4 / W1 residuals (cycle 3)</li>
+    <li class="todo">Live/E2E run (Phase 12)</li>
+  </ul>
+</div>
+
+</main>
+</body>
+</html>

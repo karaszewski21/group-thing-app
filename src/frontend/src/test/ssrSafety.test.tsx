@@ -565,6 +565,8 @@ describe("SSR safety", () => {
             avatar: null,
             dark: true,
             is_published: true,
+            background_dim: 0,
+            customized: false,
           }}
           families={[
             { familyId: "1", name: "Rodzina Nowak" },

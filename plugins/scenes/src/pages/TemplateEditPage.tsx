@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { SCENE_CATEGORY_LABELS, type SceneCategory } from "../../../../src/frontend/src/features/scenes/sceneLayout.ts";
 import { AvatarSection } from "../components/AvatarSection";
 import { NumberField, SceneEditor, type SceneValue } from "../components/SceneEditor";
-import { ApiError, MESSAGES, getTemplate, validateUpload, type SceneTemplate } from "../domain";
+import { ApiError, MESSAGES, getTemplate, templateAutosave, validateUpload, type SceneTemplate } from "../domain";
 import { useSceneAutosave, type SaveTiming } from "../hooks/useSceneAutosave";
 
 const NAME_MAX = 80;
@@ -114,7 +114,8 @@ function TemplateEditor({ initial, onReload }: { initial: SceneTemplate; onReloa
       avatar_uploaded: saved.avatar_uploaded,
     }));
   }, []);
-  const autosave = useSceneAutosave({ template: initial, onMedia });
+  const adapter = useMemo(() => templateAutosave(initial.id), [initial.id]);
+  const autosave = useSceneAutosave({ initial, token: initial.updated_at, adapter, onMedia });
 
   function update(patch: Partial<SceneTemplate>, timing: SaveTiming) {
     const next = { ...draft, ...patch };
@@ -251,7 +252,7 @@ function TemplateEditor({ initial, onReload }: { initial: SceneTemplate; onReloa
         fit={draft.background_fit}
         uploaded={draft.avatar_uploaded ? draft.avatar : null}
         onUpload={(file) => autosave.upload("avatar", file)}
-        onUseBackground={autosave.clearAvatar}
+        onUseBackground={() => autosave.clear("avatar")}
       />
     </div>
   );

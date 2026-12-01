@@ -15,9 +15,11 @@ import { CapacityField, Field, INPUT_CLASS, PaidFields } from "../../components/
 import { parseCapacity, parsePayment } from "../../utils/appHelpers";
 import { LocationPicker } from "../../components/shared/LocationPicker";
 import { TERM_ATTENDANCE_KEY, useTermAttendance } from "../../hooks/useTermAttendance";
+import { CustomSceneSummary } from "../scenes/CustomSceneSummary";
+import { SceneCustomizeControls } from "../scenes/SceneCustomizeControls";
 import { ScenePicker, type SceneSource } from "../scenes/ScenePicker";
 import { AttendancePointsPicker } from "./components/AttendancePointsPicker";
-import { toLocalInput, type TermDraft } from "./termDraft";
+import { SAVED_SCENE_PICK, toLocalInput, type ScenePick, type TermEditDraft } from "./termDraft";
 
 /** The "Edytuj termin" form shown on `/terms/:termId/edit` (`TermEditView`).
  * The term fields live in the host's draft (AppDataContext `termEdit`), so the
@@ -47,8 +49,8 @@ const EMPTY_DRAFT: NeededItemDraft = { name: "", description: "" };
 
 interface TermEditFormProps {
   term: TermResponse;
-  draft: TermDraft;
-  onDraftChange: (draft: TermDraft) => void;
+  draft: TermEditDraft;
+  onDraftChange: (draft: TermEditDraft) => void;
   neededItems: NeededItemResponse[];
   /** The term's group, which names the scene picker's "Jak w grupie" option. */
   group?: SceneSource | null;
@@ -56,6 +58,91 @@ interface TermEditFormProps {
   onChanged: () => void;
   /** After "Zapisz" or "Anuluj" — `saved` is false when nothing was saved. */
   onDone: (saved: boolean) => void;
+}
+
+const GROUP_PICK: ScenePick = { kind: "group" };
+const COPY_ON_WRITE_NOTE =
+  "Pierwsza zmiana skopiuje scenę grupy do terminu: układ, tło z przyciemnieniem i awatar. Potem termin zmienia się niezależnie.";
+
+interface TermSceneSectionProps {
+  term: TermResponse;
+  group: SceneSource | null;
+  pick: ScenePick;
+  onPick: (pick: ScenePick) => void;
+}
+
+/** „Wygląd spotkania” of "Edytuj termin": „Jak w grupie”, a customized term
+ * as „Ten termin”, the templates, „Dostosuj” (while a `scene.editor` plugin
+ * is enabled) and „Przywróć szablon”. While `pick` is `saved` the picker
+ * shows the refreshed saved scene, so the editor's changes and a restore
+ * show here without becoming a pick. „Jak w grupie” on a customized term and
+ * a template change on its own layout ask first and are sent with "Zapisz";
+ * a restore asks and is saved at once. Closing the editor drops an unsaved
+ * pick, so „Zapisz” never undoes the editor's changes. */
+function TermSceneSection({ term, group, pick, onPick }: TermSceneSectionProps) {
+  const value = pick.kind === "template" ? pick.id : pick.kind === "group" ? null : term.scene_template_id;
+
+  return (
+    <SceneCustomizeControls
+      target="term"
+      id={term.id}
+      editorTitle=""
+      inheritsUntilLoaded={term.scene_template_id === null}
+      inheritedCustomizeLabel="🎨 Dostosuj dla tego terminu"
+      customizeLabel="🎨 Dostosuj scenę"
+      inheritedNote={COPY_ON_WRITE_NOTE}
+      onEditorClosed={() => onPick(SAVED_SCENE_PICK)}
+    >
+      {({ customScene, actions, replacesOwnLayout, confirmTemplate, confirmChange }) => {
+        const customized = customScene !== null;
+
+        function change(id: string | null) {
+          if (id === null) {
+            if (pick.kind === "group") return;
+            // A term without its own scene already is as in the group: nothing to send.
+            if (customized) {
+              confirmChange({
+                title: "Wrócić do sceny grupy?",
+                body: "Ten termin straci własny układ miejsc, własne tło i własny awatar sceny. Obrazy zostaną usunięte.",
+                confirmLabel: "Jak w grupie",
+                fallbackError: "Nie udało się wybrać sceny grupy.",
+                apply: () => onPick(GROUP_PICK),
+              });
+            } else {
+              onPick(term.scene_template_id === null ? SAVED_SCENE_PICK : GROUP_PICK);
+            }
+            return;
+          }
+          if (!customized && id === term.scene_template_id) onPick(SAVED_SCENE_PICK);
+          // Asked once: after a confirmed change the own layout is already given up.
+          else if (pick.kind === "saved" && replacesOwnLayout) confirmTemplate(id, () => onPick({ kind: "template", id }));
+          else onPick({ kind: "template", id });
+        }
+
+        return (
+          <ScenePicker
+            variant="term"
+            value={value}
+            onChange={change}
+            idPrefix={`edit-term-${term.id}`}
+            saved={term}
+            group={group}
+            editing
+            customOption={
+              customScene
+                ? {
+                    content: <CustomSceneSummary scene={customScene} target="term" />,
+                    checked: pick.kind === "saved",
+                    onSelect: () => onPick(SAVED_SCENE_PICK),
+                  }
+                : undefined
+            }
+            actions={actions}
+          />
+        );
+      }}
+    </SceneCustomizeControls>
+  );
 }
 
 function NeededItemFields({
@@ -92,7 +179,7 @@ export function TermEditForm({ term, draft, onDraftChange, neededItems, group = 
   const capacity = parseCapacity(draft.capacity);
   const payment = parsePayment(draft.price, draft.paymentUrl);
   const invalid = !locationId || capacity === undefined || payment === undefined;
-  const set = (patch: Partial<TermDraft>) => onDraftChange({ ...draft, ...patch });
+  const set = (patch: Partial<TermEditDraft>) => onDraftChange({ ...draft, ...patch });
   const queryClient = useQueryClient();
   const { attendance } = useTermAttendance(term.group_id, term.id);
   const attendancePoints = draft.attendancePoints ?? attendance?.attendance_points ?? null;
@@ -117,7 +204,9 @@ export function TermEditForm({ term, draft, onDraftChange, neededItems, group = 
     if (attendance && attendancePoints !== null && attendancePoints !== attendance.attendance_points) {
       patch.attendance_points = attendancePoints;
     }
-    if (draft.sceneTemplateId !== term.scene_template_id) patch.scene_template_id = draft.sceneTemplateId;
+    // Only an explicit pick: the saved scene may have changed in the scene editor since the form opened.
+    if (draft.scenePick.kind === "template") patch.scene_template_id = draft.scenePick.id;
+    else if (draft.scenePick.kind === "group") patch.scene_template_id = null;
     if (Object.keys(patch).length === 0) {
       onDone(false);
       return;
@@ -134,6 +223,8 @@ export function TermEditForm({ term, draft, onDraftChange, neededItems, group = 
     if (patch.attendance_points !== undefined) {
       await queryClient.invalidateQueries({ queryKey: [TERM_ATTENDANCE_KEY] });
     }
+    setBusy(false);
+    onDraftChange({ ...draft, scenePick: SAVED_SCENE_PICK });
     onChanged();
     onDone(true);
   }
@@ -256,14 +347,7 @@ export function TermEditForm({ term, draft, onDraftChange, neededItems, group = 
             closed={attendance.state === "CLOSED"}
           />
         )}
-        <ScenePicker
-          variant="term"
-          value={draft.sceneTemplateId}
-          onChange={(sceneTemplateId) => set({ sceneTemplateId })}
-          idPrefix={`edit-term-${term.id}`}
-          saved={term}
-          group={group}
-        />
+        <TermSceneSection term={term} group={group} pick={draft.scenePick} onPick={(scenePick) => set({ scenePick })} />
       </div>
       {formError && (
         <p role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">

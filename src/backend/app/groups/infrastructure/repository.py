@@ -58,7 +58,7 @@ from .membership import active_membership_clause as active_membership_clause
 from .membership import group_ids_for as group_ids_for
 from .membership import holds_active_leadership as holds_active_leadership
 from .membership import live_group_clause
-from .scenes_acl import group_scene, join_scene, scene_columns
+from .scenes_acl import group_scene, join_scene, owner_scene_columns, scene_columns
 from .visibility import parties_share_group
 
 # --- Group -------------------------------------------------------------------
@@ -1180,7 +1180,8 @@ async def list_owner_public_groups(
     it is not one of them). The next term comes from a per-group LATERAL
     lookup and the upcoming count from a correlated subquery, both served by
     `ix_terms_circle_group_id_occurs_on`; the scene columns (group → admin
-    default, all NULL without one) from a LEFT JOIN in the same statement."""
+    default, all NULL without one) from a LEFT JOIN in the same statement,
+    with the group's own scene images ungated (only PUBLIC groups here)."""
     next_term = (
         select(
             Term.id.label("term_id"),
@@ -1211,6 +1212,7 @@ async def list_owner_public_groups(
         next_term.c.attendee_count,
         upcoming_term_count.label("upcoming_term_count"),
         *scene_columns(),
+        *owner_scene_columns(Group, None, True),
     ).join_from(Group, next_term, true(), isouter=True)
     result = await db.execute(
         join_scene(statement, Group, group_scene(Group.scene_template_id))

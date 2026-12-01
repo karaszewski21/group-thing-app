@@ -13,6 +13,8 @@ import { SCENE_HEIGHT, SCENE_WIDTH, seatFamilies, type ScenePoint } from "./scen
 const NEUTRAL_STAGE = "#EEE8DC";
 /** A ghost seat is drawn smaller than an avatar, as in the mockup. */
 const GHOST_SCALE = 0.82;
+/** The light pad under a seat on a dimmed own background is wider than the seat. */
+const PAD_SCALE = 1.32;
 
 export interface SceneViewProps {
   scene: SceneResponse;
@@ -40,9 +42,27 @@ function Spot({ point, diameter, children, title }: { point: ScenePoint; diamete
   );
 }
 
+/** The light pad that keeps a seat readable on a dimmed own background. */
+function SeatPad({ point, diameter }: { point: ScenePoint; diameter: number }) {
+  const style: CSSProperties = {
+    left: `${(point[0] / SCENE_WIDTH) * 100}%`,
+    top: `${(point[1] / SCENE_HEIGHT) * 100}%`,
+    width: `${diameter}%`,
+  };
+  return (
+    <div
+      data-seat-pad
+      aria-hidden="true"
+      className="absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/32"
+      style={style}
+    />
+  );
+}
+
 /**
- * A scene template filled with the term's families on a 4:5 stage. Layers:
- * background, ghost seats, families, the "+N" rest point, the organizer.
+ * A scene filled with the term's families on a 4:5 stage. Layers:
+ * background, the dim and seat pads (only with `background_dim` > 0),
+ * ghost seats, families, the "+N" rest point, the organizer.
  * Positions are percentages of the 160 × 200 scene, so it fits any width.
  */
 export function SceneView({ scene, families, organizerName, activeFamilyId, onSelectFamily, onShowAll }: SceneViewProps) {
@@ -50,6 +70,7 @@ export function SceneView({ scene, families, organizerName, activeFamilyId, onSe
   const { seated, rest } = seatFamilies(families, layout.seats.length);
   const diameter = ((2 * layout.seat_size) / SCENE_WIDTH) * 100;
   const role = scene.organizer_role ?? "Organizator";
+  const dim = scene.background_dim;
 
   return (
     <div
@@ -57,6 +78,20 @@ export function SceneView({ scene, families, organizerName, activeFamilyId, onSe
       style={{ backgroundColor: NEUTRAL_STAGE }}
     >
       {scene.background && <FittedImage src={scene.background.url} fit={scene.background_fit} />}
+
+      {dim > 0 && (
+        <>
+          <div
+            data-scene-dim
+            aria-hidden="true"
+            className="absolute inset-0"
+            style={{ backgroundColor: `rgba(10, 20, 15, ${dim / 100})` }}
+          />
+          {layout.seats.map((point, i) => (
+            <SeatPad key={`pad-${i}`} point={point} diameter={diameter * PAD_SCALE} />
+          ))}
+        </>
+      )}
 
       {layout.seats.slice(seated.length).map((point, i) => (
         <Spot key={`ghost-${seated.length + i}`} point={point} diameter={diameter * GHOST_SCALE}>

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specification — Group scenes, phase 2 (organizer customization)</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+/* extensions */
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:760px){ .grid2 { grid-template-columns:1fr; } }
+.stories { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
+.story { background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--accent);
+  border-radius:var(--radius); padding:10px 12px; font-size:13px; }
+.tldr ul { margin:6px 0; padding-left:18px; }
+.toc { font-size:13px; color:var(--dim); margin:8px 0 0; }
+.in h3 { color:var(--ok); margin:0 0 6px; font-size:14px; } .out h3 { color:var(--crit); margin:0 0 6px; font-size:14px; }
+.prio { font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:99px; }
+.prio.must { background:var(--crit-soft); color:var(--crit); }
+.prio.should { background:var(--warn-soft); color:var(--warn); }
+ol.ac li { margin:6px 0; }
+.new { color:var(--warn); font-weight:600; } .reuse { color:var(--ok); font-weight:600; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Spec</span>
+  <a href="implementation-plan.html">Plan</a>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">specification</span>
+  <h1>Group scenes, phase 2 — organizer scene customization</h1>
+  <div style="color:var(--dim);font-size:13px">Task <code>2026-11-30-group-scene-customization</code> · generated 2026-12-01 · <a href="spec.md" target="_blank" rel="noopener">spec.md</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>14</b><span>requirements</span></div>
+  <div class="tile"><b>9</b><span>acceptance criteria (16–24)</span></div>
+  <div class="tile"><b>18</b><span>reused parts</span></div>
+  <div class="tile"><b>8</b><span>new components</span></div>
+  <div class="tile"><b style="color:var(--ok)">19/19</b><span>audit findings resolved</span></div>
+  <div class="tile"><b>2</b><span>migrations (0119–0120)</span></div>
+  <div class="tile"><b style="color:var(--warn)">Med-High</b><span>risk</span></div>
+</div>
+
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <ul>
+    <li>The active organizer customizes a group's or one term's scene (layout, own background with crop/dim 0–60 %, own avatar) in a <code>scene.editor</code> modal hosting the plugin's <code>/customize</code> page; every change autosaves.</li>
+    <li>Groups/terms get <code>custom_layout</code>, <code>custom_background_fit</code>, <code>custom_background_dim</code>, <code>scene_updated_at</code> (0119); scene images are <code>media</code> rows <code>SCENE_BACKGROUND/SCENE_AVATAR</code> with a group/term target (0120), approved at upload, admin takedown later.</li>
+    <li>One SQL owner rule in <code>app/scenes/queries.py</code> (term → group; own APPROVED image → template), folded into existing SELECTs; PRIVATE own images are member-only.</li>
+    <li>API: <code>GET/PUT /api/{groups|terms}/{id}/scene</code>, <code>POST/DELETE …/scene/background|avatar</code>, <code>DELETE …/scene/custom</code>; matrix row 85. Revised after the spec audit — all findings resolved (<a href="#audit">Audit resolution</a>).</li>
+  </ul>
+  <h2>Key Decisions</h2>
+  <ul>
+    <li><b>Endpoints in <code>app/groups</code></b> — columns and organizer rule live there; <code>app/scenes</code> stays a leaf of rules.</li>
+    <li><b>Scene media in <code>app/media</code></b> with <code>scene_group_id</code>/<code>scene_term_id</code> RESTRICT FKs + CHECK — takedown, admin list, outbox for free; owner = group party.</li>
+    <li><b>Post-moderation</b> — always APPROVED + public; cron never sees them; replaces doc PENDING flow and AC 17.</li>
+    <li><b><code>scene_updated_at</code> token via Core <code>update()</code></b> — no <code>version_id_col</code> bump, no spurious form 409s.</li>
+    <li><b>Owner rule</b> — term owns ⇔ own template, custom layout or own media; first term write = copy-on-write (template, layout, fit/dim, images as fresh files).</li>
+    <li><b>Template change</b> clears only <code>custom_layout</code>; <b>„Jak w grupie”</b> = full term reset; <b>„Przywróć szablon”</b> clears customization (term keeps pinned template).</li>
+    <li><b>PRIVATE gating</b> in every groups read via one predicate; search/org page need none; layout never gated.</li>
+    <li><b>„Gotowe” is host chrome</b> — every close path is guarded and invalidates; no plugin <code>done</code> payload change.</li>
+    <li><b>Separate <code>/customize</code> page</b> with injected autosave adapter; admin page unchanged; one listener inside the modal; <code>routeChange</code> ignored.</li>
+    <li><b>Term draft follows the saved scene</b> — <code>scene_template_id</code> sent only after an explicit pick (C1).</li>
+    <li><b>Scene kinds refused on profile/organization media routes</b> — Polish 400 before any processing (H3).</li>
+    <li><b>Template-less scenes</b> allowed with <code>id/name/category = null</code>; <b>no takedown notification</b>.</li>
+  </ul>
+  <h2>Open Questions / Risks</h2>
+  <ul>
+    <li><span class="sev warning">warning</span>No automated scan of scene images; admin browses <code>/admin/photos</code> under All/Approved (no kind filter) (accepted).</li>
+    <li><span class="sev warning">warning</span>Takedown reaches only the rejected row&#39;s target; term copies are separate rows with term labels (accepted, M5 option a). Owner decision (2026-12-01): no cascade, option b rejected.</li>
+    <li><span class="sev info">info</span>PRIVATE own images stored public-read; only API responses are gated (accepted, L5).</li>
+    <li><span class="sev info">info</span>Esc inside the plugin iframe is not seen by the host; Esc works from host chrome, Tab kept in the sheet by sentinels (accepted, M1).</li>
+    <li><span class="sev warning">warning</span>No image-only rollback past 0120; <code>downgrade 0118</code> is lossy and unguarded.</li>
+    <li><span class="sev warning">warning</span>Statement budgets on hot paths (search ≤ 7, <code>LAYOUT_BUDGETS</code>, term <code>count_queries</code>) must hold with the new subqueries/EXISTS.</li>
+    <li><span class="sev info">info</span>Copy-on-write copies files under the group party lock (≤ 2 images, once per term).</li>
+    <li><span class="sev info">info</span><code>../group-thing-ai</code>: no change; verify the cron <code>REQUIRED_PRIVILEGES</code> self-check after deploy.</li>
+    <li><span class="sev info">info</span>Background file name not stored („Własne tło” fallback); „W weryfikacji” kept though PENDING never occurs.</li>
+  </ul>
+  <p class="toc">Contents: <a href="#audit">Audit resolution</a> · <a href="#scope">Scope</a> · <a href="#requirements">Requirements</a> · <a href="#api">API</a> · <a href="#ac">Acceptance criteria</a> · <a href="#stories">User stories</a> · <a href="#visual">Visual design</a> · <a href="#reuse">Reuse vs new</a> · <a href="#tests">Testing</a> · <a href="#depth">Technical depth</a></p>
+</section>
+
+<h2 id="audit">Audit resolution</h2>
+<div class="card">
+<p style="font-size:13px">Resolves <a href="../verification/spec-audit.md" target="_blank" rel="noopener">verification/spec-audit.md</a> (critical 1 · high 3 · medium 6 · low 9). User decisions unchanged.</p>
+<table>
+<tr><th>ID</th><th>Severity</th><th>Resolution</th></tr>
+<tr><td>C1</td><td><span class="sev critical">critical</span></td><td>R11.6 term draft <code>scenePick</code> (saved/template/group); picker shows the refreshed saved value; <code>scene_template_id</code> only after an explicit pick; regression test; AC 22</td></tr>
+<tr><td>H1</td><td><span class="sev warning">high</span></td><td>R12.2 <code>plugin-sdk/context.ts</code> parses <code>target</code>/<code>id</code>; SDK bundle rebuild shipped with web/nginx; parser test</td></tr>
+<tr><td>H2</td><td><span class="sev warning">high</span></td><td>R11.7 <code>invalidateSceneQueries</code>: <code>organizer-scene</code>, <code>term</code>, <code>groupAccess</code>, <code>groupTerms</code>, <code>organizationGroupTerms</code>, <code>group</code>, <code>search</code> + <code>load({silent:true})</code>; pinned in the modal test; AC 22</td></tr>
+<tr><td>H3</td><td><span class="sev warning">high</span></td><td>R3.6/R3.9 kind/target guard before any work; <code>PROFILE_MEDIA_KINDS</code> 400 on the people/organization media routes; route tests</td></tr>
+<tr><td>M1</td><td><span class="sev warning">medium</span></td><td>R12.5 Esc from host chrome only (accepted); focus sentinels; iframe title; AC 22</td></tr>
+<tr><td>M2</td><td><span class="sev warning">medium</span></td><td>R5.13 copied keys deleted after any failed transaction; duplicate-on-inheriting-term test</td></tr>
+<tr><td>M3</td><td><span class="sev warning">medium</span></td><td>R5.9 image DELETE on an inheriting term = copy-on-write then delete; custom DELETE stays a no-op; restore hidden while inheriting</td></tr>
+<tr><td>M4</td><td><span class="sev warning">medium</span></td><td>R6 party lock → row lock → only then test/clear <code>custom_layout</code>; race test</td></tr>
+<tr><td>M5</td><td><span class="sev warning">medium</span></td><td>Accepted risk (option a); target labels „Scene: &lt;group&gt; · term &lt;date&gt;”; AC 17 reworded; option (b) rejected by the owner</td></tr>
+<tr><td>M6</td><td><span class="sev warning">medium</span></td><td>R4.4 <code>_scene()</code> sets <code>background_dim=0</code>, <code>customized=False</code>; existing tests to update listed</td></tr>
+<tr><td>L1–L9</td><td><span class="sev info">low</span></td><td>L1 <code>discardLabel</code>; L2 filter wording; L3 import rule; L4 manifest <code>priority: 50</code>; L5 accepted risk; L6 per-variant copy + term restore body; L7 English admin labels; L8 endpoints for the PRIVATE non-member; L9 profile-less 404, no-storage behaviour, re-check under lock</td></tr>
+</table>
+</div>
+
+<h2 id="scope">Scope</h2>
+<div class="grid2">
+  <div class="card in"><h3>In scope</h3>
+    <ul>
+      <li>Organizer customization of group and term scenes (layout, background with crop/dim, avatar)</li>
+      <li>Migrations 0119 (columns) and 0120 (media target)</li>
+      <li>Organizer scene API + matrix row 85</li>
+      <li>Owner/resolution rule in all read paths, PRIVATE image gating</li>
+      <li>Template-change / „Jak w grupie” / „Przywróć szablon” semantics</li>
+      <li>Moderation list label „Scena: &lt;group name&gt;”</li>
+      <li>Panel modal host, ModalSheet <code>size="wide"</code>, plugin <code>/customize</code></li>
+      <li>SceneView/Stage dim and seat pads; docs + runbook</li>
+    </ul></div>
+  <div class="card out"><h3>Out of scope</h3>
+    <ul>
+      <li>AI prompt generator; editor for regular users; event scenes</li>
+      <li>Takedown notification (bell or e-mail)</li>
+      <li>AI/cron scanning of scene media; any <code>../group-thing-ai</code> change</li>
+      <li>Search personalisation beyond row visibility</li>
+      <li>Storing original image file names</li>
+      <li>Admin template editor changes</li>
+      <li>„Dostosuj” on term create forms</li>
+    </ul></div>
+</div>
+
+<h2 id="requirements">Requirements</h2>
+<div class="card">
+<table>
+<tr><th>ID</th><th>Requirement</th><th>Area</th><th>Priority</th></tr>
+<tr><td>R1</td><td>Migration <code>0119_custom_scene_columns</code>: 4 nullable columns on groups and terms, dim CHECK 0–60, lossy downgrade</td><td>DB</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R2</td><td>Migration <code>0120_scene_media</code>: kind VARCHAR(20), target FKs RESTRICT, <code>ck_media_scene_target</code>, NULLS NOT DISTINCT keys, outbox-staging downgrade</td><td>DB</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R3</td><td>Media: scene kinds, <code>SceneTarget</code>, target-aware slots/retire/sweep/decide, forced APPROVED, kind/target guard, profile-route allowlist, new helpers (<code>lock_owner</code>, <code>delete_scene_media</code>, <code>copy_scene_media</code> returning keys, <code>load_scene_media</code>)</td><td>Backend</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R4</td><td>Scenes: <code>validate_dim</code>, media Core-ref ACL, <code>owner_scene_columns</code>, avatar chain, <code>SceneResponse</code> nullable id/name/category + <code>background_dim</code>, <code>customized</code></td><td>Backend</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R5</td><td>Organizer scene API in <code>app/groups</code>: 7 routes, checks 404→403→400→409, lock order, PUT token, uploads, deletes, copy-on-write (also on image DELETE of an inheriting term), restore, cleanup of copied files, re-check under lock</td><td>Backend</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R6</td><td>PATCH group/term: changed template → locks, then clear <code>custom_layout</code>; term <code>null</code> while owning = full reset</td><td>Backend</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R7</td><td>Read paths and PRIVATE gating (groups API, public view, org page, search) with unchanged statement budgets</td><td>Backend</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R8</td><td>Moderation list target labels „Scene: &lt;group&gt;[ · term &lt;date&gt;]”, English kind labels</td><td>Backend + FE</td><td><span class="prio should">should</span></td></tr>
+<tr><td>R9</td><td>Matrix row 85: PUT/DELETE <code>/api/(groups|terms)/{id}/scene…</code> → EDIT, mcp:edit</td><td>Backend</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R10</td><td>Frontend types + SceneView dim layer and seat pads</td><td>Frontend</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R11</td><td>Edit forms: „Dostosuj”, custom-scene summary, status tags, confirms (target-specific restore body), immediate restore, term draft <code>scenePick</code>, <code>invalidateSceneQueries</code></td><td>Frontend</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R12</td><td>Panel plugin host: <code>scene.editor</code> point, SDK context parser + bundle rebuild, upload allowlist, ModalSheet wide, <code>SceneEditorModal</code> with guarded close, focus sentinels, <code>discardLabel</code></td><td>Frontend</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R13</td><td>Plugin <code>/customize</code>: adapter autosave, BackgroundSection, FitControls, avatar status, Stage dim, mobile tabs</td><td>Plugin</td><td><span class="prio must">must</span></td></tr>
+<tr><td>R14</td><td>Docs + runbook (feature doc §10–12, architecture, CHANGELOG, INDEX, plugins/CLAUDE.md)</td><td>Docs/Ops</td><td><span class="prio should">should</span></td></tr>
+</table>
+</div>
+
+<h2 id="api">Organizer API contract</h2>
+<div class="card">
+<table>
+<tr><th>Method</th><th>Path</th><th>Matrix</th><th>Body</th><th>Errors</th></tr>
+<tr><td>GET</td><td><code>/api/{t}/{id}/scene</code></td><td>26 / 32 READ</td><td>–</td><td>404, 403</td></tr>
+<tr><td>PUT</td><td><code>/api/{t}/{id}/scene</code></td><td><b>85</b> EDIT</td><td><code>layout, background_fit, background_dim, scene_updated_at</code></td><td>404, 403, 400, 409</td></tr>
+<tr><td>POST</td><td><code>…/scene/background</code></td><td>27 / 33 EDIT</td><td>multipart file ≤ 15 MB</td><td>404, 403, 400, 409</td></tr>
+<tr><td>DELETE</td><td><code>…/scene/background</code></td><td><b>85</b></td><td>–</td><td>404, 403</td></tr>
+<tr><td>POST</td><td><code>…/scene/avatar</code></td><td>27 / 33 EDIT</td><td>multipart file</td><td>404, 403, 400, 409</td></tr>
+<tr><td>DELETE</td><td><code>…/scene/avatar</code></td><td><b>85</b></td><td>–</td><td>404, 403</td></tr>
+<tr><td>DELETE</td><td><code>…/scene/custom</code></td><td><b>85</b></td><td>–</td><td>404, 403</td></tr>
+</table>
+<p style="font-size:13px;color:var(--dim)">All return <code>OrganizerSceneResponse</code> (<code>target, inherits, template, layout, layout_customized, background, avatar, background_fit, background_dim, scene_updated_at</code>). Lock order: group party → target row → (group row FOR SHARE). 409 text: „Ktoś inny zmienił tę scenę. Odśwież stronę.”</p>
+</div>
+
+<h2 id="ac">Acceptance criteria (replace doc §11 items 16–20)</h2>
+<div class="card">
+<ol class="ac" start="16">
+  <li>„Dostosuj” in group/term edit opens the editor; layout edits autosave; admin template layout edits no longer apply; „Przywróć szablon” returns at once.</li>
+  <li><b>Rewritten:</b> own background with crop and dim shows <b>at once</b> (PUBLIC: everyone; PRIVATE: members/organizers only, others see template images with own layout); after admin takedown the rejected image&#39;s group or term shows the template background again and the organizer sees „Odrzucone” (no notification); term copies are separate rows, rejected separately.</li>
+  <li>Own scene avatar shows at once on tiles; „Użyj tła sceny” returns to the background; takedown falls back along the chain.</li>
+  <li>A term has its own layout/background/avatar; first change copies the group scene; other terms keep inheriting; „Jak w grupie” confirm removes the term's own scene on „Zapisz”.</li>
+  <li>Participant, guest, other organizer, non-organizer admin: no „Dostosuj”, 403 (404 for missing/soft-deleted).</li>
+  <li>Template change on a customized scene asks „Zmienić szablon?” and replaces only the layout.</li>
+  <li>Closing (Gotowe, ✕, overlay, Esc from host chrome) while saving/error asks „Odrzucić zmiany?”; Tab stays in the sheet; closing invalidates the seven prefixes so the form, term page, group views and tiles update; a plain term „Zapisz” afterwards keeps the customization; stale editor → „Odśwież”.</li>
+  <li>Search ≤ 7 statements per mode; organization page and batched scene reads unchanged.</li>
+  <li>Without a <code>scene.editor</code> plugin, „Dostosuj” is hidden and scenes still work.</li>
+</ol>
+</div>
+
+<h2 id="stories">User stories</h2>
+<div class="stories">
+  <div class="story"><b>Organizer</b> — rearrange seats, people count and avatar size so the scene matches how we sit.</div>
+  <div class="story"><b>Organizer</b> — upload, crop and darken a photo of our real place for the term page and tiles.</div>
+  <div class="story"><b>Organizer</b> — own avatar on tiles, one click back to the scene background.</div>
+  <div class="story"><b>Organizer</b> — one special term with its own scene while others follow the group.</div>
+  <div class="story"><b>Organizer</b> — restore the template anytime; warned before a template change replaces my layout.</div>
+  <div class="story"><b>PRIVATE member / non-member</b> — members see own images; non-members see template images.</div>
+  <div class="story"><b>Admin</b> — see scene images labelled with the group name in /admin/photos and take one down.</div>
+</div>
+
+<h2 id="visual">Visual design (binding mockups)</h2>
+<div class="card">
+<p style="font-size:13px">Mockups in <code>analysis/design-context/</code> are binding inputs — implementation-planner will attach <code>Visual References</code> to UI task groups.</p>
+<table>
+<tr><th>ID</th><th>Mockup</th><th>Requirements</th><th>Key elements</th></tr>
+<tr><td><code>screen:group-edit-scene</code></td><td><a href="../analysis/design-context/mockups/edycja-grupy-sekcja-sceny-z-dostosuj.html">edycja-grupy…</a></td><td>R11.2, R11.4, R11.5</td><td>Tiles + „Dostosuj scenę”; summary + restore; two confirms</td></tr>
+<tr><td><code>screen:scene-editor-desktop</code></td><td><a href="../analysis/design-context/mockups/okno-edytora-sceny-komputer-scene-editor.html">okno-edytora…komputer</a></td><td>R12.4–5, R13.4–7</td><td>Host header (status, Gotowe, ✕); stage with dim/pads; Układ / Tło / Awatar</td></tr>
+<tr><td><code>screen:scene-editor-mobile</code></td><td><a href="../analysis/design-context/mockups/okno-edytora-sceny-telefon-i-zamkni-cie-w-trakcie-zapisu.html">okno-edytora…telefon</a></td><td>R12.4–5, R13.4, R13.8</td><td>Full height, tabs, bottom Gotowe; close guard; error/409/upload messages</td></tr>
+<tr><td><code>screen:term-edit-scene</code></td><td><a href="../analysis/design-context/mockups/edycja-terminu-jak-w-grupie-szablon-dostosowano.html">edycja-terminu…</a></td><td>R11.3, R11.5, R5.10</td><td>„Jak w grupie (…, dostosowano)”, copy-on-write info, customized term, reset confirm</td></tr>
+<tr><td><code>screen:term-page-tiles-private</code></td><td><a href="../analysis/design-context/mockups/strona-terminu-i-kafle-scena-dostosowana-grupa-private.html">strona-terminu…</a></td><td>R7, R10.2</td><td>Member vs PRIVATE non-member; tile avatar chain</td></tr>
+<tr><td><code>component:custom-scene-summary</code></td><td>in group edit mockup</td><td>R11.4</td><td>Thumbnail, „✓ Dostosowano”, bullets</td></tr>
+<tr><td><code>component:moderation-status-tag</code></td><td>in desktop editor mockup</td><td>R11.4, R13.5–6</td><td>„Odrzucone”, „W weryfikacji”</td></tr>
+</table>
+<p style="font-size:13px;color:var(--dim)">Deviations: background name falls back to „Własne tło”; phone term title „Scena terminu”; „Gotowe” is host chrome (no plugin <code>done</code>).</p>
+</div>
+
+<h2 id="reuse">Reusable vs new components</h2>
+<div class="grid2">
+<div class="card"><h3 class="reuse" style="margin-top:0">Reuse</h3>
+<ul style="font-size:13px">
+  <li><code>scenes/queries.py</code> — <code>effective_template_id</code>, <code>scene_avatar</code>, <code>renditions</code></li>
+  <li><code>scenes/domain/layout.py</code> — <code>validate_layout</code>, <code>validate_fit</code></li>
+  <li><code>scenes/infrastructure/settings_acl.py</code> — Core-ref pattern</li>
+  <li><code>search/infrastructure/media_acl.py::_newest_approved_key</code></li>
+  <li><code>scenes/service.py::update_template</code> — 409 pattern</li>
+  <li><code>media/service.py</code> — <code>upload_media</code>, <code>_prepare_slot</code>, <code>retire_older_slot_rows</code>, <code>copy_media</code>, <code>owner_media_response</code></li>
+  <li><code>moderation/service.py</code> — <code>decide</code>, <code>_media_branch</code></li>
+  <li><code>app/db.py::mapped_transaction_conflicts</code></li>
+  <li><code>circles.py::is_active_group_organizer</code>; <code>visibility.py::_groups_visible</code>; <code>membership.py::group_ids_for</code></li>
+  <li><code>groups/infrastructure/scenes_acl.py</code> — batched loaders</li>
+  <li><code>storage/images.py::process_upload</code></li>
+  <li>Test helpers: <code>test_scene_migrations.py</code>, <code>test_authorization_matrix.py</code></li>
+  <li>Plugin: <code>SceneEditor</code>, <code>Stage</code>, <code>AvatarSection</code>, <code>useSceneAutosave</code>, <code>domain.ts</code></li>
+  <li><code>features/scenes/sceneLayout.ts</code></li>
+  <li>Host: <code>PluginFrame</code>, <code>PluginMessageHandler</code>, <code>usePluginMessageHandler</code>, <code>usePlugins</code>, <code>resolveExtensionPoints</code></li>
+  <li><code>ModalSheet</code>, <code>ConfirmDeleteDialog</code>, <code>UnsavedChangesDialog</code>, <code>useNavigationGuard</code></li>
+  <li><code>SceneView</code>, <code>SceneAvatar</code>, <code>ScenePicker</code></li>
+  <li><code>AppDataContext.load({ silent: true })</code></li>
+</ul></div>
+<div class="card"><h3 class="new" style="margin-top:0">New (with reason)</h3>
+<ul style="font-size:13px">
+  <li>Migrations 0119, 0120 — new columns, media target, rebuilt keys</li>
+  <li><code>groups/router/scene.py</code> + <code>application/scene.py</code> — no organizer scene endpoints; PATCH requires <code>name</code></li>
+  <li><code>groups/infrastructure/media_acl.py</code> — groups doesn't import media today</li>
+  <li><code>scenes/infrastructure/media_acl.py</code> — media keys without importing <code>app.media</code></li>
+  <li><code>SceneTarget</code>, <code>delete_scene_media</code>, <code>copy_scene_media</code>, <code>load_scene_media</code> — media helpers are party-slot scoped</li>
+  <li><code>SceneEditorModal</code>, <code>CustomSceneSummary</code>, <code>useOrganizerScene</code>, <code>invalidateSceneQueries</code> — no panel host / summary / query / shared invalidation exists</li>
+  <li><code>PROFILE_MEDIA_KINDS</code> allowlist — profile/organization routes would accept scene kinds</li>
+  <li>Plugin <code>CustomizePage</code>, <code>BackgroundSection</code>, <code>FitControls</code> — admin page is template-bound; no Tło section with dim/status</li>
+</ul></div>
+</div>
+
+<h2 id="tests">Testing (2–8 focused tests per step group; run only new tests)</h2>
+<div class="card">
+<table>
+<tr><th>Layer</th><th>Focus</th></tr>
+<tr><td>Migrations</td><td>0119/0120 round trip, dim CHECK, scene target CHECK, NULLS NOT DISTINCT keys, outbox staging on downgrade, cron columns test</td></tr>
+<tr><td>Media</td><td>group vs term slots don't collide, APPROVED + public with moderation on, replace/takedown/sweep per target, scene kinds excluded from profile paths, duplicate 409, kind/target guard, profile/organization route 400s, target labels</td></tr>
+<tr><td>Organizer API</td><td>exact key sets, Polish 400s, stale 409, 403 matrix of personas, 404 before 403, deletes with outbox, DELETE on an inheriting term, no orphaned copies after a duplicate 409, re-check under lock, no <code>updated_at</code> bump</td></tr>
+<tr><td>Resolution</td><td>copy-on-write, template edit doesn't touch customized owner, inheriting term, template-only override, own background statuses, avatar order, template-less scene, PATCH semantics</td></tr>
+<tr><td>Privacy</td><td>PRIVATE member vs anonymous vs non-member in every groups read and public view; search member; org page PUBLIC only</td></tr>
+<tr><td>Budgets</td><td>search ≤ 7 per mode, <code>LAYOUT_BUDGETS</code>, term <code>count_queries</code></td></tr>
+<tr><td>Matrix / moderation</td><td>row 85 for PUT/DELETE; GET/POST on 26/27/32/33; „Scena: …” label</td></tr>
+<tr><td>Frontend</td><td>SceneView dim/pads, summary + tags, confirms, restore, TermEditForm „Jak w grupie” → null and <b>C1 regression</b> (plain „Zapisz” after customize/restore sends no scene field), SceneEditorModal guard/seven-prefix invalidation/routeChange/sentinels, SDK context parser, ModalSheet wide, upload allowlist</td></tr>
+<tr><td>Existing tests to update</td><td><code>test_media_migration.py</code> keys, <code>SCENE_KEYS</code> and the scene key-set tests, <code>test_media_gates.py</code>, frontend scene fixtures, <code>ScenePicker.test.tsx</code> copy</td></tr>
+<tr><td>Plugin</td><td>/customize contexts, Tło states, avatar status, adapter autosave, PUT before upload on null layout, inheriting-image delete, target-specific restore confirm, admin tests intact</td></tr>
+</table>
+</div>
+
+<h2 id="depth">Technical depth</h2>
+<details class="card"><summary>Owner and resolution rule (R4, R7)</summary>
+<ul style="font-size:13px">
+  <li>Template: unchanged <code>effective_template_id</code> (term → group → admin default), ignoring <code>is_published</code>.</li>
+  <li>Term owns ⇔ <code>scene_template_id IS NOT NULL OR custom_layout IS NOT NULL OR EXISTS(own scene media)</code>; else the group owns.</li>
+  <li>Layout: custom → template. Background: own APPROVED visible → template → none. Fit/dim only with own background (dim NULL ⇒ 30; 0 otherwise).</li>
+  <li>Avatar: own avatar → own background (own fit) → template avatar → template background → null (client: system avatar → brand colour).</li>
+  <li><code>customized</code> = custom layout or own image shown. <code>None</code> only without template and custom layout.</li>
+  <li>All as labelled correlated subqueries in the existing statements; images wrapped in the viewer predicate (PUBLIC or <code>group_ids_for(viewer)</code>).</li>
+</ul></details>
+<details class="card"><summary>Write flows and concurrency (R5, R6)</summary>
+<ul style="font-size:13px">
+  <li>Checks: 404 → 403 → 400 (validators before locks) → locks → 409; all inside <code>mapped_transaction_conflicts</code>.</li>
+  <li>Locks: group party (<code>media.lock_owner</code>) → target row FOR NO KEY UPDATE → group row FOR SHARE for copy-on-write; PATCH takes the party lock first only when it clears scene state.</li>
+  <li>PUT: token compare (<code>IS NOT DISTINCT FROM</code>) → copy-on-write if inheriting → Core update of custom columns + token.</li>
+  <li>Uploads: process + put before locks → <code>on_locked</code> (row lock, copy-on-write, fit reset for background, token bump) → slot prepare → insert APPROVED → retire older.</li>
+  <li>Copy-on-write: pin effective template, resolved layout, group fit/dim, group APPROVED images as fresh files.</li>
+  <li>Restore: clear custom columns + own media (outbox), bump token; term keeps pinned template. „Jak w grupie”: full reset incl. template and token NULL.</li>
+</ul></details>
+<details class="card"><summary>Migrations and runbook (R1, R2, R14)</summary>
+<ul style="font-size:13px">
+  <li>0119: groups/terms <code>custom_layout</code>, <code>custom_background_fit</code>, <code>custom_background_dim</code> (+ CHECK), <code>scene_updated_at</code>; lossy downgrade.</li>
+  <li>0120: kind VARCHAR(20); <code>scene_group_id</code>/<code>scene_term_id</code> RESTRICT + partial indexes; <code>ck_media_scene_target</code>; <code>uq_media_owner_party_id_kind_scene_target_content_sha256</code> and rebuilt <code>uq_media_one_pending_per_slot</code> with NULLS NOT DISTINCT; downgrade stages outbox deletes, deletes scene rows, narrows.</li>
+  <li>Runbook: <code>pg_dump</code> → build backend/web/nginx images → deploy together (backend first, web never ahead) → migrations on start → re-register manifest with <code>scene.editor</code> → verify cron self-check and <code>/admin/photos</code>. Rollback: no image-only rollback; stop cron; <code>downgrade 0118</code> from the new image (lossy, unguarded).</li>
+</ul></details>
+<details class="card"><summary>Frontend and plugin (R10–R13)</summary>
+<ul style="font-size:13px">
+  <li><code>SceneView</code>: layers background → dim → pads → ghost seats → families → rest → organizer.</li>
+  <li><code>SceneEditorModal</code>: ModalSheet <code>size="wide"</code>, header status + Gotowe, PluginFrame <code>scene.editor</code> <code>{target,id}</code>, single handler with <code>onSaveState</code>, guarded close with UnsavedChangesDialog, invalidation on every close.</li>
+  <li><code>useOrganizerScene</code>: key <code>["organizer-scene", target, id]</code>, <code>restore()</code> invalidates organizer-scene, term, group-terms, search and reloads AppDataContext silently.</li>
+  <li>Plugin: <code>/customize</code> route and manifest entry; adapter autosave; BackgroundSection (status, crop/dim only with own background); AvatarSection status; Stage <code>dim</code>; tabs below ~640 px.</li>
+</ul></details>
+
+<details class="card"><summary>Standards compliance</summary>
+<p style="font-size:13px">backend migrations, models, security, api, queries; global error-handling, minimal-implementation; time (naive UTC token); frontend components, accessibility, data-fetching; backend and frontend testing standards. Secrets: presence checks only.</p>
+</details>
+
+<h2>Success criteria</h2>
+<div class="card">
+<ul style="font-size:13px">
+  <li>Acceptance criteria 16–24 pass (manual + listed tests).</li>
+  <li>Statement budgets unchanged; one statement per batched scene read.</li>
+  <li>No PRIVATE own image reaches a non-member.</li>
+  <li>0119/0120 round-trip; downgrade stages every scene file.</li>
+  <li>Admin template editor and profile/organization media behave as before.</li>
+</ul>
+</div>
+</body>
+</html>

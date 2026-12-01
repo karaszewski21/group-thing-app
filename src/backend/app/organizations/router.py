@@ -125,6 +125,8 @@ async def upload_organization_media(
     Reads at most one byte past the limit, so an oversized upload is refused
     without buffering it all."""
     organization, profile = await _require_owned(db, principal, organization_id)
+    if kind not in media.PROFILE_MEDIA_KINDS:
+        raise ValueError(media.UNSUPPORTED_KIND_MESSAGE)
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     return await media.upload_media(
         db,

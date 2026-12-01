@@ -1,11 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   MAX_TOTAL,
   MIN_TOTAL,
-  OFFSET_RANGE,
   SEAT_SIZE_MAX,
   SEAT_SIZE_MIN,
-  ZOOM_RANGE,
   addSlot,
   moveBy,
   overlaps,
@@ -18,6 +16,7 @@ import {
   type ScenePoint,
 } from "../../../../src/frontend/src/features/scenes/sceneLayout.ts";
 import type { SaveTiming } from "../hooks/useSceneAutosave";
+import { FitControls, Slider } from "./FitControls";
 import { Stage, type HandleId } from "./Stage";
 
 export interface SceneValue {
@@ -26,7 +25,6 @@ export interface SceneValue {
 }
 
 const UNDO_STEPS = 20;
-const NO_FIT: BackgroundFit = { zoom: 1, x: 0, y: 0 };
 
 function parseWhole(raw: string): number | null {
   return /^\d{1,3}$/.test(raw.trim()) ? Number(raw.trim()) : null;
@@ -85,49 +83,12 @@ export function NumberField({
   );
 }
 
-function Slider({
-  label,
-  value,
-  min,
-  max,
-  step,
-  display,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  display: string;
-  disabled?: boolean;
-  onChange: (value: number) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="range">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
-      <output htmlFor={id}>{display}</output>
-    </div>
-  );
-}
-
-function selectionText(selected: HandleId | null): string {
+function selectionText(selected: HandleId | null, variant: Variant): string {
   if (selected === null) return "Przeciągnij miejsce albo kliknij je, żeby zaznaczyć. Kliknięcie w tło odznacza.";
-  if (selected === "organizer") return "Zaznaczono miejsce organizatora.";
-  if (selected === "rest") return "Zaznaczono punkt reszty.";
-  return `Zaznaczono miejsce ${selected + 1}.`;
+  const suffix = variant === "owner" ? " Przeciągnij albo użyj strzałek. Ctrl+Z cofa." : "";
+  if (selected === "organizer") return `Zaznaczono miejsce organizatora.${suffix}`;
+  if (selected === "rest") return `Zaznaczono punkt reszty.${suffix}`;
+  return `Zaznaczono miejsce ${selected + 1}.${suffix}`;
 }
 
 function isTextTarget(target: EventTarget | null): boolean {
@@ -137,18 +98,48 @@ function isTextTarget(target: EventTarget | null): boolean {
   );
 }
 
+/** "template": the admin template editor; "owner": the organizer's `/customize` page. */
+type Variant = "template" | "owner";
+
 interface SceneEditorProps {
   value: SceneValue;
   onChange: (next: SceneValue, timing: SaveTiming) => void;
-  /** The background image URL, or null for none. */
+  /** The background image URL that `value.fit` frames, or null for none. */
   background: string | null;
   dark: boolean;
+  /** Shown when `background` is null: an image with its own fixed framing, not pannable. */
+  fallbackBackground?: { url: string; fit: BackgroundFit | null } | null;
+  /** The dim over `background` (0–60). */
+  dim?: number;
+  /** The „Dopasowanie” sliders; false where the page frames the background itself. */
+  showFit?: boolean;
+  variant?: Variant;
+  /** Rendered first in the side panel (the phone tabs). */
+  panelStart?: ReactNode;
+  /** Added to the seat sections (to hide them under another phone tab). */
+  layoutClassName?: string;
+  /** More panel sections after the seat sections. */
+  children?: ReactNode;
 }
 
 /** Seats, background framing and an undo history of the last 20 changes. */
-export function SceneEditor({ value, onChange, background, dark }: SceneEditorProps) {
+export function SceneEditor({
+  value,
+  onChange,
+  background,
+  dark,
+  fallbackBackground = null,
+  dim = 0,
+  showFit = true,
+  variant = "template",
+  panelStart,
+  layoutClassName = "",
+  children,
+}: SceneEditorProps) {
   const { layout } = value;
-  const fit = value.fit ?? NO_FIT;
+  const owner = variant === "owner";
+  const sectionClass = `group ${layoutClassName}`.trim();
+  const shown = background ? { url: background, fit: value.fit, pannable: true } : fallbackBackground && { ...fallbackBackground, pannable: false };
   const [history, setHistory] = useState<SceneValue[]>([]);
   const [selected, setSelected] = useState<HandleId | null>(null);
   const [view, setView] = useState<"edit" | "preview">("edit");
@@ -221,7 +212,7 @@ export function SceneEditor({ value, onChange, background, dark }: SceneEditorPr
   const canRemove = typeof selected === "number" && seatsOnStage > 1;
 
   return (
-    <div className="editor">
+    <div className={owner ? "editor editor--owner" : "editor"}>
       <div className="editor-stage">
         <div className="toggle" role="group" aria-label="Widok sceny">
           <button type="button" aria-pressed={view === "edit"} onClick={() => setView("edit")}>
@@ -233,8 +224,10 @@ export function SceneEditor({ value, onChange, background, dark }: SceneEditorPr
         </div>
         <Stage
           layout={layout}
-          fit={value.fit}
-          background={background}
+          fit={shown ? shown.fit : null}
+          background={shown ? shown.url : null}
+          pannable={shown ? shown.pannable : false}
+          dim={background ? dim : 0}
           dark={dark}
           view={view}
           savedCount={savedCount}
@@ -256,7 +249,7 @@ export function SceneEditor({ value, onChange, background, dark }: SceneEditorPr
           onDelete={remove}
         />
         <p className="hint" aria-live="polite">
-          {view === "edit" ? selectionText(selected) : "Podgląd z przykładowymi rodzinami."}
+          {view === "edit" ? selectionText(selected, variant) : "Podgląd z przykładowymi rodzinami."}
         </p>
         {view === "preview" && (
           <Slider
@@ -275,9 +268,10 @@ export function SceneEditor({ value, onChange, background, dark }: SceneEditorPr
       </div>
 
       <div className="editor-panel">
-        <section className="group" aria-labelledby="step-seats">
+        {panelStart}
+        <section className={sectionClass} aria-labelledby="step-seats">
           <h3 id="step-seats" className="step">
-            <span>1</span> Układ miejsc
+            {owner ? "Układ" : <><span>1</span> Układ miejsc</>}
           </h3>
           <div className="fields">
             <NumberField
@@ -320,50 +314,27 @@ export function SceneEditor({ value, onChange, background, dark }: SceneEditorPr
           </p>
         </section>
 
-        <section className="group" aria-labelledby="step-fit">
-          <h3 id="step-fit" className="step">
-            <span>3</span> Dopasowanie
-          </h3>
-          <p className="hint">
-            {background
-              ? "Przeciągnij obraz na scenie albo użyj suwaków, żeby ważny element trafił pod miejsca."
-              : "Najpierw wgraj tło."}
-          </p>
-          <Slider
-            label="Powiększenie"
-            value={fit.zoom}
-            min={ZOOM_RANGE.min}
-            max={ZOOM_RANGE.max}
-            step={0.01}
-            display={`${Math.round(fit.zoom * 100)}%`}
-            disabled={!background}
-            onChange={(zoom) => commit({ ...value, fit: { ...fit, zoom } }, "debounced", "zoom")}
-          />
-          <Slider
-            label="Poziomo"
-            value={fit.x}
-            min={OFFSET_RANGE.min}
-            max={OFFSET_RANGE.max}
-            step={0.01}
-            display={String(Math.round(fit.x * 100))}
-            disabled={!background}
-            onChange={(x) => commit({ ...value, fit: { ...fit, x } }, "debounced", "x")}
-          />
-          <Slider
-            label="Pionowo"
-            value={fit.y}
-            min={OFFSET_RANGE.min}
-            max={OFFSET_RANGE.max}
-            step={0.01}
-            display={String(Math.round(fit.y * 100))}
-            disabled={!background}
-            onChange={(y) => commit({ ...value, fit: { ...fit, y } }, "debounced", "y")}
-          />
-        </section>
+        {showFit && (
+          <section className="group" aria-labelledby="step-fit">
+            <h3 id="step-fit" className="step">
+              <span>3</span> Dopasowanie
+            </h3>
+            <p className="hint">
+              {background
+                ? "Przeciągnij obraz na scenie albo użyj suwaków, żeby ważny element trafił pod miejsca."
+                : "Najpierw wgraj tło."}
+            </p>
+            <FitControls
+              fit={value.fit}
+              disabled={!background}
+              onChange={(fit, key) => commit({ ...value, fit }, "debounced", key)}
+            />
+          </section>
+        )}
 
-        <section className="group" aria-labelledby="step-manual">
+        <section className={sectionClass} aria-labelledby="step-manual">
           <h3 id="step-manual" className="step">
-            <span>4</span> Miejsca ręcznie
+            {owner ? "Miejsca ręcznie" : <><span>4</span> Miejsca ręcznie</>}
           </h3>
           <p className="hint">
             Przeciągnij kółka tam, gdzie na obrazie są maty, krzesła albo koce. Numer to kolejność zapełniania. Zaznaczone
@@ -387,6 +358,7 @@ export function SceneEditor({ value, onChange, background, dark }: SceneEditorPr
           </div>
           {layout.rest === 0 && <p className="hint">Nowe miejsce bierze osobę z reszty. Zwiększ resztę albo liczbę osób.</p>}
         </section>
+        {children}
       </div>
     </div>
   );

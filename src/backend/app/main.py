@@ -43,6 +43,7 @@ from app.families.router import router as families_router
 from app.groups.application.attendance_points import close_due_attendance
 from app.groups.application.term_end_scan import scan_for_term_ended
 from app.groups.router import router as groups_router
+from app.groups.router.scene import router as groups_scene_router
 from app.inventory.router import router as inventory_router
 from app.locations.router import router as locations_router
 from app.media.service import sweep_superseded_media
@@ -379,6 +380,7 @@ app.include_router(plugin_router)
 app.include_router(users_router)
 app.include_router(pages_router)
 app.include_router(groups_router)
+app.include_router(groups_scene_router)
 app.include_router(organizations_router)
 app.include_router(locations_router)
 app.include_router(events_router)

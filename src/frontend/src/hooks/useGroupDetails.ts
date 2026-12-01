@@ -8,7 +8,8 @@ import {
 } from "../api/groups";
 import { extractProblemMessage, hasStatus } from "../api/problem";
 
-const GROUP_KEY = "group";
+/** Query-key prefix of a group's details (also read by `useTermAttendees`). */
+export const GROUP_KEY = "group";
 const GROUP_MEMBERS_KEY = "groupMembers";
 
 const NO_MEMBERS: GroupMemberResponse[] = [];

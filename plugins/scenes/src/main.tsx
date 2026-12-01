@@ -2,6 +2,7 @@ import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { getSDK } from "../../sdk";
+import { CustomizePage } from "./pages/CustomizePage";
 import { TemplateEditPage } from "./pages/TemplateEditPage";
 import { TemplateListPage } from "./pages/TemplateListPage";
 import "./styles.css";
@@ -29,6 +30,7 @@ createRoot(root).render(
         <Routes>
           <Route path="/" element={<TemplateListPage />} />
           <Route path="/templates/:id" element={<TemplateEditPage />} />
+          <Route path="/customize" element={<CustomizePage />} />
         </Routes>
       </div>
     </BrowserRouter>

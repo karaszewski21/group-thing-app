@@ -20,6 +20,9 @@ __all__ = ["ObjectStorage", "SpacesStorage", "get_storage"]
 # cached forever; a takedown flips the ACL back to private.
 _CACHE_CONTROL = "public, max-age=31536000, immutable"
 PRESIGNED_URL_SECONDS = 600
+_CONNECT_TIMEOUT_SECONDS = 5
+_READ_TIMEOUT_SECONDS = 30
+_TOTAL_MAX_ATTEMPTS = 3  # the first try included
 
 
 class ObjectStorage(Protocol):
@@ -62,6 +65,11 @@ class SpacesStorage:
                 s3={"addressing_style": "virtual"},
                 request_checksum_calculation="when_required",
                 response_checksum_validation="when_required",
+                # Bounded, since some calls run while database locks are held
+                # (the scene copy-on-write).
+                connect_timeout=_CONNECT_TIMEOUT_SECONDS,
+                read_timeout=_READ_TIMEOUT_SECONDS,
+                retries={"total_max_attempts": _TOTAL_MAX_ATTEMPTS, "mode": "standard"},
             ),
         )
 

@@ -29,6 +29,9 @@ OFFSET_RANGE = (-1.0, 1.0)
 NAME_MAX = 80
 ORGANIZER_ROLE_MAX = 40
 SORT_ORDER_MAX = 999
+DIM_RANGE = (0, 60)
+# The dim a NULL `custom_background_dim` stands for.
+DEFAULT_DIM = 30
 
 TOTAL_MESSAGE = "Liczba osób musi być od 1 do 100."
 REST_MESSAGE = "Reszta musi być od 0 do liczby osób minus 1."
@@ -40,6 +43,7 @@ NAME_MESSAGE = "Nazwa sceny musi mieć od 1 do 80 znaków."
 ORGANIZER_ROLE_MESSAGE = "Rola organizatora może mieć najwyżej 40 znaków."
 SORT_ORDER_MESSAGE = "Kolejność musi być liczbą od 0 do 999."
 CATEGORY_MESSAGE = "Nieznana kategoria sceny."
+DIM_MESSAGE = "Przyciemnienie musi być od 0 do 60%."
 
 
 def _within(value: float, bounds: tuple[float, float]) -> bool:
@@ -83,6 +87,13 @@ def validate_fit(fit: Mapping[str, float] | None) -> dict[str, float] | None:
     if not (_within(zoom, ZOOM_RANGE) and _within(x, OFFSET_RANGE) and _within(y, OFFSET_RANGE)):
         raise ValueError(FIT_MESSAGE)
     return {"zoom": float(zoom), "x": float(x), "y": float(y)}
+
+
+def validate_dim(value: object) -> int:
+    """The background dim in percent; a `bool` is not an integer here."""
+    if type(value) is not int or not DIM_RANGE[0] <= value <= DIM_RANGE[1]:
+        raise ValueError(DIM_MESSAGE)
+    return value
 
 
 def validate_name(name: str) -> str:

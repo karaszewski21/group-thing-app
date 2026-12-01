@@ -114,6 +114,12 @@ def _group_tile(row: Row[Any], storage: ObjectStorage | None) -> OrganizationGro
         upcoming_term_count=row.upcoming_term_count,
         scene_avatar=scenes_acl.scene_avatar(
             storage,
+            row.scene_own_avatar_key,
+            row.scene_own_background_key,
+            row.scene_own_background_fit,
+        )
+        or scenes_acl.scene_avatar(
+            storage,
             row.scene_avatar_media_key,
             row.scene_background_media_key,
             row.scene_background_fit,

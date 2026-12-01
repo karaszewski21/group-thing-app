@@ -1,0 +1,243 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases: [phase-1, phase-2, phase-4, phase-5, phase-6, phase-7, phase-8, phase-10, phase-11, phase-12, phase-13, phase-14]
+  failed_phases: []
+  phase_gates:
+    phase-2: "Continue to Phase 4: mockups (user: yes)"
+    phase-4: "Mockups approved, continue to Phase 5"
+    phase-5: "Spec accepted; run spec audit (user: yes)"
+    phase-6: "Audit fail-but-fixable (1/3/6/9); user: fix spec then plan; all resolved; M5 no cascade; continue to Phase 7"
+    phase-7: "Plan approved, start implementation (parallel waves); phase 1 committed first as 9ac81b3 on feature/group-scenes"
+    phase-8: "Implementation accepted (14/14, suites = baseline); continue to verification"
+    phase-10: "All 4 reviews + E2E + user docs enabled"
+    phase-11: "Passed with issues after 2 fix cycles (0 critical, 0 code warnings); user: jedziemy dalej z e2e"
+    phase-12: "E2E GO with caveats; user: fix M1, C1, C3, C4 (done, jsdom-tested), keep organizer editor extras; continue to docs"
+    phase-13: "Docs accepted; finalize"
+  auto_fix_attempts: {}
+  options:
+    sequential: false
+    html_output: true
+    mockup_format: html
+    spec_audit_enabled: true
+    skip_test_suite: false
+    e2e_enabled: true
+    user_docs_enabled: true
+    code_review_enabled: true
+    pragmatic_review_enabled: true
+    reality_check_enabled: true
+    production_check_enabled: true
+  created: "2026-11-30T20:43:55Z"
+  updated: "2026-12-01T13:10:42Z"
+  task_path: .maister/tasks/development/2026-11-30-group-scene-customization
+  task_ids: {}
+task:
+  title: "Sceny grupy, faza 2: dostosowanie sceny przez organizatora"
+  description: "docs/feature-sceny-grupy.md faza 2 (pkt 10): organizer customizes group/term scene layout, own background (crop, dim) and own scene avatar via the scenes plugin in a scene.editor modal; moderated media; organizer scene API; resolution rules incl. PRIVATE visibility and search."
+  status: completed
+  tags: [scenes, groups, terms, media, plugin]
+  priority: null
+task_context:
+  risk_level: medium-high
+  clarifications_resolved: true
+  scope_expanded: false
+  architecture_decision: "Endpoints in app/groups, media extended, owner rule in app/scenes/queries.py"
+  task_characteristics:
+    has_reproducible_defect: false
+    modifies_existing_code: true
+    creates_new_entities: true
+    involves_data_operations: true
+    ui_heavy: true
+  research_reference:
+    path: null
+    research_question: null
+    research_type: null
+    confidence_level: null
+  design_reference:
+    source: phase-4-generated
+    product_design_path: null
+    mockup_count: 5
+    has_brief: false
+    index_path: analysis/design-context/INDEX.md
+  design_resources:
+    ran: true
+    standards: [.maister/docs/standards/frontend/css.md, .maister/docs/standards/frontend/components.md, .maister/docs/standards/frontend/accessibility.md, .maister/docs/standards/frontend/responsive.md]
+    design_system: [src/frontend/src/app/globals.css, components/shared/ModalSheet, ConfirmDeleteDialog, UnsavedChangesDialog]
+    skill_hints: []
+    found_any: true
+  project_context:
+    project_doc_paths:
+      - .maister/docs/project/tech-stack.md
+      - .maister/docs/project/architecture.md
+  input_documents:
+    - docs/feature-sceny-grupy.md
+    - .maister/tasks/development/2026-11-30-group-scenes/implementation/spec.md
+    - docs/mockups/sceny-grupy.html
+  phase_summaries:
+    codebase_analysis:
+      summary: "Phase 1 gives template-agnostic SceneEditor/Stage, one SQL scene rule and 409/outbox/upload patterns; blockers: media slot/unique keys collide between group and terms (kind String(10)), updated_at unusable as editor token, GET group/term leaks PRIVATE custom media, panel has no plugin listener."
+      key_files: [src/backend/app/scenes/queries.py, src/backend/app/scenes/service.py, src/backend/app/media/service.py, src/backend/app/groups/infrastructure/scenes_acl.py, src/backend/app/search/application/search.py, src/frontend/src/plugins/host/PluginMessageHandler.ts, src/frontend/src/features/scenes/SceneView.tsx, plugins/scenes/src/hooks/useSceneAutosave.ts]
+      primary_language: Python + TypeScript
+      decisions:
+        - {decision: "Extend media, don't add a new table", rationale: "moderation, cron, admin queue, set_public flip and audit come for free"}
+        - {decision: "Dedicated scene_updated_at token", rationale: "updated_at is version_id_col bumped by other writes"}
+      risks: ["media unique/slot keys collide between group and its terms", "GET group/term leaks PRIVATE custom media", "panel has no plugin message listener"]
+      artifacts:
+        - {path: analysis/codebase-analysis.md, label: Codebase analysis, html: null}
+        - {path: analysis/clarifications.md, label: Clarifications, html: null}
+    clarifications:
+      - "Scene media post-moderated: APPROVED at upload, admin may reject later in /admin/photos (overrides spec PENDING flow and AC 17)"
+      - "Status wording: W weryfikacji / Odrzucone"
+      - "Template change clears only custom_layout; own background/avatar stay; only Przywroc szablon removes them"
+      - "PRIVATE groups: own images member-only in every response incl. GET group/term"
+
+    gap_analysis:
+      summary: "Additive change, medium-high risk: media extended with target columns, scene_updated_at token, PRIVATE gating in GET group/term, panel listener inside the modal, /customize plugin page; 2 critical + 4 important decisions."
+      integration_points: [app/media, app/moderation, app/groups scenes_acl + routers, app/search, app/pages, authorization_matrix, plugin host, ModalSheet, plugins/scenes]
+      decisions:
+        - {decision: "Term copy-on-write copies group's custom images (fresh files), fit and dim", rationale: "user: Skopiuj z grupy"}
+        - {decision: "'Jak w grupie' on a customized term = full reset incl. media", rationale: "user; keeps phase-1 AC 13"}
+        - {decision: "No AI scan for scene media; admin takedown in /admin/photos", rationale: "user; no cross-repo work"}
+        - {decision: "Scene images in media table with scene_group_id/scene_term_id RESTRICT, kind String(20)", rationale: "user; takedown/list/audit/outbox reused"}
+        - {decision: "Plugin listener inside the scene.editor modal", rationale: "user; one listener per page"}
+        - {decision: "Separate /customize plugin page with injected autosave adapter", rationale: "user; admin page untouched"}
+      risks: ["PRIVATE leak in GET group/term/public_view", "media slot/unique keys need target", "AC 17 and spec PENDING text contradict user decision 1"]
+      artifacts:
+        - {path: analysis/gap-analysis.md, label: Gap analysis, html: null}
+    scope_clarifications:
+      scope_expanded: false
+      summary: "All six gap decisions taken with the recommended option; scope not expanded."
+      decisions: []
+      risks: ["Organizer not notified of an admin takedown"]
+      artifacts:
+        - {path: analysis/scope-clarifications.md, label: Scope clarifications, html: null}
+    ui_mockups:
+      summary: "5 HTML screens in phase-1 tokens: group edit scene section, editor modal desktop + mobile, term edit scene section, term page/tiles incl. PRIVATE non-member."
+      format_used: html
+      components_designed: [custom-scene-summary, moderation-status-tag]
+      decisions:
+        - {decision: "Editor modal: stage left, Układ/Tło/Awatar sceny panels right; tabs on mobile", rationale: "fits wide ModalSheet and full-height mobile sheet"}
+        - {decision: "Customized state replaces the selected template tile with a summary box + Przywróć szablon", rationale: "makes Dostosowano visible next to the picker"}
+        - {decision: "Gotowe button in the modal header sends done", rationale: "explicit close besides ✕/Esc"}
+      risks: []
+      artifacts:
+        - {path: analysis/design-context/mockups/edycja-grupy-sekcja-sceny-z-dostosuj.html, label: "Group edit scene section", html: null}
+        - {path: analysis/design-context/mockups/okno-edytora-sceny-komputer-scene-editor.html, label: "Scene editor modal desktop", html: null}
+        - {path: analysis/design-context/mockups/okno-edytora-sceny-telefon-i-zamkni-cie-w-trakcie-zapisu.html, label: "Scene editor mobile and dialogs", html: null}
+        - {path: analysis/design-context/mockups/edycja-terminu-jak-w-grupie-szablon-dostosowano.html, label: "Term edit scene section", html: null}
+        - {path: analysis/design-context/mockups/strona-terminu-i-kafle-scena-dostosowana-grupa-private.html, label: "Term page and tiles, PRIVATE", html: null}
+        - {path: analysis/design-context/INDEX.md, label: Design index, html: null}
+        - {path: analysis/design-context/design-resources.md, label: Design resources, html: null}
+    design: {summary: "Phase-2 mockups generated by mockup-studio; binding inputs for spec and plan.", screen_count: 5, component_count: 2, index_path: analysis/design-context/INDEX.md, decisions: [], risks: [], artifacts: [{path: analysis/design-context/INDEX.md, label: Design index, html: null}]}
+    specification:
+      summary: "14 requirements (R1-R14), AC 16-24; organizer scene API in app/groups, scene media in app/media (APPROVED at upload), one SQL owner rule, PRIVATE gating per viewer, scene.editor modal hosting /customize."
+      decisions:
+        - {decision: "Organizer scene endpoints live in app/groups; app/scenes stays a leaf reading media via a Core table ref", rationale: "module boundaries"}
+        - {decision: "Scene images in media: SCENE_BACKGROUND/SCENE_AVATAR, kind VARCHAR(20), scene_group_id/scene_term_id RESTRICT, APPROVED at upload", rationale: "user decisions"}
+        - {decision: "Dedicated scene_updated_at token via Core update(), compared IS NOT DISTINCT FROM", rationale: "no spurious 409s on edit forms"}
+        - {decision: "Term copy-on-write on its first scene write (PUT or upload)", rationale: "term looks unchanged until edited"}
+        - {decision: "Gotowe is a host button; every close is guarded and refreshes group/term/search queries; plugin sends no done", rationale: "mockup header placement"}
+        - {decision: "Matrix row 85 for PUT/DELETE scene routes, EDIT/mcp:edit", rationale: "GET/POST covered by rows 26/27/32/33"}
+        - {decision: "PRIVATE gating via one predicate; batched scene loaders take viewer_party_id", rationale: "search/org page need no gating"}
+      risks:
+        - "No automated scan of scene images; admin takedown only"
+        - "No image-only rollback past 0120; downgrade 0118 lossy"
+        - "Statement budgets: search ≤7/mode, org page, term count_queries"
+        - "Copy-on-write copies files under the group party lock"
+        - "Verify ../group-thing-ai cron privilege check after widening kind"
+      artifacts:
+        - {path: implementation/spec.md, label: Specification, html: implementation/spec.html}
+        - {path: analysis/requirements.md, label: Requirements, html: null}
+    spec_audit:
+      summary: "Verdict fail but fixable (1/3/6/9); user: fix spec then plan; all 19 findings resolved in spec (Audit resolution section), M5(b) left as owner question."
+      decisions:
+        - {decision: "Fix spec before planning", rationale: "user choice at audit gate"}
+        - {decision: "M5: takedown does not cascade to term copies; labels name group vs term", rationale: "user: Nie, osobno"}
+      risks:
+        - "C1: termEdit draft keeps scene_template_id null after copy-on-write; next Zapisz triggers full reset and deletes layout and images"
+        - "H1: plugin-sdk/context.ts drops target/id; /customize never gets them"
+        - "H2: wrong query keys to invalidate after closing the editor (groupAccess, groupTerms, organizationGroupTerms, group)"
+        - "H3: SCENE_* in MediaKind opens them on /api/people/me/media and /api/organizations/{id}/media (500 or orphan files)"
+        - "M1-M6: Esc/focus trap inside iframe, orphan copied files on failed tx, DELETE on inheriting term, PATCH custom-layout check before lock, takedown vs term copies, response defaults and broken existing tests"
+      artifacts:
+        - {path: verification/spec-audit.md, label: Spec audit, html: null}
+    implementation_plan:
+      summary: "14 task groups, 89 steps, ~80 focused tests; backend chain 1-7 parallel to frontend/plugin chain 8-12; 13 test review, 14 docs/runbook; all audit resolutions assigned, 7/7 design IDs covered."
+      decisions:
+        - {decision: "Frontend groups 8-12 independent of backend groups; contract fixed by spec, API mocked in tests", rationale: "parallel waves"}
+        - {decision: "Test count above default range (~80 + gap tests)", rationale: "privacy, budgets and audit regressions required by spec"}
+      risks:
+        - "Group 6 (lock order, copy-on-write, copied-key cleanup) and 4/5 (statement budgets, PRIVATE gating) are riskiest"
+        - "Docker needed for groups 1-7 and 13"
+      artifacts:
+        - {path: implementation/implementation-plan.md, label: Implementation plan, html: implementation/implementation-plan.html}
+        - {path: implementation/visual-coverage.md, label: Visual coverage, html: null}
+    implementation:
+      summary: "14/14 groups in 6 waves; ~85 new tests; full suites equal to baseline (backend 2249/2251, vitest 49 baseline failures, plugin 28/28, mypy 15, ruff 34, tsc 0, eslint 39)."
+      decisions:
+        - {decision: "JSONB(none_as_null=True) on custom_layout/custom_background_fit", rationale: "None stored as JSON null broke the owner rule (found by group 3, fixed in group 4)"}
+        - {decision: "term_owns_scene unified in app/scenes/queries.py", rationale: "remove duplicated owner predicate (group 13)"}
+        - {decision: "All organizer scene routes answer 200 with OrganizerSceneResponse", rationale: "plugin and frontend contract"}
+      risks:
+        - "Owner review: no seat pad under the organizer spot (mockup shows one)"
+        - "Owner review: template tiles still shown under a customized term"
+        - "Owner review: W weryfikacji tag uses accent colours (no warn token)"
+        - "Generic /api/{target}/... scene routes: unknown prefix gives 400, OpenAPI shows {target}"
+        - "Runbook VPS B service name moderation-cron not verified in ../group-thing-ai"
+      artifacts:
+        - {path: implementation/work-log.md, label: Work log, html: null}
+        - {path: implementation/implementation-plan.md, label: Implementation plan (all checked), html: implementation/implementation-plan.html}
+    e2e:
+      summary: "GO with caveats: 12/12 scenarios pass on the live stack (7 clean, 5 with small issues); 0 critical/major, 1 minor (M1 Shift+Tab cannot reach the iframe), 4 cosmetic; visual fidelity 5 match / 2 minor / 0 drift."
+      decisions: []
+      risks:
+        - "M1 backward Tab stays on Gotowe and never wraps into the plugin iframe"
+        - "Owner decision: organizer editor keeps admin extras (Edycja/Podglad toggle, Miejsca recznie, tile preview) not in the mockup"
+        - "Dev DB at 0120 with E2E test data; pre-E2E dump verification/local-pre-e2e-0120.dump (no pre-0119 dump: DB was already migrated by npm run server)"
+        - "E2E stopped the user's running npm run server / uvicorn and Next dev; ports 8080/5173/3005 free"
+        - "Not verified: org-page tiles, term-level Przywroc szablon in UI, 15 MB error, 500 retry path, touch drag"
+      artifacts:
+        - {path: verification/e2e-verification-report.md, label: E2E report, html: verification/e2e-verification-report.html}
+        - {path: verification/visual-fidelity.md, label: Visual fidelity, html: verification/visual-fidelity.html}
+    user_docs:
+      summary: "Polish user guide (organizer group/term scene, viewers, admin takedown, FAQ) with 23 reused E2E screenshots."
+      decisions: []
+      risks: ["Screenshots show E2E display names and the Next dev badge", "No screenshot of Dostosuj on an uncustomized group/term (described in words)"]
+      artifacts:
+        - {path: documentation/user-guide.md, label: User guide, html: null}
+    architecture_decision: {decision: null, summary: null}
+verification_context:
+  last_status: passed_with_issues
+  cycle2_remaining: ["W4 unsaved pick wipes customization on Zapisz", "W1 residual nginx 60 s vs ~95 s storage", "I9 ORDER BY on FOR SHARE select", "I10 ModalSheet aria-labelledby", "I11 burst", "I12 host restore text from own_template_id"]
+  issues_found:
+    - {severity: warning, source: code_review, description: "Copy-on-write can copy a group image being rejected concurrently (copy_scene_media)", fixable: true}
+    - {severity: warning, source: code_review, description: "lock_owner uses FOR UPDATE on parties; should be FOR NO KEY UPDATE", fixable: true}
+    - {severity: warning, source: code_review, description: "Storage I/O under party/row locks; boto3 without timeouts", fixable: false}
+    - {severity: warning, source: reality, description: "Plugin autosave treats any upload/DELETE 409 as conflict and drops queued saves", fixable: true}
+    - {severity: warning, source: pragmatic, description: "Restore confirm text drifted between host and plugin", fixable: true}
+    - {severity: warning, source: pragmatic, description: "Import cycle useOrganizerScene <-> invalidateSceneQueries", fixable: true}
+    - {severity: warning, source: production, description: "Runbook grep misses this feature's cleanup log lines", fixable: true}
+    - {severity: warning, source: production, description: "No rate limit on 15 MB scene upload routes", fixable: true}
+    - {severity: warning, source: pragmatic, description: "GroupSceneSection/TermSceneSection ~70% duplicated", fixable: true}
+    - {severity: warning, source: pragmatic, description: "matchMedia store only for title/focus in SceneEditorModal", fixable: true}
+    - {severity: warning, source: production, description: "No scan of scene images; plan admin review during rollout", fixable: false}
+    - {severity: warning, source: production, description: "PRIVATE images public-read; architecture.md should say URL is the only protection", fixable: true}
+    - {severity: warning, source: reality, description: "Not run live (DB 0118, manifest not re-registered)", fixable: false}
+  fixes_applied:
+    - "E2E M1 trapFocus skips CSS-hidden controls (Shift+Tab reaches iframe)"
+    - "E2E C1 wide ModalSheet locks page scroll"
+    - "E2E C3 plugin outline buttons in app teal"
+    - "E2E C4 crop/dim hidden for a rejected own background"
+    - "1 copy_scene_media sources FOR SHARE + populate_existing (concurrency test)"
+    - "2 lock_owner FOR NO KEY UPDATE (FK-insert test)"
+    - "3 botocore timeouts 5s/30s, total_max_attempts 3"
+    - "4 plugin: only PUT 409 is a conflict; upload/DELETE 409 normal error keeps queue"
+    - "5 shared dependency-free sceneCopy.ts; no-template text „Grupa wróci do sceny bez szablonu.”"
+    - "6 ORGANIZER_SCENE_KEY in hooks/organizerSceneKey.ts"
+    - "7 runbook grep -E widened"
+    - "8 nginx scene_uploads limit 6 r/min burst 3"
+    - "9 SceneCustomizeControls shared component"
+    - "10 matchMedia store removed (CSS spans, visible Gotowe focus)"
+    - "11 architecture.md: URL is the only protection; rollback keeps pinned template; RESTRICT FK note"
+    - "12 OrganizerSceneResponse.own_template_id; plugin term restore text matches host"
+  decisions_made: []
+  reverify_count: 2

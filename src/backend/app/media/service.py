@@ -2,6 +2,11 @@
 upload, delete and reorder, and the copy made when a person founds an
 Organization. Callers check ownership first and pass the owner party id.
 
+Scene media (SCENE_BACKGROUND, SCENE_AVATAR) belong to one group or term
+(`SceneTarget`) of the owner; each target is its own slot. They are inserted
+APPROVED with public files (post-moderation) and never appear in the profile
+reads or the founding copy.
+
 LOGO, AVATAR and COVER are slots whose public image is the newest (`created_at`,
 `id`) APPROVED row; older APPROVED/REJECTED rows of a slot are superseded and
 hidden everywhere. Every read is one statement, assembled in Python.
@@ -17,6 +22,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections.abc import Awaitable, Callable, Iterable
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
 
@@ -44,16 +51,58 @@ MAX_GALLERY = 3
 _SWEEP_BATCH_SIZE = 200
 
 _SLOT_KINDS = (MediaKind.LOGO, MediaKind.AVATAR, MediaKind.COVER)
-_KIND_ORDER = {MediaKind.LOGO: 0, MediaKind.AVATAR: 1, MediaKind.COVER: 2, MediaKind.GALLERY: 3}
+SCENE_MEDIA_KINDS = (MediaKind.SCENE_BACKGROUND, MediaKind.SCENE_AVATAR)
+PROFILE_MEDIA_KINDS = frozenset(
+    {MediaKind.LOGO, MediaKind.AVATAR, MediaKind.COVER, MediaKind.GALLERY}
+)
+UNSUPPORTED_KIND_MESSAGE = "Nieobsługiwany rodzaj zdjęcia."
+_KIND_ORDER = {
+    MediaKind.LOGO: 0,
+    MediaKind.AVATAR: 1,
+    MediaKind.COVER: 2,
+    MediaKind.GALLERY: 3,
+    MediaKind.SCENE_BACKGROUND: 4,
+    MediaKind.SCENE_AVATAR: 5,
+}
 _DUPLICATE_MESSAGES = {
     MediaKind.LOGO: "To zdjęcie jest już dodane jako logo.",
     MediaKind.AVATAR: "To zdjęcie jest już dodane jako awatar.",
     MediaKind.COVER: "To zdjęcie jest już dodane jako okładka.",
     MediaKind.GALLERY: "To zdjęcie jest już w galerii.",
+    MediaKind.SCENE_BACKGROUND: "To zdjęcie jest już dodane jako tło sceny.",
+    MediaKind.SCENE_AVATAR: "To zdjęcie jest już dodane jako awatar sceny.",
 }
 _RENDITIONS = ("w1600.webp", "w400.webp")
 _GALLERY_LIMIT_MESSAGE = f"Galeria może mieć najwyżej {MAX_GALLERY} zdjęcia."
 _STALE_ORDER_MESSAGE = "Kolejność się zmieniła. Odśwież i spróbuj ponownie."
+
+
+@dataclass(frozen=True)
+class SceneTarget:
+    """The group or the term a scene image belongs to: exactly one id."""
+
+    group_id: uuid.UUID | None = None
+    term_id: uuid.UUID | None = None
+
+    def __post_init__(self) -> None:
+        if (self.group_id is None) == (self.term_id is None):
+            raise ValueError("A scene target is exactly one of a group and a term.")
+
+
+def _target_of(group_id: uuid.UUID | None, term_id: uuid.UUID | None) -> SceneTarget | None:
+    if group_id is None and term_id is None:
+        return None
+    return SceneTarget(group_id=group_id, term_id=term_id)
+
+
+def _target_filter(target: SceneTarget | None) -> tuple[Any, Any]:
+    """Equality on the target's id; without a target both columns are NULL."""
+    group_id = None if target is None else target.group_id
+    term_id = None if target is None else target.term_id
+    return (
+        Media.scene_group_id.is_(None) if group_id is None else Media.scene_group_id == group_id,
+        Media.scene_term_id.is_(None) if term_id is None else Media.scene_term_id == term_id,
+    )
 
 
 def _recency(media: Media) -> tuple[Any, uuid.UUID]:
@@ -131,9 +180,17 @@ async def load_owner_media(
 ) -> list[OwnerMediaResponse]:
     """Every non-superseded row: all GALLERY rows, and per AVATAR/COVER slot
     everything except APPROVED/REJECTED rows older than the newest APPROVED
-    one. Ordered by kind (LOGO, AVATAR, COVER, GALLERY), `sort_order`, `created_at`."""
+    one. Ordered by kind (LOGO, AVATAR, COVER, GALLERY), `sort_order`, `created_at`.
+    Scene media belong to the scene editor and are never listed here."""
     rows = list(
-        (await db.execute(select(Media).where(Media.owner_party_id == owner_party_id))).scalars()
+        (
+            await db.execute(
+                select(Media).where(
+                    Media.owner_party_id == owner_party_id,
+                    Media.kind.not_in(SCENE_MEDIA_KINDS),
+                )
+            )
+        ).scalars()
     )
     newest = {
         kind: approved
@@ -163,15 +220,15 @@ async def retire_older_slot_rows(
     owner_party_id: uuid.UUID,
     kind: MediaKind,
     than: tuple[datetime, uuid.UUID],
+    target: SceneTarget | None = None,
 ) -> None:
     """Deletes the slot's APPROVED and REJECTED rows older than `than` and
     stages their files, so no older image can become public again. Never
-    touches PENDING/NEEDS_REVIEW rows."""
+    touches PENDING/NEEDS_REVIEW rows. A scene slot is the kind on `target`."""
     result = await db.execute(
         delete(Media)
         .where(
-            Media.owner_party_id == owner_party_id,
-            Media.kind == kind,
+            *_slot_filter(owner_party_id, kind, target),
             Media.status.in_((ModerationStatus.APPROVED, ModerationStatus.REJECTED)),
             tuple_(Media.created_at, Media.id)
             < tuple_(
@@ -186,8 +243,9 @@ async def retire_older_slot_rows(
 
 
 async def sweep_superseded_media(db: AsyncSession) -> None:
-    """Deletes up to `_SWEEP_BATCH_SIZE` AVATAR/COVER rows superseded by a newer
-    APPROVED row of their slot and stages their files. Cron approvals cannot
+    """Deletes up to `_SWEEP_BATCH_SIZE` LOGO/AVATAR/COVER and scene rows
+    superseded by a newer APPROVED row of their slot (a scene slot per target)
+    and stages their files. Cron approvals cannot
     retire older rows themselves; every app-side approval path already does.
 
     `SKIP LOCKED` (in `id` order) passes over rows an owner/admin transaction
@@ -196,11 +254,13 @@ async def sweep_superseded_media(db: AsyncSession) -> None:
     superseded = (
         select(Media.id)
         .where(
-            Media.kind.in_(_SLOT_KINDS),
+            Media.kind.in_(_SLOT_KINDS + SCENE_MEDIA_KINDS),
             Media.status.in_((ModerationStatus.APPROVED, ModerationStatus.REJECTED)),
             exists().where(
                 newer.owner_party_id == Media.owner_party_id,
                 newer.kind == Media.kind,
+                newer.scene_group_id.is_not_distinct_from(Media.scene_group_id),
+                newer.scene_term_id.is_not_distinct_from(Media.scene_term_id),
                 newer.status == ModerationStatus.APPROVED,
                 tuple_(newer.created_at, newer.id) > tuple_(Media.created_at, Media.id),
             ),
@@ -222,30 +282,51 @@ async def sweep_superseded_media(db: AsyncSession) -> None:
         logger.info("Swept %d superseded media rows", len(storage_keys))
 
 
-async def _lock_owner(db: AsyncSession, owner_party_id: uuid.UUID) -> None:
+async def lock_owner(db: AsyncSession, owner_party_id: uuid.UUID) -> None:
     """Serializes every app-side media change of one owner without loading
-    (or bumping the version of) the ORM `Party`."""
-    await db.execute(select(Party.id).where(Party.id == owner_party_id).with_for_update())
+    (or bumping the version of) the ORM `Party`. `FOR NO KEY UPDATE`: it
+    conflicts with itself, but not with the `FOR KEY SHARE` of inserts whose
+    foreign key references the party."""
+    await db.execute(
+        select(Party.id).where(Party.id == owner_party_id).with_for_update(key_share=True)
+    )
 
 
-def _slot_filter(owner_party_id: uuid.UUID, kind: MediaKind) -> tuple[Any, Any]:
-    return (Media.owner_party_id == owner_party_id, Media.kind == kind)
+_lock_owner = lock_owner
+
+
+def _slot_filter(
+    owner_party_id: uuid.UUID, kind: MediaKind, target: SceneTarget | None = None
+) -> tuple[Any, ...]:
+    return (Media.owner_party_id == owner_party_id, Media.kind == kind, *_target_filter(target))
 
 
 async def _reject_duplicate(
-    db: AsyncSession, owner_party_id: uuid.UUID, kind: MediaKind, sha256: str
+    db: AsyncSession,
+    owner_party_id: uuid.UUID,
+    kind: MediaKind,
+    sha256: str,
+    target: SceneTarget | None = None,
 ) -> None:
     """Any status counts, REJECTED included, so a rejected image cannot be
     resubmitted while its row exists."""
     duplicate = await db.scalar(
-        select(exists().where(*_slot_filter(owner_party_id, kind), Media.content_sha256 == sha256))
+        select(
+            exists().where(
+                *_slot_filter(owner_party_id, kind, target), Media.content_sha256 == sha256
+            )
+        )
     )
     if duplicate:
         raise BusinessConflictException(_DUPLICATE_MESSAGES[kind])
 
 
 async def _prepare_slot(
-    db: AsyncSession, owner_party_id: uuid.UUID, kind: MediaKind, sha256: str
+    db: AsyncSession,
+    owner_party_id: uuid.UUID,
+    kind: MediaKind,
+    sha256: str,
+    target: SceneTarget | None = None,
 ) -> None:
     """AVATAR/COVER: retire rows superseded by a cron approval (so dedup never
     matches a row the owner no longer sees), dedup, then replace the slot's
@@ -255,7 +336,7 @@ async def _prepare_slot(
         await db.execute(
             select(Media.created_at, Media.id)
             .where(
-                *_slot_filter(owner_party_id, kind),
+                *_slot_filter(owner_party_id, kind, target),
                 Media.status == ModerationStatus.APPROVED,
             )
             .order_by(Media.created_at.desc(), Media.id.desc())
@@ -264,13 +345,13 @@ async def _prepare_slot(
     ).first()
     if newest_approved is not None:
         await retire_older_slot_rows(
-            db, owner_party_id, kind, (newest_approved.created_at, newest_approved.id)
+            db, owner_party_id, kind, (newest_approved.created_at, newest_approved.id), target
         )
-    await _reject_duplicate(db, owner_party_id, kind, sha256)
+    await _reject_duplicate(db, owner_party_id, kind, sha256, target)
     replaced = await db.execute(
         delete(Media)
         .where(
-            *_slot_filter(owner_party_id, kind),
+            *_slot_filter(owner_party_id, kind, target),
             Media.status.in_(
                 (
                     ModerationStatus.PENDING,
@@ -309,20 +390,31 @@ async def upload_media(
     uploaded_by_user_id: uuid.UUID,
     kind: MediaKind,
     data: bytes,
+    *,
+    target: SceneTarget | None = None,
+    on_locked: Callable[[AsyncSession], Awaitable[list[str]]] | None = None,
 ) -> OwnerMediaResponse:
-    """The owner's upload of an avatar, cover or gallery photo. The caller's
-    ownership-check read transaction ends here, before the image is sanitized
-    and both WebP sizes are stored, and the owner lock is taken only after
-    that (no connection held during processing, no object-storage I/O under
-    the lock); with moderation on the files stay private and the row PENDING.
-    On any failure after the first put, the session is rolled back and the
-    new files are deleted."""
+    """The owner's upload of an avatar, cover or gallery photo, or of a scene
+    image of `target`. The caller's ownership-check read transaction ends
+    here, before the image is sanitized and both WebP sizes are stored, and
+    the owner lock is taken only after that (no connection held during
+    processing, no object-storage I/O under the lock); with moderation on the
+    files stay private and the row PENDING, except for scene images, which
+    are always APPROVED and public.
+
+    A scene kind needs a target and a profile kind must have none; a mismatch
+    is refused before any other work. `on_locked` runs under the owner lock,
+    before the slot is prepared, and returns the storage keys it created. On
+    any failure after the first put, the session is rolled back and the new
+    files, those keys included, are deleted."""
+    if (kind in SCENE_MEDIA_KINDS) != (target is not None):
+        raise ValueError(UNSUPPORTED_KIND_MESSAGE)
     await db.rollback()
     if storage is None:
         raise BusinessConflictException(PHOTO_UPLOAD_DISABLED_MESSAGE)
     processed = await asyncio.to_thread(images.process_upload, data)
 
-    approved = not settings.moderation_image_enabled
+    approved = target is not None or not settings.moderation_image_enabled
     media_id = uuid.uuid4()
     media = Media(
         id=media_id,
@@ -333,20 +425,26 @@ async def upload_media(
         content_sha256=processed.sha256,
         status=ModerationStatus.APPROVED if approved else ModerationStatus.PENDING,
         uploaded_by_user_id=uploaded_by_user_id,
+        scene_group_id=target.group_id if target else None,
+        scene_term_id=target.term_id if target else None,
     )
     keys = [media.large_key, media.thumb_key]
     try:
         await storage.put(media.large_key, processed.large, "image/webp", public=approved)
         await storage.put(media.thumb_key, processed.thumb, "image/webp", public=approved)
         await _lock_owner(db, owner_party_id)
+        if on_locked is not None:
+            keys += await on_locked(db)
         if kind == MediaKind.GALLERY:
             media.sort_order = await _next_gallery_sort_order(db, owner_party_id, processed.sha256)
         else:
-            await _prepare_slot(db, owner_party_id, kind, processed.sha256)
+            await _prepare_slot(db, owner_party_id, kind, processed.sha256, target)
         db.add(media)
         await db.flush()
         if approved and kind != MediaKind.GALLERY:
-            await retire_older_slot_rows(db, owner_party_id, kind, (media.created_at, media_id))
+            await retire_older_slot_rows(
+                db, owner_party_id, kind, (media.created_at, media_id), target
+            )
         await db.commit()
     except Exception:
         await db.rollback()
@@ -406,6 +504,8 @@ async def _delete_media(db: AsyncSession, owner_party_id: uuid.UUID, media_id: u
                 Media.status,
                 Media.created_at,
                 Media.storage_key,
+                Media.scene_group_id,
+                Media.scene_term_id,
             )
             .execution_options(synchronize_session=False)
         )
@@ -417,7 +517,11 @@ async def _delete_media(db: AsyncSession, owner_party_id: uuid.UUID, media_id: u
         await _renumber_gallery(db, owner_party_id)
     elif deleted.status == ModerationStatus.APPROVED:
         await retire_older_slot_rows(
-            db, owner_party_id, deleted.kind, (deleted.created_at, deleted.id)
+            db,
+            owner_party_id,
+            deleted.kind,
+            (deleted.created_at, deleted.id),
+            _target_of(deleted.scene_group_id, deleted.scene_term_id),
         )
 
 
@@ -445,12 +549,19 @@ async def after_media_decide(
     previous_status: ModerationStatus,
     outcome: ModerationStatus,
 ) -> None:
-    """An admin decision on a avatar/cover: approving it, or taking down the
-    approved one, retires the older rows of its slot. GALLERY is unaffected."""
+    """An admin decision on a logo/avatar/cover or a scene image: approving
+    it, or taking down the approved one, retires the older rows of its slot
+    (of its target, for a scene image). GALLERY is unaffected."""
     if media.kind == MediaKind.GALLERY:
         return
     if outcome == ModerationStatus.APPROVED or previous_status == ModerationStatus.APPROVED:
-        await retire_older_slot_rows(db, media.owner_party_id, media.kind, _recency(media))
+        await retire_older_slot_rows(
+            db,
+            media.owner_party_id,
+            media.kind,
+            _recency(media),
+            _target_of(media.scene_group_id, media.scene_term_id),
+        )
 
 
 async def delete_media_as_admin(db: AsyncSession, media_id: uuid.UUID) -> None:
@@ -550,3 +661,110 @@ async def copy_media(
         except Exception:
             logger.exception("Could not delete the files of a failed media copy")
         raise
+
+
+async def delete_scene_media(
+    db: AsyncSession, target: SceneTarget, kinds: Iterable[MediaKind]
+) -> None:
+    """Deletes every row of `target` of the given scene kinds, in any status,
+    and stages their files. The caller holds the owner lock and commits."""
+    result = await db.execute(
+        delete(Media)
+        .where(*_target_filter(target), Media.kind.in_(list(kinds)))
+        .returning(Media.storage_key)
+        .execution_options(synchronize_session=False)
+    )
+    await _stage_files_delete(db, list(result.scalars()))
+
+
+async def copy_scene_media(
+    db: AsyncSession,
+    storage: ObjectStorage | None,
+    from_target: SceneTarget,
+    to_target: SceneTarget,
+    owner_party_id: uuid.UUID,
+    uploaded_by_user_id: uuid.UUID,
+) -> list[str]:
+    """Copies the newest APPROVED row per scene kind of `from_target` to
+    `to_target` with fresh public files, APPROVED, e.g. a group's images to a
+    term that stops inheriting them. Adds the rows to the session and returns
+    the copied keys, so the caller can delete them if its transaction fails;
+    the caller holds the owner lock and commits. On its own failure the copied
+    files are deleted and the error propagates. Without storage nothing is
+    copied.
+
+    The source rows are read `FOR SHARE`: an admin decision holding one `FOR
+    UPDATE` is waited for, and a row it rejected is re-checked and skipped,
+    so a rejected image is never copied as a fresh APPROVED one. They are
+    locked in id order, so two copies of one source never deadlock; the
+    newest per kind is picked in Python, not by the ORDER BY."""
+    if storage is None:
+        return []
+    rows = list(
+        (
+            await db.execute(
+                select(Media)
+                .where(
+                    Media.owner_party_id == owner_party_id,
+                    Media.kind.in_(SCENE_MEDIA_KINDS),
+                    Media.status == ModerationStatus.APPROVED,
+                    *_target_filter(from_target),
+                )
+                .order_by(Media.id)
+                .with_for_update(read=True)
+                .execution_options(populate_existing=True)
+            )
+        ).scalars()
+    )
+    sources = [
+        newest for kind in SCENE_MEDIA_KINDS if (newest := _newest_approved(rows, kind)) is not None
+    ]
+    copied: list[str] = []
+    try:
+        for source in sources:
+            media_id = uuid.uuid4()
+            copy = Media(
+                id=media_id,
+                owner_party_id=owner_party_id,
+                kind=source.kind,
+                storage_key=f"media/{owner_party_id}/{media_id}",
+                size_bytes=source.size_bytes,
+                content_sha256=source.content_sha256,
+                status=ModerationStatus.APPROVED,
+                uploaded_by_user_id=uploaded_by_user_id,
+                scene_group_id=to_target.group_id,
+                scene_term_id=to_target.term_id,
+            )
+            for src, dst in (
+                (source.large_key, copy.large_key),
+                (source.thumb_key, copy.thumb_key),
+            ):
+                await storage.put(dst, await storage.get(src), "image/webp", public=True)
+                copied.append(dst)
+            db.add(copy)
+        await db.flush()
+    except Exception:
+        try:
+            await storage.delete(copied)
+        except Exception:
+            logger.exception("Could not delete the files of a failed scene media copy")
+        raise
+    return copied
+
+
+async def load_scene_media(
+    db: AsyncSession, storage: ObjectStorage | None, target: SceneTarget
+) -> dict[MediaKind, OwnerMediaResponse]:
+    """The newest row per scene kind of `target`, in any status, for the scene
+    editor. One statement; without storage no links can be built, so `{}`."""
+    if storage is None:
+        return {}
+    rows = (
+        await db.execute(
+            select(Media)
+            .where(*_target_filter(target), Media.kind.in_(SCENE_MEDIA_KINDS))
+            .order_by(Media.kind, Media.created_at.desc(), Media.id.desc())
+            .distinct(Media.kind)
+        )
+    ).scalars()
+    return {row.kind: owner_media_response(row, storage) for row in rows}

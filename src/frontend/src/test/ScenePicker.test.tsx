@@ -31,12 +31,16 @@ type Props = {
   initial?: string | null;
   saved?: SceneSource | null;
   group?: SceneSource | null;
+  editing?: boolean;
+  /** A customized term: the „Ten termin” option, checked until another pick. */
+  custom?: boolean;
 };
 
 const onChangeSpy = vi.fn();
 
-function Harness({ variant, initial = null, saved = null, group = null }: Props) {
+function Harness({ variant, initial = null, saved = null, group = null, editing = false, custom = false }: Props) {
   const [value, setValue] = useState<string | null>(initial);
+  const [customChecked, setCustomChecked] = useState(custom);
   return (
     <ScenePicker
       variant={variant}
@@ -45,9 +49,16 @@ function Harness({ variant, initial = null, saved = null, group = null }: Props)
       onChange={(next) => {
         onChangeSpy(next);
         setValue(next);
+        setCustomChecked(false);
       }}
       saved={saved}
       group={group}
+      editing={editing}
+      customOption={
+        custom
+          ? { content: <span>Ten termin ✓ Dostosowano</span>, checked: customChecked, onSelect: () => setCustomChecked(true) }
+          : undefined
+      }
     />
   );
 }
@@ -70,8 +81,8 @@ describe("ScenePicker — group variant", () => {
     vi.mocked(getSceneTemplates).mockResolvedValue(list("s-ognisko"));
     renderPicker({ variant: "group" });
 
-    const group = await screen.findByRole("radiogroup", { name: "Wygląd grupy" });
-    expect(screen.getByRole("heading", { level: 3, name: "Wygląd grupy" })).toBeInTheDocument();
+    const group = await screen.findByRole("radiogroup", { name: "Scena spotkań" });
+    expect(screen.getByRole("heading", { level: 3, name: "Scena spotkań" })).toBeInTheDocument();
     expect(screen.getByText("Scena pokazuje się na stronie terminu i na kaflach w wyszukiwarce.")).toBeInTheDocument();
     const radios = within(group).getAllByRole("radio");
     expect(radios[0]).toHaveAccessibleName("Domyślna scena (Ognisko)");
@@ -136,6 +147,17 @@ describe("ScenePicker — group variant", () => {
     expect(screen.getByRole("radio", { name: "Bez sceny" })).toHaveFocus();
   });
 
+  it("falls back to „własna scena” for a default scene without a name", async () => {
+    const unnamed = makeScene({ id: "s-unnamed", name: null });
+    vi.mocked(getSceneTemplates).mockResolvedValue(makeSceneList([unnamed], "s-unnamed"));
+    renderPicker({ variant: "group" });
+
+    expect(await screen.findByRole("radio", { name: "Domyślna scena (własna scena)" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+  });
+
   it("keeps an unpublished current template checked, then disabled once another is picked", async () => {
     vi.mocked(getSceneTemplates).mockResolvedValue(list(null));
     renderPicker({ variant: "group", initial: "s-piknik", saved: { scene_template_id: "s-piknik", scene: PIKNIK } });
@@ -156,6 +178,50 @@ describe("ScenePicker — group variant", () => {
   });
 });
 
+describe("ScenePicker — edit screens", () => {
+  it("uses the group edit intro on edit and the phase-1 intro on create", async () => {
+    vi.mocked(getSceneTemplates).mockResolvedValue(list(null));
+    renderPicker({ variant: "group", editing: true });
+    const picker = await screen.findByRole("radiogroup", { name: "Scena spotkań" });
+    expect(picker).toHaveAccessibleDescription("Wybierz scenę albo dostosuj ją do swojej grupy.");
+    cleanup();
+
+    renderPicker({ variant: "group" });
+    expect(await screen.findByRole("radiogroup", { name: "Scena spotkań" })).toHaveAccessibleDescription(
+      "Scena pokazuje się na stronie terminu i na kaflach w wyszukiwarce.",
+    );
+  });
+
+  it("offers a customized term as „Ten termin”, checked, with „Wraca do sceny grupy.” on the first option", async () => {
+    vi.mocked(getSceneTemplates).mockResolvedValue(list(null));
+    renderPicker({
+      variant: "term",
+      editing: true,
+      custom: true,
+      initial: "s-boisko",
+      group: { scene_template_id: "s-boisko", scene: BOISKO },
+    });
+
+    const picker = await screen.findByRole("radiogroup", { name: "Wygląd spotkania" });
+    expect(picker).toHaveAccessibleDescription("Domyślnie termin wygląda jak grupa.");
+    expect(screen.getByText("Inny szablon tylko dla tego terminu")).toBeInTheDocument();
+    const radios = within(picker).getAllByRole("radio");
+    expect(radios[0]).toHaveAccessibleName("Jak w grupie (Boisko piłkarskie)");
+    expect(radios[0]).toHaveAccessibleDescription("Wraca do sceny grupy.");
+    expect(radios[1]).toHaveTextContent("Ten termin ✓ Dostosowano");
+    expect(radios[1]).toHaveAttribute("aria-checked", "true");
+    // The saved template's tile is not checked while the custom option is.
+    expect(screen.getByRole("radio", { name: "Boisko piłkarskie" })).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByText("Ten termin ma inną scenę niż grupa.")).toBeNull();
+
+    fireEvent.keyDown(radios[1], { key: "ArrowDown" });
+    expect(onChangeSpy).toHaveBeenLastCalledWith("s-boisko");
+    expect(radios[1]).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(radios[1]);
+    expect(radios[1]).toHaveAttribute("aria-checked", "true");
+  });
+});
+
 describe("ScenePicker — term variant", () => {
   it("offers 'Jak w grupie' first, checked for null, with the info line while overridden", async () => {
     vi.mocked(getSceneTemplates).mockResolvedValue(list("s-ognisko"));
@@ -167,7 +233,7 @@ describe("ScenePicker — term variant", () => {
     ).toBeInTheDocument();
     const first = within(group).getAllByRole("radio")[0];
     expect(first).toHaveAccessibleName("Jak w grupie (Boisko piłkarskie)");
-    expect(first).toHaveAccessibleDescription("Zmiana sceny grupy zmieni też ten termin.");
+    expect(first).toHaveAccessibleDescription("Zmiany sceny grupy zmienią też ten termin.");
     expect(first).toHaveAttribute("aria-checked", "true");
     expect(screen.queryByText("Ten termin ma inną scenę niż grupa.")).toBeNull();
 
@@ -190,6 +256,23 @@ describe("ScenePicker — term variant", () => {
     expect(await screen.findByRole("radio", { name: "Jak w grupie (brak sceny)" })).toHaveAccessibleDescription(
       "Ani grupa, ani admin nie mają sceny.",
     );
+  });
+
+  it("names a template-less group scene „własna scena” and marks a customized one „, dostosowano”", async () => {
+    vi.mocked(getSceneTemplates).mockResolvedValue(list(null));
+    const own = makeScene({ id: null, name: null, category: null, background_dim: 30, customized: true });
+    renderPicker({ variant: "term", group: { scene_template_id: null, scene: own } });
+    expect(await screen.findByRole("radio", { name: "Jak w grupie (własna scena, dostosowano)" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    cleanup();
+
+    const customizedBoisko = makeScene({ ...BOISKO, customized: true });
+    renderPicker({ variant: "term", group: { scene_template_id: "s-boisko", scene: customizedBoisko } });
+    expect(
+      await screen.findByRole("radio", { name: "Jak w grupie (Boisko piłkarskie, dostosowano)" }),
+    ).toHaveAccessibleDescription("Zmiany sceny grupy zmienią też ten termin.");
   });
 
   it("shows a skeleton while loading and a retry on error", async () => {
