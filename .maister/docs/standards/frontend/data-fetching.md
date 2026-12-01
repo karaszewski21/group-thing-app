@@ -79,3 +79,10 @@ A call whose every invocation changes server-side state for the browser is not s
 ```ts
 const nonce = await getGoogleNonce();   // in the hook's flow, never inside useQuery/useMutation
 ```
+
+### Query Keys in a Leaf Module
+A helper imported by a hook must not read that hook's exported constants at module load: with the import cycle the value is still `undefined` when the helper's module-level code runs. Put shared query-key prefixes in a leaf module (`hooks/organizerSceneKey.ts` exporting `ORGANIZER_SCENE_KEY`) imported by both the hook (`hooks/useOrganizerScene.ts`) and the helper (`features/scenes/invalidateSceneQueries.ts`). Not in `api/*.ts`, because many tests mock those modules with factories and the key would vanish.
+```ts
+// hooks/organizerSceneKey.ts — a leaf: imports nothing
+export const ORGANIZER_SCENE_KEY = "organizer-scene";
+```

@@ -27,5 +27,14 @@ Wrap related operations in a single `AsyncSession` transaction (`async with sess
 ### Query Timeouts
 Set timeouts (e.g. via the connection pool / `asyncpg` statement timeout) to prevent runaway queries from impacting performance. Scope them to the transaction (`SET LOCAL` / `set_config(..., true)`), as the public search does per request (`app/search/application/search.py`, `SET LOCAL statement_timeout`) and the wants matcher per run (`src/matcher/matcher/db.py::limit_transaction`, 30 s).
 
+### Party Row Locks: FOR NO KEY UPDATE
+Row locks on `parties` are always `FOR NO KEY UPDATE` (`.with_for_update(key_share=True)`), never `FOR UPDATE`. Every insert of a row referencing a party takes `FOR KEY SHARE` on it for the FK check, and `FOR UPDATE` conflicts with that lock, so unrelated writes would stall behind the holder. Examples: `app/media/service.py::lock_owner`, the featured-items owner lock. Pinned by a test that a Party-referencing insert does not wait while the lock is held (`tests/test_scene_media.py`).
+```python
+await session.execute(select(Party.id).where(Party.id == party_id).with_for_update(key_share=True))
+```
+
+### Scene Rows Select Both Column Sets
+Every row passed to `app/scenes/queries.py::scene_response_from_row` selects both `scene_columns(...)` and `owner_scene_columns(...)`, through the consuming module's scenes ACL wrapper. The builder requires the owner columns on purpose: a select that forgets them fails with `KeyError` → 500. The owner columns are correlated subqueries inside the existing statement, so statement budgets stay unchanged.
+
 ### Cache Expensive Queries
 Cache results of complex or frequent queries when appropriate. Not currently needed by any listing endpoint in this codebase.
