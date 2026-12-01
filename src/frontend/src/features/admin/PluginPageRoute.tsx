@@ -1,13 +1,32 @@
+import { useEffect } from "react";
 import { Box, Text } from "@chakra-ui/react";
-import { useAppParams, useAppPathname } from "../../routing/navigation";
+import { replaceAddress, useAppParams, useAppPathname, useNavigationGuard } from "../../routing/navigation";
 import { usePluginContext } from "../../plugins/host/PluginHost";
 import { MENU_MAIN } from "../../plugins/extensionPoints";
 import { PluginFrame } from "../../plugins/slots/PluginFrame";
+import { UnsavedChangesDialog } from "../editor/UnsavedChangesDialog";
 
 export function PluginPageRoute() {
-  const { pluginId } = useAppParams<{ pluginId: string }>();
+  const { pluginId = "" } = useAppParams<{ pluginId: string }>();
   const pathname = useAppPathname();
-  const { plugins, loading } = usePluginContext();
+  const { plugins, loading, saveStateOf, resetSaveState, routeOf } = usePluginContext();
+  const basePath = `/admin/plugins/${pluginId}`;
+
+  // Leaving the document (`pathname: null`) is blocked too.
+  const blocker = useNavigationGuard(
+    (next) => saveStateOf(pluginId) !== "idle" && (next.pathname === null || !next.pathname.startsWith(basePath)),
+  );
+
+  useEffect(() => () => resetSaveState(pluginId), [pluginId, resetSaveState]);
+
+  // The frame keeps its first src, so mirroring the plugin's route into the
+  // address bar only makes a reload or a shared link reopen the same screen.
+  const reportedRoute = routeOf(pluginId);
+  useEffect(() => {
+    if (reportedRoute === null) return;
+    const target = reportedRoute === "/" ? basePath : basePath + reportedRoute;
+    if (window.location.pathname !== target) replaceAddress(target);
+  }, [basePath, reportedRoute]);
 
   if (loading) return <Text>Loading plugin...</Text>;
 
@@ -22,7 +41,6 @@ export function PluginPageRoute() {
   }
 
   // Extract the path after /admin/plugins/:pluginId
-  const basePath = `/admin/plugins/${pluginId}`;
   const pluginPath = pathname.slice(basePath.length) || "/";
 
   return (
@@ -34,6 +52,11 @@ export function PluginPageRoute() {
         contextType={MENU_MAIN}
         path={pluginPath}
       />
+      {blocker.state === "blocked" && (
+        <UnsavedChangesDialog
+          body="Zapis zmian w kreatorze jeszcze trwa albo się nie udał. Wyjście może je utracić."
+          onDiscard={() => blocker.proceed()} onKeepEditing={() => blocker.reset()} />
+      )}
     </Box>
   );
 }

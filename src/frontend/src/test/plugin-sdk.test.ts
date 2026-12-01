@@ -188,6 +188,59 @@ describe("Plugin SDK", () => {
     });
   });
 
+  describe("thisPlugin.saveState", () => {
+    it("sends a fire-and-forget saveState message with the state", async () => {
+      vi.resetModules();
+      Object.defineProperty(window, "name", {
+        value: 'RENDER{"pluginId":"scenes","pluginName":"Sceny","hostOrigin":"http://localhost:8080"}',
+        writable: true,
+      });
+
+      const { thisPlugin } = await import("../plugin-sdk/this-plugin");
+      const { getPendingCount } = await import("../plugin-sdk/messaging");
+
+      const mockPostMessage = vi.fn();
+      vi.stubGlobal("parent", { postMessage: mockPostMessage });
+
+      const countBefore = getPendingCount();
+      const result = thisPlugin.saveState("saving");
+
+      expect(result).toBeUndefined();
+      expect(mockPostMessage).toHaveBeenCalledOnce();
+      const [postedMessage, targetOrigin] = mockPostMessage.mock.calls[0];
+      expect(targetOrigin).toBe("http://localhost:8080");
+      expect(postedMessage.type).toBe("saveState");
+      expect(postedMessage.payload).toEqual({ state: "saving" });
+      expect(getPendingCount()).toBe(countBefore);
+
+      vi.unstubAllGlobals();
+      Object.defineProperty(window, "name", { value: "", writable: true });
+    });
+  });
+
+  describe("thisPlugin.routeChange", () => {
+    it("sends a fire-and-forget routeChange message with the path", async () => {
+      vi.resetModules();
+      Object.defineProperty(window, "name", {
+        value: 'RENDER{"pluginId":"scenes","pluginName":"Sceny","hostOrigin":"http://localhost:8080"}',
+        writable: true,
+      });
+
+      const { thisPlugin } = await import("../plugin-sdk/this-plugin");
+      const mockPostMessage = vi.fn();
+      vi.stubGlobal("parent", { postMessage: mockPostMessage });
+
+      expect(thisPlugin.routeChange("/templates/x")).toBeUndefined();
+      const [postedMessage, targetOrigin] = mockPostMessage.mock.calls[0];
+      expect(targetOrigin).toBe("http://localhost:8080");
+      expect(postedMessage.type).toBe("routeChange");
+      expect(postedMessage.payload).toEqual({ path: "/templates/x" });
+
+      vi.unstubAllGlobals();
+      Object.defineProperty(window, "name", { value: "", writable: true });
+    });
+  });
+
   describe("thisPlugin.getContext", () => {
     it("returns parsed context with productId from window.name", async () => {
       // Reset the cached context by re-importing fresh module

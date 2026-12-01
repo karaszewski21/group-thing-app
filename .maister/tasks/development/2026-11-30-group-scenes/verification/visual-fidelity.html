@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visual Fidelity Report — 2026-11-30-group-scenes</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+@media (max-width:720px) { .pair { grid-template-columns:1fr; } }
+.pair figure { margin:0; } .pair figcaption { font-size:11.5px; color:var(--dim); margin-bottom:4px; }
+.st-ok { color:var(--ok); } .st-warn { color:var(--warn); }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a> <a href="../implementation/implementation-plan.html">Plan</a>
+  <a href="implementation-verification.html">Verification</a>
+  <a href="e2e-verification-report.html">E2E</a>
+  <span class="here">Visual fidelity</span>
+  <a href="visual-fidelity.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+<header>
+  <span class="badge">visual fidelity · report-only</span>
+  <h1>Visual Fidelity Report — Group scenes, phase 1</h1>
+  <div style="color:var(--dim);font-size:12.5px">LLM-judged structural match (not pixel-perfect) · source <code>analysis/design-context/INDEX.md</code> · does not gate completion</div>
+</header>
+<div class="tiles">
+  <div class="tile"><b class="pass">High</b><span>fidelity</span></div>
+  <div class="tile"><b>13</b><span>compared</span></div>
+  <div class="tile"><b class="st-ok">9</b><span>match ✓</span></div>
+  <div class="tile"><b class="st-warn">4</b><span>minor ⚠</span></div>
+  <div class="tile"><b>0</b><span>drift ✗</span></div>
+</div>
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <ul>
+    <li><b>Overall: high structural fidelity.</b> 13 screens and components compared: 9 match (✓), 4 have minor deviations (⚠), none drift (✗).</li>
+    <li>2 IDs were not compared because they are out of scope or inspiration only: <code>component:ai-prompt</code> and <code>screen:admin-scenes-canvas</code>.</li>
+    <li>The deviations are placement and styling details: the sidebar "PLUGINY" header and active state, the editor's "2 Obraz" section, the settings button styling, and where the organizer hint sits.</li>
+    <li>The organization tile drops locality and counts. That was user-approved and is not counted as a deviation.</li>
+  </ul>
+  <h2>Key Decisions</h2>
+  <ul>
+    <li>Where the spec records an approved deviation (the organization tile without locality and counts, the group picker with no live preview), the screen is judged against the spec.</li>
+    <li><code>component:scene-view</code> and <code>component:scene-gallery</code> were judged from the term page, the plugin list and the pickers, because <code>sceny-grupy.html</code> is the 16:10 source drawing and the spec moves it to 4:5.</li>
+  </ul>
+  <h2>Open Questions / Risks</h2>
+  <ul>
+    <li><b>Desktop admin sidebar:</b> the mockup shows a "PLUGINY" section header with "Sceny" highlighted. The implementation lists "Sceny" without a header and highlights "Plugins". Design owner: keep it or align it?</li>
+    <li><b>Settings page buttons</b> render without visible button chrome. This is likely a pre-existing admin-shell styling issue, but it diverges from the mockup's green "Zapisz" and outlined "Wgraj nowy".</li>
+  </ul>
+</section>
+<main>
+<h2>Per-screen comparison</h2>
+<div class="card"><table>
+<tr><th>ID</th><th>Status</th><th>Note</th></tr>
+<tr><td><code>screen:scene-editor</code></td><td class="st-warn">⚠</td><td>Sections numbered 1, 3, 4 ("Obraz" sits in the metadata block); the iframe scrolls inside the page</td></tr>
+<tr><td><code>component:scene-view</code></td><td class="st-ok">✓</td><td>All layers, 4:5, empty and "+N" states</td></tr>
+<tr><td><code>component:scene-gallery</code></td><td class="st-ok">✓</td><td>Category headings, 4:5 thumbnails, seat labels</td></tr>
+<tr><td><code>screen:search-grid</code></td><td class="st-ok">✓</td><td>2/3/4 columns, gap 12, three fallbacks</td></tr>
+<tr><td><code>component:term-tile</code></td><td class="st-ok">✓</td><td>Chip, "+N pkt", label, title, time · place, pill</td></tr>
+<tr><td><code>component:event-tile</code></td><td class="st-ok">✓</td><td>4:3 banner + white strip</td></tr>
+<tr><td><code>component:group-tile</code></td><td class="st-ok">✓</td><td>Avatar, "GRUPA", organizer, "Najbliżej"</td></tr>
+<tr><td><code>component:organization-tile</code></td><td class="st-ok">✓</td><td>Cover or gradient, logo or initials (approved deviation: no locality or counts)</td></tr>
+<tr><td><code>component:scene-picker-group</code></td><td class="st-ok">✓</td><td>First option variants, unpublished badge</td></tr>
+<tr><td><code>component:scene-picker-term</code></td><td class="st-ok">✓</td><td>Three "Jak w grupie" variants, info line</td></tr>
+<tr><td><code>screen:admin-settings-scenes</code></td><td class="st-warn">⚠</td><td>Buttons render as plain text</td></tr>
+<tr><td><code>screen:term-page-no-scene</code></td><td class="st-warn">⚠</td><td>The hint sits above the date card, not below it</td></tr>
+<tr><td><code>screen:admin-plugin-scenes-list</code></td><td class="st-warn">⚠</td><td>Desktop sidebar: no "PLUGINY" header, "Sceny" not highlighted</td></tr>
+</table></div>
+
+<div class="card"><h2 style="margin-top:0">screen:search-grid + tiles <span class="st-ok">✓</span></h2>
+<div class="pair">
+<figure><figcaption>Mockup (<a href="../analysis/design-context/mockups/wyszukiwarka-siatka-spotka-4-5.html">html</a>)</figcaption><img class="shot" src="screenshots/mockup-wyszukiwarka-siatka-spotka-4-5.png" alt=""></figure>
+<figure><figcaption>Implementation</figcaption><img class="shot" src="screenshots/32-search-four-tile-kinds.png" alt=""><img class="shot" src="screenshots/29-search-organization-logo-cover.png" alt="" style="margin-top:8px"></figure>
+</div><p>Grid, tile anatomy and the fallbacks match. The organization tile omits locality and counts by approved deviation.</p></div>
+
+<div class="card"><h2 style="margin-top:0">component:scene-picker-group <span class="st-ok">✓</span></h2>
+<div class="pair">
+<figure><figcaption>Mockup (<a href="../analysis/design-context/mockups/picker-sceny-formularz-grupy.html">html</a>)</figcaption><img class="shot" src="screenshots/mockup-picker-sceny-formularz-grupy.png" alt=""></figure>
+<figure><figcaption>Implementation</figcaption><img class="shot" src="screenshots/15-group-scene-picker.png" alt=""><img class="shot" src="screenshots/23-group-picker-unpublished-current.png" alt="" style="margin-top:8px"></figure>
+</div></div>
+
+<div class="card"><h2 style="margin-top:0">component:scene-picker-term <span class="st-ok">✓</span></h2>
+<div class="pair">
+<figure><figcaption>Mockup (<a href="../analysis/design-context/mockups/picker-sceny-formularz-terminu.html">html</a>)</figcaption><img class="shot" src="screenshots/mockup-picker-sceny-formularz-terminu.png" alt=""></figure>
+<figure><figcaption>Implementation</figcaption><img class="shot" src="screenshots/16-term-scene-picker-override.png" alt=""></figure>
+</div></div>
+
+<div class="card"><h2 style="margin-top:0">screen:admin-settings-scenes <span class="st-warn">⚠</span></h2>
+<div class="pair">
+<figure><figcaption>Mockup (<a href="../analysis/design-context/mockups/admin-ustawienia-domy-lna-scena-i-awatar.html">html</a>)</figcaption><img class="shot" src="screenshots/mockup-admin-ustawienia-domy-lna-scena-i-awatar.png" alt=""></figure>
+<figure><figcaption>Implementation</figcaption><img class="shot" src="screenshots/11-settings-avatar-uploaded-draft-kept.png" alt=""></figure>
+</div><p><span class="sev info">cosmetic</span> "Zapisz", "Wgraj nowy" and "Usuń" render without button chrome. The structure matches.</p></div>
+
+<div class="card"><h2 style="margin-top:0">screen:term-page-no-scene <span class="st-warn">⚠</span></h2>
+<div class="pair">
+<figure><figcaption>Mockup (<a href="../analysis/design-context/mockups/strona-terminu-bez-sceny-i-ze-scen.html">html</a>)</figcaption><img class="shot" src="screenshots/mockup-strona-terminu-bez-sceny-i-ze-scen.png" alt=""></figure>
+<figure><figcaption>Implementation (A, then B)</figcaption><img class="shot" src="screenshots/20-term-page-organizer-no-scene-hint.png" alt=""><img class="shot" src="screenshots/18-term-page-participant-viewer-first-plusN.png" alt="" style="margin-top:8px"></figure>
+</div><p><span class="sev info">cosmetic</span> The hint and the scene sit above the term date card. The mockup puts them below the header card.</p></div>
+
+<div class="card"><h2 style="margin-top:0">screen:admin-plugin-scenes-list <span class="st-warn">⚠</span></h2>
+<div class="pair">
+<figure><figcaption>Mockup (<a href="../analysis/design-context/mockups/admin-plugin-sceny-lista-menu-mobilne.html">html</a>)</figcaption><img class="shot" src="screenshots/mockup-admin-plugin-sceny-lista-menu-mobilne.png" alt=""></figure>
+<figure><figcaption>Implementation</figcaption><img class="shot" src="screenshots/12-plugin-list-default-marker.png" alt=""><img class="shot" src="screenshots/13-mobile-drawer-pluginy.png" alt="" style="margin-top:8px;max-width:50%"></figure>
+</div><p><span class="sev info">cosmetic</span> Desktop sidebar: no "PLUGINY" header, and "Plugins" is highlighted instead of "Sceny". The mobile drawer matches.</p></div>
+
+<div class="card"><h2 style="margin-top:0">screen:scene-editor · component:scene-view · component:scene-gallery</h2>
+<div class="pair">
+<figure><figcaption>Mockup (<a href="../analysis/design-context/mockups/sceny-grupy.html">html</a>)</figcaption><img class="shot" src="screenshots/mockup-sceny-grupy.png" alt=""></figure>
+<figure><figcaption>Implementation</figcaption><img class="shot" src="screenshots/03-editor-overlap-warning.png" alt=""><img class="shot" src="screenshots/17-term-page-organizer-scene-empty.png" alt="" style="margin-top:8px"></figure>
+</div><p>Editor <span class="st-warn">⚠</span> (section numbering, inner scroll); scene view <span class="st-ok">✓</span>; gallery <span class="st-ok">✓</span>.</p></div>
+</main>
+</body>
+</html>

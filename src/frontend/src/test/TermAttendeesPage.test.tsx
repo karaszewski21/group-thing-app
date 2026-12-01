@@ -41,6 +41,8 @@ const term: TermResponse = {
   price: null,
   payment_url: null,
   payment_method: null,
+  scene_template_id: null,
+  scene: null,
 };
 
 const group: GroupResponse = {
@@ -49,7 +51,8 @@ const group: GroupResponse = {
   name: "Krąg Maluchy",
   description: null,
   organizer_slug: "maluchy",
-  layout_mode: "CIRCLE",
+  scene_template_id: null,
+  scene: null,
   visibility: "PUBLIC",
   created_at: "2026-09-01T10:00:00",
   updated_at: "2026-09-01T10:00:00",

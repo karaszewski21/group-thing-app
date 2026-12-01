@@ -22,3 +22,6 @@ export interface NeededItemRowVM {
 export function attendeeElementId(partyId: string): string {
   return `attendee-${partyId}`;
 }
+
+/** DOM id of the attendee list — the scroll/focus target of the scene's "+N". */
+export const ATTENDEE_LIST_ELEMENT_ID = "term-attendees";

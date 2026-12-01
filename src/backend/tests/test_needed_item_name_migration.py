@@ -86,9 +86,8 @@ async def test_downgrade0068_withNeededItemPresent_succeeds(
             )
             await conn.execute(
                 text(
-                    "INSERT INTO groups (id, party_id, name, layout_mode, visibility, "
-                    "created_at, updated_at) "
-                    "VALUES (:group, :party, 'm0068', 'CIRCLE', 'PUBLIC', now(), now())"
+                    "INSERT INTO groups (id, party_id, name, visibility, created_at, updated_at) "
+                    "VALUES (:group, :party, 'm0068', 'PUBLIC', now(), now())"
                 ),
                 ids,
             )

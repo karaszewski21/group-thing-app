@@ -1,0 +1,351 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases:
+  - phase-1
+  - phase-2
+  - phase-4
+  - phase-5
+  - phase-6
+  - phase-7
+  - phase-8
+  - phase-10
+  - phase-11
+  - phase-12
+  - phase-13
+  - phase-14
+  failed_phases: []
+  auto_fix_attempts: {}
+  options:
+    sequential: null
+    html_output: true
+    mockup_format: html
+    spec_audit_enabled: true
+    skip_test_suite: false
+    e2e_enabled: true
+    user_docs_enabled: true
+    code_review_enabled: true
+    pragmatic_review_enabled: true
+    reality_check_enabled: true
+    production_check_enabled: true
+  created: '2026-11-30T12:34:24Z'
+  updated: '2026-11-30T20:18:48Z'
+  task_path: .maister/tasks/development/2026-11-30-group-scenes
+  task_ids: {}
+  phase_gates:
+    phase-2: 'Continue to Phase 4: generate mockups for new screens (user: yes)'
+    phase-4: Mockups approved, continue to Phase 5
+    phase-5: Spec accepted without key column; continue to audit question
+    phase-6: 'Audit pass-with-concerns (0/1/6/15); user: fix spec then plan; org tile
+      without extra lines; viewer-first own sign-up only'
+    phase-7: Plan approved, start implementation
+    phase-8: Implementation accepted, continue to verification
+    phase-10: All 4 reviews + E2E + user docs enabled
+    phase-11: Verification passed with issues after 1 fix cycle; continue to E2E
+    phase-12: E2E GO with caveats; M1 + cosmetic left as follow-ups; continue to user
+      docs
+    phase-13: Docs accepted; finalize
+task:
+  title: 'Sceny grupy: szablony, kreator-plugin, nadpisanie w terminie'
+  description: 'Implement docs/feature-sceny-grupy.md (copied to analysis/input/feature-sceny-grupy.md):
+    admin scene templates (4:5, 160x200) edited in the plugins/scenes plugin opened
+    in an iframe, group default scene with per-term override, host-side picker, renderer,
+    scene avatar on the search term tile and group card, migrations 0115-0117. Phase
+    1 only; phase 2 is a separate task.'
+  status: completed
+  tags:
+  - groups
+  - terms
+  - plugins
+  - search
+  - frontend
+  - backend
+  - migrations
+  priority: null
+task_context:
+  risk_level: medium-high
+  clarifications_resolved: true
+  scope_expanded: false
+  architecture_decision: Leaf BC app/scenes via scenes_acl; one effective_template_id
+    COALESCE(term, group, default) reused by groups/pages/search; saveState via existing
+    PluginProvider listener; plugin served by custom nginx image
+  input_spec_path: analysis/input/feature-sceny-grupy.md
+  task_characteristics:
+    has_reproducible_defect: false
+    modifies_existing_code: true
+    creates_new_entities: true
+    involves_data_operations: true
+    ui_heavy: true
+  research_reference:
+    path: null
+    research_question: null
+    research_type: null
+    confidence_level: null
+  design_reference:
+    source: inline-prompt
+    product_design_path: null
+    mockup_count: 7
+    has_brief: false
+    index_path: analysis/design-context/INDEX.md
+  project_context:
+    project_doc_paths:
+    - .maister/docs/project/tech-stack.md
+    - .maister/docs/project/architecture.md
+  phase_summaries:
+    design:
+      summary: One local mockup (sceny-grupy.html) with drawings, seat layouts and
+        editor controls, plus one external canvas link; the spec overrides the mockup
+        (4:5, plugin editor).
+      screen_count: 2
+      component_count: 3
+      index_path: analysis/design-context/INDEX.md
+      decisions: []
+      risks: []
+      artifacts:
+      - path: analysis/design-context/INDEX.md
+        label: Design context index
+        html: null
+    codebase_analysis:
+      key_files:
+      - src/backend/app/groups/models.py
+      - src/backend/app/groups/schemas.py
+      - src/backend/app/groups/application/circles.py
+      - src/backend/app/groups/application/terms.py
+      - src/backend/app/groups/application/public_view.py
+      - src/backend/app/search/application/search.py
+      - src/frontend/src/plugins/host/PluginMessageHandler.ts
+      - src/frontend/src/plugins/host/PluginHost.tsx
+      - src/frontend/src/features/terms/components/visualization/GroupVisualization.tsx
+      - src/frontend/src/features/groups/GroupFormFields.tsx
+      - src/frontend/src/features/panel/AppDataContext.tsx
+      primary_language: Python + TypeScript
+      summary: 'New leaf context app/scenes plus groups/terms/pages/search integration,
+        frontend renderer/forms/search tiles and a new iframe plugin; every piece
+        has a template. Main risks: double saveState handling by the global plugin
+        listener, no plugin production hosting, wide test churn from removing GroupLayoutMode,
+        porting 9 layouts and 17 SVGs to 160x200.'
+      decisions: []
+      risks: []
+      artifacts:
+      - path: analysis/codebase-analysis.md
+        label: Codebase analysis
+        html: null
+    clarifications:
+    - Plugin served by nginx under /plugins/scenes/ on the same domain (accepted sandbox
+      risk)
+    - 'No scene required for groups: scene_template_id stays nullable, no ring default,
+      no picker on group create'
+    - Existing groups start without a scene (no CIRCLE/PITCH/TABLE mapping)
+    - 'Without a scene: tiles show the admin-uploaded system default avatar (in /admin/settings),
+      term page shows no scene'
+    - Coordinate space 160x200 (spec 176 was a typo)
+    - Plugin menu added to MobileDrawer
+    gap_analysis:
+      integration_points: []
+      summary: No scene support exists; work replaces hard-coded CIRCLE/PITCH/TABLE
+        with data-driven templates edited in a new admin plugin, picked in host forms,
+        rendered by a new renderer and search tiles. Optional scenes make no-scene
+        a real third display state.
+      decisions: []
+      risks:
+      - Search must LEFT JOIN scenes or scene-less terms/groups vanish
+      - No production path for the plugin today
+      - Every existing group loses its visualization at deploy (CHANGELOG)
+      artifacts:
+      - path: analysis/gap-analysis.md
+        label: Gap analysis
+        html: null
+    scope_clarifications:
+      scope_expanded: false
+      summary: No starter templates; admin builds scenes in the plugin and marks one
+        default scene (term -> group -> admin default -> none). Custom nginx image
+        hosts the plugin; search LEFT JOIN with scene_avatar null; system avatar via
+        public settings read; migrations 0115-0118 split; group/org search results
+        become 4:5 tiles; no usage counts.
+      artifacts:
+      - path: analysis/scope-clarifications.md
+        label: Scope clarifications
+        html: null
+    ui_mockups:
+      components_designed:
+      - screen:search-grid
+      - component:scene-picker-group
+      - component:scene-picker-term
+      - screen:admin-settings-scenes
+      - screen:term-page-no-scene
+      - screen:admin-plugin-scenes-list
+      summary: '6 HTML mockups (format html, gallery http://localhost:3847): search
+        4:5 grid for term/event/group/organization, group and term scene pickers,
+        admin settings default scene + meeting avatar, term page without/with scene,
+        plugin scenes list + mobile drawer.'
+      artifacts:
+      - path: analysis/design-context/INDEX.md
+        label: Design index
+        html: null
+      - path: analysis/design-context/design-resources.md
+        label: Design resources
+        html: null
+    specification:
+      summary: 'Spec R1-R14: app/scenes + admin API/uploads, settings default scene
+        + meeting avatar, nullable group/term FKs with resolve_scene, search 4:5 tiles
+        via LEFT JOINs (no new statements), migrations 0115-0118, frontend SceneView/SceneAvatar/ScenePicker/search
+        tiles, plugin host saveState, plugins/scenes editor, nginx image.'
+      decisions:
+      - decision: Drop scene_templates.key
+        rationale: Only used by cancelled seed/mapping
+      - decision: scenes reads default via Core table ref
+        rationale: No import cycle with settings
+      risks:
+      - All existing groups lose visualization at deploy
+      - Plugin unreachable in prod until 3 runbook steps
+      - Same-origin sandbox does not isolate plugin
+      artifacts:
+      - path: implementation/spec.md
+        label: Specification
+        html: implementation/spec.html
+      - path: analysis/requirements.md
+        label: Requirements
+        html: null
+      - path: analysis/technical-clarifications.md
+        label: Technical clarifications
+        html: null
+    architecture_decision:
+      decision: null
+      summary: null
+    clarifications_artifact:
+      path: analysis/clarifications.md
+      label: Clarifications
+      html: null
+    spec_audit:
+      summary: 'pass-with-concerns: 0 critical, 1 high, 6 medium, 15 low; all resolved
+        in spec revision'
+      decisions:
+      - decision: Org tile without locality/counts
+        rationale: user
+      - decision: Viewer first = own sign-up only
+        rationale: user
+      risks: []
+      artifacts:
+      - path: verification/spec-audit.md
+        label: Spec audit
+        html: null
+    planning:
+      summary: '14 task groups, 96 steps, ~82-92 tests; waves: 1 & 11 first, then
+        2, then 3/4/6 parallel, 5, 7-10, 12, 13, 14. Visual coverage 13/15 (ai-prompt
+        and canvas intentionally out).'
+      decisions:
+      - decision: Group 1 removes layout_mode across backend in one go
+        rationale: app must keep importing
+      - decision: Group 2 writes matrix rows and scenes allowlist up front
+        rationale: avoid shared-file conflicts
+      risks:
+      - Frontend/backend disagree on layout_mode between groups 1 and 7
+      - Search/org page statement budgets (Group 5)
+      artifacts:
+      - path: implementation/implementation-plan.md
+        label: Implementation plan
+        html: implementation/implementation-plan.html
+      - path: implementation/visual-coverage.md
+        label: Visual coverage
+        html: null
+    implementation:
+      summary: 14/14 groups, 96 steps in 7 waves; full suites equal baseline (backend
+        only 2 pre-existing failures, frontend 49 pre-existing, plugin 11/11); mypy
+        15, ruff 34, tsc 0, eslint 39 = baseline.
+      decisions:
+      - decision: nginx image also copies plugins/sdk.ts
+        rationale: plugin tsc build needs it
+      - decision: Home Spotkania uses the 4:5 grid
+        rationale: shared MEETING_GRID_CLASS
+      risks:
+      - Visual eye-check of plugin editor not done yet
+      - Several edits outside declared file lists (logged)
+      artifacts:
+      - path: implementation/work-log.md
+        label: Work log
+        html: null
+    verification:
+      summary: 'Passed with issues after 1 fix cycle: 0 critical, 7 warnings (accepted/deferred/Phase
+        12); 0 regressions; production GO 91%.'
+      decisions:
+      - decision: 'Fix #1-#6'
+        rationale: user choice
+      risks:
+      - Live browser run pending (Phase 12)
+      - staleTime standard entry awaits approval
+      artifacts:
+      - path: verification/implementation-verification.md
+        label: Verification report
+        html: verification/implementation-verification.html
+      - path: verification/test-suite-results.md
+        label: Test suite results
+        html: null
+    e2e:
+      summary: 'GO with caveats: 9/9 scenarios pass (7 clean, 2 with small issues);
+        1 minor, 6 cosmetic; visual fidelity 9 ✓ / 4 ⚠ / 0 ✗.'
+      decisions: []
+      risks:
+      - M1 reload in plugin editor returns to list
+      - Touch drag not verified
+      - Dev DB migrated to 0118 with E2E test data (dump kept)
+      artifacts:
+      - path: verification/e2e-verification-report.md
+        label: E2E report
+        html: verification/e2e-verification-report.html
+      - path: verification/visual-fidelity.md
+        label: Visual fidelity
+        html: verification/visual-fidelity.html
+    user_docs:
+      summary: Polish user guide (admin, organizer, participant) with 25 reused E2E
+        screenshots.
+      decisions: []
+      risks:
+      - Screenshots show test data and the Next dev-tools badge
+      artifacts:
+      - path: documentation/user-guide.md
+        label: User guide
+        html: null
+  design_resources:
+    ran: true
+    standards:
+    - path: .maister/docs/standards/frontend/css.md
+      topic: css
+    - path: .maister/docs/standards/frontend/components.md
+      topic: components
+    - path: .maister/docs/standards/frontend/accessibility.md
+      topic: a11y
+    - path: .maister/docs/standards/frontend/responsive.md
+      topic: responsive
+    design_system:
+    - kind: tailwind
+      path: src/frontend/src/app/globals.css
+      note: '@theme color/font tokens'
+    - kind: component-lib
+      path: src/frontend/src/components/shared
+      note: ModalSheet, ItemCard, LayoutTab radio tiles; Chakra admin
+    skill_hints: []
+    found_any: true
+  tech_clarified: true
+verification_context:
+  last_status: passed_with_issues
+  issues_found:
+  - R1 staleTime standard (approval)
+  - R2 upload duplication (deferred)
+  - R3 long plugin components (deferred)
+  - R4 same-origin plugin (accepted)
+  - R5 no monitoring (accepted, project-wide)
+  - R6 runbook wording pg_restore/CSV session (fixable)
+  - R7 no live run (Phase 12)
+  fixes_applied:
+  - '#1 SettingsPage saves with seeded token; own avatar writes advance it (+tests)'
+  - '#2 plugin useSceneAutosave posts saveState idle on mount (+test)'
+  - '#3 runbook deploy-day default scene step + orphan grep'
+  - '#4 nginx assets 404 location + immutable cache + no-slash 301'
+  - '#5 compose frontend image tag aj-frontend:latest; runbook build-once, pre-scenes
+    tags'
+  - '#6 runbook pg_dump hard gate + optional layout_mode CSV export/restore'
+  - 'CHANGELOG: home Spotkania 4:5 tiles'
+  decisions_made:
+  - Fix 1-6; defer 8-10; 7 needs standards-update approval; 11 accepted; 12 via Phase
+    12
+  - Keep home 4:5 grid
+  reverify_count: 1

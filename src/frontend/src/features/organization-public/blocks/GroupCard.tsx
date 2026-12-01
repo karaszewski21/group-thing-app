@@ -1,17 +1,13 @@
 import type { ReactNode } from "react";
-import type { GroupLayoutMode } from "../../../api/groups";
 import type { OrganizationGroup } from "../../../api/organizations";
-import { GroupsIcon } from "../../../components/shared/Icons";
 import { Link } from "../../../routing/navigation";
 import { groupTermsPath } from "../../../routing/paths";
 import dayjs from "../../../utils/dayjs";
 import { pluralPl } from "../../../utils/plural";
 import { organizerTermPath } from "../organizerHelpers";
-import { CircleVisualMini } from "./CircleVisualMini";
+import { SceneAvatar } from "../../scenes/SceneAvatar";
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-
-const LAYOUT_LABEL: Record<GroupLayoutMode, string> = { CIRCLE: "Krąg", PITCH: "Boisko", TABLE: "Stół" };
 
 function GroupFacts({ group }: { group: OrganizationGroup }) {
   const next = group.next_term;
@@ -67,28 +63,20 @@ interface GroupCardProps {
   children?: ReactNode;
 }
 
-/** The big group tile: the seat map of the next term (circle, pitch or
- * table) or an icon, the layout label, the name, the optional description,
+/** The big group tile: the group's 4:5 scene avatar (else the system avatar
+ * or the group initial), the name, the optional description,
  * the next term with the term and sign-up counts, then the actions passed as `children`. */
 export function GroupCard({ group, tone = "primary", headingLevel = 3, description, children }: GroupCardProps) {
   const Heading = headingLevel === 1 ? "h1" : "h3";
   return (
     <div className="overflow-hidden rounded-[28px] border border-line bg-paper">
-      <div className={`relative p-3 ${tone === "primary" ? "bg-primary-soft" : "bg-accent-soft"}`}>
-        {group.next_term && group.next_term.attendee_count > 0 ? (
-          <CircleVisualMini
-            layoutMode={group.layout_mode}
-            attendeeCount={group.next_term.attendee_count}
-            className="bg-transparent"
-          />
-        ) : (
-          <div className="flex h-28 items-center justify-center">
-            <GroupsIcon aria-hidden="true" className="h-10 w-10 text-primary-fg" />
-          </div>
-        )}
-        <span className="absolute top-3 left-3 rounded-full bg-paper px-3 py-1 text-xs font-extrabold text-ink">
-          {LAYOUT_LABEL[group.layout_mode]}
-        </span>
+      <div className={`p-3 ${tone === "primary" ? "bg-primary-soft" : "bg-accent-soft"}`}>
+        <SceneAvatar
+          avatar={group.scene_avatar}
+          fallbackInitial={group.name.slice(0, 1).toUpperCase()}
+          className="mx-auto aspect-[4/5] w-full max-w-[220px] rounded-[18px]"
+          initialClassName="text-[64px]"
+        />
       </div>
       <div className="p-4">
         <Heading className="font-serif text-xl font-bold text-ink">{group.name}</Heading>

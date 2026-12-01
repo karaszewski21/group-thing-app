@@ -12,6 +12,7 @@ import {
 } from "../../components/shared/appComponents";
 import { parseCapacity, parsePayment } from "../../utils/appHelpers";
 import { LocationPicker } from "../../components/shared/LocationPicker";
+import { ScenePicker, type SceneSource } from "../scenes/ScenePicker";
 import { FIRST_TERM_PICKER } from "./hooks/useFirstTermStepper";
 import { TERM_PAYMENT_PREFILL_HINT, type TermDraft } from "./termDraft";
 
@@ -44,6 +45,8 @@ interface FirstTermStepperOrganizerProps {
   defaultCapacity?: number | null;
   defaultPrice?: string | null;
   defaultPaymentUrl?: string | null;
+  /** The group, which names the scene picker's "Jak w grupie" option. */
+  group?: SceneSource | null;
 }
 
 export function FirstTermStepperOrganizer({
@@ -58,6 +61,7 @@ export function FirstTermStepperOrganizer({
   defaultCapacity = null,
   defaultPrice = null,
   defaultPaymentUrl = null,
+  group = null,
 }: FirstTermStepperOrganizerProps) {
   const { occursOn, description, locationId } = draft;
   const capacity = parseCapacity(draft.capacity);
@@ -79,6 +83,7 @@ export function FirstTermStepperOrganizer({
         occurs_on: occursOn,
         description: description || undefined,
         location_id: locationId,
+        scene_template_id: draft.sceneTemplateId,
       };
       // An omitted capacity inherits the group default; a cleared prefill must be an explicit null.
       if (capacity !== null || defaultCapacity !== null) request.capacity = capacity;
@@ -161,6 +166,13 @@ export function FirstTermStepperOrganizer({
           priceLabel="Cena (zł)"
           value={{ price: draft.price, paymentUrl: draft.paymentUrl }}
           onChange={({ price, paymentUrl }) => set({ price, paymentUrl })}
+        />
+        <ScenePicker
+          variant="term"
+          value={draft.sceneTemplateId}
+          onChange={(sceneTemplateId) => set({ sceneTemplateId })}
+          idPrefix="first-term"
+          group={group}
         />
       </div>
       {formError && (

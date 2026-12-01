@@ -60,7 +60,10 @@ from app.plugin.router import router as plugin_router
 from app.points.router import router as points_router
 from app.product import embeddings as product_embeddings
 from app.product.router import router as product_router
+from app.scenes.router import admin_router as scenes_admin_router
+from app.scenes.router import public_router as scenes_public_router
 from app.search.router import router as search_router
+from app.settings.router import public_router as settings_public_router
 from app.settings.router import router as settings_router
 from app.storage import outbox_listener as storage_outbox_listener
 from app.system.router import router as system_router
@@ -389,4 +392,7 @@ app.include_router(wants_router)
 app.include_router(points_router)
 app.include_router(email_router)
 app.include_router(settings_router)
+app.include_router(settings_public_router)
+app.include_router(scenes_admin_router)
+app.include_router(scenes_public_router)
 app.include_router(system_router)

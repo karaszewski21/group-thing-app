@@ -1,4 +1,4 @@
-import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChakraProvider } from "@chakra-ui/react";
 import { system } from "../theme/system";
@@ -8,6 +8,7 @@ import { ADD_EVENT, MENU_MAIN, PRODUCT_DETAIL_TABS, PRODUCT_LIST_FILTERS } from 
 import { iframeRegistry } from "../plugins/host/iframeRegistry";
 import { ApiError } from "../api/client";
 import { createQueryWrapper } from "./queryClient";
+import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
 
 vi.mock("../api/plugins", () => ({
   getPlugins: vi.fn(),
@@ -596,5 +597,203 @@ describe("usePlugins", () => {
     expect(empty).toEqual([]);
     rerender();
     expect(result.current.data).toBe(empty);
+  });
+});
+
+const SCENE_TEMPLATE_ID = "6a1f2e3d-4c5b-4a69-8877-665544332211";
+
+describe("PluginMessageHandler scene uploads", () => {
+  it.each<[string, string, File, boolean]>([
+    ["a 15 MB JPEG background", `/api/admin/scene-templates/${SCENE_TEMPLATE_ID}/background`, imageFile("image/jpeg", 15 * 1024 * 1024), true],
+    ["a PNG avatar", `/api/admin/scene-templates/${SCENE_TEMPLATE_ID}/avatar`, imageFile("image/png"), true],
+    ["a WebP background", `/api/admin/scene-templates/${SCENE_TEMPLATE_ID}/background`, imageFile("image/webp"), true],
+    ["a background over 15 MB", `/api/admin/scene-templates/${SCENE_TEMPLATE_ID}/background`, imageFile("image/jpeg", 15 * 1024 * 1024 + 1), false],
+    ["a GIF avatar", `/api/admin/scene-templates/${SCENE_TEMPLATE_ID}/avatar`, imageFile("image/gif"), false],
+    ["another scene path", `/api/admin/scene-templates/${SCENE_TEMPLATE_ID}/thumbnail`, imageFile("image/png"), false],
+    ["a non-uuid template id", "/api/admin/scene-templates/abc/background", imageFile("image/png"), false],
+  ])("handles %s", async (_label, url, file, accepted) => {
+    const { createMessageHandler } = await import("../plugins/host/PluginMessageHandler");
+    const harness = mountPluginWindow();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
+
+    createMessageHandler(iframeRegistry)(pluginMessage(harness.source, "uploadImage", { url, file }));
+
+    await waitFor(() => expect(harness.postMessage).toHaveBeenCalled());
+    const [response] = harness.postMessage.mock.calls[0];
+    if (accepted) {
+      expect(fetchSpy).toHaveBeenCalledOnce();
+      expect(fetchSpy.mock.calls[0][0]).toBe(url);
+      expect(fetchSpy.mock.calls[0][1]?.method).toBe("POST");
+      expect(response.payload.status).toBe(200);
+    } else {
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(response.payload).toBeNull();
+      expect(typeof response.error).toBe("string");
+    }
+
+    fetchSpy.mockRestore();
+    harness.dispose();
+  });
+});
+
+const SCENES_PLUGIN_ORIGIN = "http://localhost:3005";
+const scenesPlugin: PluginResponse = {
+  id: "scenes",
+  name: "Sceny",
+  version: "1.0.0",
+  url: `${SCENES_PLUGIN_ORIGIN}/plugins/scenes/`,
+  description: "Szablony scen",
+  enabled: true,
+  extensionPoints: [{ type: MENU_MAIN, label: "Sceny", path: "/", icon: "drama", priority: 10 }],
+};
+
+async function renderScenesPage() {
+  const { PluginProvider } = await import("../plugins/host/PluginHost");
+  const { PluginPageRoute } = await import("../features/admin/PluginPageRoute");
+  vi.mocked(pluginsApi.getPlugins).mockResolvedValue([scenesPlugin]);
+  const view = renderWithRoute(
+    <ChakraProvider value={system}>
+      <PluginProvider>
+        <PluginPageRoute />
+      </PluginProvider>
+    </ChakraProvider>,
+    {
+      url: "/admin/plugins/scenes/templates/x",
+      pattern: "/admin/plugins/:pluginId/*",
+      routes: { "/admin/products": <p>Produkty</p> },
+    },
+  );
+  const iframe = await screen.findByTitle("Plugin: Sceny");
+  if (!(iframe instanceof HTMLIFrameElement)) throw new Error("no plugin iframe");
+  // The frame registers with the host in the same effect that sets its src.
+  await waitFor(() => expect(iframe.getAttribute("src")).toBeTruthy());
+  const sendSaveState = (state: unknown) =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { requestId: "aj.plugin.s1", type: "saveState", payload: { state } },
+          origin: SCENES_PLUGIN_ORIGIN,
+          source: iframe.contentWindow,
+        }),
+      );
+    });
+  const sendRoute = (path: unknown) =>
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { requestId: "aj.plugin.r1", type: "routeChange", payload: { path } },
+          origin: SCENES_PLUGIN_ORIGIN,
+          source: iframe.contentWindow,
+        }),
+      );
+    });
+  return { ...view, iframe, sendSaveState, sendRoute };
+}
+
+describe("PluginPageRoute saveState guard", () => {
+  it("holds back an in-app navigation away from the plugin while it is saving", async () => {
+    const { sendSaveState, unmount } = await renderScenesPage();
+
+    sendSaveState("saving");
+    act(() => getTestRouter().navigate("/admin/products"));
+
+    expect(screen.getByRole("alertdialog", { name: "Odrzucić zmiany?" })).toBeInTheDocument();
+    expect(getTestLocation().pathname).toBe("/admin/plugins/scenes/templates/x");
+
+    fireEvent.click(screen.getByRole("button", { name: "Wróć do edycji" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    unmount();
+  });
+
+  it("blocks leaving the document (pathname null) while the plugin is saving", async () => {
+    const { sendSaveState, unmount } = await renderScenesPage();
+
+    sendSaveState("saving");
+    const leave = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leave);
+
+    expect(leave.defaultPrevented).toBe(true);
+    unmount();
+  });
+
+  it("lets navigation through once the plugin reports idle and ignores an unknown state", async () => {
+    const { sendSaveState, unmount } = await renderScenesPage();
+
+    sendSaveState("saving");
+    sendSaveState("dirty");
+    sendSaveState("idle");
+    act(() => getTestRouter().navigate("/admin/products"));
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(getTestLocation().pathname).toBe("/admin/products");
+    unmount();
+  });
+
+  it("forwards only idle, saving and error to onSaveState, without a response", async () => {
+    const { createMessageHandler } = await import("../plugins/host/PluginMessageHandler");
+    const harness = mountPluginWindow();
+    const onSaveState = vi.fn();
+    const handler = createMessageHandler(iframeRegistry, { onSaveState });
+
+    handler(pluginMessage(harness.source, "saveState", { state: "saving" }));
+    handler(pluginMessage(harness.source, "saveState", { state: "dirty" }));
+    handler(pluginMessage(harness.source, "saveState", { state: 1 }));
+
+    expect(onSaveState.mock.calls).toEqual([["events", "saving"]]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(harness.postMessage).not.toHaveBeenCalled();
+    harness.dispose();
+  });
+});
+
+describe("PluginPageRoute routeChange", () => {
+  it("mirrors the plugin's route into the address bar without reloading the frame", async () => {
+    const { iframe, sendRoute, unmount } = await renderScenesPage();
+    const src = iframe.getAttribute("src");
+
+    sendRoute("/templates/abc-1");
+    expect(window.location.pathname).toBe("/admin/plugins/scenes/templates/abc-1");
+
+    sendRoute("/");
+    expect(window.location.pathname).toBe("/admin/plugins/scenes");
+    expect(iframe.getAttribute("src")).toBe(src);
+    unmount();
+  });
+
+  it("forwards only plain absolute paths to onRouteChange, without a response", async () => {
+    const { createMessageHandler } = await import("../plugins/host/PluginMessageHandler");
+    const harness = mountPluginWindow();
+    const onRouteChange = vi.fn();
+    const handler = createMessageHandler(iframeRegistry, { onRouteChange });
+
+    for (const path of ["/templates/x", "templates/x", "//evil.test/x", "/a/../b", "/a?b=1", 7, "/" + "a".repeat(300)]) {
+      handler(pluginMessage(harness.source, "routeChange", { path }));
+    }
+
+    expect(onRouteChange.mock.calls).toEqual([["events", "/templates/x"]]);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(harness.postMessage).not.toHaveBeenCalled();
+    harness.dispose();
+  });
+});
+
+describe("PluginFrame base path", () => {
+  it("resolves the path under the manifest URL's directory", async () => {
+    const { PluginFrame } = await import("../plugins/slots/PluginFrame");
+
+    renderWithProviders(
+      <PluginFrame
+        pluginId="scenes"
+        pluginName="Sceny"
+        pluginUrl="https://host/plugins/scenes"
+        contextType={MENU_MAIN}
+        path="/templates/x"
+      />,
+    );
+
+    const iframe = screen.getByTitle("Plugin: Sceny");
+    if (!(iframe instanceof HTMLIFrameElement)) throw new Error("not an iframe");
+    const src = new URL(iframe.src);
+    expect(src.origin + src.pathname).toBe("https://host/plugins/scenes/templates/x");
   });
 });

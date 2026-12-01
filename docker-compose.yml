@@ -112,11 +112,16 @@ services:
         condition: service_started
 
   # Single origin: /api, OAuth2 endpoints and /.well-known go to the backend,
-  # everything else to `web`.
+  # everything else to `web`. The image also serves the built admin plugin
+  # `plugins/scenes` at /plugins/scenes/ (rebuild after a conf change too).
   frontend:
-    image: nginx:1.27-alpine
-    volumes:
-      - ./src/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    # Named, so the running build can be tagged before a rebuild and rolled
+    # back to (architecture.md, group scenes runbook).
+    image: aj-frontend:latest
+    build:
+      # Repo root: the plugin imports src/frontend/src/features/scenes/sceneLayout.ts.
+      context: .
+      dockerfile: src/frontend/nginx.Dockerfile
     ports:
       - "5174:80"
     depends_on:

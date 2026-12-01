@@ -49,7 +49,8 @@ export function resolveIcon(name?: string): LucideIcon {
     .join("");
 
   const icon = (icons as Record<string, unknown>)[pascalCase];
-  if (typeof icon === "function") return icon as LucideIcon;
+  // lucide-react icons are forwardRef objects, not plain functions.
+  if (typeof icon === "function" || (typeof icon === "object" && icon !== null)) return icon as LucideIcon;
 
   return Plug;
 }

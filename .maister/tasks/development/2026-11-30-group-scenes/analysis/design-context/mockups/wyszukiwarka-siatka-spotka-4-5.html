@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wyszukiwarka – siatka spotkań 4:5 — Product Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    #status { font-size: 0.8rem; color: #4a4; font-weight: 500; }
+    #status.disconnected { color: #a44; }
+
+    /* Screen navigation */
+    .screen-nav {
+      background: #fafafa;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 0.5rem 1.5rem;
+    }
+    .nav-screens {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.25rem;
+    }
+    .nav-screen {
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      text-decoration: none;
+      color: #555;
+      font-size: 0.8rem;
+      background: #eee;
+      transition: background 0.15s;
+    }
+    .nav-screen:hover { background: #ddd; }
+    .nav-screen.active { background: #333; color: #fff; }
+    .nav-prevnext {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+    .nav-arrow {
+      font-size: 0.8rem;
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .nav-arrow:hover { text-decoration: underline; }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      padding: 1rem 0;
+    }
+    .gallery-card {
+      display: block;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .gallery-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+    .gallery-card-title {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #eee;
+      background: #fafafa;
+    }
+    .gallery-card-preview {
+      height: 230px;
+      overflow: hidden;
+      position: relative;
+      background: #0e0f11;
+    }
+    /* The screen renders in a private iframe at desktop width, scaled down to a
+       thumbnail. pointer-events off so the whole card stays a single click target. */
+    .gallery-frame {
+      width: 1280px;
+      height: 820px;
+      border: 0;
+      transform: scale(0.27);
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    /* Mockup content */
+    main {
+      max-width: 1200px;
+      margin: 1.5rem auto;
+      padding: 1.5rem;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      min-height: 300px;
+      position: relative;
+    }
+    .placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      color: #999;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.8;
+    }
+    .annotation-tooltip {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      pointer-events: none;
+      max-width: 250px;
+      z-index: 1000;
+      line-height: 1.3;
+    }
+    .annotation-tooltip::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 10px;
+      width: 8px;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      transform: rotate(45deg);
+    }
+
+    /* Interactive screen-to-screen navigation */
+    [data-screen] { cursor: pointer; }
+    [data-screen]:hover { outline: 2px solid #0066cc; outline-offset: 2px; border-radius: 2px; }
+
+    /* Annotation toggle */
+    .annotations-hidden .annotation-tooltip { display: none; }
+    #annotation-toggle {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #f0f0f0;
+      cursor: pointer;
+      margin-left: 0.75rem;
+    }
+    #annotation-toggle:hover { background: #e0e0e0; }
+    #annotation-toggle.active { background: #333; color: #fff; border-color: #333; }
+    #gallery-link {
+      display: inline-block; margin-right: 0.5rem; padding: 0.35rem 0.75rem;
+      border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem;
+      color: #333; text-decoration: none; background: #f5f5f5;
+    }
+    #gallery-link:hover { background: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Wyszukiwarka – siatka spotkań 4:5</h1>
+    <div>
+      <a href="/" id="gallery-link" title="Back to the gallery of all screens">⊞ Gallery</a>
+      <button id="annotation-toggle" class="active" title="Toggle annotation tooltips">Annotations</button>
+      <span id="status">Connected</span>
+    </div>
+  </header>
+
+  
+
+  <main id="mockup-container">
+    <style>
+:root{--primary:#1b8168;--on-primary:#fff;--primary-soft:#dcf5ec;--accent:#a9c24f;--cream:#f4f8f0;--stage:#edf1ea;
+--line:#e2eadf;--line-strong:#cbdac7;--paper:#fff;--ink:#1e2e27;--ink-soft:#5c7069;--orange:#ff6a0d;--danger:#b23b3b}
+*{box-sizing:border-box}
+body{font-family:Figtree,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--stage);margin:0}
+h1,h2,h3{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;margin:0}
+.page{max-width:1180px;margin:0 auto;padding:20px}
+.muted{color:var(--ink-soft);font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);background:var(--paper);color:var(--ink);border-radius:12px;padding:8px 14px;font-weight:700;font-size:14px}
+.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn.danger{color:var(--danger)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:18px}
+.scene-a{background:linear-gradient(180deg,#203a5a 0%,#2b4d6e 45%,#3c6b3a 46%,#2f5a2e 100%)}
+.scene-b{background:linear-gradient(180deg,#8fd0f0 0%,#bfe6f7 40%,#4caf50 41%,#3e9444 100%)}
+.scene-c{background:linear-gradient(180deg,#f3e2c4 0%,#e9cfa2 60%,#b98a55 61%,#a77845 100%)}
+.scene-d{background:linear-gradient(180deg,#0f3b2e 0%,#1b5e45 100%)}
+.sys{background:linear-gradient(160deg,#dcf5ec,#a9c24f)}
+.brand{background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-family:"Bricolage Grotesque";font-size:42px;font-weight:800}
+.ratio45{aspect-ratio:4/5;position:relative;overflow:hidden;border-radius:18px}
+
+.top{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+.search{flex:1;background:var(--paper);border:1px solid var(--line-strong);border-radius:16px;padding:12px 16px;font-size:15px}
+.seg{display:inline-flex;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:3px}
+.seg span{padding:7px 14px;border-radius:11px;font-weight:700;font-size:14px}
+.seg .on{background:var(--primary);color:#fff}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(2,1fr)}
+@media(min-width:720px){.grid{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1100px){.grid{grid-template-columns:repeat(4,1fr)}}
+.tile{display:block;text-decoration:none;color:#fff;border:1px solid var(--line)}
+.tile .initial{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque';font-size:64px;font-weight:800;color:rgba(255,255,255,.9);padding-bottom:30%}
+.grad{position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,20,15,0) 35%,rgba(10,20,15,.88) 100%)}
+.chip{position:absolute;top:10px;left:10px;background:#fff;color:var(--ink);border-radius:10px;padding:4px 8px;font-size:11px;font-weight:800;letter-spacing:.02em;z-index:2}
+.pts{position:absolute;top:10px;right:10px;background:var(--orange);color:var(--ink);border-radius:10px;padding:4px 8px;font-size:11px;font-weight:800;z-index:2}
+.kind{display:none}
+.txt{position:absolute;left:0;right:0;bottom:0;padding:12px;display:flex;flex-direction:column;gap:2px;z-index:2}
+.txt b{font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lbl{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;opacity:.85}
+.lbl.dark{color:var(--primary);opacity:1}
+.meta{font-size:12px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta.d{color:var(--ink-soft);opacity:1}
+.next{font-size:12px;font-weight:700;color:#dcf5ec}
+.mine{align-self:flex-start;margin-top:4px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.4);border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700}
+.ev{background:var(--paper);color:var(--ink)}
+.banner{position:relative;aspect-ratio:4/3}
+.strip{padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.strip b{font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.org{background:var(--paper);color:var(--ink)}
+.cover{height:42%;background:linear-gradient(135deg,var(--primary-soft),var(--accent))}
+.logo{position:absolute;left:12px;top:calc(42% - 30px);width:60px;height:60px;border-radius:16px;background:#fff;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.12);display:flex;align-items:center;justify-content:center;font-family:'Bricolage Grotesque';font-weight:800;font-size:24px;color:var(--primary)}
+.orgtxt{padding:38px 12px 12px;display:flex;flex-direction:column;gap:2px}
+.orgtxt b{font-size:15px}
+.note{position:absolute;bottom:-1px;left:0;right:0;z-index:3;background:#fff8;color:var(--ink);font-size:10px;padding:2px 6px;display:none}
+.legend{margin:18px 0 6px;display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--ink-soft)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+</style>
+<div id="mockup-content"><div class="page">
+<div class="top"><div class="search">🔍 ognisko</div><div class="seg"><span>Rzeczy</span><span class="on">Spotkania</span></div></div>
+<p class="muted" style="margin:0 0 12px">23 wyniki · Warszawa + 20 km</p>
+<div class="grid">
+<a class="tile ratio45 scene-a" data-screen="term-page-no-scene">
+<span class="chip">SOB 30 LIS</span><span class="pts">+5 pkt</span>
+<div class="grad"></div>
+<div class="txt"><span class="lbl">Spotkanie</span><b>Ognisko z pieczeniem kiełbasek</b><span class="meta">18:00 · Polana Kabaty</span><span class="mine">W Twoich grupach</span></div></a>
+<a class="tile ratio45 ev"><div class="banner scene-c"><span class="chip">NIE 1 GRU</span></div>
+<div class="strip"><span class="lbl dark">Wydarzenie</span><b>Kiermasz zabawek na Mokotowie</b><span class="meta d">10:00 · Park Morskie Oko</span></div></a>
+<a class="tile ratio45 scene-b"><span class="kind">Grupa</span><div class="grad"></div>
+<div class="txt"><span class="lbl">Grupa</span><b>Piłka nożna – Orliki U10</b><span class="meta">Fundacja Ruch</span><span class="next">Najbliżej: śr 3 gru, 17:00</span></div></a>
+<a class="tile ratio45 org"><div class="cover"></div><div class="logo">FR</div>
+<div class="orgtxt"><span class="lbl dark">Organizacja</span><b>Fundacja Ruch</b><span class="meta d">Warszawa, Ursynów</span><span class="meta d">4 grupy · 12 terminów</span></div></a>
+<a class="tile ratio45 sys" data-screen="term-page-no-scene">
+<span class="chip">WT 2 GRU</span>
+<div class="grad"></div>
+<div class="txt"><span class="lbl">Spotkanie</span><b>Wieczór gier planszowych</b><span class="meta">19:00 · Biblioteka Ursynów</span></div></a>
+<a class="tile ratio45 brand" data-screen="term-page-no-scene"><span class="initial">S</span>
+<span class="chip">CZW 4 GRU</span>
+<div class="grad"></div>
+<div class="txt"><span class="lbl">Spotkanie</span><b>Szachy dla dzieci</b><span class="meta">16:30 · ul. Kopernika 4</span></div></a>
+<a class="tile ratio45 brand"><span class="initial">K</span><span class="kind">Grupa</span><div class="grad"></div>
+<div class="txt"><span class="lbl">Grupa</span><b>Klub Szachowy Skoczek</b><span class="meta">Stowarzyszenie Gambit</span><span class="next">Najbliżej: czw 4 gru, 16:30</span></div></a>
+<a class="tile ratio45 org"><div class="cover"></div><div class="logo">SG</div>
+<div class="orgtxt"><span class="lbl dark">Organizacja</span><b>Stowarzyszenie Gambit</b><span class="meta d">Warszawa, Wola</span><span class="meta d">2 grupy · 5 terminów</span></div></a>
+</div>
+<div class="legend"><span><i class="scene-a"></i>scena terminu / grupy (awatar sceny)</span><span><i class="sys"></i>awatar systemowy z ustawień (brak sceny)</span><span><i class="brand"></i>fallback w kolorze marki z inicjałem (brak awatara systemowego)</span></div>
+</div></div>
+  </main>
+
+  <script>
+    // SSE client for live refresh. It must NOT hijack the user's location — during a
+    // multi-screen batch that would repeatedly yank the browser to the newest screen and
+    // make it impossible to browse the gallery. On the gallery/latest we reload in place
+    // (so new cards appear live); on an individual screen we show a dismissible toast so a
+    // reader is never interrupted mid-review.
+    const statusEl = document.getElementById('status');
+    const evtSource = new EventSource('/events');
+    function showRefreshToast() {
+      if (document.getElementById('refresh-toast')) return;
+      const t = document.createElement('button');
+      t.id = 'refresh-toast';
+      t.textContent = '↻ Screens updated — click to refresh';
+      t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;'
+        + 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 13px Inter,sans-serif;'
+        + 'cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+      t.onclick = function(){ window.location.reload(); };
+      document.body.appendChild(t);
+    }
+    evtSource.onmessage = function(e) {
+      if (e.data !== 'refresh') return;
+      if (window.location.pathname === '/' || window.location.pathname === '/latest') {
+        window.location.reload();
+      } else {
+        showRefreshToast();
+      }
+    };
+    evtSource.onopen = function() {
+      statusEl.textContent = 'Connected';
+      statusEl.className = '';
+    };
+    evtSource.onerror = function() {
+      statusEl.textContent = 'Reconnecting...';
+      statusEl.className = 'disconnected';
+    };
+
+    // Annotation overlay rendering
+    const annotations = [{"selector":".grid > a:nth-child(1)","note":"TermTile: SceneAvatar sceny terminu (termin → grupa → domyślna admina)"},{"selector":".grid > a:nth-child(2)","note":"EventTile: baner 4:3 (w400) + biały pasek; cały kafel 4:5"},{"selector":".grid > a:nth-child(3)","note":"GroupTile: awatar sceny grupy (grupa → domyślna → systemowy → marka)"},{"selector":".grid > a:nth-child(4)","note":"OrganizationTile: okładka COVER albo gradient marki + LOGO lub inicjały (media organizacji)"},{"selector":".grid > a:nth-child(5)","note":"Brak sceny: awatar systemowy z GET /api/public/settings/meeting-avatar"},{"selector":".grid > a:nth-child(6)","note":"Brak sceny i brak awatara systemowego: kolor marki + inicjał"}];
+    function renderAnnotations() {
+      const container = document.getElementById('mockup-container');
+      annotations.forEach(function(ann) {
+        if (!ann.selector) return;
+        const target = container.querySelector(ann.selector);
+        if (!target) return;
+        const text = ann.note || ann.text || '';
+        if (!text) return;
+        const rect = target.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const tooltip = document.createElement('div');
+        tooltip.className = 'annotation-tooltip';
+        tooltip.textContent = text;
+        tooltip.style.top = (rect.bottom - containerRect.top + 6) + 'px';
+        tooltip.style.left = (rect.left - containerRect.left) + 'px';
+        container.appendChild(tooltip);
+      });
+    }
+    if (annotations.length > 0) requestAnimationFrame(renderAnnotations);
+
+    // Annotation toggle with localStorage persistence
+    var toggleBtn = document.getElementById('annotation-toggle');
+    var container = document.getElementById('mockup-container');
+    var annotationsVisible = localStorage.getItem('annotations-visible') !== 'false'; // default: true
+    function updateToggle() {
+      if (annotationsVisible) {
+        container.classList.remove('annotations-hidden');
+        toggleBtn.classList.add('active');
+      } else {
+        container.classList.add('annotations-hidden');
+        toggleBtn.classList.remove('active');
+      }
+    }
+    updateToggle();
+    toggleBtn.addEventListener('click', function() {
+      annotationsVisible = !annotationsVisible;
+      localStorage.setItem('annotations-visible', annotationsVisible);
+      updateToggle();
+    });
+
+    // Screen-to-screen navigation: clicking elements with data-screen="slug" navigates to that screen
+    document.getElementById('mockup-container').addEventListener('click', function(e) {
+      var target = e.target.closest('[data-screen]');
+      if (target) {
+        e.preventDefault();
+        window.location.href = '/screen/' + target.getAttribute('data-screen');
+      }
+    });
+  </script>
+</body>
+</html>

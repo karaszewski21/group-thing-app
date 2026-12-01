@@ -201,5 +201,5 @@ async def test_getOrganizationGroupTerms_description_topLevelOnly(client: AsyncC
     body = response.json()
     assert set(body) == {"owner", "group", "description", "terms"}
     assert body["description"] == "Rytmika dla maluchów."
-    assert set(body["group"]) == {"id", "name", "layout_mode", "next_term", "upcoming_term_count"}
+    assert set(body["group"]) == {"id", "name", "next_term", "upcoming_term_count", "scene_avatar"}
     assert "description" not in public.json()

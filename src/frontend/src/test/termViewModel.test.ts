@@ -27,7 +27,6 @@ function circleWith(listings: PublicItemListingResponse[]): PublicCircleResponse
     organizer_slug: null,
     organizer_party_id: null,
     visibility: "PUBLIC",
-    layout_mode: "CIRCLE",
     organization: null,
     guardians: [{ party_id: "1", display_name: "Ola" }],
     term: {
@@ -39,6 +38,8 @@ function circleWith(listings: PublicItemListingResponse[]): PublicCircleResponse
       price: null,
       payment_url: null,
       payment_method: null,
+      scene_template_id: null,
+      scene: null,
     },
   };
 }
@@ -102,16 +103,23 @@ describe("termViewModel", () => {
   });
 
   it("buildVisualizationFamilies_flagsSharersAndBringers_guardiansOnly", () => {
-    expect(buildVisualizationFamilies(group)).toEqual([
-      { familyId: "1", name: "Ola", sharesItem: true, bringsItem: false },
-      { familyId: "2", name: "Ewa", sharesItem: false, bringsItem: true },
+    expect(buildVisualizationFamilies(group, null)).toEqual([
+      { familyId: "1", name: "Ola", sharesItem: true, bringsItem: false, isViewer: false },
+      { familyId: "2", name: "Ewa", sharesItem: false, bringsItem: true, isViewer: false },
     ]);
+  });
+
+  it("buildVisualizationFamilies_flagsOnlyTheViewersOwnSignUp", () => {
+    const families = buildVisualizationFamilies(group, "2");
+
+    expect(families.filter((f) => f.isViewer).map((f) => f.familyId)).toEqual(["2"]);
+    expect(buildVisualizationFamilies(group, "someone-else").some((f) => f.isViewer)).toBe(false);
   });
 
   it("noTerm_givesNoListingsAndNoFlags", () => {
     const empty = { ...group, term: null } as PublicCircleResponse;
 
     expect(buildAttendees(empty).every((a) => a.items.length === 0)).toBe(true);
-    expect(buildVisualizationFamilies(empty).some((f) => f.sharesItem || f.bringsItem)).toBe(false);
+    expect(buildVisualizationFamilies(empty, null).some((f) => f.sharesItem || f.bringsItem)).toBe(false);
   });
 });

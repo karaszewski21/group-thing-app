@@ -16,9 +16,16 @@ from app.core.errors import BusinessConflictException, EntityNotFoundException
 from app.core.pagination import Page, PageParams
 from app.moderation import rules
 from app.moderation.text_guard import TextField, check_text
+from app.storage.service import ObjectStorage
 from app.users.service import get_profile_by_principal
 
-from ..infrastructure import locations_acl, notifications_bridge, points_acl, repository
+from ..infrastructure import (
+    locations_acl,
+    notifications_bridge,
+    points_acl,
+    repository,
+    scenes_acl,
+)
 from ..infrastructure.slug_resolver import resolve_organizer_slugs
 from ..models import NeededItem, Pledge, PledgeStatus, Term
 from ..schemas import (
@@ -60,7 +67,9 @@ async def create_term(db: AsyncSession, principal: Principal, data: CreateTermRe
     place other than the Circle's default is ownership-checked — the default
     (inherited or re-sent) is the Circle's own and may even be soft-deleted.
     `price`/`payment_url` follow the spec's inheritance table (see
-    `CreateTermRequest`); the payment method is derived from the link."""
+    `CreateTermRequest`); the payment method is derived from the link.
+    `scene_template_id` is never copied from the Circle: omitted or `null`
+    keeps the term inheriting the Circle's scene."""
     profile = await get_profile_by_principal(db, principal)
     group = await get_group(db, data.group_id)
     await _require_active_organizer(db, data.group_id, profile.party_id)
@@ -84,6 +93,8 @@ async def create_term(db: AsyncSession, principal: Principal, data: CreateTermRe
         payment_url = group.default_payment_url
     ensure_payment_url_has_price(price, payment_url)
     attendance_points = await _allowed_level(db, data.attendance_points)
+    if data.scene_template_id is not None:
+        await scenes_acl.check_assignable(db, data.scene_template_id, None)
 
     term = Term(
         circle_group_id=data.group_id,
@@ -95,6 +106,7 @@ async def create_term(db: AsyncSession, principal: Principal, data: CreateTermRe
         payment_url=payment_url,
         payment_method=derive_payment_method(payment_url),
         attendance_points=attendance_points,
+        scene_template_id=data.scene_template_id,
     )
     db.add(term)
     await db.commit()
@@ -131,18 +143,26 @@ def _upcoming(period: TermPeriod | None) -> bool | None:
 
 
 async def _term_responses(
-    db: AsyncSession, terms: list[Term], *, with_counts: bool
+    db: AsyncSession,
+    terms: list[Term],
+    *,
+    with_counts: bool,
+    with_scenes: bool = False,
+    storage: ObjectStorage | None = None,
 ) -> list[TermResponse]:
-    """`TermResponse`s with their places (one batched lookup) and, for the
-    circle's organizer, the non-withdrawn signup counts (one grouped query)."""
+    """`TermResponse`s with their places (one batched lookup), for the
+    circle's organizer the non-withdrawn signup counts (one grouped query)
+    and, `with_scenes`, the resolved scenes (one batched lookup)."""
     term_ids = [cast(uuid.UUID, term.id) for term in terms]
     counts = await repository.count_active_attendances_by_term(db, term_ids) if with_counts else {}
     locations = await locations_acl.get_locations_by_ids(
         db, {term.location_id for term in terms if term.location_id is not None}
     )
+    scenes = await scenes_acl.load_term_scenes(db, storage, term_ids) if with_scenes else {}
     responses = []
     for term in terms:
         response = TermResponse.model_validate(term)
+        response.scene = scenes.get(cast(uuid.UUID, term.id))
         if with_counts:
             response.attendee_count, response.child_count = counts.get(
                 cast(uuid.UUID, term.id), (0, 0)
@@ -161,9 +181,11 @@ async def list_group_terms_page(
     caller_party_id: uuid.UUID | None,
     period: TermPeriod | None,
     params: PageParams,
+    storage: ObjectStorage | None = None,
 ) -> Page[TermResponse]:
-    """One page of a Circle's Terms. `attendee_count`/`child_count` are filled
-    only for the Circle's active organizer."""
+    """One page of a Circle's Terms with their resolved scenes.
+    `attendee_count`/`child_count` are filled only for the Circle's active
+    organizer."""
     await get_group(db, group_id)
     rows, total = await repository.list_terms_page(
         db, group_id, _upcoming(period), _today_start(), params.offset, params.size
@@ -171,7 +193,9 @@ async def list_group_terms_page(
     is_organizer = caller_party_id is not None and await is_active_group_organizer(
         db, group_id, caller_party_id
     )
-    items = await _term_responses(db, [term for term, _ in rows], with_counts=is_organizer)
+    items = await _term_responses(
+        db, [term for term, _ in rows], with_counts=is_organizer, with_scenes=True, storage=storage
+    )
     return Page(items=items, total=total, page=params.page, size=params.size)
 
 
@@ -202,7 +226,9 @@ async def list_my_terms_page(
     slugs = await resolve_organizer_slugs(db, {term.circle_group_id for term in terms})
     items = [
         MyTermResponse(
-            **response.model_dump(exclude={"created_at", "updated_at"}),
+            **response.model_dump(
+                exclude={"created_at", "updated_at", "scene_template_id", "scene"}
+            ),
             group_name=group_name,
             organizer_slug=slugs[term.circle_group_id],
         )
@@ -257,9 +283,14 @@ async def update_term(
     `attendance_points` must be one of the config's current levels.
     `price`/`payment_url` follow `model_fields_set` independently; the
     merged pair is checked (a link needs a price) before any assignment and
-    the payment method is re-derived from the merged link."""
+    the payment method is re-derived from the merged link.
+    `scene_template_id` follows `model_fields_set` (`null` = as in the
+    Circle); a new id is checked under the term row's lock."""
     term = await get_term(db, term_id)
     await _require_active_organizer(db, term.circle_group_id, caller_party_id)
+    if "scene_template_id" in data.model_fields_set and data.scene_template_id is not None:
+        await db.refresh(term, with_for_update={"key_share": True})
+        await scenes_acl.check_assignable(db, data.scene_template_id, term.scene_template_id)
     if "location_id" in data.model_fields_set and data.location_id is None:
         raise ValueError(TERM_LOCATION_REQUIRED_MESSAGE)
     price = data.price if "price" in data.model_fields_set else term.price
@@ -285,6 +316,8 @@ async def update_term(
         term.location_id = data.location_id
     if "capacity" in data.model_fields_set:
         term.capacity = data.capacity
+    if "scene_template_id" in data.model_fields_set:
+        term.scene_template_id = data.scene_template_id
     term.price = price
     term.payment_url = payment_url
     term.payment_method = derive_payment_method(payment_url)

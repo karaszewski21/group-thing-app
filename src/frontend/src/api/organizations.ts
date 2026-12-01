@@ -1,7 +1,8 @@
 import { api } from "./client";
-import type { ExchangeMode, GroupLayoutMode } from "./groups";
+import type { ExchangeMode } from "./groups";
 import type { OwnerMedia, PublicMediaSet } from "./media";
 import type { OwnerItemCard, OwnerItemsPageResponse, OwnerNearestDate } from "./ownerItems";
+import type { SceneAvatarResponse } from "./scenes";
 
 export interface OrganizationResponse {
   id: string;
@@ -89,9 +90,10 @@ export type OrganizationItemStats = Record<ExchangeMode, number>;
 export interface OrganizationGroup {
   id: string;
   name: string;
-  layout_mode: GroupLayoutMode;
   next_term: { id: string; occurs_on: string; attendee_count: number } | null;
   upcoming_term_count: number;
+  /** The group's scene avatar (group → admin default), else `null`. */
+  scene_avatar: SceneAvatarResponse | null;
 }
 
 export interface MeetingLink {

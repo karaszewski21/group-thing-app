@@ -1,12 +1,7 @@
-import type { GroupLayoutMode, GroupVisibility } from "../../api/groups";
+import type { GroupVisibility } from "../../api/groups";
 import { CapacityField, Field, INPUT_CLASS, PaidFields } from "../../components/shared/appComponents";
 import { LocationPicker, type FallbackLocation } from "../../components/shared/LocationPicker";
-
-const LAYOUT_OPTIONS: { mode: GroupLayoutMode; label: string }[] = [
-  { mode: "CIRCLE", label: "Koło" },
-  { mode: "PITCH", label: "Boisko" },
-  { mode: "TABLE", label: "Stół" },
-];
+import { ScenePicker, type SceneSource } from "../scenes/ScenePicker";
 
 const DESCRIPTION_MAX = 500;
 const DESCRIPTION_HINT = "Widoczny na stronie terminów grupy i w wyszukiwarce. Bez linków i danych kontaktowych.";
@@ -36,28 +31,29 @@ export interface GroupFormValue {
   visibility: GroupVisibility;
   /** Raw textarea text; `descriptionRequestValue` turns it into the request value. */
   description: string;
-  layoutMode?: GroupLayoutMode;
   defaultLocationId: string | null;
   /** Raw input text; `parseCapacity` turns it into the request value. */
   defaultCapacity: string;
   /** Raw input texts; `parsePayment` turns them into the request values. */
   defaultPrice: string;
   defaultPaymentUrl: string;
+  /** The picked scene template; `null` = the admin default. Sent by the edit form only. */
+  sceneTemplateId: string | null;
 }
 
 interface GroupFormFieldsProps {
   value: GroupFormValue;
   onChange: (next: GroupFormValue) => void;
-  /** "Szablon wizualizacji" — the edit form only. */
-  showLayoutMode?: boolean;
   idPrefix: string;
   fallbackLocation?: FallbackLocation | null;
+  /** The saved group being edited: shows "Wygląd grupy" (the edit form only). */
+  savedScene?: SceneSource;
 }
 
 /** The group fields shared by the add and edit group pages, always in one
- * order: name, description, (layout), visibility, place, capacity, price,
+ * order: name, description, (scene), visibility, place, capacity, price,
  * payment link. */
-export function GroupFormFields({ value, onChange, showLayoutMode = false, idPrefix, fallbackLocation }: GroupFormFieldsProps) {
+export function GroupFormFields({ value, onChange, idPrefix, fallbackLocation, savedScene }: GroupFormFieldsProps) {
   function set(patch: Partial<GroupFormValue>) {
     onChange({ ...value, ...patch });
   }
@@ -101,21 +97,14 @@ export function GroupFormFields({ value, onChange, showLayoutMode = false, idPre
           </p>
         )}
       </Field>
-      {showLayoutMode && (
-        <Field label="Szablon wizualizacji">
-          <select
-            aria-label="Szablon wizualizacji"
-            value={value.layoutMode ?? "CIRCLE"}
-            onChange={(e) => set({ layoutMode: e.target.value as GroupLayoutMode })}
-            className={INPUT_CLASS}
-          >
-            {LAYOUT_OPTIONS.map(({ mode, label }) => (
-              <option key={mode} value={mode}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
+      {savedScene && (
+        <ScenePicker
+          variant="group"
+          value={value.sceneTemplateId}
+          onChange={(sceneTemplateId) => set({ sceneTemplateId })}
+          idPrefix={idPrefix}
+          saved={savedScene}
+        />
       )}
       <Field label="Widoczność grupy">
         <select

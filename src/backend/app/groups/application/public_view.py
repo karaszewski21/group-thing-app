@@ -32,6 +32,7 @@ from ..infrastructure import (
     organizations_acl,
     product_bridge,
     repository,
+    scenes_acl,
 )
 from ..models import GroupVisibility, Term, TermAttendance
 from ..schemas import (
@@ -250,7 +251,6 @@ async def get_public_circle_view(
             organizer_party_id=organizer_party_id,
             organization=public_organization,
             visibility=group.visibility,
-            layout_mode=group.layout_mode,
             term=None,
             guardians=[],
         )
@@ -285,6 +285,7 @@ async def get_public_circle_view(
         )
         location = await locations_acl.get_location(db, term.location_id)
         counts = await repository.count_active_attendances_by_term(db, [cast(uuid.UUID, term.id)])
+        scenes = await scenes_acl.load_term_scenes(db, storage, [cast(uuid.UUID, term.id)])
         term_response = PublicTermResponse(
             id=cast(uuid.UUID, term.id),
             occurs_on=term.occurs_on,
@@ -311,6 +312,8 @@ async def get_public_circle_view(
             price=term.price,
             payment_url=term.payment_url,
             payment_method=term.payment_method,
+            scene_template_id=term.scene_template_id,
+            scene=scenes.get(cast(uuid.UUID, term.id)),
         )
 
         attendances = await repository.list_active_attendances_for_term(
@@ -337,7 +340,6 @@ async def get_public_circle_view(
         organizer_party_id=organizer_party_id,
         organization=public_organization,
         visibility=group.visibility,
-        layout_mode=group.layout_mode,
         term=term_response,
         guardians=guardians,
     )
@@ -401,6 +403,7 @@ async def get_group_access(
             is_attending=is_attending,
             is_active_attendee=is_active_attendee,
             payment_status=attendance.payment_status if attendance is not None else None,
+            viewer_party_id=profile.party_id if profile is not None else None,
         ),
     )
 

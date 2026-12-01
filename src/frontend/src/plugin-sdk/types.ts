@@ -23,3 +23,6 @@ export interface PluginObject {
   entityType?: string;
   entityId?: string;
 }
+
+/** Whether the plugin has unsaved work; the host holds navigation back unless "idle". */
+export type PluginSaveState = "idle" | "saving" | "error";

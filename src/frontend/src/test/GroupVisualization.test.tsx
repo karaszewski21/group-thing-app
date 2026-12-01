@@ -1,7 +1,33 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SceneResponse } from "../api/scenes";
 import { GroupVisualization } from "../features/terms/components/visualization/GroupVisualization";
-import type { GroupLayoutMode, VisualizationFamily } from "../features/terms/components/visualization/visualizationTypes";
+import type { VisualizationFamily } from "../features/terms/components/visualization/visualizationTypes";
+
+const SCENE: SceneResponse = {
+  id: "scene-1",
+  name: "Ognisko",
+  category: "BASIC",
+  organizer_role: "prowadzący",
+  layout: {
+    total: 5,
+    rest: 1,
+    seat_size: 4,
+    organizer: [80, 20],
+    rest_point: [140, 180],
+    seats: [
+      [30, 100],
+      [60, 100],
+      [90, 100],
+      [120, 100],
+    ],
+  },
+  background: null,
+  background_fit: null,
+  avatar: null,
+  dark: false,
+  is_published: true,
+};
 
 const FAMILIES: VisualizationFamily[] = [
   { familyId: "1", name: "Rodzina Wiśniewskich" },
@@ -9,9 +35,20 @@ const FAMILIES: VisualizationFamily[] = [
   { familyId: "3", name: "Rodzina Nowak" },
 ];
 
-/** Every family avatar button (excludes the "+" invite slot). */
-function familyButtons() {
-  return screen.getAllByRole("button").filter((b) => b.getAttribute("aria-label") !== "Zaproś kolejną rodzinę");
+function renderVisualization(families: VisualizationFamily[], props: { activeFamilyId?: string | null } = {}) {
+  const onSelectFamily = vi.fn();
+  const onShowAll = vi.fn();
+  const view = render(
+    <GroupVisualization
+      scene={SCENE}
+      organizerName="Kasia Wójcik"
+      families={families}
+      activeFamilyId={props.activeFamilyId ?? null}
+      onSelectFamily={onSelectFamily}
+      onShowAll={onShowAll}
+    />,
+  );
+  return { ...view, onSelectFamily, onShowAll };
 }
 
 afterEach(() => {
@@ -19,165 +56,38 @@ afterEach(() => {
 });
 
 describe("GroupVisualization", () => {
-  it("CIRCLE mode renders one avatar button per family", () => {
-    render(
-      <GroupVisualization
-        layoutMode="CIRCLE"
-        organizerName="Kasia Wójcik"
-        families={FAMILIES}
-        activeFamilyId={null}
-        onSelectFamily={vi.fn()}
-        groupId="1"
-      />,
-    );
-    expect(familyButtons()).toHaveLength(FAMILIES.length);
+  it("seats each family on the term's scene and draws ghost seats in the empty places", () => {
+    const { container } = renderVisualization(FAMILIES);
+    for (const family of FAMILIES) expect(screen.getByRole("button", { name: family.name })).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-ghost-seat]")).toHaveLength(SCENE.layout.seats.length - FAMILIES.length);
+    expect(screen.getByRole("img", { name: "Organizator: Kasia Wójcik" })).toBeInTheDocument();
   });
 
-  it("PITCH mode renders one avatar button per family", () => {
-    render(
-      <GroupVisualization
-        layoutMode="PITCH"
-        organizerName="Kasia Wójcik"
-        families={FAMILIES}
-        activeFamilyId={null}
-        onSelectFamily={vi.fn()}
-        groupId="1"
-      />,
-    );
-    expect(familyButtons()).toHaveLength(FAMILIES.length);
-  });
-
-  it("TABLE mode renders one avatar button per family", () => {
-    render(
-      <GroupVisualization
-        layoutMode="TABLE"
-        organizerName="Kasia Wójcik"
-        families={FAMILIES}
-        activeFamilyId={null}
-        onSelectFamily={vi.fn()}
-        groupId="1"
-      />,
-    );
-    expect(familyButtons()).toHaveLength(FAMILIES.length);
-  });
-
-  it("clicking a family avatar calls onSelectFamily with its familyId", () => {
-    const onSelectFamily = vi.fn();
-    render(
-      <GroupVisualization
-        layoutMode="CIRCLE"
-        organizerName="Kasia Wójcik"
-        families={FAMILIES}
-        activeFamilyId={null}
-        onSelectFamily={onSelectFamily}
-        groupId="1"
-      />,
-    );
-    fireEvent.click(screen.getByLabelText("Rodzina Kowalskich"));
+  it("clicking a family avatar calls onSelectFamily with its familyId; the active one is pressed", () => {
+    const { onSelectFamily } = renderVisualization(FAMILIES, { activeFamilyId: "2" });
+    expect(screen.getByRole("button", { name: "Rodzina Kowalskich" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Rodzina Nowak" })).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(screen.getByRole("button", { name: "Rodzina Kowalskich" }));
     expect(onSelectFamily).toHaveBeenCalledWith("2");
   });
 
-  it("PITCH mode renders the organizer's name above the pitch, without a role label", () => {
-    render(
-      <GroupVisualization
-        layoutMode="PITCH"
-        organizerName="Kasia Wójcik"
-        families={FAMILIES}
-        activeFamilyId={null}
-        onSelectFamily={vi.fn()}
-        groupId="1"
-      />,
-    );
-    expect(screen.getByText("Kasia Wójcik")).toBeInTheDocument();
-    expect(screen.queryByText("trenerka")).not.toBeInTheDocument();
-    expect(screen.queryByText("prowadzi zajęcia")).not.toBeInTheDocument();
+  it("with more families than seats, the '+N' rest point calls onShowAll", () => {
+    const many: VisualizationFamily[] = Array.from({ length: 6 }, (_, i) => ({ familyId: `f${i}`, name: `Rodzina ${i}` }));
+    const { onShowAll } = renderVisualization(many);
+    fireEvent.click(screen.getByRole("button", { name: "Pokaż 2 kolejnych osób" }));
+    expect(onShowAll).toHaveBeenCalledTimes(1);
   });
 
-  it("activeFamilyId highlights the correct family in all 3 modes", () => {
-    const modes: GroupLayoutMode[] = ["CIRCLE", "PITCH", "TABLE"];
-    for (const layoutMode of modes) {
-      const { unmount } = render(
-        <GroupVisualization
-          layoutMode={layoutMode}
-          organizerName="Kasia Wójcik"
-          families={FAMILIES}
-          activeFamilyId="2"
-          onSelectFamily={vi.fn()}
-          groupId="1"
-        />,
-      );
-      expect(screen.getByLabelText("Rodzina Kowalskich")).toHaveAttribute("aria-pressed", "true");
-      expect(screen.getByLabelText("Rodzina Wiśniewskich")).toHaveAttribute("aria-pressed", "false");
-      expect(screen.getByLabelText("Rodzina Nowak")).toHaveAttribute("aria-pressed", "false");
-      unmount();
-    }
-  });
-
-  it("renders the exchange-legend once beneath the visualization regardless of layoutMode", () => {
-    render(
-      <GroupVisualization
-        layoutMode="TABLE"
-        organizerName="Kasia Wójcik"
-        families={FAMILIES}
-        activeFamilyId={null}
-        onSelectFamily={vi.fn()}
-        groupId="1"
-      />,
-    );
-    expect(screen.getAllByTestId("exchange-legend")).toHaveLength(1);
-    expect(screen.getByText("udostępnia rzecz")).toBeInTheDocument();
-    expect(screen.getByText("przynosi na zajęcia")).toBeInTheDocument();
-  });
-
-  it.each([
-    ["CIRCLE", 8],
-    ["PITCH", 6],
-    ["TABLE", 8],
-  ] as const)("%s with nobody signed up draws %i dashed seats and says so", (layoutMode, seats) => {
-    const { container } = render(
-      <GroupVisualization
-        layoutMode={layoutMode}
-        organizerName="Kasia Wójcik"
-        families={[]}
-        activeFamilyId={null}
-        onSelectFamily={vi.fn()}
-        groupId="1"
-      />,
-    );
-    expect(container.querySelectorAll("[data-ghost-seat]")).toHaveLength(seats);
+  it("with nobody signed up, every seat is a ghost and the pill says so; the legend renders once", () => {
+    const { container } = renderVisualization([]);
+    expect(container.querySelectorAll("[data-ghost-seat]")).toHaveLength(SCENE.layout.seats.length);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.getByText("Nikt się jeszcze nie zapisał")).toBeInTheDocument();
+    expect(screen.getAllByTestId("exchange-legend")).toHaveLength(1);
   });
 
-  it("draws no dashed seats and no empty caption once someone signed up", () => {
-    const { container } = render(
-      <GroupVisualization
-        layoutMode="CIRCLE"
-        organizerName="Kasia Wójcik"
-        families={FAMILIES}
-        activeFamilyId={null}
-        onSelectFamily={vi.fn()}
-        groupId="1"
-      />,
-    );
-    expect(container.querySelectorAll("[data-ghost-seat]")).toHaveLength(0);
+  it("drops the empty pill once someone signed up", () => {
+    renderVisualization(FAMILIES);
     expect(screen.queryByText("Nikt się jeszcze nie zapisał")).not.toBeInTheDocument();
-  });
-
-  it("TABLE seats the organizer at the head of the table, in the same scene as the families", () => {
-    render(
-      <GroupVisualization
-        layoutMode="TABLE"
-        organizerName="Kasia Wójcik"
-        families={FAMILIES}
-        activeFamilyId={null}
-        onSelectFamily={vi.fn()}
-        groupId="1"
-      />,
-    );
-    const head = screen.getByText("Kasia Wójcik").parentElement!;
-    const scene = screen.getByTestId("table-top").parentElement!;
-    expect(scene).toContainElement(head);
-    expect(head.style.left).toBe("50%");
   });
 });

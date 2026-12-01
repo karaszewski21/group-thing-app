@@ -35,7 +35,8 @@ const group: GroupResponse = {
   name: "Krąg Maluchy",
   description: null,
   organizer_slug: "maluchy",
-  layout_mode: "PITCH",
+  scene_template_id: null,
+  scene: null,
   visibility: "PRIVATE",
   created_at: "2026-09-01T10:00:00",
   updated_at: "2026-09-01T10:00:00",
@@ -95,7 +96,7 @@ describe("GroupDetailsPage", () => {
 
     expect(await screen.findByText("2 uczestników")).toBeInTheDocument();
     expect(screen.getByText("Prywatna (dostęp z kodem)")).toBeInTheDocument();
-    expect(screen.getByText("Boisko")).toBeInTheDocument();
+    expect(screen.queryByText("Układ")).not.toBeInTheDocument();
     expect(screen.getByText("Warszawa — ul. Długa 1, Warszawa")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
     expect(screen.getByText("1 września 2026")).toBeInTheDocument();
@@ -215,6 +216,8 @@ describe("GroupDetailsPage", () => {
         price: null,
         payment_url: null,
         payment_method: null,
+        scene_template_id: null,
+        scene: null,
       };
     }
 

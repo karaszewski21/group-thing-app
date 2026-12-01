@@ -13,6 +13,7 @@ import { Link, useAppPathname } from "../../routing/navigation";
 import { Coins as PointsIcon, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
 import { ProductsIcon, PluginsIcon, KragIcon, CategoriesIcon, GroupsIcon, TermsIcon, PhotosIcon } from "../shared/Icons";
 import { useAuth } from "../../auth/AuthContext";
+import { PluginMenuItems } from "./PluginMenuItems";
 
 interface MobileDrawerProps {
   open: boolean;
@@ -100,6 +101,9 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
               )}
               {isAdmin && (
                 <MobileNavItem to="/admin/settings" label="Settings" icon={SettingsIcon} onClick={onClose} />
+              )}
+              {(hasPluginManagement || isAdmin) && (
+                <PluginMenuItems heading="Pluginy" renderItem={(link) => <MobileNavItem {...link} onClick={onClose} />} />
               )}
             </Flex>
           </DrawerBody>

@@ -28,8 +28,8 @@ from .infrastructure.locations_acl import (
     LocationRefResponse,
     PublicLocationResponse,
 )
+from .infrastructure.scenes_acl import SceneResponse
 from .models import (
-    GroupLayoutMode,
     GroupRoleType,
     GroupVisibility,
     ItemVisibility,
@@ -52,7 +52,6 @@ class GroupResponse(BaseModel):
     party_id: uuid.UUID
     name: str
     organizer_slug: str | None = None
-    layout_mode: GroupLayoutMode
     visibility: GroupVisibility
     default_location: LocationRefResponse | None = None
     default_capacity: int | None = None
@@ -64,6 +63,9 @@ class GroupResponse(BaseModel):
     updated_at: datetime
     # Every Term of the Circle; filled only by `GET /api/groups/{id}`.
     term_count: int | None = None
+    # The organizer's pick (NULL = the admin default); `scene` is resolved.
+    scene_template_id: uuid.UUID | None = None
+    scene: SceneResponse | None = None
 
 
 class ModerationGroupResponse(BaseModel):
@@ -175,20 +177,22 @@ class CreateCircleRequest(BaseModel):
 class UpdateGroupRequest(BaseModel):
     """In-place circle update — the active-organizer check lives in
     `service.update_group`, not the matrix. `name` is required;
-    `layout_mode`/`visibility` apply only when non-null; the defaults
+    `visibility` applies only when non-null; the defaults
     (place, capacity, price, payment link) and `description` apply only when
     present in `model_fields_set` (omitted = keep, `null` or blank = clear).
     The resulting link needs a price (400); the payment method is derived
     from it, never sent."""
 
     name: str = Field(min_length=1, max_length=255)
-    layout_mode: GroupLayoutMode | None = None
     visibility: GroupVisibility | None = None
     default_location_id: uuid.UUID | None = None
     default_capacity: int | None = Field(default=None, ge=1, le=10000)
     default_price: Decimal | None = None
     default_payment_url: str | None = None
     description: str | None = None
+    # Applied when present: an id must be published (or already the current
+    # one), `null` falls back to the admin default.
+    scene_template_id: uuid.UUID | None = None
 
     _strip_name = field_validator("name")(_reject_blank_name)
     _strip_description = field_validator("description")(_normalize_description)
@@ -292,6 +296,9 @@ class TermResponse(BaseModel):
     price: Decimal | None = None
     payment_url: str | None = None
     payment_method: PaymentMethod | None = None
+    # The term's own pick (NULL = as in the group); `scene` is resolved.
+    scene_template_id: uuid.UUID | None = None
+    scene: SceneResponse | None = None
 
 
 class TermPeriod(enum.StrEnum):
@@ -348,6 +355,8 @@ class CreateTermRequest(BaseModel):
     payment_url: str | None = None
     # One of the config's `attendance_levels`; omitted -> the lowest one.
     attendance_points: int | None = None
+    # Omitted or `null` -> as in the group (never copied); an id -> override.
+    scene_template_id: uuid.UUID | None = None
 
     _check_price = field_validator("price", mode="before")(_validate_price)
     _check_payment_url = field_validator("payment_url")(_normalize_payment_url)
@@ -368,6 +377,8 @@ class UpdateTermRequest(BaseModel):
     price: Decimal | None = None
     payment_url: str | None = None
     attendance_points: int | None = None
+    # Applied when present: an id overrides, `null` inherits the group's.
+    scene_template_id: uuid.UUID | None = None
 
     _check_price = field_validator("price", mode="before")(_validate_price)
     _check_payment_url = field_validator("payment_url")(_normalize_payment_url)
@@ -481,6 +492,9 @@ class PublicTermResponse(BaseModel):
     price: Decimal | None
     payment_url: str | None
     payment_method: PaymentMethod | None
+    scene_template_id: uuid.UUID | None
+    # Term → group → admin default; `None` when none applies.
+    scene: SceneResponse | None
 
 
 class PublicGuardianResponse(BaseModel):
@@ -515,7 +529,6 @@ class PublicCircleResponse(BaseModel):
     # colors null); null when there is none (a `k-…` slug or no leadership).
     organization: PublicCircleOrganization | None
     visibility: GroupVisibility
-    layout_mode: GroupLayoutMode
     term: PublicTermResponse | None
     guardians: list[PublicGuardianResponse]
 
@@ -537,6 +550,9 @@ class GroupAccessDetails(BaseModel):
     # The caller's own payment status on `term`; `None` without an active
     # attendance. Never exposed for anyone else.
     payment_status: PaymentStatus | None
+    # The caller's own party (`None` when anonymous), so the scene seats the
+    # caller's own sign-up first.
+    viewer_party_id: uuid.UUID | None
 
 
 class GroupAccessResponse(BaseModel):

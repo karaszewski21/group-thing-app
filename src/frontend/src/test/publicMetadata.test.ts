@@ -61,6 +61,8 @@ function term(overrides: Partial<PublicTermResponse> = {}): PublicTermResponse {
     price: null,
     payment_url: null,
     payment_method: null,
+    scene_template_id: null,
+    scene: null,
     ...overrides,
   };
 }
@@ -73,7 +75,6 @@ function circle(overrides: Partial<PublicCircleResponse> = {}): PublicCircleResp
     organizer_slug: "muzyczne-skrzaty",
     organizer_party_id: null,
     visibility: "PUBLIC",
-    layout_mode: "CIRCLE",
     term: null,
     guardians: [],
     organization: null,

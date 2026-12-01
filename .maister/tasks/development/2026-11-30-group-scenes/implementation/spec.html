@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specification — Group scenes, phase 1</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.cols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:720px){ .cols { grid-template-columns:1fr; } }
+.in h3 { color:var(--ok); margin:0 0 6px; font-size:14px; } .out h3 { color:var(--crit); margin:0 0 6px; font-size:14px; }
+.stories { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
+.story { background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:var(--radius); padding:10px 12px; font-size:13px; }
+ul.tight { margin:4px 0; padding-left:18px; } ul.tight li { margin:2px 0; }
+.chain { display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:13px; }
+.chain span { background:var(--accent-soft); color:var(--accent); padding:3px 9px; border-radius:99px; font-weight:600; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Spec</span>
+  <a href="implementation-plan.html">Plan</a>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Specification</span>
+  <h1>Group scenes, phase 1</h1>
+  <div style="color:var(--dim);font-size:13px">Generated 2026-11-30 · revised after the spec audit · source of truth: <a href="spec.md" target="_blank" rel="noopener">spec.md</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>14</b><span>requirement groups</span></div>
+  <div class="tile"><b>20</b><span>reused patterns</span></div>
+  <div class="tile"><b>7</b><span>new components</span></div>
+  <div class="tile"><b>4</b><span>migrations</span></div>
+  <div class="tile"><b>Med-High</b><span>risk</span></div>
+</div>
+
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <ul class="tight">
+    <li>A new leaf context <code>app/scenes</code> stores admin scene templates: a 4:5 layout of 160 × 200 points, a background, an avatar and a publish flag. The admin edits them in the iframe plugin <code>plugins/scenes</code>, which a custom nginx image serves at <code>/plugins/scenes/</code> on the same domain.</li>
+    <li>Groups and terms get nullable <code>scene_template_id</code>. The scene shown follows this chain:
+      <div class="chain" style="margin:6px 0"><span>term</span>→<span>group</span>→<span>admin default</span>→<span>none</span></div></li>
+    <li><code>layout_mode</code> and its three layouts are removed. They are replaced by <code>SceneView</code> on the term page and <code>SceneAvatar</code> tiles. The avatar fallback chain:
+      <div class="chain" style="margin:6px 0"><span>template avatar</span>→<span>background</span>→<span>system meeting avatar</span>→<span>brand + initial</span></div></li>
+    <li>Search shows 4:5 tiles for terms, events, groups and organizations in a 2/3/4-column grid. The data comes from LEFT JOINs in the existing single UNION ALL statement.</li>
+    <li>Migrations 0115–0118. No seed and no mapping, so existing groups start without a scene. Revised after the spec audit (see <a href="#revisions">Revision history</a>).</li>
+  </ul>
+  <h2>Key Decisions</h2>
+  <ul class="tight">
+    <li><b>No import cycle between scenes and settings.</b> settings → scenes goes only through <code>settings/infrastructure/scenes_acl.py</code>. Scenes reads <code>app_settings</code> through a Core table reference and never imports it.</li>
+    <li><b>One resolution rule.</b> <code>scenes/queries.py::effective_template_id</code> (a COALESCE with the default subquery) is reused by groups, pages and search, and a parity test checks it.</li>
+    <li><b>Unpublishing the default template returns 409.</b> Lock order is always the settings row, then the template, so there is no deadlock.</li>
+    <li><b>Resolution ignores <code>is_published</code>.</b> An assigned template keeps rendering after the admin unpublishes it; pickers show it checked as "niedostępny". User-confirmed.</li>
+    <li><b>Validation as service-level <code>ValueError</code>s</b> (the <code>app/settings</code> pattern), so the Polish text is the top-level <code>message</code>, not buried in <code>fieldErrors</code>.</li>
+    <li><b>Viewer first = the viewer's own sign-up only</b> (<code>party_id</code> = <code>viewer_party_id</code>), no family lookup. User-confirmed.</li>
+    <li><b>Literal same-origin SDK and CSS paths</b> (<code>/assets/plugin-sdk.js</code>, <code>/assets/plugin-ui.css</code>) in the plugin's <code>index.html</code>, with a dev Vite proxy of <code>/assets</code> to <code>localhost:5173</code>. No <code>.env.*</code> files (git and Docker ignore them).</li>
+    <li><b>FKs.</b> All three FKs use RESTRICT. Templates have no DELETE endpoint.</li>
+    <li><b>The <code>key</code> column is dropped.</b> Its only uses were the seed and the mapping, and both are cancelled. This is flagged below.</li>
+    <li><b>Optimistic-lock token.</b> <code>updated_at</code> is sent in the body, as in <code>app/settings</code>.</li>
+    <li><b>Response shapes.</b> One <code>SceneResponse</code> shape. The public list returns <code>{templates, default_template_id}</code>. Group and term responses carry the raw id plus the resolved <code>scene</code>; <code>PublicCircleResponse</code> gets no <code>scene</code>. Every admin write returns <code>SceneTemplateAdminResponse</code> with the new <code>updated_at</code>.</li>
+    <li><b>System meeting avatar.</b> It has its own public read and a cached hook (staleTime 5 min). Search and page queries stay unchanged.</li>
+    <li><b>Plugin preview.</b> A lightweight stage built from the shared, dependency-free <code>sceneLayout.ts</code>. The app's <code>SceneView</code> is not imported into the plugin.</li>
+    <li><b><code>PluginFrame</code> resolves the path relative to the manifest URL</b>, so the base path is kept.</li>
+    <li><b>Where the mockups win.</b> No preview in the group picker. The event label uses the primary colour.</li>
+    <li><b>User-approved deviation from the binding mockup:</b> the organization tile has no locality or "N grup · M terminów" lines (audit M1).</li>
+    <li><b><code>CircleVisualMini</code> is deleted.</b> <code>GroupCard</code> shows a <code>SceneAvatar</code> thumbnail instead.</li>
+  </ul>
+  <h2>Open Questions / Risks</h2>
+  <ul class="tight">
+    <li><span class="sev warning">warning</span>Dropping <code>key</code> differs from requirement 1. If it must stay, it can be re-added as a read-only unique column.</li>
+    <li><span class="sev warning">warning</span>Every existing group loses its visualization at deploy (recorded in CHANGELOG).</li>
+    <li><span class="sev info">info</span>The same-origin sandbox does not isolate the plugin. This is an accepted risk.</li>
+    <li><span class="sev warning">warning</span>The plugin is unreachable in production until the nginx image is built, the manifest is registered (absolute URL, trailing slash) and the web image is rebuilt.</li>
+    <li><span class="sev info">info</span><code>version_id_col</code> bumps: a meeting-avatar upload changes the settings token (the form keeps its draft and submits the latest token, so another admin's already-refetched change can be overwritten by a dirty draft — accepted); template uploads return the new token; picking a scene bumps the group's.</li>
+    <li><span class="sev info">info</span>Take fresh lint and type baselines: earlier figures disagree (mypy 19 vs 15).</li>
+    <li><span class="sev info">info</span>The scene content is checked only by eye. There are no starter templates.</li>
+    <li><span class="sev warning">warning</span>The search budget (≤ 7 per mode, ≤ 8 in acceptance) must hold. It is proven with <code>count_queries</code>.</li>
+  </ul>
+</section>
+
+<p style="font-size:13px">Contents: <a href="#scope">Scope</a> · <a href="#stories">User Stories</a> · <a href="#requirements">Requirements</a> · <a href="#api">API &amp; data</a> · <a href="#visual">Visual Design</a> · <a href="#reuse">Reuse vs new</a> · <a href="#tech">Technical depth</a> · <a href="#tests">Tests</a> · <a href="#success">Success Criteria</a> · <a href="#revisions">Revision history</a></p>
+
+<main>
+<h2 id="scope">Scope</h2>
+<div class="cols">
+  <div class="card in"><h3>In scope (phase 1)</h3><ul class="tight">
+    <li><code>app/scenes</code>: the admin API (no DELETE), uploads, the public list</li>
+    <li>Settings: the default scene and the meeting avatar (upload, delete, public read)</li>
+    <li>Nullable group and term scene FKs, resolution, <code>viewer_party_id</code></li>
+    <li><code>SceneView</code>, <code>SceneAvatar</code>, <code>ScenePicker</code> (group edit and three term forms)</li>
+    <li>Term page with the organizer hint; <code>GroupCard</code> avatar</li>
+    <li>Search 4:5 grid with four tiles</li>
+    <li>The <code>plugins/scenes</code> editor with autosave and Vitest; host <code>saveState</code>; mobile drawer</li>
+    <li>Custom nginx image (no-cache <code>index.html</code>), migrations 0115–0118, CHANGELOG and runbook (no new reserved slug: <code>plugins</code> is already reserved)</li>
+  </ul></div>
+  <div class="card out"><h3>Out of scope</h3><ul class="tight">
+    <li>Phase 2: organizer customisation, own background, AI prompt, <code>scene.editor</code></li>
+    <li>Event scenes (only the event search tile changes)</li>
+    <li>Per-family seat assignment, manual fill order, animations, mobile-only layout</li>
+    <li>Starter templates, seed, static SVGs, <code>background_static</code>, usage counts, <code>key</code>, a <code>scenes</code> reserved slug</li>
+    <li>Organization tile locality and counts lines (user-approved)</li>
+    <li>Picker on group create, organizer notice, OG images</li>
+    <li>Filtering the menu for PLUGIN_MANAGEMENT-only users (they get 403)</li>
+    <li>DELETE of a template or its background</li>
+  </ul></div>
+</div>
+
+<h2 id="stories">User Stories</h2>
+<div class="stories">
+  <div class="story"><b>Admin</b>: create, edit and publish templates in a drag editor with autosave.</div>
+  <div class="story"><b>Admin</b>: pick a default scene and upload a system meeting avatar in Settings.</div>
+  <div class="story"><b>Organizer</b>: choose a scene for my group.</div>
+  <div class="story"><b>Organizer</b>: override the scene for one term.</div>
+  <div class="story"><b>Organizer</b>: see a hint that links to the group edit when a term has no scene.</div>
+  <div class="story"><b>Participant</b>: see my own sign-up seated first, then the families who bring things.</div>
+  <div class="story"><b>Anyone searching</b>: scan meetings, groups and organizations as image tiles.</div>
+</div>
+
+<h2 id="requirements">Requirements</h2>
+<div class="card" style="padding:0">
+<table>
+<tr><th>ID</th><th>Requirement</th><th>Priority</th></tr>
+<tr><td>R1</td><td>The <code>app/scenes</code> leaf context: <code>SceneTemplate</code> model, service-level Polish validation (top-level <code>message</code>), category-ordinal ordering, admin CRUD without DELETE, background and avatar uploads with outbox delete, public list, 409 on unpublishing the default</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R2</td><td>Settings: <code>default_scene_template_id</code> (must be published, 400 otherwise), <code>meeting_avatar_key</code> upload and delete, public meeting-avatar read</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R3</td><td>Groups and terms: nullable FKs, PATCH and POST fields (omitted / null / id), "published or current" validation, resolved <code>scene</code> in responses, <code>viewer_party_id</code>, removal of <code>layout_mode</code></td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R4</td><td>Pages <code>scene_avatar</code>; search meta (term and group avatar, event banner, organization logo and cover) through LEFT JOINs with no new statements</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R5</td><td>Matrix: row 83 widened to <code>/meeting-avatar</code>; new row 84 ADMIN for <code>/api/admin/scene-templates</code></td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R6</td><td>Migrations 0115 (table), 0116 (FK columns), 0117 (drop <code>layout_mode</code>; downgrade sets all to CIRCLE), 0118 (settings columns), each with outbox staging where needed and a round-trip test</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R7</td><td><code>sceneLayout.ts</code>, dependency-free and shared with the plugin: seatFamilies, imageBox, addSlot, total and rest changes, overlaps, defaultLayout, full Polish plural (2–4 except 12–14 → "miejsca")</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R8</td><td><code>SceneView</code>, <code>SceneAvatar</code> (fallback chain), term page with the organizer hint, removal of the old layouts and <code>CircleVisualMini</code>, <code>LayoutModeIcon</code> and both local <code>LAYOUT_LABEL</code>s, <code>GroupCard</code> avatar; <code>viewerPartyId</code> in the term view state</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R9</td><td><code>ScenePicker</code>: group variant (edit only) and term variant in three forms; unpublished current template marked "niedostępny"</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R10</td><td>Search tiles <code>TermSearchTile</code>, <code>EventSearchTile</code>, <code>GroupSearchTile</code>, <code>OrganizationSearchTile</code> in a 2/3/4-column 4:5 grid</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R11</td><td>Admin Settings UI: default scene select, meeting avatar upload and delete, <code>useMeetingAvatar</code> and <code>useSceneTemplates</code> hooks; no remount on <code>updated_at</code>, draft kept, separate <code>AppSettingsUpdateRequest</code></td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R12</td><td>Plugin host: <code>saveState</code> in the single existing listener and the <code>PluginPageRoute</code> guard (null <code>pathname</code> blocks), 15 MB upload rules, <code>PluginFrame</code> base path, SDK <code>saveState</code>, <code>MobileDrawer</code> plugin items</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R13</td><td><code>plugins/scenes</code>: list and editor pages, drag, keyboard, sliders, undo, avatar section, the <code>useSceneAutosave</code> queue, the last seat never removable, literal same-origin SDK/CSS, Vitest with <code>fireEvent</code></td><td><span class="sev critical">must</span></td></tr>
+<tr><td>R14</td><td>nginx image and conf, <code>install:all</code>, <code>plugins/CLAUDE.md</code>, CHANGELOG, architecture section with the 0115–0118 runbook, <code>INDEX.md</code>, the <code>data-fetching</code> exception</td><td><span class="sev warning">should</span></td></tr>
+</table>
+</div>
+
+<h2 id="api">API &amp; data</h2>
+<div class="card" style="padding:0">
+<table>
+<tr><th>Method</th><th>Path</th><th>Who</th><th>Notes</th></tr>
+<tr><td>GET / POST</td><td><code>/api/admin/scene-templates</code></td><td>ADMIN (row 84)</td><td>GET: 200 bare array of <code>SceneTemplateAdminResponse</code> (category ordinal, <code>sort_order</code>, name; with <code>is_default</code>). POST: 201 <code>SceneTemplateAdminResponse</code> draft</td></tr>
+<tr><td>GET / PUT</td><td><code>/api/admin/scene-templates/{id}</code></td><td>ADMIN</td><td>200 <code>SceneTemplateAdminResponse</code>. Full-replace PUT (template <code>FOR NO KEY UPDATE</code>). A stale <code>updated_at</code> → 409; unpublishing the default → 409</td></tr>
+<tr><td>POST</td><td><code>…/{id}/background</code></td><td>ADMIN</td><td>Multipart, 15 MB, w1600/w400 processed and stored before the lock, outbox delete; 200 <code>SceneTemplateAdminResponse</code> with the new <code>updated_at</code> and <code>background_fit: null</code></td></tr>
+<tr><td>POST / DELETE</td><td><code>…/{id}/avatar</code></td><td>ADMIN</td><td>Upload / idempotent DELETE (back to the background); both 200 <code>SceneTemplateAdminResponse</code> with the new <code>updated_at</code> and <code>avatar_uploaded</code></td></tr>
+<tr><td>GET</td><td><code>/api/public/scene-templates</code></td><td>PUBLIC</td><td><code>{templates, default_template_id}</code>, published only</td></tr>
+<tr><td>GET / PUT</td><td><code>/api/admin/settings</code></td><td>ADMIN (row 83)</td><td>Adds <code>default_scene_template_id</code> (required in the PUT; <code>updated_at</code> compared before the published check) and <code>meeting_avatar</code></td></tr>
+<tr><td>POST / DELETE</td><td><code>/api/admin/settings/meeting-avatar</code></td><td>ADMIN (row 83, widened)</td><td>Multipart upload, idempotent delete; both 200 <code>AppSettingsResponse</code> with the new <code>updated_at</code></td></tr>
+<tr><td>GET</td><td><code>/api/public/settings/meeting-avatar</code></td><td>PUBLIC</td><td>200 <code>{url, thumb_url}</code> or 200 <code>null</code></td></tr>
+<tr><td>PATCH</td><td><code>/api/groups/{id}</code></td><td>organizer (unchanged)</td><td><code>scene_template_id</code> applied when present; <code>null</code> clears</td></tr>
+<tr><td>POST / PATCH</td><td><code>/api/terms</code>, <code>/api/terms/{id}</code></td><td>organizer (unchanged)</td><td>omitted = unchanged / NULL; <code>null</code> = inherit; an id = override</td></tr>
+</table>
+</div>
+<details class="card"><summary>Migrations 0115–0118</summary>
+<table>
+<tr><th>Rev</th><th>Upgrade</th><th>Downgrade</th></tr>
+<tr><td>0115</td><td>The <code>scene_templates</code> table</td><td>Stage an outbox delete of every media key, then drop the table</td></tr>
+<tr><td>0116</td><td>Nullable <code>groups</code>/<code>terms.scene_template_id</code>, RESTRICT FKs</td><td>Drop the FKs and the columns (lossy)</td></tr>
+<tr><td>0117</td><td>Drop <code>groups.layout_mode</code></td><td>Re-add it NOT NULL with default CIRCLE (all groups CIRCLE)</td></tr>
+<tr><td>0118</td><td><code>app_settings.default_scene_template_id</code> FK and <code>meeting_avatar_key</code></td><td>Stage the avatar delete, then drop</td></tr>
+</table>
+</details>
+<details class="card"><summary>Response shapes</summary>
+<ul class="tight">
+<li><code>SceneAvatarResponse {url, thumb_url, fit|null}</code> and <code>SceneBackgroundResponse {url, thumb_url}</code></li>
+<li><code>SceneResponse {id, name, category, organizer_role, layout, background, background_fit, avatar, dark, is_published}</code></li>
+<li><code>GroupResponse</code> − <code>layout_mode</code> + <code>scene_template_id</code>, <code>scene</code> (group → default)</li>
+<li><code>TermResponse</code> and <code>PublicTermResponse</code> + <code>scene_template_id</code>, <code>scene</code> (term → group → default)</li>
+<li><code>PublicCircleResponse</code> − <code>layout_mode</code> (no <code>scene</code>); <code>GroupAccessDetails</code> + <code>viewer_party_id</code> (own party only)</li>
+<li>Admin: <code>SceneTemplateAdminResponse</code> = <code>SceneResponse</code> + <code>{sort_order, avatar_uploaded, is_default, created_at, updated_at}</code>, returned by every admin read and write</li>
+<li>Search: <code>TermMeta</code>/<code>GroupMeta</code> + <code>scene_avatar</code>; <code>EventMeta</code> + <code>banner_thumb_url</code>; <code>OrganizationMeta</code> + <code>logo_thumb_url</code>, <code>cover_thumb_url</code></li>
+<li>Pages: <code>OrganizationGroupResponse.layout_mode</code> → <code>scene_avatar</code> (and <code>OrganizationGroup</code> in <code>api/organizations.ts</code>)</li>
+</ul>
+</details>
+<details class="card"><summary>Polish messages (400 / 404 / 409)</summary>
+<p style="font-size:13px;margin:6px 0">Every 400 below is a service-level <code>ValueError</code>, so it is the response's top-level <code>message</code>.</p>
+<ul class="tight">
+<li>"Liczba osób musi być od 1 do 100." · "Reszta musi być od 0 do liczby osób minus 1." · "Liczba miejsc musi być równa liczbie osób minus reszta." · "Rozmiar awatarów musi być od 2,0 do 8,0." · "Punkty muszą leżeć na scenie (x od 4 do 156, y od 4 do 196)."</li>
+<li>"Kadrowanie tła jest poza zakresem (powiększenie 1–2,5, przesunięcie od −1 do 1)." · "Nazwa sceny musi mieć od 1 do 80 znaków." · "Rola organizatora może mieć najwyżej 40 znaków." · "Kolejność musi być liczbą od 0 do 999." · "Nieznana kategoria sceny."</li>
+<li>"Wybierz opublikowaną scenę." · "Domyślna scena musi być opublikowanym szablonem." · "Nie znaleziono szablonu sceny."</li>
+<li>409: "Ktoś inny zmienił tę scenę. Odśwież stronę." · "Ustawienia zostały zmienione w międzyczasie. Odśwież stronę." · "To domyślna scena. Najpierw wybierz inną w ustawieniach." · "Dodawanie zdjęć jest chwilowo niedostępne"</li>
+</ul>
+</details>
+
+<h2 id="visual">Visual Design</h2>
+<p style="font-size:13px">The mockups in <code>analysis/design-context/</code> are binding inputs. The implementation-planner will attach <code>Visual References</code> to the UI task groups.</p>
+<div class="card" style="padding:0">
+<table>
+<tr><th>ID</th><th>Mockup</th><th>Req</th></tr>
+<tr><td><code>screen:scene-editor</code>, <code>component:scene-view</code>, <code>component:scene-gallery</code></td><td><a href="../analysis/design-context/mockups/sceny-grupy.html">sceny-grupy.html</a></td><td>R13, R8.1, R9.1</td></tr>
+<tr><td><code>screen:search-grid</code>, <code>component:term-tile</code>, <code>component:event-tile</code>, <code>component:group-tile</code>, <code>component:organization-tile</code> (no locality or counts lines: user-approved deviation)</td><td><a href="../analysis/design-context/mockups/wyszukiwarka-siatka-spotka-4-5.html">wyszukiwarka-siatka-spotka-4-5.html</a></td><td>R10</td></tr>
+<tr><td><code>component:scene-picker-group</code></td><td><a href="../analysis/design-context/mockups/picker-sceny-formularz-grupy.html">picker-sceny-formularz-grupy.html</a></td><td>R9.2, R9.4</td></tr>
+<tr><td><code>component:scene-picker-term</code></td><td><a href="../analysis/design-context/mockups/picker-sceny-formularz-terminu.html">picker-sceny-formularz-terminu.html</a></td><td>R9.3</td></tr>
+<tr><td><code>screen:admin-settings-scenes</code></td><td><a href="../analysis/design-context/mockups/admin-ustawienia-domy-lna-scena-i-awatar.html">admin-ustawienia-domy-lna-scena-i-awatar.html</a></td><td>R11</td></tr>
+<tr><td><code>screen:term-page-no-scene</code></td><td><a href="../analysis/design-context/mockups/strona-terminu-bez-sceny-i-ze-scen.html">strona-terminu-bez-sceny-i-ze-scen.html</a></td><td>R8.3</td></tr>
+<tr><td><code>screen:admin-plugin-scenes-list</code></td><td><a href="../analysis/design-context/mockups/admin-plugin-sceny-lista-menu-mobilne.html">admin-plugin-sceny-lista-menu-mobilne.html</a></td><td>R13.6, R12.6</td></tr>
+<tr><td><code>component:ai-prompt</code>, <code>screen:admin-scenes-canvas</code></td><td>sceny-grupy.html / external canvas</td><td>out of scope / inspiration only</td></tr>
+</table>
+</div>
+
+<h2 id="reuse">Reuse vs new</h2>
+<div class="cols">
+<div class="card"><h3 style="margin:0 0 6px;font-size:14px">Reused (selection)</h3><ul class="tight">
+<li><code>app/settings</code> service and router (token compare → 409)</li>
+<li><code>events.service.set_event_banner</code> (renditions + outbox)</li>
+<li><code>storage.images.process_upload</code>, <code>OBJECTS_DELETE</code></li>
+<li><code>mapped_transaction_conflicts</code>, <code>BaseEntity</code>, <code>_enum_column</code></li>
+<li>0069 outbox staging, 0114 migration style, migration round-trip helpers</li>
+<li><code>test_module_boundaries.py</code> allowlists, search <code>_row</code> and ACL builders</li>
+<li><code>LayoutTab.tsx</code> + <code>rovingIndex.ts</code>; <code>useNavigationGuard</code> (via the <code>routing/navigation</code> facade) + <code>UnsavedChangesDialog</code></li>
+<li><code>resolveIcon</code> kebab lookup (<code>icon: "drama"</code>); the <code>app/settings::_validate</code> <code>ValueError</code> pattern</li>
+<li><code>FamilySlot</code>/<code>GhostSeat</code>/<code>OrganizerAvatar</code>/<code>ExchangeLegend</code></li>
+<li><code>plugins/events</code> structure, <code>warehouse</code> manifest, <code>PluginMessageHandler</code>, Sidebar <code>PluginMenuItems</code></li>
+<li><code>useAppSettings</code> pattern, <code>utils/dayjs.ts</code></li>
+</ul></div>
+<div class="card"><h3 style="margin:0 0 6px;font-size:14px">New (and why)</h3><ul class="tight">
+<li><code>app/scenes</code>: no entity for reusable layouts; <code>plugin_objects</code> is EDIT-only and unvalidated</li>
+<li><code>sceneLayout.ts</code>: no geometry code exists; <code>layoutPositions</code> is deleted</li>
+<li><code>SceneView</code>, <code>SceneAvatar</code>, <code>ScenePicker</code>: they replace hard-coded layouts; <code>SafeImage</code> does not fit the fallback chain</li>
+<li>Four search tiles: today's results are list rows; the names <code>TermCard</code>/<code>EventCard</code> are taken</li>
+<li><code>plugins/scenes</code> + autosave + drag: none exists in the repo</li>
+<li><code>nginx.Dockerfile</code>: today's stock nginx serves no static files</li>
+<li>Settings upload routes: <code>app_settings</code> holds only an integer</li>
+</ul></div>
+</div>
+
+<h2 id="tech">Technical depth</h2>
+<details class="card"><summary>Boundaries &amp; imports</summary>
+<ul class="tight">
+<li><code>app.scenes</code> outside <code>infrastructure/</code> imports only <code>core</code>, <code>db</code>, <code>storage</code>, <code>outbox</code> and <code>scenes</code>. Its importers: <code>main.py</code> and the <code>scenes_acl.py</code> of groups, search, pages and settings.</li>
+<li>Scenes reads the default id through a Core <code>table("app_settings")</code> reference in <code>scenes/infrastructure/settings_acl.py</code>, so there is no cycle.</li>
+<li>Settings outside <code>infrastructure/</code> imports only <code>core</code>, <code>db</code>, <code>storage</code>, <code>outbox</code> and <code>settings</code>. Its importers stay the same.</li>
+</ul></details>
+<details class="card"><summary>Statements &amp; locking</summary>
+<ul class="tight">
+<li><b>Statements.</b> Group and term responses: +1 constant. Public view: ≤ +2. Search and the organization page: +0 (LEFT JOINs inside the existing statements).</li>
+<li><b>Settings PUT:</b> settings <code>FOR UPDATE</code> → <code>updated_at</code> compare → template <code>FOR SHARE</code>. <b>Template PUT:</b> settings <code>FOR SHARE</code> → template <code>FOR NO KEY UPDATE</code> (an FK target, so not <code>FOR UPDATE</code>).</li>
+<li><b>Group and term writes:</b> their own row → template <code>FOR SHARE</code>. <b>Uploads and avatar DELETE:</b> processing and storage PUTs first, unlocked; then only the key swap under the owner-row lock (template <code>FOR NO KEY UPDATE</code>, settings <code>FOR UPDATE</code>).</li>
+<li><b>Category order:</b> an explicit ordinal (<code>array_position</code>/<code>CASE</code>) in SQL, never <code>ORDER BY category</code>.</li>
+</ul></details>
+<details class="card"><summary>Plugin host, hosting &amp; runbook</summary>
+<ul class="tight">
+<li><code>onSaveState</code> runs in the single global handler. <code>saveStateOf</code> and <code>resetSaveState</code> come from the context. The guard (imported from the <code>routing/navigation</code> facade) blocks while the state is not <code>idle</code> and the target is outside the plugin or <code>pathname</code> is <code>null</code> (reload or closed tab).</li>
+<li><code>PluginFrame</code> joins the path relative to the manifest URL. The plugin router uses <code>basename</code> = <code>BASE_URL</code>.</li>
+<li>The nginx image builds <code>plugins/scenes</code> in stage 1 and copies <code>dist</code> into nginx. Location <code>/plugins/scenes/</code> uses <code>try_files … /plugins/scenes/index.html</code>; an exact location serves <code>index.html</code> with <code>Cache-Control: no-cache</code>.</li>
+<li><code>index.html</code> references <code>/assets/plugin-sdk.js</code> (classic script) and <code>/assets/plugin-ui.css</code> literally; the dev Vite server proxies <code>/assets</code> to <code>http://localhost:5173</code>. No <code>.env.*</code> files.</li>
+<li><b>Runbook steps:</b> <code>pg_dump</code>; no image-only rollback; deploy backend, web and nginx together; register the manifest with <code>url: https://&lt;host&gt;/plugins/scenes/</code>; lossy downgrades 0118 → 0115.</li>
+</ul></details>
+<details class="card"><summary>Plugin editor behaviour</summary>
+<ul class="tight">
+<li><b>Fields:</b> Liczba osób (1–100), Reszta (0…total − 1).</li>
+<li><b>Sliders:</b> Rozmiar awatarów (2–8); Miejsca ↔ reszta (add or remove seats, <code>total</code> stays the same); Powiększenie, Poziomo, Pionowo.</li>
+<li><b>Interaction:</b> pointer drag with capture; keyboard (Enter or Space selects, the arrows move by 1 or 5, Delete removes the selected seat, never the last one; the slider stops at one seat); overlap warning; preview toggle; undo of the last 20 changes.</li>
+<li><b>Autosave:</b>
+  <ul class="tight">
+    <li>drag end → at once; fields and sliders → 600 ms debounce; seat add or remove, undo and uploads → at once;</li>
+    <li>one request at a time, the latest change wins;</li>
+    <li>status "Zapisywanie…", then "Zapisano"; on an error, "Ponów"; on a 409, "Odśwież";</li>
+    <li><code>saveState</code> is sent on every status change.</li>
+  </ul></li>
+</ul></details>
+
+<h2 id="tests">Tests</h2>
+<div class="card">
+<p style="margin:0 0 6px">2–8 focused tests per step group. Run only the new and updated tests.</p>
+<ul class="tight">
+<li><b>Backend, new files:</b> <code>test_scene_layout</code>, <code>test_scene_templates_api</code>, <code>test_scene_template_uploads</code>, <code>test_group_scenes</code>, <code>test_term_scenes</code>, <code>test_search_scenes</code>, <code>test_scene_migrations</code></li>
+<li><b>Backend, updated:</b> <code>test_app_settings_api</code> (top-level Polish 400, compare-first 409, avatar responses), <code>test_authorization_matrix</code>, <code>test_module_boundaries</code>, and the <code>layout_mode</code> fixtures and key sets; <code>test_group_layout_mode.py</code> deleted; slugs test unchanged</li>
+<li><b>Frontend:</b> <code>sceneLayout</code>, <code>SceneView</code>, <code>SceneAvatar</code> (pre-load cover), <code>ScenePicker</code>, <code>searchTiles</code>, the organizer hint, <code>MobileDrawer</code>, plugin-host <code>saveState</code> (incl. <code>pathname: null</code>), upload rules and base path, <code>SettingsPage</code> (draft survives an upload, no <code>meeting_avatar</code> in the PUT), <code>termViewState</code> + <code>termViewModel</code> (<code>viewerPartyId</code>), <code>seatCountLabel</code> 12/22/25</li>
+<li><b>Plugin:</b> <code>SceneEditor.test.tsx</code> (incl. the last seat cannot be removed), <code>useSceneAutosave.test.ts</code></li>
+</ul>
+</div>
+
+<h2 id="success">Success Criteria</h2>
+<div class="card" style="padding:0">
+<table>
+<tr><th>#</th><th>Criterion</th></tr>
+<tr><td>1</td><td><b>Admin editor.</b> The admin creates, edits and publishes in "Sceny" (desktop and mobile). Changes autosave and survive a reload, with "Ponów" on an error and "Odśwież" on a conflict. The navigation guard blocks leaving while a save runs or after an error.</td></tr>
+<tr><td>2</td><td><b>Fields and slider.</b> Slider 2 keeps <code>total</code> and stays in sync with the fields. The editor works with mouse, touch and keyboard.</td></tr>
+<tr><td>3</td><td><b>Settings.</b> The default scene accepts published templates only. The meeting avatar can be uploaded and deleted. Unpublishing the default → 409.</td></tr>
+<tr><td>4</td><td><b>Organizer picks and overrides.</b> The organizer picks a group scene and overrides it for a term. "Jak w grupie" inherits again. A non-organizer gets 403.</td></tr>
+<tr><td>5</td><td><b>Resolution.</b> The term page, the public view and the tile show the same resolved scene. A group change reaches only the inheriting terms.</td></tr>
+<tr><td>6</td><td><b>Seating.</b> Correct seats, ghost seats and "+N" (which scrolls to and focuses the attendee list). The viewer's own sign-up is seated first, then the families with markers.</td></tr>
+<tr><td>7</td><td><b>No scene.</b> No scene section on the term page; only the organizer sees the hint.</td></tr>
+<tr><td>8</td><td><b>Avatar fallback.</b> Template avatar → background → system avatar → brand initial.</td></tr>
+<tr><td>9</td><td><b>Search grid.</b> 4:5 tiles in 2/3/4 columns. The statement budgets hold.</td></tr>
+<tr><td>10</td><td><b>Clean removal.</b> <code>layout_mode</code> is gone. Migrations round-trip, and the 0117 downgrade restores CIRCLE.</td></tr>
+<tr><td>11</td><td><b>Production.</b> nginx serves <code>/plugins/scenes/</code> with deep links and the same-origin SDK. The runbook covers registration.</td></tr>
+<tr><td>12</td><td><b>Tests and lint.</b> All tests pass, and the lint and type baselines do not get worse.</td></tr>
+</table>
+</div>
+<h2 id="revisions">Revision history</h2>
+<div class="card" style="padding:0">
+<table>
+<tr><th>Audit ID</th><th>Resolution (2026-11-30, after <a href="../verification/spec-audit.md">spec-audit.md</a>)</th></tr>
+<tr><td>H1</td><td>Literal <code>/assets/plugin-sdk.js</code> and <code>/assets/plugin-ui.css</code> in <code>index.html</code>; dev proxy of <code>/assets</code> to <code>localhost:5173</code>; no <code>.env.*</code> files</td></tr>
+<tr><td>M1</td><td>Organization tile without locality and counts lines: user-approved deviation</td></tr>
+<tr><td>M2</td><td>Service-level <code>ValueError</code> validation, Polish top-level <code>message</code></td></tr>
+<tr><td>M3</td><td>No <code>key={data.updated_at}</code> remount, draft seeded once and kept, latest token at submit, <code>AppSettingsUpdateRequest</code> type</td></tr>
+<tr><td>M4</td><td>Guard handles <code>pathname === null</code>; facade import</td></tr>
+<tr><td>M5, L10</td><td>Status and body for every admin and meeting-avatar route</td></tr>
+<tr><td>M6</td><td><code>viewerPartyId</code> in the term view state; <code>buildVisualizationFamilies(group, viewerPartyId)</code>; <code>view.isOrganizer</code></td></tr>
+<tr><td>L1</td><td><code>scenes</code> reserved slug dropped</td></tr>
+<tr><td>L2</td><td>Deletion list corrected (<code>GroupDetailsPage</code>, <code>GroupsView</code>, <code>api/organizations.ts</code>, <code>test_group_layout_mode.py</code>)</td></tr>
+<tr><td>L3</td><td>No user-event; <code>fireEvent</code>; pinned versions</td></tr>
+<tr><td>L4</td><td><code>icon: "drama"</code>, no map entry</td></tr>
+<tr><td>L5</td><td>Facade import in the reuse list</td></tr>
+<tr><td>L6</td><td>Explicit category ordinal in SQL</td></tr>
+<tr><td>L7</td><td>Template <code>FOR NO KEY UPDATE</code></td></tr>
+<tr><td>L8</td><td>Settings PUT compares <code>updated_at</code> first</td></tr>
+<tr><td>L9</td><td>Upload processing and storage PUTs before the lock</td></tr>
+<tr><td>L11</td><td><code>PublicCircleResponse.scene</code> and <code>load_scenes_by_ids</code> dropped</td></tr>
+<tr><td>L12</td><td>Last seat never removable</td></tr>
+<tr><td>L13</td><td>Centred cover before <code>onLoad</code>, then <code>imageBox</code></td></tr>
+<tr><td>L14</td><td>Full Polish plural rule, tests for 12/22/25</td></tr>
+<tr><td>L15</td><td>Slugs test named, fresh baselines, nginx no-cache <code>index.html</code>, "Kto przychodzi" heading</td></tr>
+<tr><td>Open Q 2, 3</td><td>Unpublished assigned templates keep rendering; viewer first = own sign-up only</td></tr>
+</table>
+</div>
+</main>
+</body>
+</html>

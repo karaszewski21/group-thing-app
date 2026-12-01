@@ -212,6 +212,7 @@ async def test_listGroups_rowsCarryDefaultLocation_withOneBatchedQuery(
     rows = {row["id"]: row for row in response.json()}
     for group_id, location_id in expected.items():
         assert rows[group_id]["default_location"]["id"] == location_id
+        assert rows[group_id]["scene"] is None
     assert len(three_group_statements) == len(one_group_statements)
 
 

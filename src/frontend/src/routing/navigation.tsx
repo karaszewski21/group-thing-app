@@ -224,6 +224,12 @@ export function useNavigationState<T>(isAddressed?: (state: T) => boolean): T | 
   return addressed ? (current.state as T) : null;
 }
 
+/** Rewrites the address bar without navigating, so the page keeps its state
+ * (an embedded plugin frame is not reloaded); `useAppPathname` follows it. */
+export function replaceAddress(path: string): void {
+  window.history.replaceState(null, "", path);
+}
+
 /** Re-renders server-provided data (server components, metadata). */
 export function useRouterRefresh(): () => void {
   const router = useRouter();

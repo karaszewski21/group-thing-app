@@ -14,12 +14,12 @@ from pydantic import BaseModel, Field
 
 from .infrastructure.groups_acl import (
     ExchangeMode,
-    GroupLayoutMode,
     OwnerItemCountsResponse,
     OwnerSummaryResponse,
     ReservedByResponse,
 )
 from .infrastructure.media_acl import PublicMediaResponse
+from .infrastructure.scenes_acl import SceneAvatarResponse
 
 
 class OwnerItemCardResponse(BaseModel):
@@ -72,9 +72,10 @@ class OrganizationNextTermResponse(BaseModel):
 class OrganizationGroupResponse(BaseModel):
     id: uuid.UUID
     name: str
-    layout_mode: GroupLayoutMode
     next_term: OrganizationNextTermResponse | None
     upcoming_term_count: int
+    # The group's scene avatar (group → admin default), else `None`.
+    scene_avatar: SceneAvatarResponse | None
 
 
 class MeetingLinkResponse(BaseModel):

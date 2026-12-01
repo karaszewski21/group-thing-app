@@ -315,6 +315,7 @@ async def test_listTerms_attachesLocation_withQueryCountNotGrowingWithTermCount(
         )
     rows = {row["id"]: row for row in response.json()["items"]}
     assert {term_id: rows[term_id]["location"]["id"] for term_id in expected} == expected
+    assert all(row["scene"] is None for row in rows.values())
     assert len(three_term_statements) == len(one_term_statements)
 
 

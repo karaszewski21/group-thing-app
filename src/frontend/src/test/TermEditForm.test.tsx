@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import * as locationsApi from "../api/locations";
 import type { LocationRefResponse, LocationResponse } from "../api/locations";
+import * as scenesApi from "../api/scenes";
 import * as termsApi from "../api/terms";
 import * as groupsApi from "../api/groups";
 import type { TermAttendanceResponse } from "../api/groups";
@@ -12,6 +13,7 @@ import { TermEditForm } from "../features/terms/TermEditForm";
 import { TermEditView } from "../features/terms/TermEditView";
 import { termEditDraftFrom } from "../features/terms/termDraft";
 import { makeLocality, makeLocationResponse } from "./fixtures/locations";
+import { makeScene, makeSceneList } from "./fixtures/scenes";
 import { createQueryWrapper } from "./queryClient";
 
 vi.mock("../api/terms", () => ({
@@ -26,6 +28,7 @@ vi.mock("../api/groups", () => ({
   setPresence: vi.fn(),
   closeAttendance: vi.fn(),
 }));
+vi.mock("../api/scenes", () => ({ getSceneTemplates: vi.fn(), getMeetingAvatar: vi.fn() }));
 vi.mock("../api/locations", () => ({
   getMyLocations: vi.fn(),
   createLocation: vi.fn(),
@@ -94,7 +97,12 @@ const term: termsApi.TermResponse = {
   price: null,
   payment_url: null,
   payment_method: null,
+  scene_template_id: null,
+  scene: null,
 };
+
+const CHOINKA = makeScene({ id: "s-choinka", name: "Choinka", category: "HOLIDAYS" });
+const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko", category: "PUBLIC" });
 
 const neededItem: termsApi.NeededItemResponse = {
   id: "ni1",
@@ -143,6 +151,27 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(locationsApi.getMyLocations).mockResolvedValue([salaNr2, groupDefault]);
   vi.mocked(groupsApi.getTermAttendance).mockResolvedValue(attendanceRead());
+  vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(makeSceneList([CHOINKA, OGNISKO]));
+  vi.mocked(scenesApi.getMeetingAvatar).mockResolvedValue(null);
+});
+
+describe("TermEditForm — scene", () => {
+  it("patches scene_template_id only when the picker changed it", async () => {
+    vi.mocked(termsApi.updateTerm).mockResolvedValue(term);
+    const withScene = { ...term, scene_template_id: CHOINKA.id, scene: CHOINKA };
+    const first = renderForm(withScene);
+    expect(await screen.findByRole("radio", { name: "Choinka" })).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.change(screen.getByLabelText("Opis"), { target: { value: "Nowy opis" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Zapisz" })[0]);
+    await waitFor(() => expect(termsApi.updateTerm).toHaveBeenCalledWith("t1", { description: "Nowy opis" }));
+    first.unmount();
+
+    renderForm(withScene);
+    fireEvent.click(await screen.findByRole("radio", { name: "Jak w grupie (brak sceny)" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Zapisz" })[0]);
+    await waitFor(() => expect(termsApi.updateTerm).toHaveBeenLastCalledWith("t1", { scene_template_id: null }));
+  });
 });
 
 describe("TermEditForm — server error surfacing", () => {

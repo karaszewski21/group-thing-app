@@ -7,6 +7,7 @@ import * as familiesApi from "../api/families";
 import * as pledgesApi from "../api/pledges";
 import { ApiError } from "../api/client";
 import type { GroupAccessResponse, PublicCircleResponse, PublicItemListingResponse } from "../api/groups";
+import type { SceneResponse } from "../api/scenes";
 import { makeLocality, makePublicLocation } from "./fixtures/locations";
 import { createQueryWrapper } from "./queryClient";
 import { renderWithRoute } from "./renderWithRoute";
@@ -41,6 +42,30 @@ const TERM_ID = "1c2d3e4f-5a6b-4c7d-8e9f-0000000000c1";
 const OTHER_TERM_ID = "7d8e9fa0-b1c2-4d3e-8f4a-0000000000c7";
 const PATH = `/zajecia/group/${GROUP_ID}/term/${TERM_ID}`;
 
+/** Two seats, so a third signed-up family goes to the "+N" rest point. */
+const SCENE: SceneResponse = {
+  id: "scene-1",
+  name: "Ognisko",
+  category: "BASIC",
+  organizer_role: "prowadzący",
+  layout: {
+    total: 3,
+    rest: 1,
+    seat_size: 4,
+    organizer: [80, 20],
+    rest_point: [140, 180],
+    seats: [
+      [50, 100],
+      [110, 100],
+    ],
+  },
+  background: null,
+  background_fit: null,
+  avatar: null,
+  dark: false,
+  is_published: true,
+};
+
 const circle: PublicCircleResponse = {
   id: "7",
   name: "Muzyczne Skrzaty",
@@ -48,7 +73,6 @@ const circle: PublicCircleResponse = {
   organizer_slug: "ania",
   organizer_party_id: "5f0c2a7e-3b1d-4e6a-9c8f-0000000000e1",
   visibility: "PUBLIC",
-  layout_mode: "CIRCLE",
   organization: null,
   term: {
     id: "101",
@@ -105,6 +129,8 @@ const circle: PublicCircleResponse = {
     price: null,
     payment_url: null,
     payment_method: null,
+    scene_template_id: null,
+    scene: SCENE,
   },
   guardians: [
     { party_id: "21", display_name: "Ola Nowak" },
@@ -124,6 +150,7 @@ function access(
       is_attending: false,
       is_active_attendee: false,
       payment_status: null,
+      viewer_party_id: null,
       ...overrides.access,
     },
   };
@@ -192,11 +219,10 @@ describe("TermPage — header and content", () => {
     expect(screen.queryByRole("region", { name: "Opis" })).not.toBeInTheDocument();
   });
 
-  it("draws signed-up people in the group's layout, with the shares/brings markers", async () => {
+  it("draws signed-up people on the term's scene under 'Kto przychodzi', with the shares/brings markers", async () => {
     vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(
       access({
         group: {
-          layout_mode: "TABLE",
           term: {
             ...circle.term!,
             needed_items: [{ ...circle.term!.needed_items[0], claimed: true, claimed_by_party_id: "22" }],
@@ -206,13 +232,66 @@ describe("TermPage — header and content", () => {
     );
     renderPage();
 
-    expect(await screen.findByTestId("table-top")).toBeInTheDocument();
-    const ola = screen.getByRole("button", { name: "Ola Nowak" });
-    const piotr = screen.getByRole("button", { name: "Piotr Zieliński" });
+    const section = await screen.findByRole("region", { name: "Kto przychodzi" });
+    expect(within(section).getByRole("heading", { level: 3, name: "Kto przychodzi" })).toBeInTheDocument();
+    const ola = within(section).getByRole("button", { name: "Ola Nowak" });
+    const piotr = within(section).getByRole("button", { name: "Piotr Zieliński" });
     expect(within(ola).getByLabelText("Udostępnia rzecz")).toBeInTheDocument();
     expect(within(piotr).getByLabelText("Przynosi na zajęcia")).toBeInTheDocument();
     // the organizer offers an item but isn't signed up — listed, not drawn.
     expect(screen.queryByRole("button", { name: "Ania Kowalska" })).not.toBeInTheDocument();
+  });
+
+  it("without any scene a participant sees no scene section and no hint", async () => {
+    vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(
+      access({ group: { term: { ...circle.term!, scene: null } }, access: { is_member: true } }),
+    );
+    renderPage();
+
+    await screen.findByRole("region", { name: "Zapisani na spotkanie" });
+    expect(screen.queryByRole("region", { name: "Kto przychodzi" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Dodaj scenę grupy")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ola Nowak" })).not.toBeInTheDocument();
+  });
+
+  it("without any scene the organizer gets the 'Dodaj scenę grupy' hint linking to the group edit", async () => {
+    mockAuth = { token: "tok", displayName: "Ania" };
+    vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(
+      access({ group: { term: { ...circle.term!, scene: null } }, access: { is_organizer: true, is_member: true } }),
+    );
+    renderPage();
+
+    expect(await screen.findByText("Dodaj scenę grupy")).toBeInTheDocument();
+    expect(
+      screen.getByText("Scena pokaże uczestników jak przy ognisku albo na boisku. Widzisz to tylko Ty jako organizator."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wybierz scenę" })).toHaveAttribute("href", "/groups/7/edit");
+    expect(screen.queryByRole("region", { name: "Kto przychodzi" })).not.toBeInTheDocument();
+  });
+
+  it("seats the viewer's own sign-up, and '+N' scrolls to and focuses the attendee list", async () => {
+    mockAuth = { token: "tok", displayName: "Ewa" };
+    vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(
+      access({
+        group: {
+          guardians: [
+            ...circle.guardians,
+            { party_id: "23", display_name: "Jan Kos" },
+            { party_id: "24", display_name: "Ewa Las" },
+          ],
+        },
+        access: { is_attending: true, is_active_attendee: true, viewer_party_id: "24" },
+      }),
+    );
+    renderPage();
+
+    const section = await screen.findByRole("region", { name: "Kto przychodzi" });
+    expect(within(section).getByRole("button", { name: "Ewa Las" })).toBeInTheDocument();
+    fireEvent.click(within(section).getByRole("button", { name: "Pokaż 2 kolejnych osób" }));
+
+    const list = screen.getByRole("region", { name: "Zapisani na spotkanie" });
+    expect(list.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(list).toHaveFocus();
   });
 
   it("clicking an avatar scrolls to and focuses that person's entry in the list", async () => {

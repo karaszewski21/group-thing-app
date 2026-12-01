@@ -17,14 +17,17 @@ export interface ParticipantRow {
 /** The participant list ("Zapisani na …"), one entry per participant with a preview of the
  * items they share, each linking to its product page. `rowId` makes entries
  * focusable scroll targets; `activePartyId` highlights one of them.
- * `emptyMessage` (when given) renders below the list. */
+ * `emptyMessage` (when given) renders below the list. `id` makes the whole
+ * list a focusable scroll target. */
 export function ParticipantList({
+  id,
   label,
   rows,
   emptyMessage,
   activePartyId = null,
   rowId,
 }: {
+  id?: string;
   label: string;
   rows: ParticipantRow[];
   emptyMessage?: ReactNode;
@@ -32,7 +35,12 @@ export function ParticipantList({
   rowId?: (partyId: string) => string;
 }) {
   return (
-    <section className="mx-5 mt-6" aria-label={label}>
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      className={`mx-5 mt-6 ${id ? "scroll-mt-30 outline-none focus-visible:shadow-[0_0_0_3px_var(--color-focus-ring)]" : ""}`}
+      aria-label={label}
+    >
       <h2 className="font-serif text-[22px] font-bold text-ink">{label}</h2>
       <ul className="mt-3 divide-y divide-line rounded-3xl border border-line bg-paper px-3.5 empty:hidden">
         {rows.map((row) => {

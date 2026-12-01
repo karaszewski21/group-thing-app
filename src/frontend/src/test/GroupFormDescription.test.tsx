@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import * as familiesApi from "../api/families";
@@ -8,9 +8,11 @@ import * as locationsApi from "../api/locations";
 import * as organizationsApi from "../api/organizations";
 import * as peopleApi from "../api/people";
 import * as pledgesApi from "../api/pledges";
+import * as scenesApi from "../api/scenes";
 import { AppDataProvider } from "../features/panel/AppDataContext";
 import { GroupCreateView } from "../features/groups/GroupCreateView";
 import { GroupEditView } from "../features/groups/GroupEditView";
+import { makeScene, makeSceneList } from "./fixtures/scenes";
 import { createQueryWrapper } from "./queryClient";
 import { renderWithRoute } from "./renderWithRoute";
 
@@ -50,11 +52,13 @@ vi.mock("../api/locations", () => ({
   updateLocation: vi.fn(),
   deleteLocation: vi.fn(),
 }));
+vi.mock("../api/scenes", () => ({ getSceneTemplates: vi.fn(), getMeetingAvatar: vi.fn() }));
 vi.mock("../api/organizations", () => ({ getMyOrganization: vi.fn() }));
 vi.mock("../api/pledges", () => ({ getMyPledges: vi.fn(), withdrawPledge: vi.fn() }));
 vi.mock("../api/itemListingPreferences", () => ({ setItemListingPreference: vi.fn() }));
 
 const GROUP_ID = "6a1b2c3d-4e5f-4a6b-8c7d-0000000000a1";
+const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko", category: "PUBLIC" });
 const HINT = "Widoczny na stronie terminów grupy i w wyszukiwarce. Bez linków i danych kontaktowych.";
 const TOO_LONG = "Opis może mieć najwyżej 500 znaków.";
 
@@ -91,7 +95,8 @@ const group: groupsApi.GroupResponse = {
   name: "Mamy z Ruczaju",
   description: "Wymieniamy się ubrankami.",
   organizer_slug: "anna",
-  layout_mode: "CIRCLE",
+  scene_template_id: null,
+  scene: null,
   visibility: "PUBLIC",
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
@@ -131,6 +136,36 @@ beforeEach(() => {
   vi.mocked(groupsApi.getGroup).mockResolvedValue(group);
   vi.mocked(pledgesApi.getMyPledges).mockResolvedValue([]);
   vi.mocked(locationsApi.getMyLocations).mockResolvedValue([]);
+  vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(makeSceneList([OGNISKO], OGNISKO.id));
+  vi.mocked(scenesApi.getMeetingAvatar).mockResolvedValue(null);
+});
+
+describe("Group form — Wygląd grupy", () => {
+  it("shows the picker only when editing, and the PATCH carries the picked scene", async () => {
+    renderCreate();
+    await screen.findByLabelText("Opis");
+    expect(screen.queryByRole("heading", { name: "Wygląd grupy" })).not.toBeInTheDocument();
+    cleanup();
+
+    vi.mocked(groupsApi.updateGroup).mockResolvedValue(group);
+    renderEdit();
+    expect(await screen.findByRole("radio", { name: "Domyślna scena (Ognisko)" })).toHaveAttribute("aria-checked", "true");
+    // Where the layout select was: after Opis, before Widoczność grupy.
+    const picker = screen.getByRole("radiogroup", { name: "Wygląd grupy" });
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(screen.getByLabelText("Opis").compareDocumentPosition(picker) & follows).toBeTruthy();
+    expect(picker.compareDocumentPosition(screen.getByLabelText("Widoczność grupy")) & follows).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Ognisko" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+
+    await waitFor(() =>
+      expect(groupsApi.updateGroup).toHaveBeenCalledWith(
+        GROUP_ID,
+        expect.objectContaining({ name: "Mamy z Ruczaju", scene_template_id: OGNISKO.id }),
+      ),
+    );
+  });
 });
 
 describe("Group form — Opis", () => {

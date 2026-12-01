@@ -33,7 +33,7 @@ function event(id: string, title: string): SearchResult {
     title,
     subtitle: "Ania",
     href: `/ania/event/${id}`,
-    meta: { starts_at: "2026-12-05T10:00:00", place: "Kęty" },
+    meta: { starts_at: "2026-12-05T10:00:00", place: "Kęty", banner_thumb_url: null },
   };
 }
 
@@ -292,8 +292,8 @@ describe("LandingPageSkeleton", () => {
 
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.getByText("Wczytywanie…")).toHaveClass("sr-only");
-    const items = container.querySelector('[aria-hidden="true"][class*="grid-cols-2"]');
-    const meetings = container.querySelector('[aria-hidden="true"][class*="flex-col gap-2.5"]');
+    const items = container.querySelector('[aria-hidden="true"][class*="@lg:grid-cols-3"]');
+    const meetings = container.querySelector('[aria-hidden="true"][class*="min-[720px]:grid-cols-3"]');
     expect(items?.children).toHaveLength(8);
     expect(meetings?.children).toHaveLength(4);
   });

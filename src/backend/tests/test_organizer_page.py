@@ -191,13 +191,13 @@ async def test_getOrganizationLayout_eachLayout_onlyItsPropsWithoutIdentityKeys(
         {
             "id": str(group_id),
             "name": "Nutki",
-            "layout_mode": "CIRCLE",
             "next_term": {
                 "id": str(term_id),
                 "occurs_on": occurs_on.isoformat(),
                 "attendee_count": 1,
             },
             "upcoming_term_count": 1,
+            "scene_avatar": None,
         }
     ]
     assert schedule["item_stats"] == {"GIFT": 1, "SWAP": 0, "POINTS": 0}
@@ -378,9 +378,9 @@ async def test_getOrganizationGroupTerms_group_tileAndUpcomingTermsEarliestFirst
     assert body["group"] == {
         "id": str(group_id),
         "name": "Maluchy",
-        "layout_mode": "CIRCLE",
         "next_term": {"id": str(sooner), "occurs_on": sooner_on.isoformat(), "attendee_count": 1},
         "upcoming_term_count": 2,
+        "scene_avatar": None,
     }
     first, second = body["terms"]
     assert set(first) == {

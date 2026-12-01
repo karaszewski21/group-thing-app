@@ -33,7 +33,7 @@ from app.moderation.text_guard import TextField, check_text
 from app.party.models import PartyType
 from app.party.service import create_party
 
-from ..infrastructure import locations_acl, repository
+from ..infrastructure import locations_acl, repository, scenes_acl
 from ..models import Group, GroupRoleType, GroupVisibility, Leadership
 from ..schemas import CreateCircleRequest, ModerationGroupResponse, UpdateGroupRequest
 from .group_roles import get_or_create_active_group_role
@@ -258,24 +258,29 @@ async def update_group(
     caller_party_id: uuid.UUID,
     data: UpdateGroupRequest,
 ) -> Group:
-    """In-place circle rename (plus optional `layout_mode`/`visibility`
-    change). Only the Circle's currently active organizer may update it —
-    enforced here, not by the coarse matrix. `layout_mode`/`visibility` are
-    only applied `is not None` — a caller who omits them leaves the current
-    value untouched. Switching visibility in either direction here is
-    intentionally unrestricted (the organizer's own call); `visibility`
-    change and standing-`Membership` creation are two fully independent
-    actions. `default_location_id`/`default_capacity` apply only when present in
+    """In-place circle rename (plus optional `visibility` change). Only the
+    Circle's currently active organizer may update it — enforced here, not
+    by the coarse matrix. `visibility` is only applied `is not None` — a
+    caller who omits it leaves the current value untouched. Switching
+    visibility in either direction here is intentionally unrestricted (the
+    organizer's own call); `visibility` change and standing-`Membership`
+    creation are two fully independent actions.
+    `default_location_id`/`default_capacity` apply only when present in
     `model_fields_set` (`null` clears); a newly assigned location must be one
     of the caller's own live places — re-sending the current id is not
     re-checked, so a soft-deleted or handed-over default survives a save.
     `description` follows `model_fields_set` too and is checked before any
     write. `default_price`/`default_payment_url` follow it independently;
     the merged pair is checked (a link needs a price) before any write and
-    the payment method is re-derived from the merged link."""
+    the payment method is re-derived from the merged link.
+    `scene_template_id` follows `model_fields_set` (`null` = the admin
+    default); a new id is checked under the group row's lock."""
     group = await get_group(db, group_id)
     await _require_active_organizer(db, group_id, caller_party_id)
     fields = data.model_fields_set
+    if "scene_template_id" in fields and data.scene_template_id is not None:
+        await db.refresh(group, with_for_update={"key_share": True})
+        await scenes_acl.check_assignable(db, data.scene_template_id, group.scene_template_id)
     price = data.default_price if "default_price" in fields else group.default_price
     payment_url = (
         data.default_payment_url if "default_payment_url" in fields else group.default_payment_url
@@ -291,8 +296,6 @@ async def update_group(
     ):
         await locations_acl.get_owned_location(db, data.default_location_id, caller_party_id)
     group.name = data.name
-    if data.layout_mode is not None:
-        group.layout_mode = data.layout_mode
     if data.visibility is not None:
         group.visibility = data.visibility
     if "default_location_id" in data.model_fields_set:
@@ -304,6 +307,8 @@ async def update_group(
     group.default_payment_method = derive_payment_method(payment_url)
     if "description" in data.model_fields_set:
         group.description = data.description
+    if "scene_template_id" in fields:
+        group.scene_template_id = data.scene_template_id
     await db.commit()
     await db.refresh(group)
     return group

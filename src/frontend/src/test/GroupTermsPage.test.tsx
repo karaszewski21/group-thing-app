@@ -36,9 +36,9 @@ function groupTerms(overrides: Partial<OrganizationGroupTermsResponse> = {}): Or
     owner: { party_id: "p-1", display_name: "Rodzinny Grajdołek", slug: SLUG },
     group: layoutGroup(GROUP_ID, {
       name: "Zajęcia Pomelody",
-      layout_mode: "TABLE",
       next_term: { id: "t1", occurs_on: "2026-11-14T16:00:00", attendee_count: 4 },
       upcoming_term_count: 2,
+      scene_avatar: { url: "/media/scene/w1600.webp", thumb_url: "/media/scene/w400.webp", fit: null },
     }),
     terms: [
       {
@@ -85,7 +85,7 @@ describe("GroupTermsPage", () => {
     const heading = await screen.findByRole("heading", { level: 1, name: "Zajęcia Pomelody" });
     expect(organizationsApi.getOrganizationGroupTerms).toHaveBeenCalledWith(SLUG, GROUP_ID);
     expect(heading.closest("[data-organizer-theme]")).not.toBeNull();
-    expect(screen.getByText("Stół")).toBeInTheDocument();
+    expect(heading.closest("div.overflow-hidden")!.querySelector("img")).toHaveAttribute("src", "/media/scene/w400.webp");
     expect(screen.getByRole("link", { name: "Zobacz najbliższy termin grupy Zajęcia Pomelody" })).toHaveAttribute(
       "href",
       `/${SLUG}/group/${GROUP_ID}/term/t1`,

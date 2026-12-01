@@ -1,15 +1,12 @@
-import type { CSSProperties } from "react";
-
-/** A seat drawn while nobody has signed up yet — dashed, decorative only. */
-export function GhostSeat({ style, onPitch = false }: { style: CSSProperties; onPitch?: boolean }) {
+/** A free seat — dashed, decorative only — filling a wrapper the scene
+ * positions; `dark` scenes give it a light outline. */
+export function GhostSeat({ dark = false }: { dark?: boolean }) {
+  const tone = dark ? "border-white/75 bg-white/10" : "border-ink/45 bg-white/20";
   return (
     <span
       aria-hidden="true"
       data-ghost-seat
-      className={`absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-dashed ${
-        onPitch ? "border-white/75 bg-white/10" : "border-primary/45 bg-paper"
-      }`}
-      style={style}
+      className={`block h-full w-full rounded-full border-[1.5px] border-dashed ${tone}`}
     />
   );
 }

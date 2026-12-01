@@ -6,7 +6,10 @@ ACLs never import their own schemas. `app.points` is imported only by
 `app.email` is imported only by `app/main.py` and the notifications and auth
 `email_acl.py`; outside `infrastructure/` it reaches only `app.core`, `app.db`,
 `app.config` and itself, never `app.notifications`. The compute-only
-`app.embeddings` imports only `app.config` and `app.core`.
+`app.embeddings` imports only `app.config` and `app.core`. `app.scenes` is
+imported only by `app/main.py` and the four consumer `scenes_acl.py` files and
+never imports `app.settings`; settings code outside `infrastructure/` stays
+within its own allowed packages.
 Imports are read from the AST, so docstrings and comments that mention a
 module do not count."""
 
@@ -211,6 +214,7 @@ def test_wantsLinks_productPath_matchesSearchLinks() -> None:
 
 
 _SETTINGS_IMPORTERS = {"main.py", "groups/infrastructure/settings_acl.py"}
+_SETTINGS_ALLOWED = ("app.core", "app.db", "app.storage", "app.outbox", "app.settings")
 
 
 def test_settingsModule_importingModule_exactlyMainAndGroupsAcl() -> None:
@@ -221,12 +225,76 @@ def test_settingsModule_importingModule_exactlyMainAndGroupsAcl() -> None:
         if not path.is_relative_to(root)
         and any(_matches(module, "app.settings") for module in _app_imports(path))
     }
-    offenders = sorted(
-        f"{path.relative_to(_APP_ROOT).as_posix()}: {module}"
-        for path in root.rglob("*.py")
-        for module in _app_imports(path)
-        if not any(_matches(module, p) for p in ("app.core", "app.db", "app.settings"))
-    )
+    offenders = []
+    for path in sorted(root.rglob("*.py")):
+        allowed = (
+            (*_SETTINGS_ALLOWED, "app.scenes")
+            if path.is_relative_to(root / "infrastructure")
+            else _SETTINGS_ALLOWED
+        )
+        offenders.extend(
+            f"{path.relative_to(_APP_ROOT).as_posix()}: {module}"
+            for module in sorted(_app_imports(path))
+            if not any(_matches(module, package) for package in allowed)
+        )
 
     assert importers == _SETTINGS_IMPORTERS
+    assert offenders == []
+
+
+# The full allowlist: the consumer ACLs may be added later, never others.
+_SCENES_IMPORTERS = {
+    "main.py",
+    "groups/infrastructure/scenes_acl.py",
+    "search/infrastructure/scenes_acl.py",
+    "pages/infrastructure/scenes_acl.py",
+    "settings/infrastructure/scenes_acl.py",
+}
+
+
+def test_scenesModule_importingModule_mainAndConsumerAclsOnly() -> None:
+    root = _APP_ROOT / "scenes"
+    importers = {
+        str(path.relative_to(_APP_ROOT).as_posix())
+        for path in _APP_ROOT.rglob("*.py")
+        if not path.is_relative_to(root)
+        and any(_matches(module, "app.scenes") for module in _app_imports(path))
+    }
+
+    assert "main.py" in importers
+    assert importers <= _SCENES_IMPORTERS
+
+
+def test_scenesCode_outsideInfrastructure_importsOnlyAllowedPackages() -> None:
+    root = _APP_ROOT / "scenes"
+    offenders = []
+    for path in sorted(root.rglob("*.py")):
+        if path.is_relative_to(root / "infrastructure"):
+            continue
+        allowed = (
+            ("app.scenes.domain",)
+            if path.is_relative_to(root / "domain")
+            else ("app.core", "app.db", "app.storage", "app.outbox", "app.scenes")
+        )
+        offenders.extend(
+            f"{path.relative_to(_APP_ROOT).as_posix()}: {module}"
+            for module in sorted(_app_imports(path))
+            if not any(_matches(module, package) for package in allowed)
+        )
+
+    assert offenders == []
+
+
+def test_scenesAcls_importingOwnSchemasOrSettings_none() -> None:
+    offenders = sorted(
+        f"{path.relative_to(_APP_ROOT).as_posix()}: {module}"
+        for path in (_APP_ROOT / "scenes").rglob("*.py")
+        for module in _app_imports(path)
+        if _matches(module, "app.settings")
+        or (
+            path.is_relative_to(_APP_ROOT / "scenes" / "infrastructure")
+            and _matches(module, "app.scenes.schemas")
+        )
+    )
+
     assert offenders == []

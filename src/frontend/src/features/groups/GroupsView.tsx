@@ -3,7 +3,7 @@ import { Link } from "../../routing/navigation";
 import { deleteGroup, type GroupResponse } from "../../api/groups";
 import { serverMessageOr } from "../../api/problem";
 import { useAppData } from "../panel/appDataStore";
-import { LayoutModeIcon, PencilIcon, TrashIcon } from "../../components/shared/appIcons";
+import { PencilIcon, TrashIcon } from "../../components/shared/appIcons";
 import { groupDetailsPath, groupEditPath, viewPath } from "../../routing/paths";
 import { pluralPl } from "../../utils/plural";
 import { DeleteGroupDialog } from "./DeleteGroupDialog";
@@ -12,8 +12,6 @@ const EMPTY = "rounded-[22px] border border-dashed border-line bg-paper p-5 text
 const ADD_BUTTON =
   "flex min-h-10 flex-none items-center rounded-full border-[1.5px] border-line bg-paper px-3.5 text-sm font-extrabold text-ink hover:border-line-strong";
 const GROUP_TONES =["bg-accent-soft", "bg-primary-soft"];
-const LAYOUT_LABEL = { CIRCLE: "Krąg", PITCH: "Boisko", TABLE: "Stół" } as const;
-const GROUP_ICON_TONES = ["bg-accent text-ink", "bg-primary text-on-primary"];
 const TILE_BUTTON =
   "flex h-9 w-9 items-center justify-center rounded-full bg-paper/70 text-ink transition-colors hover:bg-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
@@ -67,15 +65,7 @@ export function GroupsView() {
                   key={g.id}
                   className={`flex min-h-36 flex-col justify-between gap-3 rounded-[22px] p-3.5 ${GROUP_TONES[index % 2]}`}
                 >
-                  <div className="flex items-start justify-between gap-1">
-                    <Link
-                      to={groupEditPath(g.id)}
-                      aria-label={`Zmień układ grupy ${g.name} (${LAYOUT_LABEL[g.layout_mode]})`}
-                      title={`Układ: ${LAYOUT_LABEL[g.layout_mode]}`}
-                      className={`flex h-10 w-10 items-center justify-center rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${GROUP_ICON_TONES[index % 2]}`}
-                    >
-                      <LayoutModeIcon mode={g.layout_mode} />
-                    </Link>
+                  <div className="flex items-start justify-end gap-1">
                     <div className="flex gap-1">
                       <Link to={groupEditPath(g.id)} aria-label={`Edytuj grupę ${g.name}`} className={TILE_BUTTON}>
                         <PencilIcon />

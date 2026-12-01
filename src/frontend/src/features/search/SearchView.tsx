@@ -11,7 +11,7 @@ import { pluralPl } from "../../utils/plural";
 import { OtherModeLine, SEARCH_MODE_NOUNS } from "./OtherModeLine";
 import { FiltersButton, SearchFilters } from "./SearchFilters";
 import { SearchResultCard } from "./SearchResultCard";
-import { ITEM_GRID_CLASS, MEETING_LIST_CLASS, SEARCH_PAGE_CLASS, SearchResultsSkeleton } from "./SearchSkeleton";
+import { ITEM_GRID_CLASS, MEETING_GRID_CLASS, SEARCH_PAGE_CLASS, SearchResultsSkeleton } from "./SearchSkeleton";
 import { resolveSearchView } from "./searchViewState";
 import { SEGMENT_CLASS, segmentTone } from "./segmentStyles";
 import { useRefinementCount } from "./useRefinementCount";
@@ -248,7 +248,7 @@ function ResultList({ mode, items, stale }: { mode: SearchMode; items: SearchRes
   return (
     <ul
       aria-busy={stale}
-      className={`${mode === "items" ? ITEM_GRID_CLASS : MEETING_LIST_CLASS} ${stale ? "opacity-60" : ""}`}
+      className={`${mode === "items" ? ITEM_GRID_CLASS : MEETING_GRID_CLASS} ${stale ? "opacity-60" : ""}`}
     >
       {items.map((result) => (
         <li key={`${result.kind}-${result.id}`}>

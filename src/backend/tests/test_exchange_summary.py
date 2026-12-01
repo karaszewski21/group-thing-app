@@ -6,7 +6,7 @@ circle, term, families) goes through the real HTTP API, mirroring
 are called directly against `db_session`.
 
 Flat `tests/` placement (no `tests/groups/` subpackage exists in this
-codebase — see `test_group_layout_mode.py`)."""
+codebase)."""
 
 from __future__ import annotations
 

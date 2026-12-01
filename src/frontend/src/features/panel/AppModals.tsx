@@ -27,6 +27,7 @@ export function AppModals() {
           defaultCapacity={myGroups[0].default_capacity ?? null}
           defaultPrice={myGroups[0].default_price ?? null}
           defaultPaymentUrl={myGroups[0].default_payment_url ?? null}
+          group={myGroups[0]}
           draft={firstTermDraft}
           onDraftChange={setFirstTermDraft}
           onClose={closeStepper}

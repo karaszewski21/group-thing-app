@@ -2,8 +2,8 @@ import { Box, Flex } from "@chakra-ui/react";
 import { AdminBrand } from "./AdminBrand";
 import { Link, useAppPathname } from "../../routing/navigation";
 import { Coins as PointsIcon, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
-import { ProductsIcon, PluginsIcon, KragIcon, CategoriesIcon, GroupsIcon, TermsIcon, PhotosIcon, resolveIcon } from "../shared/Icons";
-import { usePluginContext } from "../../plugins/host/PluginHost";
+import { ProductsIcon, PluginsIcon, KragIcon, CategoriesIcon, GroupsIcon, TermsIcon, PhotosIcon } from "../shared/Icons";
+import { PluginMenuItems } from "./PluginMenuItems";
 import { useAuth } from "../../auth/AuthContext";
 
 interface NavItemProps {
@@ -41,28 +41,6 @@ function NavItem({ to, label, icon: Icon }: NavItemProps) {
   );
 }
 
-function PluginMenuItems() {
-  const { getMenuItems, loading } = usePluginContext();
-
-  if (loading) return null;
-
-  const menuItems = getMenuItems();
-  if (menuItems.length === 0) return null;
-
-  return (
-    <>
-      {menuItems.map((item) => (
-        <NavItem
-          key={`${item.pluginId}-${item.path}`}
-          to={`/admin/plugins/${item.pluginId}${item.path}`}
-          label={item.label ?? item.pluginName}
-          icon={resolveIcon(item.icon)}
-        />
-      ))}
-    </>
-  );
-}
-
 export function Sidebar() {
   const { permissions } = useAuth();
   const hasPluginManagement = permissions.includes("PLUGIN_MANAGEMENT");
@@ -89,7 +67,7 @@ export function Sidebar() {
         {isAdmin && <NavItem to="/admin/photos" label="Photos" icon={PhotosIcon} />}
         {isAdmin && <NavItem to="/admin/points" label="Points" icon={PointsIcon} />}
         {isAdmin && <NavItem to="/admin/settings" label="Settings" icon={SettingsIcon} />}
-        {(hasPluginManagement || isAdmin) && <PluginMenuItems />}
+        {(hasPluginManagement || isAdmin) && <PluginMenuItems renderItem={(link) => <NavItem {...link} />} />}
         {(hasPluginManagement || isAdmin) && (
           <NavItem to="/admin/plugins" label="Plugins" icon={PluginsIcon} />
         )}

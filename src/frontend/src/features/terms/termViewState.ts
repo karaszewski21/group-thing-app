@@ -17,7 +17,9 @@ export const TERM_LOAD_ERROR = "Nie udało się wczytać zajęć.";
  * The `content` flags come from the server: `isAttending` (an active
  * attendance — a withdrawn viewer is not attending) picks the sign-up or the
  * payment footer, `paymentStatus` is the viewer's own payment (`null` without
- * an attendance record), the others gate the chat buttons. */
+ * an attendance record), `viewerPartyId` is the caller's own party (`null`
+ * when anonymous) so the scene seats their sign-up, the others gate the chat
+ * buttons. */
 export type TermViewState =
   | { kind: "loading" }
   | { kind: "notFound" }
@@ -30,6 +32,7 @@ export type TermViewState =
       isMember: boolean;
       isActiveAttendee: boolean;
       paymentStatus: PaymentStatus | null;
+      viewerPartyId: string | null;
     }
   | { kind: "loginRequired"; group: PublicCircleResponse; refreshError: string | null }
   | { kind: "enterCode"; group: PublicCircleResponse; refreshError: string | null }
@@ -54,6 +57,7 @@ export function resolveTermView(state: TermAccessState, isStale: boolean): TermV
       isMember: access.is_member,
       isActiveAttendee: access.is_active_attendee,
       paymentStatus: access.payment_status,
+      viewerPartyId: access.viewer_party_id,
     };
   }
   if (isStale) return state.refreshError === null ? { kind: "loading" } : { kind: "refreshFailed", group };

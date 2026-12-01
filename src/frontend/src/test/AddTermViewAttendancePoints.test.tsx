@@ -58,6 +58,11 @@ vi.mock("../api/locations", () => ({
   deleteLocation: vi.fn(),
 }));
 vi.mock("../api/points", () => ({ getAttendanceRules: vi.fn() }));
+// Plain functions, so they survive `vi.resetAllMocks()`: no published scenes.
+vi.mock("../api/scenes", () => ({
+  getSceneTemplates: () => Promise.resolve({ templates: [], default_template_id: null }),
+  getMeetingAvatar: () => Promise.resolve(null),
+}));
 vi.mock("../api/terms", () => ({
   createTerm: vi.fn(),
   createNeededItem: vi.fn(),
@@ -73,7 +78,8 @@ const group: GroupResponse = {
   name: "Mamy z Mokotowa",
   description: null,
   organizer_slug: "mamy",
-  layout_mode: "CIRCLE",
+  scene_template_id: null,
+  scene: null,
   visibility: "PUBLIC",
   created_at: "2026-11-01T10:00:00",
   updated_at: "2026-11-01T10:00:00",
@@ -149,7 +155,13 @@ describe("AddTermView — points for attendance", () => {
 
     await waitFor(() => expect(termsApi.createTerm).toHaveBeenCalled());
     expect(termsApi.createTerm).toHaveBeenCalledWith(
-      expect.objectContaining({ group_id: "g1", occurs_on: "2026-12-06T10:00", attendance_points: 5 }),
+      expect.objectContaining({
+        group_id: "g1",
+        occurs_on: "2026-12-06T10:00",
+        attendance_points: 5,
+        // Always sent on create: `null` = as in the group.
+        scene_template_id: null,
+      }),
     );
   });
 

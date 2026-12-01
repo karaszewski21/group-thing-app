@@ -44,6 +44,7 @@ export function TermEditView() {
               draft={draft}
               onDraftChange={(next) => setTermEdit({ termId, draft: next })}
               neededItems={neededItems.get(termId) ?? NO_NEEDED_ITEMS}
+              group={myGroups.find((g) => g.id === term.group_id) ?? null}
               onChanged={() => {
                 void load({ silent: true });
                 void refetchNeededItems();

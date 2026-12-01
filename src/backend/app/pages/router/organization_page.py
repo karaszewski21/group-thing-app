@@ -49,12 +49,12 @@ async def get_organization_layout(
     response_model=OrganizationGroupTermsResponse,
 )
 async def get_organization_group_terms(
-    slug: str, group_id: uuid.UUID, db: DbSession, response: Response
+    slug: str, group_id: uuid.UUID, db: DbSession, storage: Storage, response: Response
 ) -> OrganizationGroupTermsResponse:
     """One group of the Organization with its upcoming terms. Unauthenticated
     — matched by the `GET ^/api/public/` PUBLIC row in `AUTHORIZATION_MATRIX`.
     Not personalised, so the plain public header. 404 for an unknown slug or
     a group that is not one of the owner's PUBLIC groups."""
-    page = await organization_page.get_organization_group_terms(db, slug, group_id)
+    page = await organization_page.get_organization_group_terms(db, slug, group_id, storage)
     response.headers["Cache-Control"] = PUBLIC_CACHE_CONTROL
     return page

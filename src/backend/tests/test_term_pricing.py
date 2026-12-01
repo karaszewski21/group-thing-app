@@ -333,6 +333,8 @@ async def test_termShapes_carryPriceTrioWithoutPaymentStatus_andCopyTextsPinned(
         "price",
         "payment_url",
         "payment_method",
+        "scene_template_id",
+        "scene",
     }
 
     public = await client.get(f"/api/public/groups/{group['id']}?term_id={term['id']}")
@@ -351,6 +353,8 @@ async def test_termShapes_carryPriceTrioWithoutPaymentStatus_andCopyTextsPinned(
         "price",
         "payment_url",
         "payment_method",
+        "scene_template_id",
+        "scene",
     }
     assert _trio(public_term) == ("25.50", PAY_URL, "EXTERNAL_LINK")
 

@@ -17,7 +17,7 @@ const EVENT: SearchResult = {
   title: "Kiermasz zabawek",
   subtitle: "Klub Rodzica",
   href: "/klub-rodzica/event/ev-1",
-  meta: { starts_at: "2026-11-22T10:00:00", place: "Kraków" },
+  meta: { starts_at: "2026-11-22T10:00:00", place: "Kraków", banner_thumb_url: null },
 };
 
 function input(overrides: Partial<SearchViewInput> = {}): SearchViewInput {

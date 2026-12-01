@@ -92,6 +92,17 @@ beforeEach(() => {
 });
 ```
 
+### Mock the API of Embedded Query-Backed Pickers
+
+A form that embeds a query-backed picker (e.g. `features/scenes/ScenePicker.tsx` using `useSceneTemplates`) needs that picker's API module mocked in every test file that renders the form, and the render wrapped with `createQueryWrapper()`. Use plain functions in the factory so `vi.resetAllMocks()` leaves them working, or `vi.fn()` re-set in `beforeEach`. Examples: `AppPage.test.tsx`, `PaymentForms.test.tsx`, `AddTermViewAttendancePoints.test.tsx`, `GroupFormDescription.test.tsx`.
+
+```typescript
+vi.mock("../api/scenes", () => ({
+  getSceneTemplates: () => Promise.resolve({ templates: [], default_template_id: null }),
+  getMeetingAvatar: () => Promise.resolve(null),
+}));
+```
+
 ### Pin the Clock for Date-Dependent UI
 
 Tests whose output depends on "now" (upcoming vs past Terms, weekday labels, snooze expiry) call `vi.useFakeTimers({ toFake: ["Date"] })` plus `vi.setSystemTime(...)` and restore with `vi.useRealTimers()` in `afterEach`. Faking only `Date` keeps `findBy*` polling working. Use fixture dates whose weekday matches the assertion.

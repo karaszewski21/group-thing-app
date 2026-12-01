@@ -74,8 +74,10 @@ from ..infrastructure import (
     groups_acl,
     inventory_acl,
     locations_acl,
+    media_acl,
     organizations_acl,
     product_acl,
+    scenes_acl,
     users_acl,
 )
 from ..infrastructure.groups_acl import ExchangeMode, VisibilityScope
@@ -101,6 +103,7 @@ STATEMENT_TIMEOUT = "3s"
 QUERY_CANCELED = "57014"
 TIMED_OUT_MESSAGE = "Wyszukiwanie trwa zbyt długo. Spróbuj zawęzić zapytanie."
 _UUID = postgresql.UUID(as_uuid=True)
+THUMB_RENDITION = "w400.webp"
 
 
 @dataclass(frozen=True)
@@ -462,6 +465,12 @@ def _row(
     organization_name: Any = None,
     organization_slug: Any = None,
     attendance_points: Any = None,
+    scene_avatar_key: Any = None,
+    scene_background_key: Any = None,
+    scene_background_fit: Any = None,
+    banner_key: Any = None,
+    logo_key: Any = None,
+    cover_key: Any = None,
 ) -> list[ColumnElement[Any]]:
     """The union's columns, in one order and type for every kind."""
 
@@ -485,7 +494,22 @@ def _row(
         column(organization_name, String, "organization_name"),
         column(organization_slug, String, "organization_slug"),
         column(attendance_points, Integer, "attendance_points"),
+        column(scene_avatar_key, String, "scene_avatar_key"),
+        column(scene_background_key, String, "scene_background_key"),
+        column(scene_background_fit, postgresql.JSONB, "scene_background_fit"),
+        column(banner_key, String, "banner_key"),
+        column(logo_key, String, "logo_key"),
+        column(cover_key, String, "cover_key"),
     ]
+
+
+def _scene_keys(template: Any) -> dict[str, Any]:
+    """The `_row` columns of the joined scene template that the avatar is built from."""
+    return {
+        "scene_avatar_key": template.avatar_media_key,
+        "scene_background_key": template.background_media_key,
+        "scene_background_fit": template.background_fit,
+    }
 
 
 def _in_my_groups(viewer: uuid.UUID | None, group_id: Any) -> ColumnElement[bool]:
@@ -550,6 +574,7 @@ def _terms_branch(
 ) -> Select[Any]:
     group, term = groups_acl.Group, groups_acl.Term
     location, locality = locations_acl.Location, locations_acl.Locality
+    template = scenes_acl.SceneTemplate
     organizer = groups_acl.current_organizer(group.id)
     organization = organizations_acl.owned_organization(organizer.c.party_id)
     address = _fold(location.formatted_address)
@@ -575,6 +600,7 @@ def _terms_branch(
                 organization_name=organization.c.name,
                 organization_slug=organization.c.slug,
                 attendance_points=term.attendance_points,
+                **_scene_keys(template),
             )
         )
         .select_from(term)
@@ -583,6 +609,11 @@ def _terms_branch(
         .outerjoin(organization, true())
         .outerjoin(location, location.id == term.location_id)
         .outerjoin(locality, locality.id == location.locality_id)
+        .outerjoin(
+            template,
+            template.id
+            == scenes_acl.resolve_scene(term.scene_template_id, group.scene_template_id),
+        )
         .where(
             groups_acl.terms_visible_to(viewer, scope),
             _in_window(term.occurs_on, start, end),
@@ -595,7 +626,7 @@ def _terms_branch(
 def _events_branch(
     query: _Query | None, start: datetime, end: datetime | None, origin: _Origin | None
 ) -> Select[Any]:
-    event = events_acl.Event
+    event, banner = events_acl.Event, events_acl.EventBanner
     location, locality = locations_acl.Location, locations_acl.Locality
     organization = organizations_acl.owned_organization(event.author_party_id)
     address = _fold(location.formatted_address)
@@ -619,12 +650,14 @@ def _events_branch(
                 location_id=event.location_id,
                 organization_name=organization.c.name,
                 organization_slug=organization.c.slug,
+                banner_key=banner.storage_key,
             )
         )
         .select_from(event)
         .outerjoin(organization, true())
         .outerjoin(location, location.id == event.location_id)
         .outerjoin(locality, locality.id == location.locality_id)
+        .outerjoin(banner, events_acl.approved_banner_of(event.id))
         .where(
             # A running event is hidden: only upcoming starts.
             _in_window(event.starts_at, start, end),
@@ -646,6 +679,7 @@ def _groups_branch(
     """With a date window (`windowed`) a group needs its next term inside
     it, whatever page it links to."""
     group = groups_acl.Group
+    template = scenes_acl.SceneTemplate
     organizer = groups_acl.current_organizer(group.id)
     organization = organizations_acl.owned_organization(organizer.c.party_id)
     upcoming = groups_acl.next_term(group.id, start)
@@ -679,12 +713,14 @@ def _groups_branch(
                 terms_page=terms_page,
                 organization_name=organization.c.name,
                 organization_slug=organization.c.slug,
+                **_scene_keys(template),
             )
         )
         .select_from(group)
         .outerjoin(organizer, true())
         .outerjoin(organization, true())
         .outerjoin(upcoming, true())
+        .outerjoin(template, template.id == scenes_acl.group_scene(group.scene_template_id))
         .where(
             groups_acl.groups_visible_to(viewer, scope),
             or_(name_match, description_match),
@@ -712,6 +748,8 @@ def _organizations_branch(query: _Query) -> Select[Any]:
             MATCH_CLASS_NAME,
             organization_name=organization.name,
             organization_slug=organization.slug,
+            logo_key=media_acl.logo_key(organization.party_id),
+            cover_key=media_acl.cover_key(organization.party_id),
         )
     ).where(
         # Without an owner the `/<slug>` page is a 404.
@@ -760,7 +798,23 @@ def _group_href(row: Row[Any]) -> str:
     return links.term_path(slug, row.id, row.next_term_id)
 
 
-async def _meeting_results(db: AsyncSession, rows: list[Row[Any]]) -> list[SearchResult]:
+def _thumb_url(storage: ObjectStorage | None, key: str | None) -> str | None:
+    if storage is None or key is None:
+        return None
+    return storage.public_url(f"{key}/{THUMB_RENDITION}")
+
+
+def _scene_avatar(
+    storage: ObjectStorage | None, row: Row[Any]
+) -> scenes_acl.SceneAvatarResponse | None:
+    return scenes_acl.scene_avatar(
+        storage, row.scene_avatar_key, row.scene_background_key, row.scene_background_fit
+    )
+
+
+async def _meeting_results(
+    db: AsyncSession, rows: list[Row[Any]], storage: ObjectStorage | None
+) -> list[SearchResult]:
     person_ids = {
         row.party_id
         for row in rows
@@ -790,6 +844,7 @@ async def _meeting_results(db: AsyncSession, rows: list[Row[Any]]) -> list[Searc
                         place=_place(locations, row.location_id),
                         in_my_groups=row.in_my_groups,
                         attendance_points=row.attendance_points,
+                        scene_avatar=_scene_avatar(storage, row),
                     ),
                 )
             )
@@ -801,7 +856,11 @@ async def _meeting_results(db: AsyncSession, rows: list[Row[Any]]) -> list[Searc
                     title=row.title,
                     subtitle=organizer_name,
                     href=links.event_path(slug, row.id),
-                    meta=EventMeta(starts_at=row.sort_at, place=_place(locations, row.location_id)),
+                    meta=EventMeta(
+                        starts_at=row.sort_at,
+                        place=_place(locations, row.location_id),
+                        banner_thumb_url=_thumb_url(storage, row.banner_key),
+                    ),
                 )
             )
         elif row.kind == "group":
@@ -815,6 +874,7 @@ async def _meeting_results(db: AsyncSession, rows: list[Row[Any]]) -> list[Searc
                         description=row.description,
                         next_starts_at=None if row.terms_page else row.sort_at,
                         in_my_groups=row.in_my_groups,
+                        scene_avatar=_scene_avatar(storage, row),
                     ),
                 )
             )
@@ -825,7 +885,11 @@ async def _meeting_results(db: AsyncSession, rows: list[Row[Any]]) -> list[Searc
                     title=row.title,
                     subtitle=None,
                     href=links.organization_path(row.organization_slug),
-                    meta=OrganizationMeta(slug=row.organization_slug),
+                    meta=OrganizationMeta(
+                        slug=row.organization_slug,
+                        logo_thumb_url=_thumb_url(storage, row.logo_key),
+                        cover_thumb_url=_thumb_url(storage, row.cover_key),
+                    ),
                 )
             )
     return results
@@ -838,6 +902,7 @@ async def search_meetings(
     scope: VisibilityScope,
     filters: SearchFilters,
     pagination: PageParams,
+    storage: ObjectStorage | None,
     origin: _Origin | None = None,
 ) -> SearchPage:
     """One page of matching meetings: name matches before description-only
@@ -867,7 +932,7 @@ async def search_meetings(
     total = await _count(db, union)
     other_mode_count = await _count_other_mode(db, query, viewer, scope, origin, "events")
     return SearchPage(
-        items=await _meeting_results(db, rows),
+        items=await _meeting_results(db, rows, storage),
         total=total,
         page=pagination.page,
         size=pagination.size,
@@ -921,7 +986,7 @@ async def search(
         origin = await _load_origin(db, filters)
         if mode == "items":
             return await search_items(db, q, viewer, scope, filters, pagination, storage, origin)
-        return await search_meetings(db, q, viewer, scope, filters, pagination, origin)
+        return await search_meetings(db, q, viewer, scope, filters, pagination, storage, origin)
     except DBAPIError as exc:
         if getattr(exc.orig, "sqlstate", None) == QUERY_CANCELED:
             raise ServiceUnavailableException(TIMED_OUT_MESSAGE) from exc

@@ -44,7 +44,7 @@ async def _create_circle(
     if visibility != "PUBLIC":
         r2 = await client.patch(
             f"/api/groups/{group_id}",
-            json={"name": name, "layout_mode": "CIRCLE", "visibility": visibility},
+            json={"name": name, "visibility": visibility},
             headers=_auth(token),
         )
         assert r2.status_code == 200
@@ -69,6 +69,7 @@ async def test_getGroupAccess_publicGroupUnauthenticated_canViewNoMembership(
         "is_attending": False,
         "is_active_attendee": False,
         "payment_status": None,
+        "viewer_party_id": None,
     }
 
 
@@ -81,7 +82,9 @@ async def test_getGroupAccess_organizerOwnGroup_reportsOrganizerAndMember(
     response = await client.get(f"/api/public/groups/{group_id}/access", headers=_auth(org_token))
 
     assert response.status_code == 200
-    assert response.json()["access"] == {
+    access = response.json()["access"]
+    assert access.pop("viewer_party_id") is not None
+    assert access == {
         "is_member": True,
         "is_organizer": True,
         "can_view_content": True,
@@ -103,7 +106,9 @@ async def test_getGroupAccess_privateGroupUnrelatedLoggedInVisitor_cannotView(
     )
 
     assert response.status_code == 200
-    assert response.json()["access"] == {
+    access = response.json()["access"]
+    assert access.pop("viewer_party_id") is not None
+    assert access == {
         "is_member": False,
         "is_organizer": False,
         "can_view_content": False,
@@ -225,7 +230,7 @@ async def _private_circle_with_member_and_term(
     term_id = await _create_term(client, org_token, group_id)
     r = await client.patch(
         f"/api/groups/{group_id}",
-        json={"name": f"Access {prefix}", "layout_mode": "CIRCLE", "visibility": "PRIVATE"},
+        json={"name": f"Access {prefix}", "visibility": "PRIVATE"},
         headers=_auth(org_token),
     )
     assert r.status_code == 200
@@ -322,7 +327,7 @@ async def _private_circle_with_outsider(
     term_id = await _create_term(client, org_token, group_id)
     r = await client.patch(
         f"/api/groups/{group_id}",
-        json={"name": f"Access {prefix}", "layout_mode": "CIRCLE", "visibility": "PRIVATE"},
+        json={"name": f"Access {prefix}", "visibility": "PRIVATE"},
         headers=_auth(org_token),
     )
     assert r.status_code == 200
@@ -359,7 +364,6 @@ async def test_groupReads_privateGroupWithCode_neverExposeJoinCode(
         "party_id",
         "name",
         "organizer_slug",
-        "layout_mode",
         "visibility",
         "default_location",
         "default_capacity",
@@ -370,6 +374,8 @@ async def test_groupReads_privateGroupWithCode_neverExposeJoinCode(
         "created_at",
         "updated_at",
         "term_count",
+        "scene_template_id",
+        "scene",
     }
     public_keys = {
         "id",
@@ -379,7 +385,6 @@ async def test_groupReads_privateGroupWithCode_neverExposeJoinCode(
         "organizer_party_id",
         "organization",
         "visibility",
-        "layout_mode",
         "term",
         "guardians",
     }
@@ -394,6 +399,7 @@ async def test_groupReads_privateGroupWithCode_neverExposeJoinCode(
             "is_attending",
             "is_active_attendee",
             "payment_status",
+            "viewer_party_id",
         }
 
 

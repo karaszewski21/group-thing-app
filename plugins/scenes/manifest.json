@@ -1,0 +1,15 @@
+{
+  "name": "Sceny",
+  "version": "1.0.0",
+  "url": "http://localhost:3005",
+  "description": "Szablony scen grup: układ miejsc, tło i awatar",
+  "extensionPoints": [
+    {
+      "type": "menu.main",
+      "label": "Sceny",
+      "icon": "drama",
+      "path": "/",
+      "priority": 50
+    }
+  ]
+}

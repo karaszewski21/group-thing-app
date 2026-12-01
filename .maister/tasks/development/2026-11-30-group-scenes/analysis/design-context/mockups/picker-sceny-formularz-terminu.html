@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Picker sceny – formularz terminu — Product Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    #status { font-size: 0.8rem; color: #4a4; font-weight: 500; }
+    #status.disconnected { color: #a44; }
+
+    /* Screen navigation */
+    .screen-nav {
+      background: #fafafa;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 0.5rem 1.5rem;
+    }
+    .nav-screens {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.25rem;
+    }
+    .nav-screen {
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      text-decoration: none;
+      color: #555;
+      font-size: 0.8rem;
+      background: #eee;
+      transition: background 0.15s;
+    }
+    .nav-screen:hover { background: #ddd; }
+    .nav-screen.active { background: #333; color: #fff; }
+    .nav-prevnext {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+    .nav-arrow {
+      font-size: 0.8rem;
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .nav-arrow:hover { text-decoration: underline; }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      padding: 1rem 0;
+    }
+    .gallery-card {
+      display: block;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .gallery-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+    .gallery-card-title {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #eee;
+      background: #fafafa;
+    }
+    .gallery-card-preview {
+      height: 230px;
+      overflow: hidden;
+      position: relative;
+      background: #0e0f11;
+    }
+    /* The screen renders in a private iframe at desktop width, scaled down to a
+       thumbnail. pointer-events off so the whole card stays a single click target. */
+    .gallery-frame {
+      width: 1280px;
+      height: 820px;
+      border: 0;
+      transform: scale(0.27);
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    /* Mockup content */
+    main {
+      max-width: 1200px;
+      margin: 1.5rem auto;
+      padding: 1.5rem;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      min-height: 300px;
+      position: relative;
+    }
+    .placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      color: #999;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.8;
+    }
+    .annotation-tooltip {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      pointer-events: none;
+      max-width: 250px;
+      z-index: 1000;
+      line-height: 1.3;
+    }
+    .annotation-tooltip::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 10px;
+      width: 8px;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      transform: rotate(45deg);
+    }
+
+    /* Interactive screen-to-screen navigation */
+    [data-screen] { cursor: pointer; }
+    [data-screen]:hover { outline: 2px solid #0066cc; outline-offset: 2px; border-radius: 2px; }
+
+    /* Annotation toggle */
+    .annotations-hidden .annotation-tooltip { display: none; }
+    #annotation-toggle {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #f0f0f0;
+      cursor: pointer;
+      margin-left: 0.75rem;
+    }
+    #annotation-toggle:hover { background: #e0e0e0; }
+    #annotation-toggle.active { background: #333; color: #fff; border-color: #333; }
+    #gallery-link {
+      display: inline-block; margin-right: 0.5rem; padding: 0.35rem 0.75rem;
+      border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem;
+      color: #333; text-decoration: none; background: #f5f5f5;
+    }
+    #gallery-link:hover { background: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Picker sceny – formularz terminu</h1>
+    <div>
+      <a href="/" id="gallery-link" title="Back to the gallery of all screens">⊞ Gallery</a>
+      <button id="annotation-toggle" class="active" title="Toggle annotation tooltips">Annotations</button>
+      <span id="status">Connected</span>
+    </div>
+  </header>
+
+  <nav class="screen-nav"><div class="nav-screens"><a href="/screen/wyszukiwarka-siatka-spotka-4-5" class="nav-screen">Wyszukiwarka – siatka spotkań 4:5</a><a href="/screen/picker-sceny-formularz-grupy" class="nav-screen">Picker sceny – formularz grupy</a><a href="/screen/picker-sceny-formularz-terminu" class="nav-screen active">Picker sceny – formularz terminu</a></div><div class="nav-prevnext"><a href="/screen/picker-sceny-formularz-grupy" class="nav-arrow">&larr; Picker sceny – formularz grupy</a><span></span></div></nav>
+
+  <main id="mockup-container">
+    <style>
+:root{--primary:#1b8168;--on-primary:#fff;--primary-soft:#dcf5ec;--accent:#a9c24f;--cream:#f4f8f0;--stage:#edf1ea;
+--line:#e2eadf;--line-strong:#cbdac7;--paper:#fff;--ink:#1e2e27;--ink-soft:#5c7069;--orange:#ff6a0d;--danger:#b23b3b}
+*{box-sizing:border-box}
+body{font-family:Figtree,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--stage);margin:0}
+h1,h2,h3{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;margin:0}
+.page{max-width:1180px;margin:0 auto;padding:20px}
+.muted{color:var(--ink-soft);font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);background:var(--paper);color:var(--ink);border-radius:12px;padding:8px 14px;font-weight:700;font-size:14px}
+.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn.danger{color:var(--danger)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:18px}
+.scene-a{background:linear-gradient(180deg,#203a5a 0%,#2b4d6e 45%,#3c6b3a 46%,#2f5a2e 100%)}
+.scene-b{background:linear-gradient(180deg,#8fd0f0 0%,#bfe6f7 40%,#4caf50 41%,#3e9444 100%)}
+.scene-c{background:linear-gradient(180deg,#f3e2c4 0%,#e9cfa2 60%,#b98a55 61%,#a77845 100%)}
+.scene-d{background:linear-gradient(180deg,#0f3b2e 0%,#1b5e45 100%)}
+.sys{background:linear-gradient(160deg,#dcf5ec,#a9c24f)}
+.brand{background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-family:"Bricolage Grotesque";font-size:42px;font-weight:800}
+.ratio45{aspect-ratio:4/5;position:relative;overflow:hidden;border-radius:18px}
+
+.form{max-width:720px;margin:0 auto}
+.field{margin-bottom:16px}
+.field label{display:block;font-weight:700;font-size:14px;margin-bottom:6px}
+.input{background:var(--paper);border:1px solid var(--line-strong);border-radius:12px;padding:10px 12px}
+.sec h3{font-size:18px;margin-bottom:4px}
+.cat{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);margin:14px 0 6px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(min-width:720px){.tiles{grid-template-columns:repeat(5,1fr)}}
+.opt{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:6px;position:relative;cursor:pointer}
+.opt .ratio45{border-radius:12px}
+.opt b{display:block;font-size:13px;margin-top:6px}
+.opt span{font-size:11px;color:var(--ink-soft)}
+.opt.on{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.opt.on:after{content:'✓';position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;background:var(--primary);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;font-weight:800}
+.opt.na .ratio45{filter:grayscale(.7)}
+.badge{display:inline-block;margin-top:4px;background:#f6e4e2;color:var(--danger);border-radius:6px;padding:1px 6px;font-size:10px;font-weight:700}
+.first{display:flex;gap:12px;align-items:center;background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:8px;margin:8px 0}
+.first .ratio45{width:64px;border-radius:10px;flex:none}
+.first.on{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.info{background:var(--primary-soft);border-radius:12px;padding:8px 12px;font-size:13px;margin-top:10px}
+.dots{position:absolute;inset:0}
+.dots i{position:absolute;width:9%;aspect-ratio:1;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.2)}
+</style>
+<div id="mockup-content"><div class="page"><div class="form card">
+<h2 style="font-size:22px;margin-bottom:14px">Edytuj termin</h2>
+<div class="field"><label>Data i godzina</label><div class="input">sob, 13 grudnia · 18:00</div></div>
+<div class="field"><label>Miejsce</label><div class="input">Polana Kabaty</div></div>
+<div class="sec" role="radiogroup" aria-labelledby="ws"><h3 id="ws">Wygląd spotkania</h3><p class="muted">Domyślnie termin wygląda jak grupa. Możesz wybrać inną scenę tylko dla tego spotkania.</p>
+<div class="first"><div class="ratio45 scene-b"></div><div><b>Jak w grupie (Boisko piłkarskie)</b><div class="muted">Zmiana sceny grupy zmieni też ten termin.</div></div></div>
+<div class="cat">Święta</div>
+<div class="tiles"><div class="opt on" role="radio" aria-checked="true"><div class="ratio45 scene-d"></div><b>Choinka</b><span>20 miejsc</span></div><div class="opt" role="radio" aria-checked="false"><div class="ratio45 scene-c"></div><b>Pisanki w koszyku</b><span>22 miejsc</span></div></div>
+<div class="cat">Miejsca publiczne</div>
+<div class="tiles"><div class="opt" role="radio" aria-checked="false"><div class="ratio45 scene-a"></div><b>Ognisko</b><span>12 miejsc</span></div><div class="opt" role="radio" aria-checked="false"><div class="ratio45 scene-b"></div><b>Ogród</b><span>12 miejsc</span></div></div>
+<div class="info">🎄 Ten termin ma inną scenę niż grupa.</div>
+</div>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px"><span class="btn">Anuluj</span><span class="btn primary">Zapisz</span></div>
+</div>
+<div class="card form" style="margin-top:16px"><h3 style="font-size:16px">Warianty pierwszej opcji</h3>
+<div class="first"><div class="ratio45 scene-d"></div><div><b>Jak w grupie (Domyślna scena: Ognisko)</b><div class="muted">Grupa nie ma własnej sceny – działa domyślna admina.</div></div></div>
+<div class="first"><div class="ratio45 sys"></div><div><b>Jak w grupie (brak sceny)</b><div class="muted">Ani grupa, ani admin nie mają sceny.</div></div></div>
+</div></div></div>
+  </main>
+
+  <script>
+    // SSE client for live refresh. It must NOT hijack the user's location — during a
+    // multi-screen batch that would repeatedly yank the browser to the newest screen and
+    // make it impossible to browse the gallery. On the gallery/latest we reload in place
+    // (so new cards appear live); on an individual screen we show a dismissible toast so a
+    // reader is never interrupted mid-review.
+    const statusEl = document.getElementById('status');
+    const evtSource = new EventSource('/events');
+    function showRefreshToast() {
+      if (document.getElementById('refresh-toast')) return;
+      const t = document.createElement('button');
+      t.id = 'refresh-toast';
+      t.textContent = '↻ Screens updated — click to refresh';
+      t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;'
+        + 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 13px Inter,sans-serif;'
+        + 'cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+      t.onclick = function(){ window.location.reload(); };
+      document.body.appendChild(t);
+    }
+    evtSource.onmessage = function(e) {
+      if (e.data !== 'refresh') return;
+      if (window.location.pathname === '/' || window.location.pathname === '/latest') {
+        window.location.reload();
+      } else {
+        showRefreshToast();
+      }
+    };
+    evtSource.onopen = function() {
+      statusEl.textContent = 'Connected';
+      statusEl.className = '';
+    };
+    evtSource.onerror = function() {
+      statusEl.textContent = 'Reconnecting...';
+      statusEl.className = 'disconnected';
+    };
+
+    // Annotation overlay rendering
+    const annotations = [{"selector":".first","note":"null = dziedziczy; nazwa w nawiasie z rozstrzygniętej sceny grupy/domyślnej"},{"selector":".info","note":"Widoczne, gdy terms.scene_template_id ≠ null"}];
+    function renderAnnotations() {
+      const container = document.getElementById('mockup-container');
+      annotations.forEach(function(ann) {
+        if (!ann.selector) return;
+        const target = container.querySelector(ann.selector);
+        if (!target) return;
+        const text = ann.note || ann.text || '';
+        if (!text) return;
+        const rect = target.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const tooltip = document.createElement('div');
+        tooltip.className = 'annotation-tooltip';
+        tooltip.textContent = text;
+        tooltip.style.top = (rect.bottom - containerRect.top + 6) + 'px';
+        tooltip.style.left = (rect.left - containerRect.left) + 'px';
+        container.appendChild(tooltip);
+      });
+    }
+    if (annotations.length > 0) requestAnimationFrame(renderAnnotations);
+
+    // Annotation toggle with localStorage persistence
+    var toggleBtn = document.getElementById('annotation-toggle');
+    var container = document.getElementById('mockup-container');
+    var annotationsVisible = localStorage.getItem('annotations-visible') !== 'false'; // default: true
+    function updateToggle() {
+      if (annotationsVisible) {
+        container.classList.remove('annotations-hidden');
+        toggleBtn.classList.add('active');
+      } else {
+        container.classList.add('annotations-hidden');
+        toggleBtn.classList.remove('active');
+      }
+    }
+    updateToggle();
+    toggleBtn.addEventListener('click', function() {
+      annotationsVisible = !annotationsVisible;
+      localStorage.setItem('annotations-visible', annotationsVisible);
+      updateToggle();
+    });
+
+    // Screen-to-screen navigation: clicking elements with data-screen="slug" navigates to that screen
+    document.getElementById('mockup-container').addEventListener('click', function(e) {
+      var target = e.target.closest('[data-screen]');
+      if (target) {
+        e.preventDefault();
+        window.location.href = '/screen/' + target.getAttribute('data-screen');
+      }
+    });
+  </script>
+</body>
+</html>

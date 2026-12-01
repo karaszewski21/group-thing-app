@@ -36,7 +36,7 @@ from ..domain.page_content import (
     UPCOMING_TERMS_LIMIT,
     PageLayout,
 )
-from ..infrastructure import groups_acl, locations_acl
+from ..infrastructure import groups_acl, locations_acl, scenes_acl
 from ..infrastructure.groups_acl import OwnerSummaryResponse
 from ..schemas import (
     ClassicLayoutResponse,
@@ -96,23 +96,28 @@ async def _recent_items(
 
 
 async def _groups(
-    db: AsyncSession, owner_party_id: uuid.UUID, now: datetime
+    db: AsyncSession, owner_party_id: uuid.UUID, now: datetime, storage: ObjectStorage | None
 ) -> list[OrganizationGroupResponse]:
     rows = await groups_acl.list_owner_public_groups(db, owner_party_id, now, SCHEDULE_GROUPS_LIMIT)
-    return [_group_tile(row) for row in rows]
+    return [_group_tile(row, storage) for row in rows]
 
 
-def _group_tile(row: Row[Any]) -> OrganizationGroupResponse:
+def _group_tile(row: Row[Any], storage: ObjectStorage | None) -> OrganizationGroupResponse:
     return OrganizationGroupResponse(
         id=row.id,
         name=row.name,
-        layout_mode=row.layout_mode,
         next_term=None
         if row.term_id is None or row.occurs_on is None
         else OrganizationNextTermResponse(
             id=row.term_id, occurs_on=row.occurs_on, attendee_count=row.attendee_count or 0
         ),
         upcoming_term_count=row.upcoming_term_count,
+        scene_avatar=scenes_acl.scene_avatar(
+            storage,
+            row.scene_avatar_media_key,
+            row.scene_background_media_key,
+            row.scene_background_fit,
+        ),
     )
 
 
@@ -149,7 +154,7 @@ async def get_organization_layout(
         return ScheduleLayoutResponse(
             stats=stats,
             upcoming_terms=upcoming_terms,
-            groups=await _groups(db, owner_party_id, now),
+            groups=await _groups(db, owner_party_id, now, storage),
             item_stats=item_stats,
         )
     return ClassicLayoutResponse(
@@ -160,7 +165,7 @@ async def get_organization_layout(
 
 
 async def get_organization_group_terms(
-    db: AsyncSession, slug: str, group_id: uuid.UUID
+    db: AsyncSession, slug: str, group_id: uuid.UUID, storage: ObjectStorage | None
 ) -> OrganizationGroupTermsResponse:
     """404 as for the layouts, and when the group is not one of the owner's
     PUBLIC, non-deleted groups."""
@@ -179,7 +184,7 @@ async def get_organization_group_terms(
         owner=OwnerSummaryResponse(
             party_id=owner_party_id, display_name=organization.name, slug=organization.slug
         ),
-        group=_group_tile(groups[0]),
+        group=_group_tile(groups[0], storage),
         description=groups[0].description,
         terms=[
             GroupTermResponse(

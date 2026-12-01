@@ -54,7 +54,6 @@ const CIRCLE: PublicCircleResponse = {
   organizer_slug: "muzyczne-skrzaty",
   organizer_party_id: null,
   visibility: "PUBLIC",
-  layout_mode: "CIRCLE",
   term: null,
   guardians: [],
   organization: null,

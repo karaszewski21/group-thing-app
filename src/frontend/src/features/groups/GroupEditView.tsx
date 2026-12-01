@@ -6,7 +6,7 @@ import { parseCapacity, parsePayment } from "../../utils/appHelpers";
 
 const TITLE = "Edytuj grupę";
 
-/** `/groups/:groupId/edit`: name, layout template, visibility, default place
+/** `/groups/:groupId/edit`: name, scene, visibility, default place
  * and capacity of a led group. The form is seeded from the group once per
  * id, so a silent reload never overwrites what is being typed; the form
  * state and the save (which then goes back to "Moje grupy") live in
@@ -61,9 +61,9 @@ export function GroupEditView() {
           <GroupFormFields
             value={editGroupForm}
             onChange={setEditGroupForm}
-            showLayoutMode
             idPrefix="edit-group"
             fallbackLocation={group.default_location}
+            savedScene={group}
           />
           <button
             type="submit"

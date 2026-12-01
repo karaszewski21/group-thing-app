@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Strona terminu – bez sceny i ze sceną — Product Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    #status { font-size: 0.8rem; color: #4a4; font-weight: 500; }
+    #status.disconnected { color: #a44; }
+
+    /* Screen navigation */
+    .screen-nav {
+      background: #fafafa;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 0.5rem 1.5rem;
+    }
+    .nav-screens {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.25rem;
+    }
+    .nav-screen {
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      text-decoration: none;
+      color: #555;
+      font-size: 0.8rem;
+      background: #eee;
+      transition: background 0.15s;
+    }
+    .nav-screen:hover { background: #ddd; }
+    .nav-screen.active { background: #333; color: #fff; }
+    .nav-prevnext {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+    .nav-arrow {
+      font-size: 0.8rem;
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .nav-arrow:hover { text-decoration: underline; }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      padding: 1rem 0;
+    }
+    .gallery-card {
+      display: block;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .gallery-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+    .gallery-card-title {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #eee;
+      background: #fafafa;
+    }
+    .gallery-card-preview {
+      height: 230px;
+      overflow: hidden;
+      position: relative;
+      background: #0e0f11;
+    }
+    /* The screen renders in a private iframe at desktop width, scaled down to a
+       thumbnail. pointer-events off so the whole card stays a single click target. */
+    .gallery-frame {
+      width: 1280px;
+      height: 820px;
+      border: 0;
+      transform: scale(0.27);
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    /* Mockup content */
+    main {
+      max-width: 1200px;
+      margin: 1.5rem auto;
+      padding: 1.5rem;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      min-height: 300px;
+      position: relative;
+    }
+    .placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      color: #999;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.8;
+    }
+    .annotation-tooltip {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      pointer-events: none;
+      max-width: 250px;
+      z-index: 1000;
+      line-height: 1.3;
+    }
+    .annotation-tooltip::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 10px;
+      width: 8px;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      transform: rotate(45deg);
+    }
+
+    /* Interactive screen-to-screen navigation */
+    [data-screen] { cursor: pointer; }
+    [data-screen]:hover { outline: 2px solid #0066cc; outline-offset: 2px; border-radius: 2px; }
+
+    /* Annotation toggle */
+    .annotations-hidden .annotation-tooltip { display: none; }
+    #annotation-toggle {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #f0f0f0;
+      cursor: pointer;
+      margin-left: 0.75rem;
+    }
+    #annotation-toggle:hover { background: #e0e0e0; }
+    #annotation-toggle.active { background: #333; color: #fff; border-color: #333; }
+    #gallery-link {
+      display: inline-block; margin-right: 0.5rem; padding: 0.35rem 0.75rem;
+      border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem;
+      color: #333; text-decoration: none; background: #f5f5f5;
+    }
+    #gallery-link:hover { background: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Strona terminu – bez sceny i ze sceną</h1>
+    <div>
+      <a href="/" id="gallery-link" title="Back to the gallery of all screens">⊞ Gallery</a>
+      <button id="annotation-toggle" class="active" title="Toggle annotation tooltips">Annotations</button>
+      <span id="status">Connected</span>
+    </div>
+  </header>
+
+  <nav class="screen-nav"><div class="nav-screens"><a href="/screen/wyszukiwarka-siatka-spotka-4-5" class="nav-screen">Wyszukiwarka – siatka spotkań 4:5</a><a href="/screen/picker-sceny-formularz-grupy" class="nav-screen">Picker sceny – formularz grupy</a><a href="/screen/picker-sceny-formularz-terminu" class="nav-screen">Picker sceny – formularz terminu</a><a href="/screen/admin-ustawienia-domy-lna-scena-i-awatar" class="nav-screen">Admin – ustawienia: domyślna scena i awatar</a><a href="/screen/strona-terminu-bez-sceny-i-ze-scen" class="nav-screen active">Strona terminu – bez sceny i ze sceną</a></div><div class="nav-prevnext"><a href="/screen/admin-ustawienia-domy-lna-scena-i-awatar" class="nav-arrow">&larr; Admin – ustawienia: domyślna scena i awatar</a><span></span></div></nav>
+
+  <main id="mockup-container">
+    <style>
+:root{--primary:#1b8168;--on-primary:#fff;--primary-soft:#dcf5ec;--accent:#a9c24f;--cream:#f4f8f0;--stage:#edf1ea;
+--line:#e2eadf;--line-strong:#cbdac7;--paper:#fff;--ink:#1e2e27;--ink-soft:#5c7069;--orange:#ff6a0d;--danger:#b23b3b}
+*{box-sizing:border-box}
+body{font-family:Figtree,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--stage);margin:0}
+h1,h2,h3{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;margin:0}
+.page{max-width:1180px;margin:0 auto;padding:20px}
+.muted{color:var(--ink-soft);font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);background:var(--paper);color:var(--ink);border-radius:12px;padding:8px 14px;font-weight:700;font-size:14px}
+.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn.danger{color:var(--danger)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:18px}
+.scene-a{background:linear-gradient(180deg,#203a5a 0%,#2b4d6e 45%,#3c6b3a 46%,#2f5a2e 100%)}
+.scene-b{background:linear-gradient(180deg,#8fd0f0 0%,#bfe6f7 40%,#4caf50 41%,#3e9444 100%)}
+.scene-c{background:linear-gradient(180deg,#f3e2c4 0%,#e9cfa2 60%,#b98a55 61%,#a77845 100%)}
+.scene-d{background:linear-gradient(180deg,#0f3b2e 0%,#1b5e45 100%)}
+.sys{background:linear-gradient(160deg,#dcf5ec,#a9c24f)}
+.brand{background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-family:"Bricolage Grotesque";font-size:42px;font-weight:800}
+.ratio45{aspect-ratio:4/5;position:relative;overflow:hidden;border-radius:18px}
+
+.wrap{max-width:860px;margin:0 auto;padding:20px}
+.hero{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+.cal{width:62px;height:70px;border-radius:16px;background:var(--primary);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800}
+.cal b{font-family:'Bricolage Grotesque';font-size:26px;line-height:1}
+.hint{display:flex;gap:12px;align-items:center;border:1px dashed var(--primary);background:var(--primary-soft);border-radius:16px;padding:12px 14px;margin:12px 0}
+.hint b{display:block}
+.people{display:grid;gap:8px}
+.person{display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px}
+.av{width:36px;height:36px;border-radius:50%;background:var(--primary-soft);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--primary)}
+.two{display:grid;gap:18px}
+@media(min-width:900px){.two{grid-template-columns:1fr 1fr}}
+.stage{max-width:320px;margin:0 auto}
+.stage i{position:absolute;width:10%;aspect-ratio:1;border-radius:50%;border:2px solid #fff;background:var(--primary-soft)}
+.stage i.g{background:transparent;border:2px dashed rgba(255,255,255,.7)}
+.stage .rest{position:absolute;right:6%;bottom:4%;background:#fff;color:var(--ink);border-radius:999px;padding:3px 8px;font-size:12px;font-weight:800}
+.stage .org{position:absolute;left:45%;top:18%;width:12%;aspect-ratio:1;border-radius:50%;background:var(--accent);border:3px solid #fff}
+</style>
+<div id="mockup-content"><div class="wrap"><div class="two"><div><p class="muted" style="font-weight:700">A. Brak jakiejkolwiek sceny (organizator)</p><div class="card" style="margin-bottom:14px">
+<div class="hero"><div class="cal"><small>SOB</small><b>13</b><small>GRU</small></div><div><span class="muted">Spotkanie · Orliki U10</span><h2 style="font-size:22px">Trening na Kabatach</h2><span class="muted">18:00 · Polana Kabaty</span></div></div>
+<span class="btn primary">Zapisz się</span></div>
+<div class="hint" data-screen="scene-picker-group"><span style="font-size:24px">🎭</span><div><b>Dodaj scenę grupy</b><span class="muted">Scena pokaże uczestników jak przy ognisku albo na boisku. Widzisz to tylko Ty jako organizator.</span></div><span class="btn primary" style="margin-left:auto">Wybierz scenę</span></div>
+<div class="card" style="margin-top:14px"><h3 style="font-size:16px;margin-bottom:8px">Uczestnicy (9)</h3><div class="people">
+<div class="person"><span class="av">A</span>Anna K. <span class="muted">· przynosi piłkę</span></div><div class="person"><span class="av">M</span>Marek P.</div><div class="person"><span class="av">J</span>Julia W.</div></div></div></div>
+<div><p class="muted" style="font-weight:700">B. Ze sceną (termin, grupa albo domyślna admina)</p><div class="card" style="margin-bottom:14px">
+<div class="hero"><div class="cal"><small>SOB</small><b>13</b><small>GRU</small></div><div><span class="muted">Spotkanie · Orliki U10</span><h2 style="font-size:22px">Trening na Kabatach</h2><span class="muted">18:00 · Polana Kabaty</span></div></div>
+<span class="btn primary">Zapisz się</span></div>
+<div class="card"><h3 style="font-size:16px;margin-bottom:8px">Kto przychodzi</h3>
+<div class="stage ratio45 scene-a"><span class="org" title="prowadzący"></span>
+<i style="left:20%;top:55%"></i><i style="left:35%;top:65%"></i><i style="left:55%;top:65%"></i><i style="left:70%;top:55%"></i><i class="g" style="left:30%;top:42%"></i><i class="g" style="left:62%;top:42%"></i>
+<span class="rest">+3</span></div>
+<p class="muted" style="text-align:center;margin-top:8px">SceneView (tło + miejsca + organizator + reszta „+N”) – jak w makiecie sceny</p></div>
+<div class="card" style="margin-top:14px"><h3 style="font-size:16px;margin-bottom:8px">Uczestnicy (9)</h3><div class="people">
+<div class="person"><span class="av">A</span>Anna K. <span class="muted">· przynosi piłkę</span></div><div class="person"><span class="av">M</span>Marek P.</div><div class="person"><span class="av">J</span>Julia W.</div></div></div></div></div></div></div>
+  </main>
+
+  <script>
+    // SSE client for live refresh. It must NOT hijack the user's location — during a
+    // multi-screen batch that would repeatedly yank the browser to the newest screen and
+    // make it impossible to browse the gallery. On the gallery/latest we reload in place
+    // (so new cards appear live); on an individual screen we show a dismissible toast so a
+    // reader is never interrupted mid-review.
+    const statusEl = document.getElementById('status');
+    const evtSource = new EventSource('/events');
+    function showRefreshToast() {
+      if (document.getElementById('refresh-toast')) return;
+      const t = document.createElement('button');
+      t.id = 'refresh-toast';
+      t.textContent = '↻ Screens updated — click to refresh';
+      t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;'
+        + 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 13px Inter,sans-serif;'
+        + 'cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+      t.onclick = function(){ window.location.reload(); };
+      document.body.appendChild(t);
+    }
+    evtSource.onmessage = function(e) {
+      if (e.data !== 'refresh') return;
+      if (window.location.pathname === '/' || window.location.pathname === '/latest') {
+        window.location.reload();
+      } else {
+        showRefreshToast();
+      }
+    };
+    evtSource.onopen = function() {
+      statusEl.textContent = 'Connected';
+      statusEl.className = '';
+    };
+    evtSource.onerror = function() {
+      statusEl.textContent = 'Reconnecting...';
+      statusEl.className = 'disconnected';
+    };
+
+    // Annotation overlay rendering
+    const annotations = [{"selector":".hint","note":"Tylko organizator (access.is_organizer); link do edycji grupy. Uczestnicy nie widzą nic w tym miejscu."},{"selector":".stage","note":"SceneView z rozstrzygniętej sceny: termin → grupa → domyślna admina"}];
+    function renderAnnotations() {
+      const container = document.getElementById('mockup-container');
+      annotations.forEach(function(ann) {
+        if (!ann.selector) return;
+        const target = container.querySelector(ann.selector);
+        if (!target) return;
+        const text = ann.note || ann.text || '';
+        if (!text) return;
+        const rect = target.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const tooltip = document.createElement('div');
+        tooltip.className = 'annotation-tooltip';
+        tooltip.textContent = text;
+        tooltip.style.top = (rect.bottom - containerRect.top + 6) + 'px';
+        tooltip.style.left = (rect.left - containerRect.left) + 'px';
+        container.appendChild(tooltip);
+      });
+    }
+    if (annotations.length > 0) requestAnimationFrame(renderAnnotations);
+
+    // Annotation toggle with localStorage persistence
+    var toggleBtn = document.getElementById('annotation-toggle');
+    var container = document.getElementById('mockup-container');
+    var annotationsVisible = localStorage.getItem('annotations-visible') !== 'false'; // default: true
+    function updateToggle() {
+      if (annotationsVisible) {
+        container.classList.remove('annotations-hidden');
+        toggleBtn.classList.add('active');
+      } else {
+        container.classList.add('annotations-hidden');
+        toggleBtn.classList.remove('active');
+      }
+    }
+    updateToggle();
+    toggleBtn.addEventListener('click', function() {
+      annotationsVisible = !annotationsVisible;
+      localStorage.setItem('annotations-visible', annotationsVisible);
+      updateToggle();
+    });
+
+    // Screen-to-screen navigation: clicking elements with data-screen="slug" navigates to that screen
+    document.getElementById('mockup-container').addEventListener('click', function(e) {
+      var target = e.target.closest('[data-screen]');
+      if (target) {
+        e.preventDefault();
+        window.location.href = '/screen/' + target.getAttribute('data-screen');
+      }
+    });
+  </script>
+</body>
+</html>

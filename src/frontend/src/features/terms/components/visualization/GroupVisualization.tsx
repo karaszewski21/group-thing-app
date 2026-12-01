@@ -1,19 +1,8 @@
 import { BringsIcon, SharesIcon } from "../../../../components/shared/Icons";
-import { CircleLayout } from "./CircleLayout";
-import { PitchLayout } from "./PitchLayout";
-import { TableLayout } from "./TableLayout";
-import type { GroupLayoutMode, LayoutProps } from "./visualizationTypes";
+import { SceneView, type SceneViewProps } from "../../../scenes/SceneView";
 
-export interface GroupVisualizationProps extends LayoutProps {
-  layoutMode: GroupLayoutMode;
-  /** Seeds the deterministic PITCH/TABLE family→slot shuffle
-   * (`getStableSlotOrder`); CIRCLE keeps `families`' natural order. */
-  groupId: string;
-}
-
-/** Two-entry exchange-status legend, rendered once beneath the visualization
- * regardless of `layoutMode` — identical content/markup in all 3 layouts
- * (Core Requirement 8 / `component:exchange-legend`). */
+/** Two-entry exchange-status legend, rendered once beneath the scene
+ * (`component:exchange-legend`). */
 function ExchangeLegend() {
   return (
     <div className="flex gap-3.5 justify-center text-[11px] text-ink-soft mt-2.5 mx-5 mb-1" data-testid="exchange-legend">
@@ -33,20 +22,14 @@ function ExchangeLegend() {
   );
 }
 
-/**
- * Container for the group's participant visualization — renders exactly one
- * of `CircleLayout`/`PitchLayout`/`TableLayout` based on `layoutMode`, plus
- * the shared `ExchangeLegend` beneath it. See spec.md Section 4 (Architektura
- * komponentów) for the full contract.
- */
-export function GroupVisualization({ layoutMode, groupId, ...layout }: GroupVisualizationProps) {
+/** The term's resolved scene with its signed-up families, the empty pill
+ * while nobody signed up, and the exchange legend. */
+export function GroupVisualization(props: SceneViewProps) {
   return (
     <>
-      {layoutMode === "CIRCLE" && <CircleLayout {...layout} />}
-      {layoutMode === "PITCH" && <PitchLayout {...layout} groupId={groupId} />}
-      {layoutMode === "TABLE" && <TableLayout {...layout} groupId={groupId} />}
-      {layout.families.length === 0 && (
-        <p className="mx-auto mt-1 w-max rounded-full bg-paper px-3.5 py-1.5 text-[13px] font-bold text-primary-fg">
+      <SceneView {...props} />
+      {props.families.length === 0 && (
+        <p className="mx-auto mt-2.5 w-max rounded-full bg-paper px-3.5 py-1.5 text-[13px] font-bold text-primary-fg">
           Nikt się jeszcze nie zapisał
         </p>
       )}

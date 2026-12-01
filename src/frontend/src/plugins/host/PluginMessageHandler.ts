@@ -1,5 +1,6 @@
 import { api } from "../../api/client";
 import { readStoredToken } from "../../auth/session";
+import type { PluginSaveState } from "../../plugin-sdk/types";
 import type { iframeRegistry as IframeRegistryType } from "./iframeRegistry";
 
 interface PluginMessage {
@@ -14,10 +15,27 @@ interface PluginMessageResponse {
   error?: string;
 }
 
+const SAVE_STATES: readonly PluginSaveState[] = ["idle", "saving", "error"];
+
+function isSaveState(value: unknown): value is PluginSaveState {
+  return SAVE_STATES.some((state) => state === value);
+}
+
+/** A plugin-relative route: absolute, plain path characters, no `..` segment. */
+const PLUGIN_ROUTE = /^\/(?!\/)[A-Za-z0-9\-._~/]{0,255}$/;
+
+function isPluginRoute(value: unknown): value is string {
+  return typeof value === "string" && PLUGIN_ROUTE.test(value) && !value.split("/").includes("..");
+}
+
 export interface MessageHandlerOptions {
   onFilterChange?: (pluginId: string, payload: Record<string, unknown>) => void;
   /** Only hosts that pass this honour `done`; others ignore it. */
   onDone?: (pluginId: string, payload: Record<string, unknown>) => void;
+  /** Whether the plugin has unsaved work; the host guards navigation on it. */
+  onSaveState?: (pluginId: string, state: PluginSaveState) => void;
+  /** The plugin's own route, mirrored into the host URL on the plugin page. */
+  onRouteChange?: (pluginId: string, path: string) => void;
 }
 
 interface UploadImageRule {
@@ -26,12 +44,26 @@ interface UploadImageRule {
   mimeTypes: readonly string[];
 }
 
-// The only multipart endpoints plugins may reach through `uploadImage`.
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+const SCENE_UPLOAD_MAX_BYTES = 15 * 1024 * 1024;
+
+// The only multipart endpoints plugins may reach through `uploadImage` (always POST).
 const UPLOAD_IMAGE_RULES: readonly UploadImageRule[] = [
   {
-    pattern: /^\/api\/events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/banner$/i,
+    pattern: new RegExp(`^/api/events/${UUID}/banner$`, "i"),
     maxBytes: 5 * 1024 * 1024,
-    mimeTypes: ["image/jpeg", "image/png", "image/webp"],
+    mimeTypes: IMAGE_MIME_TYPES,
+  },
+  {
+    pattern: new RegExp(`^/api/admin/scene-templates/${UUID}/background$`, "i"),
+    maxBytes: SCENE_UPLOAD_MAX_BYTES,
+    mimeTypes: IMAGE_MIME_TYPES,
+  },
+  {
+    pattern: new RegExp(`^/api/admin/scene-templates/${UUID}/avatar$`, "i"),
+    maxBytes: SCENE_UPLOAD_MAX_BYTES,
+    mimeTypes: IMAGE_MIME_TYPES,
   },
 ];
 
@@ -246,6 +278,20 @@ export function createMessageHandler(
           ? (payload as Record<string, unknown>)
           : {};
       options?.onDone?.(pluginInfo.pluginId, donePayload);
+      return;
+    }
+
+    // Fire-and-forget: the plugin's save state; any other value is ignored
+    if (type === "saveState") {
+      const state = (payload as { state?: unknown } | null)?.state;
+      if (isSaveState(state)) options?.onSaveState?.(pluginInfo.pluginId, state);
+      return;
+    }
+
+    // Fire-and-forget: the plugin's current route; anything but a plain path is ignored
+    if (type === "routeChange") {
+      const path = (payload as { path?: unknown } | null)?.path;
+      if (isPluginRoute(path)) options?.onRouteChange?.(pluginInfo.pluginId, path);
       return;
     }
 

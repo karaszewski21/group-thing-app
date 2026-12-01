@@ -68,3 +68,14 @@
   max-width: 1200px;
   margin-inline: auto;
 }
+
+/* Search tiles: without transparency the gradient over a scene avatar
+ * becomes a solid dark band behind the text. */
+@media (prefers-reduced-transparency: reduce) {
+  .search-tile-shade {
+    display: none;
+  }
+  .search-tile-band {
+    background: rgb(10 20 15);
+  }
+}

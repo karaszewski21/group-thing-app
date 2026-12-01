@@ -2,6 +2,7 @@ import { api } from "./client";
 import type { PaymentMethod } from "./groups";
 import type { LocationRefResponse, PublicLocationResponse } from "./locations";
 import { pageParams, type Page } from "./pagination";
+import type { SceneResponse } from "./scenes";
 
 export interface TermResponse {
   id: string;
@@ -22,6 +23,10 @@ export interface TermResponse {
   /** An https link; requires `price`. */
   payment_url: string | null;
   payment_method: PaymentMethod | null;
+  /** The term's own pick; `null` means as in the group. */
+  scene_template_id: string | null;
+  /** Resolved: term → group → admin default; `null` when none applies. */
+  scene: SceneResponse | null;
 }
 
 /** `GET /api/terms/moderation` (ADMIN-only) row — a Term of any Circle
@@ -54,6 +59,8 @@ export interface CreateTermRequest {
   payment_url?: string | null;
   /** One of the allowed attendance levels; omitted -> the lowest one. */
   attendance_points?: number;
+  /** Omitted or `null` = as in the group. */
+  scene_template_id?: string | null;
 }
 
 export interface NeededItemResponse {
@@ -128,6 +135,8 @@ export interface UpdateTermRequest {
   payment_url?: string | null;
   /** Sent only when changed; a different level after the close is a 409. */
   attendance_points?: number;
+  /** Sent only when changed; `null` = as in the group. */
+  scene_template_id?: string | null;
 }
 
 export function updateTerm(id: string, request: UpdateTermRequest): Promise<TermResponse> {

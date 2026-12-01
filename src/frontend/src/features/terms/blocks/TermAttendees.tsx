@@ -1,7 +1,7 @@
 "use client";
 
 import { ParticipantList } from "../../../components/shared/ParticipantList";
-import { attendeeElementId } from "../components/termSectionTypes";
+import { ATTENDEE_LIST_ELEMENT_ID, attendeeElementId } from "../components/termSectionTypes";
 import { buildAttendees } from "../termViewModel";
 import { useTermPage } from "../TermPageContext";
 
@@ -14,6 +14,7 @@ export function TermAttendees() {
   const attendees = buildAttendees(view.group);
   return (
     <ParticipantList
+      id={ATTENDEE_LIST_ELEMENT_ID}
       label="Zapisani na spotkanie"
       rows={attendees}
       activePartyId={activePartyId}

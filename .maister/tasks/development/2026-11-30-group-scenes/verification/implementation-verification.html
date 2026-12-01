@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Verification — Group scenes, phase 1</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.tile.ok b { color:var(--ok); } .tile.warn b { color:var(--warn); } .tile.crit b { color:var(--crit); } .tile.info b { color:var(--info); }
+
+header .meta { color:var(--dim); font-size:13px; }
+.verdict { border-left:5px solid var(--warn); background:var(--warn-soft); }
+.verdict .big { font-size:19px; font-weight:700; color:var(--warn); }
+.tldr h3 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:14px 0 6px; }
+.tldr ul { margin:4px 0; padding-left:20px; }
+.toc { font-size:13px; color:var(--dim); margin:8px 0 4px; }
+.table-wrap { overflow-x:auto; }
+.st { display:inline-block; font-size:11px; font-weight:600; padding:2px 8px; border-radius:99px; white-space:nowrap; }
+.st.approval { background:var(--crit-soft); color:var(--crit); }
+.st.deferred { background:var(--accent-soft); color:var(--accent); }
+.st.accepted { background:var(--info-soft); color:var(--info); }
+.st.fixable  { background:var(--warn-soft); color:var(--warn); }
+.st.phase    { background:var(--accent-soft); color:var(--accent); border:1px dashed var(--accent); }
+.st.resolved { background:var(--ok-soft); color:var(--ok); }
+.history { border:2px solid var(--ok); }
+.history h2 { margin-top:0; }
+.checklist { list-style:none; padding-left:0; }
+.checklist li::before { content:"\2611  "; color:var(--ok); }
+ol li { margin:4px 0; }
+</style>
+</head>
+<body>
+
+<nav class="crumbs">
+  <a href="../dashboard.html">&larr; Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a>
+  <a href="../implementation/implementation-plan.html">Plan</a>
+  <span class="here">Verification</span>
+  <a href="implementation-verification.md" target="_blank" rel="noopener" class="md">md twin &#8599;</a>
+</nav>
+
+<header>
+  <h1>Implementation verification: Group scenes, phase 1 <span class="badge">after fixes, cycle 1</span></h1>
+  <div class="meta"><span class="badge">Implementation Verification</span> &middot; Re-verification cycle count: 1 &middot; Source: <a href="implementation-verification.md" target="_blank" rel="noopener">implementation-verification.md</a></div>
+</header>
+
+<section class="card verdict">
+  <div class="big">&#9888;&#65039; Passed with issues. Nothing blocks the release.</div>
+  <div>0 critical issues and 7 warnings, all accepted, deferred or carried to Phase 12. Fixes #1&ndash;#6 are resolved and re-verified.</div>
+</section>
+
+<div class="tiles">
+  <div class="tile crit"><b>0</b><span>critical</span></div>
+  <div class="tile warn"><b>7</b><span>warnings</span></div>
+  <div class="tile info"><b>info</b><span>highlights only</span></div>
+  <div class="tile ok"><b>6/6</b><span>fixes resolved</span></div>
+  <div class="tile ok"><b>0</b><span>regressions</span></div>
+  <div class="tile ok"><b>GO 91 %</b><span>prod readiness</span></div>
+</div>
+
+<section class="card tldr">
+  <h3>TL;DR</h3>
+  <p>&#9888;&#65039; <strong>Passed with issues. Nothing blocks the release.</strong> There are 0 critical issues and 7 warnings, all accepted, deferred or carried to Phase 12. Fixes #1&ndash;#6 are resolved and re-verified. The full suites match the baseline with 0 regressions. Production readiness is now <strong>GO</strong> (91 %, up from 84 %). The remaining work is the live browser run (Phase 12 E2E), the user's decision on the standards entry for the <code>staleTime</code> exception, and the refactors the user deferred.</p>
+  <h3>Open Questions / Risks</h3>
+  <ul>
+    <li>The <code>useMeetingAvatar</code> 5-minute <code>staleTime</code> exception still needs user approval before it goes into <code>standards/frontend/data-fetching.md</code> (<code>/maister:standards-update</code>).</li>
+    <li>Nothing has been checked in a real browser yet: the plugin iframe and SDK through nginx, uploads to storage, drag on touch, and real media in <code>SceneView</code>. Phase 12 covers this.</li>
+    <li>The plugin runs on the same origin as the app, so it is not isolated (accepted risk). A CSP is recommended.</li>
+    <li>Existing groups show no scene until the admin sets a default scene. Runbook step 5 now covers this.</li>
+  </ul>
+</section>
+
+<nav class="toc">Contents:
+  <a href="#remaining">Remaining issues</a> &middot;
+  <a href="#history">Fix &amp; Re-Verification History</a> &middot;
+  <a href="#reviews">Optional reviews</a> &middot;
+  <a href="#tests">Test suite</a> &middot;
+  <a href="#plan">Plan, standards, docs</a> &middot;
+  <a href="#overall">Overall assessment</a> &middot;
+  <a href="#recs">Recommendations</a> &middot;
+  <a href="#checklist">Checklist</a>
+</nav>
+
+<main>
+
+<section class="card">
+  <h2 style="margin-top:0">Executive summary</h2>
+  <p>All 14 task groups (96 steps) are implemented. The user chose fixes #1&ndash;#6 from the first verification cycle, and all six are in place and confirmed by five re-run reviews and a fresh full test run. No new critical issues or warnings appeared. The open items are accepted risks, deferred refactors, project-wide gaps, and the live run that Phase 12 does next.</p>
+</section>
+
+<h2 id="remaining">Remaining issues</h2>
+<div class="card table-wrap">
+<table>
+  <thead><tr><th>#</th><th>Severity</th><th>Source</th><th>Location</th><th>Issue</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td>R1</td><td><span class="sev warning">warning</span></td><td>completeness</td><td><code>hooks/useMeetingAvatar.ts:9</code>, <code>standards/frontend/data-fetching.md</code></td><td>The <code>staleTime</code> exception is not in the standard.</td><td><span class="st approval">needs user approval</span></td></tr>
+    <tr><td>R2</td><td><span class="sev warning">warning</span></td><td>pragmatic</td><td><code>app/scenes/service.py</code>, <code>app/settings/service.py</code></td><td>Upload/rendition code is duplicated; settings depends on scenes only for rendition names.</td><td><span class="st deferred">deferred by user</span></td></tr>
+    <tr><td>R3</td><td><span class="sev warning">warning</span></td><td>code review</td><td><code>plugins/scenes/src/components/SceneEditor.tsx</code>, <code>Stage.tsx</code>, <code>TemplateEditPage.tsx</code></td><td>The components are long.</td><td><span class="st deferred">deferred (refactor)</span></td></tr>
+    <tr><td>R4</td><td><span class="sev warning">warning</span></td><td>production</td><td><code>PluginFrame.tsx</code>, <code>/plugins/scenes/</code></td><td>Same-origin plugin, so no isolation. A CSP is recommended.</td><td><span class="st accepted">accepted</span></td></tr>
+    <tr><td>R5</td><td><span class="sev warning">warning</span></td><td>production</td><td>project-wide</td><td>There is no error tracking or metrics. Not caused by this change; an orphan-file grep was added.</td><td><span class="st accepted">accepted</span></td></tr>
+    <tr><td>R6</td><td><span class="sev warning">warning</span></td><td>production</td><td><code>architecture.md</code> runbook steps 1 and 6</td><td>Run <code>pg_restore --list</code> inside the postgres container. Do the CSV restore (temp table + <code>\copy</code> + <code>UPDATE</code>) in one psql session.</td><td><span class="st fixable">fixable (wording)</span></td></tr>
+    <tr><td>R7</td><td><span class="sev warning">warning</span></td><td>reality</td><td>whole feature</td><td>No live browser run yet.</td><td><span class="st phase">Phase 12</span></td></tr>
+  </tbody>
+</table>
+</div>
+
+<details class="card" open>
+  <summary>Info highlights</summary>
+  <table>
+    <tbody>
+      <tr><td><span class="sev info">info</span> <strong>N1</strong> (code review)</td><td>A narrow two-admin race. An avatar write can advance the token past a foreign change. A fully safe fix needs a version check on the avatar endpoints.</td></tr>
+      <tr><td><span class="sev info">info</span> <strong>I5</strong> (reality)</td><td>After a 409 in settings, further saves keep failing until a reload. The message already says &bdquo;Odśwież stronę&rdquo;.</td></tr>
+      <tr><td><span class="sev info">info</span> <strong>I6</strong> (reality)</td><td>A save that failed with a non-409 error is dropped when the admin goes back to the list inside the plugin.</td></tr>
+      <tr><td><span class="sev info">info</span> <strong>I2/I3</strong> (reality)</td><td>The AppPage scene assertions sit in baseline-failing tests, and saving the default scene does not refresh the templates list.</td></tr>
+    </tbody>
+  </table>
+  <details style="margin-top:10px">
+    <summary>Earlier info items (unchanged)</summary>
+    <ul>
+      <li>FK columns have no index.</li>
+      <li>No DB CHECKs.</li>
+      <li>Public reads have no cache headers or rate limit.</li>
+      <li>Base images are not pinned by digest.</li>
+      <li>Unused exports, and <code>queries.lock_published</code> is a pass-through.</li>
+      <li>Dev compose lost the conf mount.</li>
+      <li>Plugin tests run in no root script.</li>
+      <li>The <code>.dockerignore</code> header comment is stale.</li>
+    </ul>
+  </details>
+</details>
+
+<section class="card history" id="history">
+  <h2>Fix &amp; Re-Verification History <span class="badge">cycle 1</span></h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>Issue</th><th>Fix applied</th><th>Re-check outcome</th></tr></thead>
+    <tbody>
+      <tr><td><strong>#1</strong> Settings lost update (code review W1)</td><td><code>SettingsPage.tsx</code> saves with the seeded token, and the admin's own avatar writes advance it. 2 tests.</td><td><span class="st resolved">&#9989; resolved</span> All paths traced, 11/11 tests (<code>code-review-reverify.md</code>). Residual narrow race N1 (info).</td></tr>
+      <tr><td><strong>#2</strong> Plugin saveState after 409 (reality W1)</td><td><code>useSceneAutosave.ts</code> posts <code>saveState("idle")</code> on mount. 1 test.</td><td><span class="st resolved">&#9989; resolved</span> Remount via <code>key={loads}</code> clears the host error, plugin 12/12 (<code>reality-reverify.md</code>).</td></tr>
+      <tr><td><strong>#3</strong> No deploy-day default-scene step (production 1, reality I1)</td><td>Runbook step 5: create, publish and set the default scene and meeting avatar, check the term page and a search tile, then the orphan grep.</td><td><span class="st resolved">&#9989; resolved</span> (<code>production-readiness-reverify.md</code>).</td></tr>
+      <tr><td><strong>#4</strong> nginx returned index.html 200 for missing assets</td><td><code>nginx.conf</code>: assets location with <code>=404</code> + immutable cache; no-slash 301 with <code>absolute_redirect off</code>.</td><td><span class="st resolved">&#9989; resolved</span> Verified live in the built image (404 / 200 immutable / 301 relative).</td></tr>
+      <tr><td><strong>#5</strong> Untagged built frontend; overlapping steps</td><td>compose <code>image: aj-frontend:latest</code>; runbook tags <code>pre-scenes</code>, builds once, <code>up --no-build</code>.</td><td><span class="st resolved">&#9989; resolved</span></td></tr>
+      <tr><td><strong>#6</strong> Lossy 0117 downgrade with no guard</td><td>Runbook: verified <code>pg_dump</code> is a hard gate; optional <code>layout_mode</code> CSV export and restore.</td><td><span class="st resolved">&#9989; resolved</span> Wording refinements remain (R6).</td></tr>
+      <tr><td>Home &bdquo;Spotkania&rdquo; 4:5 grid (side effect)</td><td>The user kept it; CHANGELOG bullet added.</td><td><span class="st resolved">&#9989; closed</span></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="margin-bottom:0;color:var(--dim)">Re-verification cycle count: 1.</p>
+</section>
+
+<h2 id="reviews">Optional reviews (after re-verification)</h2>
+<div class="card table-wrap">
+<table>
+  <thead><tr><th>Review</th><th>Verdict</th><th>Critical</th><th>Warning</th><th>Info</th><th>Reports</th></tr></thead>
+  <tbody>
+    <tr><td>Completeness</td><td>passed with issues</td><td>0</td><td>1</td><td>4</td><td><code>completeness-report.md</code>, <code>completeness-reverify.md</code></td></tr>
+    <tr><td>Code review</td><td>issues found (no warnings left to fix)</td><td>0</td><td>1 (accepted)</td><td>~11</td><td><code>code-review-report.md</code>, <code>code-review-reverify.md</code></td></tr>
+    <tr><td>Pragmatic</td><td class="pass">appropriate</td><td>0</td><td>2 (deferred)</td><td>8</td><td><code>pragmatic-review.md</code>, <code>pragmatic-reverify.md</code></td></tr>
+    <tr><td>Production readiness</td><td class="pass">GO, 91 %</td><td>0</td><td>2</td><td>6</td><td><code>production-readiness-report.md</code>, <code>production-readiness-reverify.md</code></td></tr>
+    <tr><td>Reality check</td><td>issues found, nothing blocking</td><td>0</td><td>1 (Phase 12)</td><td>4</td><td><code>reality-check.md</code>, <code>reality-reverify.md</code></td></tr>
+  </tbody>
+</table>
+<p style="margin-bottom:0;color:var(--dim)">All reports are on disk.</p>
+</div>
+
+<h2 id="tests">Test suite (re-run after fixes: <code>test-suite-results.md</code>)</h2>
+<div class="card table-wrap">
+<table>
+  <thead><tr><th>Suite</th><th>Result</th><th>Baseline</th></tr></thead>
+  <tbody>
+    <tr><td>Backend pytest</td><td>2185 passed, 2 failed</td><td>the same 2 pre-existing failures</td></tr>
+    <tr><td>Frontend vitest</td><td>2364 passed, 49 failed (11 files)</td><td>identical files and counts</td></tr>
+    <tr><td>Plugin <code>plugins/scenes</code></td><td class="pass">12/12</td><td>new suite</td></tr>
+    <tr><td>mypy / ruff / tsc / eslint</td><td>15 / 34 / 0 / 39</td><td>equal</td></tr>
+  </tbody>
+</table>
+<p style="margin-bottom:0"><span class="pass">0 regressions.</span> The pass rate is 98.9 %, and every failure is pre-existing.</p>
+</div>
+
+<h2 id="plan">Implementation plan, standards and documentation</h2>
+<div class="card">
+  <p><strong>Implementation plan:</strong> 110/110 checkboxes are ticked (96 steps + 14 group headers), with code evidence for every group. The work log has a dated entry for the fixes. Sources: <code>completeness-report.md</code>, <code>completeness-reverify.md</code>.</p>
+  <p><strong>Standards compliance:</strong> 20 standards apply: 18 are fully followed and 2 have gaps. Both gaps are the undocumented <code>useMeetingAvatar</code> <code>staleTime</code> exception, which is waiting for user approval.</p>
+  <p style="margin-bottom:4px"><strong>Documentation completeness</strong> &mdash; complete:</p>
+  <ul class="checklist" style="margin-top:0">
+    <li>CHANGELOG (includes the home 4:5 tiles)</li>
+    <li><code>architecture.md</code> feature section and the 0115&ndash;0118 runbook (with the pg_dump gate, build-once, the deploy-day default-scene step and the orphan grep)</li>
+    <li><code>plugins/CLAUDE.md</code></li>
+    <li>INDEX.md</li>
+    <li><code>visual-coverage.md</code></li>
+    <li>work log</li>
+  </ul>
+  <p style="margin-bottom:0"><strong>Visual fidelity:</strong> Not yet available. <code>verification/visual-fidelity.md</code> will be written in Phase 12 (report-only).</p>
+</div>
+
+<h2 id="overall">Overall assessment</h2>
+<div class="card table-wrap">
+<table>
+  <thead><tr><th>Area</th><th>Status</th></tr></thead>
+  <tbody>
+    <tr><td>Implementation plan</td><td>&#9989; 100 %</td></tr>
+    <tr><td>Tests</td><td>&#9989; 0 regressions (re-run after fixes)</td></tr>
+    <tr><td>Standards</td><td>&#9888;&#65039; 18/20 (one exception awaiting approval)</td></tr>
+    <tr><td>Documentation</td><td>&#9989; complete</td></tr>
+    <tr><td>Code review</td><td>&#9989; no fixable warnings left</td></tr>
+    <tr><td>Pragmatic</td><td>&#9989; appropriate</td></tr>
+    <tr><td>Production readiness</td><td>&#9989; GO (91 %)</td></tr>
+    <tr><td>Reality</td><td>&#9888;&#65039; live run pending (Phase 12)</td></tr>
+  </tbody>
+</table>
+<p style="margin-bottom:0"><strong>Overall: &#9888;&#65039; Passed with issues. Nothing blocks the release.</strong></p>
+</div>
+
+<h2 id="recs">Recommendations</h2>
+<div class="card">
+<ol style="margin:0">
+  <li>Run Phase 12 E2E against a live stack: register the manifest, create a scene, set the default, then check the term page, search, pickers and the editor drag.</li>
+  <li>Approve (or decline) the <code>staleTime</code> standards entry.</li>
+  <li>Optionally fix the runbook wording (R6) and the settings 409 UX (I5).</li>
+  <li>Later: the upload helper refactor (R2), splitting the editor components (R3), a CSP for the plugin (R4).</li>
+</ol>
+</div>
+
+<h2 id="checklist">Verification checklist</h2>
+<div class="card">
+<ul class="checklist" style="margin:0">
+  <li>Completeness checker (initial + re-check)</li>
+  <li>Full test suite re-run after fixes</li>
+  <li>Code review, pragmatic review, production readiness and reality check (initial + re-check)</li>
+  <li>All reports on disk</li>
+  <li>Canonical report reflects the post-fix verdict</li>
+</ul>
+</div>
+
+</main>
+</body>
+</html>

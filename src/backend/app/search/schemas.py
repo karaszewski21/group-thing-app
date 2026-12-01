@@ -14,6 +14,7 @@ from app.core.pagination import Page
 
 from .infrastructure.groups_acl import ExchangeMode
 from .infrastructure.inventory_acl import ItemCondition
+from .infrastructure.scenes_acl import SceneAvatarResponse
 
 
 class _Result(BaseModel):
@@ -47,6 +48,8 @@ class TermMeta(BaseModel):
     # The term's points-for-attendance level (0 = none): public, unlike any
     # balance, reputation or attendance state.
     attendance_points: int
+    # The resolved scene's avatar (term → group → admin default), else `None`.
+    scene_avatar: SceneAvatarResponse | None
 
 
 class TermResult(_Result):
@@ -57,6 +60,8 @@ class TermResult(_Result):
 class EventMeta(BaseModel):
     starts_at: datetime
     place: str | None
+    # The `w400.webp` of an APPROVED banner, else `None`.
+    banner_thumb_url: str | None
 
 
 class EventResult(_Result):
@@ -69,6 +74,8 @@ class GroupMeta(BaseModel):
     # Set when `href` is the group's nearest upcoming term.
     next_starts_at: datetime | None
     in_my_groups: bool
+    # The group's scene avatar (group → admin default), else `None`.
+    scene_avatar: SceneAvatarResponse | None
 
 
 class GroupResult(_Result):
@@ -78,6 +85,9 @@ class GroupResult(_Result):
 
 class OrganizationMeta(BaseModel):
     slug: str
+    # The `w400.webp` of the newest APPROVED logo and cover, else `None`.
+    logo_thumb_url: str | None
+    cover_thumb_url: str | None
 
 
 class OrganizationResult(_Result):

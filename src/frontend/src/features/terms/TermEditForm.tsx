@@ -15,6 +15,7 @@ import { CapacityField, Field, INPUT_CLASS, PaidFields } from "../../components/
 import { parseCapacity, parsePayment } from "../../utils/appHelpers";
 import { LocationPicker } from "../../components/shared/LocationPicker";
 import { TERM_ATTENDANCE_KEY, useTermAttendance } from "../../hooks/useTermAttendance";
+import { ScenePicker, type SceneSource } from "../scenes/ScenePicker";
 import { AttendancePointsPicker } from "./components/AttendancePointsPicker";
 import { toLocalInput, type TermDraft } from "./termDraft";
 
@@ -49,6 +50,8 @@ interface TermEditFormProps {
   draft: TermDraft;
   onDraftChange: (draft: TermDraft) => void;
   neededItems: NeededItemResponse[];
+  /** The term's group, which names the scene picker's "Jak w grupie" option. */
+  group?: SceneSource | null;
   /** `() => void load({ silent: true })` on the host — refreshes the props. */
   onChanged: () => void;
   /** After "Zapisz" or "Anuluj" — `saved` is false when nothing was saved. */
@@ -84,7 +87,7 @@ function NeededItemFields({
   );
 }
 
-export function TermEditForm({ term, draft, onDraftChange, neededItems, onChanged, onDone }: TermEditFormProps) {
+export function TermEditForm({ term, draft, onDraftChange, neededItems, group = null, onChanged, onDone }: TermEditFormProps) {
   const { occursOn, description, locationId } = draft;
   const capacity = parseCapacity(draft.capacity);
   const payment = parsePayment(draft.price, draft.paymentUrl);
@@ -114,6 +117,7 @@ export function TermEditForm({ term, draft, onDraftChange, neededItems, onChange
     if (attendance && attendancePoints !== null && attendancePoints !== attendance.attendance_points) {
       patch.attendance_points = attendancePoints;
     }
+    if (draft.sceneTemplateId !== term.scene_template_id) patch.scene_template_id = draft.sceneTemplateId;
     if (Object.keys(patch).length === 0) {
       onDone(false);
       return;
@@ -252,6 +256,14 @@ export function TermEditForm({ term, draft, onDraftChange, neededItems, onChange
             closed={attendance.state === "CLOSED"}
           />
         )}
+        <ScenePicker
+          variant="term"
+          value={draft.sceneTemplateId}
+          onChange={(sceneTemplateId) => set({ sceneTemplateId })}
+          idPrefix={`edit-term-${term.id}`}
+          saved={term}
+          group={group}
+        />
       </div>
       {formError && (
         <p role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">

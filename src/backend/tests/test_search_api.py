@@ -23,10 +23,10 @@ PAGE_KEYS = {"items", "total", "page", "size", "other_mode_count"}
 RESULT_KEYS = {"kind", "id", "title", "subtitle", "href", "meta"}
 META_KEYS = {
     "product": {"mode", "points_price", "condition", "thumb_url", "reserved", "reserved_until"},
-    "term": {"starts_at", "place", "in_my_groups", "attendance_points"},
-    "event": {"starts_at", "place"},
-    "group": {"description", "next_starts_at", "in_my_groups"},
-    "organization": {"slug"},
+    "term": {"starts_at", "place", "in_my_groups", "attendance_points", "scene_avatar"},
+    "event": {"starts_at", "place", "banner_thumb_url"},
+    "group": {"description", "next_starts_at", "in_my_groups", "scene_avatar"},
+    "organization": {"slug", "logo_thumb_url", "cover_thumb_url"},
 }
 
 
@@ -102,7 +102,11 @@ async def test_search_meetingsAsGuest_eachKindShapeAndHref(
     assert group["subtitle"] == "Fundacja Zebrafon"
     assert group["meta"]["next_starts_at"] is None
     assert by_kind["organization"]["href"] == f"/{slug}"
-    assert by_kind["organization"]["meta"] == {"slug": slug}
+    assert by_kind["organization"]["meta"] == {
+        "slug": slug,
+        "logo_thumb_url": None,
+        "cover_thumb_url": None,
+    }
     # Guest: no viewer lookup; rows, total, other-mode count, organizations,
     # display names and places.
     assert len(statements) <= 7

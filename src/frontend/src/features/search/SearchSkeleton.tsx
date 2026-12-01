@@ -6,8 +6,8 @@ export const SEARCH_PAGE_CLASS = "@container mx-auto w-full max-w-300 px-4 pt-4 
 
 /** The item results grid: two columns on a phone, up to four on a wide screen. */
 export const ITEM_GRID_CLASS = "grid grid-cols-2 gap-3 @lg:grid-cols-3 @3xl:grid-cols-4 @3xl:gap-4";
-/** The meeting results list: one column, two on a wide screen. */
-export const MEETING_LIST_CLASS = "flex flex-col gap-2.5 @3xl:grid @3xl:grid-cols-2 @3xl:gap-3";
+/** The meeting tiles: two columns on a phone, three from 720 px, four from 1100 px. */
+export const MEETING_GRID_CLASS = "grid grid-cols-2 gap-3 min-[720px]:grid-cols-3 min-[1100px]:grid-cols-4";
 
 const SKELETON_COUNT: Record<SearchMode, number> = { items: 8, events: 4 };
 const TITLE_WIDTHS = ["w-4/5", "w-3/5", "w-[70%]", "w-1/2"];
@@ -27,15 +27,16 @@ function ItemTileSkeleton({ index }: { index: number }) {
   );
 }
 
-/** One meeting tile while it loads: the calendar leaf and three lines. */
+/** One 4:5 meeting tile while it loads: the date chip and the two lines of
+ * the text block at the bottom. */
 function MeetingTileSkeleton({ index }: { index: number }) {
   return (
-    <div className="flex gap-3.5 rounded-[22px] border border-line bg-paper p-3.5 md:gap-4 md:p-4">
-      <Skeleton className="h-16 w-14 shrink-0 rounded-2xl md:h-17 md:w-16" />
-      <div className="flex flex-1 flex-col gap-2 pt-1">
-        <Skeleton className="h-2.5 w-16 rounded-md" />
-        <Skeleton className={`h-4 rounded-md ${TITLE_WIDTHS[index % TITLE_WIDTHS.length]}`} />
-        <Skeleton className="h-3 w-[45%] rounded-md" />
+    <div className="relative aspect-[4/5] overflow-hidden rounded-[18px] border border-line">
+      <Skeleton className="absolute inset-0 rounded-none" />
+      <span className="absolute top-2.5 left-2.5 h-6 w-16 rounded-[10px] bg-paper/70" />
+      <div className="absolute inset-x-3 bottom-3 flex flex-col gap-2">
+        <Skeleton tone="paper" className="h-2.5 w-16 rounded-md" />
+        <Skeleton tone="paper" className={`h-4 rounded-md ${TITLE_WIDTHS[index % TITLE_WIDTHS.length]}`} />
       </div>
     </div>
   );
@@ -56,7 +57,7 @@ export function SearchResultsSkeleton({ mode, count = SKELETON_COUNT[mode] }: { 
     );
   }
   return (
-    <div aria-hidden="true" className={MEETING_LIST_CLASS}>
+    <div aria-hidden="true" className={MEETING_GRID_CLASS}>
       {keys.map((index) => (
         <MeetingTileSkeleton key={index} index={index} />
       ))}

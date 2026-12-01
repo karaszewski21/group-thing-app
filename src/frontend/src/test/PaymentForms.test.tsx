@@ -61,6 +61,11 @@ vi.mock("../api/organizations", () => ({ getMyOrganization: vi.fn() }));
 vi.mock("../api/pledges", () => ({ getMyPledges: vi.fn(), withdrawPledge: vi.fn() }));
 vi.mock("../api/itemListingPreferences", () => ({ setItemListingPreference: vi.fn() }));
 vi.mock("../api/points", () => ({ getAttendanceRules: vi.fn() }));
+// Plain functions, so they survive `vi.resetAllMocks()`: no published scenes.
+vi.mock("../api/scenes", () => ({
+  getSceneTemplates: () => Promise.resolve({ templates: [], default_template_id: null }),
+  getMeetingAvatar: () => Promise.resolve(null),
+}));
 vi.mock("../api/terms", () => ({
   createTerm: vi.fn(),
   createNeededItem: vi.fn(),
@@ -108,7 +113,8 @@ const group: groupsApi.GroupResponse = {
   name: "Mamy z Ruczaju",
   description: null,
   organizer_slug: "anna",
-  layout_mode: "CIRCLE",
+  scene_template_id: null,
+  scene: null,
   visibility: "PUBLIC",
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
@@ -131,6 +137,8 @@ const term: termsApi.TermResponse = {
   price: "25.50",
   payment_url: PAY_URL,
   payment_method: "EXTERNAL_LINK",
+  scene_template_id: null,
+  scene: null,
 };
 
 function renderAt(ui: ReactElement, url: string, pattern: string) {
@@ -328,6 +336,7 @@ describe("First-term stepper — circle with a default link", () => {
         location_id: "loc-1",
         price: null,
         payment_url: null,
+        scene_template_id: null,
       }),
     );
   });

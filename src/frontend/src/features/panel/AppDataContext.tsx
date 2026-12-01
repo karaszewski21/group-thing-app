@@ -105,18 +105,18 @@ function useAppDataValue() {
   const [myAttendances, setMyAttendances] = useState<MyAttendanceResponse[]>([]);
   const queryClient = useQueryClient();
   const [familyMemberError, setFamilyMemberError] = useState<string | null>(null);
-  // The `/groups/:groupId/edit` form (name, layout template, visibility,
+  // The `/groups/:groupId/edit` form (name, visibility,
   // default place, capacity, price and payment link), seeded by `startEditGroup`.
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [editGroupForm, setEditGroupForm] = useState<GroupFormValue>({
     name: "",
-    layoutMode: "CIRCLE",
     visibility: "PUBLIC",
     description: "",
     defaultLocationId: null,
     defaultCapacity: "",
     defaultPrice: "",
     defaultPaymentUrl: "",
+    sceneTemplateId: null,
   });
   const [editGroupError, setEditGroupError] = useState<string | null>(null);
   // Optimistic item delete in the "Moje rzeczy" view.
@@ -157,6 +157,7 @@ function useAppDataValue() {
     defaultCapacity: "",
     defaultPrice: "",
     defaultPaymentUrl: "",
+    sceneTemplateId: null,
   });
   const [groupForm, setGroupForm] = useState<GroupFormValue>(emptyGroupForm);
   // Not on entering /groups/new: coming back from /places/new (its place
@@ -213,6 +214,8 @@ function useAppDataValue() {
   // The picked attendance level; `null` until `AddTermView` preselects the
   // lowest one (and then omitted, so the server applies that default).
   const [termAttendancePoints, setTermAttendancePoints] = useState<number | null>(null);
+  // The picked scene; `null` = as in the group.
+  const [termSceneTemplateId, setTermSceneTemplateId] = useState<string | null>(null);
   const [neededDraft, setNeededDraft] = useState<NeededItemQuickAddValue[]>([]);
   const [draftNeededItem, setDraftNeededItem] = useState<NeededItemQuickAddValue>(
     createEmptyNeededItemQuickAddValue(),
@@ -430,6 +433,7 @@ function useAppDataValue() {
     setTermCapacity(capacityText(group?.default_capacity));
     setTermPrice(priceText(group?.default_price));
     setTermPaymentUrl(group?.default_payment_url ?? "");
+    setTermSceneTemplateId(null);
   }
 
   function removeDraftNeededItem(index: number) {
@@ -457,6 +461,7 @@ function useAppDataValue() {
           price: payment.price,
           payment_url: payment.payment_url,
           ...(termAttendancePoints !== null && { attendance_points: termAttendancePoints }),
+          scene_template_id: termSceneTemplateId,
         });
       } catch (err) {
         setAddTermError(serverMessageOr(err, "Nie udało się dodać terminu"));
@@ -662,19 +667,19 @@ function useAppDataValue() {
     }
   }
 
-  /* ---------- strona "Edytuj grupę" (nazwa, layout, widoczność, stałe miejsce, ile miejsc) ---------- */
+  /* ---------- strona "Edytuj grupę" (nazwa, widoczność, stałe miejsce, ile miejsc) ---------- */
 
   function startEditGroup(group: GroupResponse) {
     setEditingGroupId(group.id);
     setEditGroupForm({
       name: group.name,
-      layoutMode: group.layout_mode,
       visibility: group.visibility,
       description: group.description ?? "",
       defaultLocationId: group.default_location?.id ?? null,
       defaultCapacity: capacityText(group.default_capacity),
       defaultPrice: priceText(group.default_price),
       defaultPaymentUrl: group.default_payment_url ?? "",
+      sceneTemplateId: group.scene_template_id,
     });
     setEditGroupError(null);
   }
@@ -691,16 +696,17 @@ function useAppDataValue() {
     setBusy(true);
     setEditGroupError(null);
     try {
-      // One PATCH with every field: `name` is required, and a `null` place, capacity, description, price or link clears it.
+      // One PATCH with every field: `name` is required, a `null` place, capacity, description, price or link clears it,
+      // and a `null` scene is the admin default.
       await updateGroup(group.id, {
         name,
-        layout_mode: editGroupForm.layoutMode,
         visibility: editGroupForm.visibility,
         description: descriptionRequestValue(editGroupForm.description),
         default_location_id: editGroupForm.defaultLocationId,
         default_capacity: defaultCapacity,
         default_price: payment.price,
         default_payment_url: payment.payment_url,
+        scene_template_id: editGroupForm.sceneTemplateId,
       });
       setEditingGroupId(null);
       navigate(viewPath("groups"));
@@ -798,6 +804,7 @@ function useAppDataValue() {
     termPrice,
     termPaymentUrl,
     termAttendancePoints,
+    termSceneTemplateId,
     neededDraft,
     draftNeededItem,
     items,
@@ -827,6 +834,7 @@ function useAppDataValue() {
     setTermPrice,
     setTermPaymentUrl,
     setTermAttendancePoints,
+    setTermSceneTemplateId,
     setDraftNeededItem,
     setEditGroupForm,
     // --- derived ---

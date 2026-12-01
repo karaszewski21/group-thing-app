@@ -16,6 +16,7 @@ import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRou
 vi.mock("../api/search", () => ({ searchPublic: vi.fn() }));
 vi.mock("../api/categories", () => ({ getCategories: vi.fn() }));
 vi.mock("../api/localities", () => ({ searchLocalities: vi.fn(), getLocality: vi.fn(), getMajorTowns: vi.fn() }));
+vi.mock("../api/scenes", () => ({ getMeetingAvatar: vi.fn(), getSceneTemplates: vi.fn() }));
 
 let mockAuth: { token: string | null; username: string | null } = { token: "test-token", username: "anna" };
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => mockAuth }));
@@ -301,7 +302,13 @@ describe("SearchView", () => {
           title: "Wymianka ubranek",
           subtitle: "Fundacja Dobre Ręce",
           href: "/fundacja/term/t1",
-          meta: { starts_at: "2026-11-19T17:00:00", place: "Kraków, Podgórze", in_my_groups: true, attendance_points: 20 },
+          meta: {
+            starts_at: "2026-11-19T17:00:00",
+            place: "Kraków, Podgórze",
+            in_my_groups: true,
+            attendance_points: 20,
+            scene_avatar: null,
+          },
         },
         {
           kind: "organization",
@@ -309,7 +316,7 @@ describe("SearchView", () => {
           title: "Dziecięcy Świat",
           subtitle: null,
           href: "/dzieciecy-swiat",
-          meta: { slug: "dzieciecy-swiat" },
+          meta: { slug: "dzieciecy-swiat", logo_thumb_url: null, cover_thumb_url: null },
         },
       ]),
     );
@@ -327,13 +334,14 @@ describe("SearchView", () => {
 
     const term = await screen.findByRole("link", { name: /Wymianka ubranek/ });
     expect(term).toHaveAttribute("href", "/fundacja/term/t1");
-    expect(term).toHaveTextContent("Termin");
-    expect(term).toHaveTextContent("moja grupa");
+    expect(term).toHaveTextContent("Spotkanie");
+    expect(term).toHaveTextContent("W Twoich grupach");
     expect(term).toHaveTextContent("+20 pkt za obecność");
-    expect(term).toHaveTextContent("Fundacja Dobre Ręce · 17:00 · Kraków, Podgórze");
+    expect(term).toHaveTextContent("17:00 · Kraków, Podgórze");
+    expect(term).toHaveTextContent("czwartek 19 listopada, Fundacja Dobre Ręce");
     const organization = screen.getByRole("link", { name: /Dziecięcy Świat/ });
     expect(organization).toHaveTextContent("Organizacja");
-    expect(organization).toHaveTextContent("/dzieciecy-swiat");
+    expect(organization).toHaveAttribute("href", "/dzieciecy-swiat");
   });
 
   it("a product is an item tile with its condition and offer, not a meeting tile", async () => {
@@ -344,7 +352,7 @@ describe("SearchView", () => {
     expect(tile).not.toBeNull();
     expect(tile).toHaveTextContent("Stan: Dobry");
     expect(tile).toHaveTextContent("Oddam");
-    expect(tile).not.toHaveTextContent("Termin");
+    expect(tile).not.toHaveTextContent("Spotkanie");
   });
 
   it("a POINTS product shows its price on the badge", async () => {
@@ -393,7 +401,7 @@ describe("SearchView", () => {
           title: "Giełda wózków",
           subtitle: "Pracownia Ciekawości",
           href: "/pracownia/event/e1",
-          meta: { starts_at: "2026-11-23T11:00:00", place: "ul. Puławska 12" },
+          meta: { starts_at: "2026-11-23T11:00:00", place: "ul. Puławska 12", banner_thumb_url: null },
         },
       ]),
     );
@@ -402,13 +410,13 @@ describe("SearchView", () => {
     const tile = await screen.findByRole("link", { name: /Giełda wózków/ });
     expect(tile.closest("article")).toBeNull();
     expect(tile).toHaveTextContent("Wydarzenie");
-    expect(tile).toHaveTextContent("poniedziałek 23 listopada");
-    expect(tile).toHaveTextContent("Pracownia Ciekawości · 11:00 · ul. Puławska 12");
-    expect(tile).not.toHaveTextContent("moja grupa");
+    expect(tile).toHaveTextContent("poniedziałek 23 listopada, Pracownia Ciekawości");
+    expect(tile).toHaveTextContent("11:00 · ul. Puławska 12");
+    expect(tile).not.toHaveTextContent("W Twoich grupach");
     expect(tile).not.toHaveTextContent("pkt");
   });
 
-  it("shows a group's description clamped to two lines and no description line without one", async () => {
+  it("meetings mode renders every kind as a tile in one grid list", async () => {
     vi.mocked(searchApi.searchPublic).mockResolvedValue(
       page([
         {
@@ -417,11 +425,7 @@ describe("SearchView", () => {
           title: "Mamy z Ruczaju",
           subtitle: "Fundacja Dobre Ręce",
           href: "/fundacja/group/g1/terms",
-          meta: {
-            description: "Co miesiąc wymieniamy się ubrankami.\nSpotykamy się w świetlicy.",
-            next_starts_at: null,
-            in_my_groups: false,
-          },
+          meta: { description: "Co miesiąc wymieniamy się ubrankami.", next_starts_at: null, in_my_groups: false, scene_avatar: null },
         },
         {
           kind: "group",
@@ -429,20 +433,19 @@ describe("SearchView", () => {
           title: "Sąsiedzka szafa",
           subtitle: null,
           href: "/fundacja/group/g2/term/t9",
-          meta: { description: null, next_starts_at: "2026-11-27T18:00:00", in_my_groups: false },
+          meta: { description: null, next_starts_at: "2026-11-27T18:00:00", in_my_groups: false, scene_avatar: null },
         },
       ]),
     );
     renderSearch("/search?q=ubranka&mode=events");
 
-    const described = await screen.findByRole("link", { name: /Mamy z Ruczaju/ });
-    const description = within(described).getByText(/Co miesiąc wymieniamy się ubrankami/);
-    expect(description).toHaveClass("line-clamp-2", "text-ink");
-    expect(described).toHaveTextContent("Fundacja Dobre Ręce");
-
-    const plain = screen.getByRole("link", { name: /Sąsiedzka szafa/ });
-    expect(plain.querySelector(".line-clamp-2")).toBeNull();
-    expect(plain).toHaveTextContent("najbliższe spotkanie: pt 27 lis, 18:00");
+    const plain = await screen.findByRole("link", { name: /Sąsiedzka szafa/ });
+    expect(plain).toHaveTextContent("Najbliżej: pt 27 lis, 18:00");
+    const lists = screen.getAllByRole("list");
+    expect(lists).toHaveLength(1);
+    expect(lists[0]).toHaveClass("grid", "grid-cols-2", "gap-3", "min-[720px]:grid-cols-3", "min-[1100px]:grid-cols-4");
+    expect(within(lists[0]).getAllByRole("link")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: /Mamy z Ruczaju/ })).not.toHaveTextContent("Co miesiąc");
   });
 
   it("a failed first page shows the error instead of an empty state", async () => {

@@ -45,8 +45,8 @@ export function layoutGroup(id: string, overrides: Partial<OrganizationGroup> = 
   return {
     id,
     name: `Grupa ${id}`,
-    layout_mode: "CIRCLE",
     next_term: null,
+    scene_avatar: null,
     upcoming_term_count: 0,
     ...overrides,
   };

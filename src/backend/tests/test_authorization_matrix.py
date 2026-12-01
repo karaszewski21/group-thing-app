@@ -206,14 +206,43 @@ def test_resolveRequirement_emailRoutes_resolveToTheirRowsWithoutMcpScopes(
     [
         ("GET", "/api/admin/settings", ("ADMIN",)),
         ("PUT", "/api/admin/settings", ("ADMIN",)),
-        ("POST", "/api/admin/settings", "AUTHENTICATED"),
+        ("POST", "/api/admin/settings/meeting-avatar", ("ADMIN",)),
+        ("DELETE", "/api/admin/settings/meeting-avatar", ("ADMIN",)),
+        ("PATCH", "/api/admin/settings", "AUTHENTICATED"),
         ("GET", "/api/admin/settings/other", "AUTHENTICATED"),
     ],
 )
-def test_resolveRequirement_adminSettingsRoutes_getAndPutAdminRow83(
+def test_resolveRequirement_adminSettingsRoutes_adminRow83(
     method: str, path: str, expected: tuple[str, ...] | str
 ) -> None:
     assert resolve_requirement(method, path) == expected
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "expected"),
+    [
+        ("GET", "/api/admin/scene-templates", ("ADMIN",)),
+        ("POST", "/api/admin/scene-templates", ("ADMIN",)),
+        ("PUT", "/api/admin/scene-templates/42", ("ADMIN",)),
+        ("POST", "/api/admin/scene-templates/42/background", ("ADMIN",)),
+        ("DELETE", "/api/admin/scene-templates/42/avatar", ("ADMIN",)),
+        ("GET", "/api/admin/scene-templatesX", "AUTHENTICATED"),
+        ("GET", "/api/public/scene-templates", "PUBLIC"),
+    ],
+)
+def test_resolveRequirement_sceneTemplateRoutes_adminRow84PublicListPublic(
+    method: str, path: str, expected: tuple[str, ...] | str
+) -> None:
+    assert resolve_requirement(method, path) == expected
+
+
+def test_matrix_sceneTemplatesRow84_followsRow83BeforeCatchAll() -> None:
+    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
+    row_83 = patterns.index(r"^/api/admin/settings(/meeting-avatar)?$")
+
+    assert patterns[row_83 + 1] == r"^/api/admin/scene-templates(/.*)?$"
+    assert AUTHORIZATION_MATRIX[row_83 + 1].methods is None
+    assert patterns[-1] == r"^.*$"
 
 
 def test_matrix_emailRows_orderedAfterRows73And69() -> None:

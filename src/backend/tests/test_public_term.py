@@ -179,11 +179,9 @@ async def test_getPublicCircle_noTermIdParam_returnsNearestTermUnchanged(
         "organizer_party_id",
         "organization",
         "visibility",
-        "layout_mode",
         "term",
         "guardians",
     }
-    assert body["layout_mode"] == "CIRCLE"
     assert set(body["term"].keys()) == {
         "id",
         "occurs_on",
@@ -197,6 +195,8 @@ async def test_getPublicCircle_noTermIdParam_returnsNearestTermUnchanged(
         "price",
         "payment_url",
         "payment_method",
+        "scene_template_id",
+        "scene",
     }
 
 
@@ -274,6 +274,8 @@ async def test_getPublicCircle_afterLoggedInRsvp_stillExposesOnlyGuardianDisplay
         "price",
         "payment_url",
         "payment_method",
+        "scene_template_id",
+        "scene",
     }
     assert "child_count" not in body
     assert "children" not in body
@@ -505,7 +507,7 @@ async def test_getPublicCircle_privateReducedResponse_includesOrganization(
     await _create_term(client, token, group_id, clock.local_now().date() + timedelta(days=7))
     private = await client.patch(
         f"/api/groups/{group_id}",
-        json={"name": "Krąg prywatny bordo", "layout_mode": "CIRCLE", "visibility": "PRIVATE"},
+        json={"name": "Krąg prywatny bordo", "visibility": "PRIVATE"},
         headers=_auth_headers(token),
     )
     assert private.status_code == 200

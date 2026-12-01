@@ -1,4 +1,4 @@
-import type { PluginContext, PluginObject } from "./types";
+import type { PluginContext, PluginObject, PluginSaveState } from "./types";
 import { parseContext } from "./context";
 import { sendMessageAndWait, sendFireAndForget } from "./messaging";
 
@@ -62,6 +62,14 @@ export const thisPlugin = {
 
   done(payload?: { name?: string }): void {
     sendFireAndForget("done", payload ?? {}, getHostOrigin());
+  },
+
+  saveState(state: PluginSaveState): void {
+    sendFireAndForget("saveState", { state }, getHostOrigin());
+  },
+
+  routeChange(path: string): void {
+    sendFireAndForget("routeChange", { path }, getHostOrigin());
   },
 
   objects: {

@@ -59,6 +59,8 @@ Add both the SDK and the UI stylesheet in your plugin's `<head>`:
 <link rel="stylesheet" href="http://localhost:5173/assets/plugin-ui.css" />
 ```
 
+**Plugins served by nginx on the host's domain** (`plugins/scenes`) use the literal same-origin paths instead, see [Plugins hosted by nginx](#plugins-hosted-by-nginx-pluginsscenes).
+
 ### Available CSS Classes
 
 Wrap your plugin root in `tc-plugin` for base typography and color:
@@ -256,6 +258,12 @@ await thisPlugin.objects.delete(objectType, objectId)                 // Delete
 // Flow completion (fire-and-forget, returns void)
 thisPlugin.done({ name })                   // Tell the host the flow is finished
 
+// Unsaved work (fire-and-forget, returns void)
+thisPlugin.saveState("saving")              // "idle" | "saving" | "error"
+
+// Current route (fire-and-forget, returns void)
+thisPlugin.routeChange("/templates/42")     // Path relative to the plugin base
+
 // Note: Product list filters are now host-rendered from manifest metadata.
 // No SDK call needed -- define filterKey/filterType in your manifest.
 ```
@@ -280,11 +288,17 @@ const res = await hostApp.uploadImage(`/api/events/${eventId}/banner`, file);
 // { status, headers, body } — same envelope as hostApp.fetch; body is the raw response text
 ```
 
-- Allowlisted URL only: `/api/events/{uuid}/banner`; anything else rejects
-- Max 5 MB; MIME types `image/jpeg`, `image/png`, `image/webp`
+- Allowlisted URLs only, each with its own size limit; anything else rejects:
+  - `/api/events/{uuid}/banner` — max 5 MB (event banner)
+  - `/api/admin/scene-templates/{uuid}/background` and `/api/admin/scene-templates/{uuid}/avatar` — max 15 MB (scene uploads)
+- MIME types `image/jpeg`, `image/png`, `image/webp`
 - 60 s timeout (every other SDK call: 10 s): a slow upload can still reject on the client even though the server stored the file, so treat a timeout as "unknown" and let the user retry (a retry replaces the banner)
 
 **`thisPlugin.done(payload?)`** is fire-and-forget. Only panel hosts with a done handler act on it (the `/add/event` page shows a toast with `payload.name` and returns to `/add`); other hosts, such as admin pages, ignore it.
+
+**`thisPlugin.saveState(state)`** is fire-and-forget too (the `saveState` message; any value other than `"idle"`, `"saving"` or `"error"` is ignored). The host keeps one state per plugin. While it is not `"idle"`, the admin plugin page (`/admin/plugins/{pluginId}/…`) asks before navigating to a path outside the plugin and before the document is left (reload, closed tab), using the host's unsaved-changes dialog; navigation inside the plugin's own base path is not held back. Send `"saving"` while a save or its debounce is pending, `"error"` after a failed save, and `"idle"` once everything is saved. The host resets the state to `"idle"` when the plugin page unmounts. This needs a host built with the current SDK (rebuild `web` in compose).
+
+**`thisPlugin.routeChange(path)`** is fire-and-forget (the `routeChange` message). Send the plugin's own path relative to its base (React Router's `useLocation().pathname` under a `basename`) whenever it changes. The admin plugin page rewrites its URL to `/admin/plugins/{pluginId}{path}` without reloading the frame, so a reload or a shared link opens the same screen (the host already passes that path to the frame on load). Anything other than an absolute path of plain characters (`A–Z a–z 0–9 - . _ ~ /`, at most 256 characters, no `//` prefix, no `..` segment) is ignored, and so are other hosts. `plugins/scenes/src/main.tsx` (`RouteReporter`) is the reference.
 
 ## Data Storage Patterns
 
@@ -400,7 +414,7 @@ The host passes context to your plugin via the iframe's URL hash fragment. The S
 
 ## Development Workflow
 
-**Shortcut — everything at once:** from the repo root run `npm run install:all` once (installs the host frontend and every plugin), then `npm run dev:all`. It starts the host frontend (`next dev` on :5173, whose `predev` step builds the SDK) and all plugins (warehouse :3001, box-size :3002, ai-description :3003, events :3004) in one terminal with prefixed logs; Ctrl+C stops them all. The backend still runs separately (`docker compose up` or uvicorn on :8080), and manifests are still registered once per database (step 4). A new plugin needs its own entry in the root `package.json` scripts. The steps below are the manual equivalent for a single plugin.
+**Shortcut:** from the repo root run `npm run install:all` once (installs the host frontend and every plugin: warehouse, box-size, ai-description, events, scenes). `npm run dev:all` then stops the compose `backend` and `matcher` and starts the host frontend (`next dev` on :5173, whose `predev` step builds the SDK), the backend (uvicorn on :8080) and the matcher in one terminal with prefixed logs; Ctrl+C stops them all. It starts **no plugin**: run each plugin you work on in its own terminal (`npm --prefix plugins/<name> run dev`, e.g. `npm --prefix plugins/scenes run dev`). Manifests are still registered once per database (step 4). A new plugin needs its own entry in `install:all`. The steps below are the manual equivalent for a single plugin.
 
 1. Start the backend (`docker compose up` from the repo root, backend on :8080, or uvicorn on :8080), then the host: `cd src/frontend && npm run dev` (`next dev -p 5173`; it forwards `/api`, `/oauth2/*` and `/.well-known/*` to `BACKEND_INTERNAL_URL`, default `http://localhost:8080`). Plugins load the SDK from :5173, so use the dev server for plugin work; the compose stack serves the host through nginx on :5174
 2. Build the SDK: `npm run dev` and `npm run build` already run `npm run build:sdk` first, which writes `plugin-sdk.js` into `src/frontend/public/assets/` (git-ignored) so :5173 serves `/assets/plugin-sdk.js`. Run `cd src/frontend && npm run build:sdk` again after any SDK change while the dev server keeps running
@@ -418,7 +432,18 @@ The host passes context to your plugin via the iframe's URL hash fragment. The S
 
 **Events plugin (`plugins/events`):** `cd plugins/events && npm install` once, build the SDK (step 2), `npm run dev` (port 3004), then register it under the plugin id `events`, i.e. `PUT /api/plugins/events/manifest` with `-d @plugins/events/manifest.json`. Symptoms: no registered/enabled manifest → `/add/event` shows "Plugin wydarzeń jest niedostępny"; no SDK build (`/assets/plugin-sdk.js` missing) → a blank iframe, or host calls that never answer and time out.
 
-**Dev ports:** 3001 warehouse, 3002 box-size, 3003 ai-description, 3004 events. Pick a free port for a new plugin and use it in both `vite.config.ts` and the manifest `url`.
+**Dev ports:** 3001 warehouse, 3002 box-size, 3003 ai-description, 3004 events, 3005 scenes. Pick a free port for a new plugin and use it in both `vite.config.ts` and the manifest `url`.
+
+### Plugins hosted by nginx (`plugins/scenes`)
+
+`plugins/scenes` is not run from its dev server in production: the compose `frontend` image (`src/frontend/nginx.Dockerfile`, context = repo root) builds it and serves `dist` at `/plugins/scenes/` on the host's own domain, with deep links falling back to its `index.html` (sent with `Cache-Control: no-cache`; the hashed files under `/plugins/scenes/assets/` keep the default caching).
+
+- **Base path.** `vite.config.ts` sets `base: "/plugins/scenes/"` for `vite build` and `"/"` for the dev server; `src/main.tsx` passes `import.meta.env.BASE_URL` to `BrowserRouter` as `basename`. The host's `PluginFrame` resolves a manifest `path` relative to the manifest `url`, so a `url` with a base path keeps it.
+- **SDK and CSS from literal same-origin paths.** `index.html` loads `<script src="/assets/plugin-sdk.js">` (a classic script, not `type="module"`, so Vite leaves it unbundled) and `<link rel="stylesheet" href="/assets/plugin-ui.css">`. In production nginx sends `/assets/*` to `web`, which serves both from `public/assets`. In dev, `server.proxy: { "/assets": "http://localhost:5173" }` forwards them to the host's dev server; the plugin's own build assets live under `/plugins/scenes/assets/`, so they never collide.
+- **Why not `.env.*` files** with a `VITE_…` host URL: the root `.gitignore` and `.dockerignore` exclude `**/.env*`, so the nginx image build would never see them. Keep the URLs literal.
+- **Shared code.** The plugin imports `src/frontend/src/features/scenes/sceneLayout.ts` (dependency-free) by relative path; `server.fs.allow` includes the repo root for the dev server, and the nginx image copies that file to the same relative path before `npm run build`.
+- **Registration.** Dev: `PUT /api/plugins/scenes/manifest -d @plugins/scenes/manifest.json` (`url` `http://localhost:3005`). Every other environment registers the same manifest with its absolute URL including the trailing slash, e.g. `"url": "https://<host>/plugins/scenes/"`.
+- **Tests.** `npm test` (`vitest run`) with `environment: "jsdom"` and `src/test/setup.ts`, which loads `@testing-library/jest-dom/vitest` and stubs `window.PluginSDK` with `vi.fn()`s before any module calls `getSDK()`; tests use `fireEvent` (no `user-event`). The Vitest/Testing Library versions are pinned to `src/frontend`'s.
 
 ## Reference Plugins
 

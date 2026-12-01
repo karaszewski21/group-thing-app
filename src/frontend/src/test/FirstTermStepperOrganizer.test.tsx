@@ -4,8 +4,10 @@ import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRou
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as locationsApi from "../api/locations";
 import type { LocationRefResponse } from "../api/locations";
+import * as scenesApi from "../api/scenes";
 import * as termsApi from "../api/terms";
 import { ApiError } from "../api/client";
+import type { SceneSource } from "../features/scenes/ScenePicker";
 import { FirstTermStepperOrganizer } from "../features/terms/FirstTermStepperOrganizer";
 import { FIRST_TERM_PICKER, useFirstTermStepper } from "../features/terms/hooks/useFirstTermStepper";
 import { newTermDraft } from "../features/terms/termDraft";
@@ -13,9 +15,11 @@ import { LocationPicker } from "../components/shared/LocationPicker";
 import { useAppNavigate } from "../routing/navigation";
 import type { ModalKind, PickedLocationState } from "../utils/appHelpers";
 import { makeLocality, makeLocationRef, makeLocationResponse } from "./fixtures/locations";
+import { makeScene, makeSceneList } from "./fixtures/scenes";
 import { createQueryWrapper } from "./queryClient";
 
 vi.mock("../api/terms", () => ({ createTerm: vi.fn() }));
+vi.mock("../api/scenes", () => ({ getSceneTemplates: vi.fn(), getMeetingAvatar: vi.fn() }));
 vi.mock("../api/locations", () => ({
   getMyLocations: vi.fn(),
   createLocation: vi.fn(),
@@ -38,11 +42,15 @@ const SWIETLICA_REF: LocationRefResponse = makeLocationRef({
   formatted_address: SWIETLICA.formatted_address,
 });
 
+const BOISKO = makeScene({ id: "s-boisko", name: "Boisko piłkarskie", category: "SPORT" });
+const CHOINKA = makeScene({ id: "s-choinka", name: "Choinka", category: "HOLIDAYS" });
+
 interface StepperDefaults {
   defaultLocation?: LocationRefResponse | null;
   defaultCapacity?: number | null;
   defaultPrice?: string | null;
   defaultPaymentUrl?: string | null;
+  group?: SceneSource | null;
 }
 
 /** The stepper alone, its draft held as the panel would hold it. */
@@ -52,6 +60,7 @@ function StandaloneStepper({
   defaultCapacity = null,
   defaultPrice = null,
   defaultPaymentUrl = null,
+  group = null,
 }: StepperDefaults & { onDone: () => void }) {
   const [draft, setDraft] = useState(() =>
     newTermDraft(defaultLocation, defaultCapacity, defaultPrice, defaultPaymentUrl),
@@ -69,6 +78,7 @@ function StandaloneStepper({
       defaultCapacity={defaultCapacity}
       defaultPrice={defaultPrice}
       defaultPaymentUrl={defaultPaymentUrl}
+      group={group}
     />
   );
 }
@@ -87,6 +97,26 @@ function fillAndSubmit(description: string) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(locationsApi.getMyLocations).mockResolvedValue([SWIETLICA, KETY]);
+  vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(makeSceneList([BOISKO, CHOINKA]));
+  vi.mocked(scenesApi.getMeetingAvatar).mockResolvedValue(null);
+});
+
+describe("FirstTermStepperOrganizer — scene", () => {
+  it("names the group's scene first and sends the picked one", async () => {
+    vi.mocked(termsApi.createTerm).mockResolvedValue({ id: "t-1" } as termsApi.TermResponse);
+    renderStepper(vi.fn(), { defaultLocation: SWIETLICA_REF, group: { scene_template_id: BOISKO.id, scene: BOISKO } });
+
+    const first = await screen.findByRole("radio", { name: "Jak w grupie (Boisko piłkarskie)" });
+    expect(first).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: "Choinka" }));
+    expect(screen.getByText("Ten termin ma inną scenę niż grupa.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Miejsce" })).toHaveValue("loc-1"));
+    fillAndSubmit("opis");
+
+    await waitFor(() =>
+      expect(termsApi.createTerm).toHaveBeenCalledWith(expect.objectContaining({ scene_template_id: CHOINKA.id })),
+    );
+  });
 });
 
 describe("FirstTermStepperOrganizer — server error message", () => {
@@ -132,6 +162,7 @@ describe("FirstTermStepperOrganizer — place and capacity", () => {
       description: "opis",
       location_id: "loc-1",
       capacity: 12,
+      scene_template_id: null,
     });
   });
 
@@ -150,6 +181,7 @@ describe("FirstTermStepperOrganizer — place and capacity", () => {
       description: "opis",
       location_id: "loc-1",
       capacity: null,
+      scene_template_id: null,
     });
   });
 
@@ -171,6 +203,7 @@ describe("FirstTermStepperOrganizer — place and capacity", () => {
       description: "opis",
       location_id: "loc-1",
       price: null,
+      scene_template_id: null,
     });
   });
 
@@ -193,6 +226,7 @@ describe("FirstTermStepperOrganizer — place and capacity", () => {
       occurs_on: "2026-10-10T10:00",
       description: "opis",
       location_id: KETY.id,
+      scene_template_id: null,
     });
   });
 

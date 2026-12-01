@@ -149,6 +149,11 @@ vi.mock("../api/locations", () => ({
   deleteLocation: vi.fn(),
 }));
 
+// Plain functions, so they survive `vi.resetAllMocks()`: no published scenes.
+vi.mock("../api/scenes", () => ({
+  getSceneTemplates: () => Promise.resolve({ templates: [], default_template_id: null }),
+  getMeetingAvatar: () => Promise.resolve(null),
+}));
 vi.mock("../api/search", () => ({ searchPublic: vi.fn() }));
 
 vi.mock("../api/events", () => ({
@@ -278,7 +283,8 @@ const mockGroup: groupsApi.GroupResponse = {
   name: "Nowa grupa",
   description: null,
   organizer_slug: "ania-kowalska",
-  layout_mode: "CIRCLE",
+  scene_template_id: null,
+  scene: null,
   visibility: "PUBLIC",
   created_at: "2026-01-01T00:00:00Z",
   updated_at: "2026-01-01T00:00:00Z",
@@ -567,7 +573,7 @@ function mockOrganizerDefaults() {
 
 const TERM_FIXTURE: termsApi.TermResponse = {
   id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "",
-  attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, location: null, capacity: null,
+  attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null, location: null, capacity: null,
 };
 
 /** Follows the Home "Załóż grupę" hint to /groups/new and saves a first group "Nutki". */
@@ -1049,6 +1055,8 @@ describe("AppPage — term edit page", () => {
     price: null,
     payment_url: null,
     payment_method: null,
+    scene_template_id: null,
+    scene: null,
     location: PLACE_REF,
   };
 
@@ -1126,6 +1134,8 @@ describe("AppPage — Term/Group ids stay UUID strings (R29)", () => {
     price: null,
     payment_url: null,
     payment_method: null,
+    scene_template_id: null,
+    scene: null,
   };
 
   it('"Nowy termin" group select keeps the selected group\'s UUID', async () => {
@@ -1180,16 +1190,13 @@ describe("AppPage — edit group page (name/layout/visibility/default place and 
     await screen.findByRole("region", { name: "Edytuj grupę" });
   }
 
-  it("the tile's pencil and layout icon open /groups/:id/edit", async () => {
+  it("the tile's pencil opens /groups/:id/edit; no layout icon is left", async () => {
     mockOrganizerDefaults();
     renderPanel("/groups");
 
     const pencil = await screen.findByRole("link", { name: "Edytuj grupę Nowa grupa" });
     expect(pencil).toHaveAttribute("href", `/groups/${GROUP_ID}/edit`);
-    expect(screen.getByRole("link", { name: /^Zmień układ grupy Nowa grupa/ })).toHaveAttribute(
-      "href",
-      `/groups/${GROUP_ID}/edit`,
-    );
+    expect(screen.queryByRole("link", { name: /^Zmień układ grupy/ })).not.toBeInTheDocument();
     fireEvent.click(pencil);
     expect(await screen.findByRole("region", { name: "Edytuj grupę" })).toBeInTheDocument();
   });
@@ -1202,13 +1209,12 @@ describe("AppPage — edit group page (name/layout/visibility/default place and 
     expect(screen.queryByLabelText("Nazwa grupy")).not.toBeInTheDocument();
   });
 
-  it("pre-fills the form from the group's current name and layout_mode", async () => {
+  it("pre-fills the form from the group's current name", async () => {
     mockOrganizerDefaults();
     renderPanel();
     await openEditDialog();
 
     expect(screen.getByLabelText("Nazwa grupy")).toHaveValue("Nowa grupa");
-    expect(screen.getByLabelText("Szablon wizualizacji")).toHaveValue("CIRCLE");
     expect(screen.queryByText("Lokalizacja")).not.toBeInTheDocument();
   });
 
@@ -1249,10 +1255,10 @@ describe("AppPage — edit group page (name/layout/visibility/default place and 
     await waitFor(() =>
       expect(groupsApi.updateGroup).toHaveBeenCalledWith(GROUP_ID, {
         name: "Nowa grupa",
-        layout_mode: "CIRCLE",
         visibility: "PUBLIC",
         default_location_id: null,
         default_capacity: null,
+        scene_template_id: null,
       }),
     );
   });
@@ -1262,26 +1268,24 @@ describe("AppPage — edit group page (name/layout/visibility/default place and 
     vi.mocked(groupsApi.updateGroup).mockResolvedValue({
       ...mockGroup,
       name: "Nutki",
-      layout_mode: "PITCH",
     });
     renderPanel();
     await openEditDialog();
 
     fireEvent.change(screen.getByLabelText("Nazwa grupy"), { target: { value: "Nutki" } });
-    fireEvent.change(screen.getByLabelText("Szablon wizualizacji"), { target: { value: "PITCH" } });
     // The post-save `load({ silent: true })` re-fetches via `getGroup` — only
-    // switch its resolved value to the updated name/layout NOW, after the
+    // switch its resolved value to the updated name NOW, after the
     // dialog already opened against the original "Nowa grupa" fixture.
-    vi.mocked(groupsApi.getGroup).mockResolvedValue({ ...mockGroup, name: "Nutki", layout_mode: "PITCH" });
+    vi.mocked(groupsApi.getGroup).mockResolvedValue({ ...mockGroup, name: "Nutki" });
     fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
 
     await waitFor(() =>
       expect(groupsApi.updateGroup).toHaveBeenCalledWith(GROUP_ID, {
         name: "Nutki",
-        layout_mode: "PITCH",
         visibility: "PUBLIC",
         default_location_id: null,
         default_capacity: null,
+        scene_template_id: null,
       }),
     );
     expect(await screen.findByText("Nutki", { selector: "h3" })).toBeInTheDocument();
@@ -1430,7 +1434,7 @@ describe("AppPage — Spotkania list links to the public circle page", () => {
   it("each term row in the Spotkania list is a link (the whole tile) to the per-term public page, not the authenticated one", async () => {
     mockOrganizerDefaults();
     mockTerms([
-      { id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null },
+      { id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null },
     ]);
     vi.mocked(termsApi.getNeededItemsForTerms).mockResolvedValue([]);
     renderPanel();
@@ -1631,7 +1635,7 @@ describe("AppPage — organizer term card signup chip", () => {
     mockTerms([
       {
         id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "",
-        attendee_count: attendeeCount, child_count: childCount, price: null, payment_url: null, payment_method: null,
+        attendee_count: attendeeCount, child_count: childCount, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null,
       },
     ]);
     vi.mocked(termsApi.getNeededItemsForTerms).mockResolvedValue([]);
@@ -1689,7 +1693,7 @@ describe("AppPage — per-term public links & copy-link button", () => {
     mockOrganizerDefaults();
     vi.mocked(groupsApi.getGroup).mockResolvedValue(mockGroupHashSlug);
     const term: termsApi.TermResponse = {
-      id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null,
+      id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null,
     };
     mockTerms([term]);
     // The card's link takes the slug from the `/groups/mine/terms` row.
@@ -1709,7 +1713,7 @@ describe("AppPage — per-term public links & copy-link button", () => {
   it("organizer term tile marks a claimed needed item with a checkmark", async () => {
     mockOrganizerDefaults();
     mockTerms([
-      { id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null },
+      { id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null },
     ]);
     vi.mocked(termsApi.getNeededItemsForTerms).mockResolvedValue([
       {
@@ -1732,7 +1736,7 @@ describe("AppPage — per-term public links & copy-link button", () => {
   it("copy-link button on an organizer 'Terminy' row writes the absolute per-term URL and toasts", async () => {
     mockOrganizerDefaults();
     mockTerms([
-      { id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null },
+      { id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null },
     ]);
     vi.mocked(termsApi.getNeededItemsForTerms).mockResolvedValue([]);
     renderPanel();
@@ -1779,7 +1783,7 @@ describe("AppPage — per-term public links & copy-link button", () => {
     vi.mocked(groupsApi.getGroup).mockResolvedValue(mockGroupWithPlace);
     vi.mocked(termsApi.createTerm).mockResolvedValue({
       id: LATER_TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "",
-      attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null,
+      attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null,
     });
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: "Dodaj termin →" }));
@@ -1788,7 +1792,7 @@ describe("AppPage — per-term public links & copy-link button", () => {
     fireEvent.change(await within(dialog).findByLabelText("Data i godzina"), { target: { value: "2026-02-01T17:00" } });
 
     mockTerms([
-      { id: LATER_TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null },
+      { id: LATER_TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null },
     ]);
     vi.mocked(termsApi.getNeededItemsForTerms).mockResolvedValue([]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Dodaj termin" }));
@@ -1815,6 +1819,8 @@ describe("AppPage — needed item sub-CRUD (in the term dialog)", () => {
     price: null,
     payment_url: null,
     payment_method: null,
+    scene_template_id: null,
+    scene: null,
     location: PLACE_REF,
   };
   const neededItem = {
@@ -2193,6 +2199,8 @@ describe("AppPage — needed item edit error path", () => {
     price: null,
     payment_url: null,
     payment_method: null,
+    scene_template_id: null,
+    scene: null,
     location: PLACE_REF,
   };
   const neededItem = {
@@ -2313,7 +2321,7 @@ describe("AppPage — Spotkania: pledges on term tiles, events next to group ter
     try {
       mockOrganizerDefaults();
       mockTerms([
-        { id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01T17:00:00", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null },
+        { id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01T17:00:00", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null },
       ]);
       vi.mocked(eventsApi.getMyEvents).mockResolvedValue([
         {
@@ -2761,7 +2769,7 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
   function mockCreatedTerm() {
     return {
       id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null,
-      created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null,
+      created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null,
     };
   }
 
@@ -2965,8 +2973,8 @@ describe("AppPage — delete group (soft delete)", () => {
       return id === OTHER_GROUP_ID ? otherGroup : { ...mockGroup, term_count: 2 };
     });
     mockTerms([
-      { id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null },
-      { id: LATER_TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-08", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null },
+      { id: TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-01", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null },
+      { id: LATER_TERM_ID, group_id: GROUP_ID, occurs_on: "2026-02-08", description: null, created_at: "", updated_at: "", attendee_count: null, child_count: null, price: null, payment_url: null, payment_method: null, scene_template_id: null, scene: null },
     ]);
     vi.mocked(termsApi.getNeededItemsForTerms).mockRejectedValue(gone());
     renderPanel();

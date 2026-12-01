@@ -22,6 +22,8 @@ import { AuthProvider } from "../auth/AuthContext";
 import { PublicLayout } from "../components/layout/PublicLayout";
 import { LoginPage } from "../features/auth/LoginPage";
 import { EmailSettingsView } from "../features/email/EmailSettingsView";
+import { SceneAvatar } from "../features/scenes/SceneAvatar";
+import { SceneView } from "../features/scenes/SceneView";
 import { appearanceRouteElement, itemRouteElement, ownerRouteElement } from "./itemRoute";
 import { eventRouteElement } from "./eventRoute";
 import { termRouteElement } from "./termRoute";
@@ -76,7 +78,6 @@ const ACCESS: GroupAccessResponse = {
     organizer_slug: "ania",
     organizer_party_id: null,
     visibility: "PUBLIC",
-    layout_mode: "CIRCLE",
     organization: null,
     term: {
       id: TERM_ID,
@@ -87,6 +88,8 @@ const ACCESS: GroupAccessResponse = {
       price: null,
       payment_url: null,
       payment_method: null,
+      scene_template_id: null,
+      scene: null,
     },
     guardians: [],
   },
@@ -97,6 +100,7 @@ const ACCESS: GroupAccessResponse = {
     is_attending: false,
     is_active_attendee: false,
     payment_status: null,
+    viewer_party_id: null,
   },
 };
 
@@ -544,6 +548,46 @@ describe("SSR safety", () => {
       client,
     );
     expect(html).toContain("Muzyczne Skrzaty");
+  });
+
+  it("renders a scene stage and scene avatars as centred covers without browser globals", () => {
+    const html = renderToString(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <SceneView
+          scene={{
+            id: "scene-1",
+            name: "Ognisko",
+            category: "BASIC",
+            organizer_role: "prowadzący",
+            layout: { total: 2, rest: 1, seat_size: 4, organizer: [80, 20], rest_point: [140, 180], seats: [[80, 100]] },
+            background: { url: "/media/bg/w1600.webp", thumb_url: "/media/bg/w400.webp" },
+            background_fit: { zoom: 1.5, x: 0.5, y: 0 },
+            avatar: null,
+            dark: true,
+            is_published: true,
+          }}
+          families={[
+            { familyId: "1", name: "Rodzina Nowak" },
+            { familyId: "2", name: "Rodzina Moja", isViewer: true },
+          ]}
+          organizerName="Ania Kowalska"
+          activeFamilyId={null}
+          onSelectFamily={() => {}}
+          onShowAll={() => {}}
+        />
+        <SceneAvatar
+          avatar={{ url: "/media/av/w1600.webp", thumb_url: "/media/av/w400.webp", fit: null }}
+          fallbackInitial="O"
+        />
+        <SceneAvatar avatar={null} fallbackInitial="S" />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain('src="/media/bg/w1600.webp"');
+    expect(html).toContain('src="/media/av/w400.webp"');
+    expect(html).toContain("object-cover");
+    expect(html).toContain('aria-label="Pokaż 1 kolejnych osób"');
+    expect(html).toContain(">S<");
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

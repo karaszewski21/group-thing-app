@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.moderation.status import ModerationStatus
 from tests.conftest import count_queries
+from tests.test_group_scenes import create_template, set_default
 from tests.test_organizer_bridges import _item, _photo, _uploader_id
 from tests.test_organizer_page import (
     _circle,
@@ -31,7 +32,8 @@ LAYOUT_BUDGETS = {"LINKS": 6, "CLASSIC": 14, "SCHEDULE": 13, "EXCHANGE": 14}
 # A logged-in viewer adds the viewer's profile lookup and the reserver names
 # (one lookup per id kind) of the items.
 LOGGED_IN_EXCHANGE_BUDGET = LAYOUT_BUDGETS["EXCHANGE"] + 3
-# Owner resolution (2), the group with its next term, its terms and their places.
+# Owner resolution (2), the group with its next term and scene, its terms and
+# their places.
 GROUP_TERMS_BUDGET = 5
 
 
@@ -52,7 +54,9 @@ async def _populated_organizer(
 ) -> str:
     """An organizer whose every circle has a term with an attendee and a
     needed item, and one listed item of the owner per circle with an
-    APPROVED photo (`taken`: reserved by a second attendee of that term)."""
+    APPROVED photo (`taken`: reserved by a second attendee of that term).
+    An admin default scene gives every group tile its avatar."""
+    await set_default(db_session, await create_template(db_session, f"Scena {prefix}"))
     owner_token, _ = await _register(client, "ORGANIZER", f"{prefix}.owner@example.com")
     slug = await _organization_slug(client, owner_token, f"Budżet {prefix}")
     uploader = await _uploader_id(db_session)
@@ -121,8 +125,9 @@ async def test_getOrganizationLayout_loggedInAllReserved_constantStatementCount(
 
 
 async def test_getOrganizationGroupTerms_oneVs25Terms_constantStatementCount(
-    client: AsyncClient, engine: AsyncEngine
+    client: AsyncClient, engine: AsyncEngine, db_session: AsyncSession
 ) -> None:
+    await set_default(db_session, await create_template(db_session, "Scena terminów"))
     token, _ = await _register(client, "ORGANIZER", "ogq.owner@example.com")
     slug = await _organization_slug(client, token, "Budżet terminów grupy")
     one_group = await _circle(client, token, "Jeden termin")

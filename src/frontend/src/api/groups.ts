@@ -1,14 +1,7 @@
 import { api } from "./client";
 import type { LocationRefResponse, PublicLocationResponse } from "./locations";
 import { pageParams, type Page } from "./pagination";
-
-/** The participant-visualization layout an organizer picks for their
- * Circle's `/krag/{id}` screen — mirrors `app.groups.models.GroupLayoutMode`.
- * Kept as its own literal union here (rather than importing
- * `visualizationTypes.ts`'s `GroupLayoutMode`) so the API layer doesn't
- * depend on a UI component module — see that file's `VisualizationFamily`
- * docstring for the same decoupling rationale. */
-export type GroupLayoutMode = "CIRCLE" | "PITCH" | "TABLE";
+import type { SceneResponse } from "./scenes";
 
 /** Mirrors `app.groups.models.GroupVisibility` — `PUBLIC` (anyone RSVPs
  * per-term, optionally without an account) vs `PRIVATE` (only standing
@@ -31,7 +24,6 @@ export interface GroupResponse {
   /** Shown on the group terms page and in search; set on every group response. */
   description: string | null;
   organizer_slug: string | null;
-  layout_mode: GroupLayoutMode;
   visibility: GroupVisibility;
   created_at: string;
   updated_at: string;
@@ -44,6 +36,10 @@ export interface GroupResponse {
   default_payment_method: PaymentMethod | null;
   /** Every term of the circle; set only by `GET /groups/{id}`. */
   term_count?: number | null;
+  /** The organizer's pick; `null` means the admin default. */
+  scene_template_id: string | null;
+  /** Resolved: the group's pick, else the admin default, else `null`. */
+  scene: SceneResponse | null;
 }
 
 export interface CreateCircleRequest {
@@ -62,18 +58,19 @@ export interface CreateAdditionalCircleRequest extends CreateCircleRequest {
   default_payment_url?: string | null;
 }
 
-/** `PATCH /groups/{id}`: `name` is required; omitted `layout_mode`/`visibility`
- * keep their value, and the two defaults and `description` are kept when omitted and cleared by `null`. */
+/** `PATCH /groups/{id}`: `name` is required; an omitted `visibility`
+ * keeps its value, and the two defaults and `description` are kept when omitted and cleared by `null`. */
 export interface UpdateGroupRequest {
   name: string;
   description?: string | null;
-  layout_mode?: GroupLayoutMode;
   visibility?: GroupVisibility;
   default_location_id?: string | null;
   default_capacity?: number | null;
   /** Canonical decimal string (`"25.50"`); a URL without a price is a 400. */
   default_price?: string | null;
   default_payment_url?: string | null;
+  /** Omitted = unchanged; `null` = the admin default; an unpublished id other than the current one is a 400. */
+  scene_template_id?: string | null;
 }
 
 /** `GET /api/groups/moderation` (ADMIN-only) row — every Circle with its
@@ -230,6 +227,10 @@ export interface PublicTermResponse {
   price: string | null;
   payment_url: string | null;
   payment_method: PaymentMethod | null;
+  /** The term's own pick; `null` means as in the group. */
+  scene_template_id: string | null;
+  /** Resolved: term → group → admin default; `null` when none applies. */
+  scene: SceneResponse | null;
 }
 
 export interface PublicGuardianResponse {
@@ -262,7 +263,6 @@ export interface PublicCircleResponse {
    * organizer has no Organization; `null` without a leadership. */
   organizer_party_id: string | null;
   visibility: GroupVisibility;
-  layout_mode: GroupLayoutMode;
   term: PublicTermResponse | null;
   guardians: PublicGuardianResponse[];
   organization: PublicCircleOrganization | null;
@@ -304,6 +304,8 @@ export interface GroupAccessDetails {
   is_active_attendee: boolean;
   /** The caller's own payment on `group.term`; `null` without an active attendance. */
   payment_status: PaymentStatus | null;
+  /** The caller's own party (`null` when anonymous): the scene seats their sign-up first. */
+  viewer_party_id: string | null;
 }
 
 /** Mirrors `app.groups.schemas.GroupAccessResponse` — `GET

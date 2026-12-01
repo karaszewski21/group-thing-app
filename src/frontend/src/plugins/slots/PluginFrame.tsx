@@ -33,6 +33,13 @@ function buildContextString(props: PluginFrameProps): string {
   return `${prefix}${JSON.stringify(contextPayload)}`;
 }
 
+/** The path stays under the manifest URL's own directory, so a plugin served
+ * at `https://host/plugins/scenes` keeps that prefix. */
+function pluginSrc(pluginUrl: string, path: string): URL {
+  const base = pluginUrl.endsWith("/") ? pluginUrl : `${pluginUrl}/`;
+  return new URL(path.replace(/^\/+/, ""), base);
+}
+
 const SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads";
 
 export function PluginFrame(props: PluginFrameProps) {
@@ -52,7 +59,7 @@ export function PluginFrame(props: PluginFrameProps) {
       iframe.name = contextString;
 
       // Also pass context as URL hash fragment (fallback for when window.name is cleared by dev servers)
-      const src = new URL(props.path, props.pluginUrl);
+      const src = pluginSrc(props.pluginUrl, props.path);
       src.hash = encodeURIComponent(contextString);
       iframe.src = src.toString();
     }

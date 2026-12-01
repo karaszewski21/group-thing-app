@@ -172,7 +172,7 @@ async def test_updateGroup_unchangedNameNotScored_offendingNameReturns400(
 
     same = await client.patch(
         f"/api/groups/{circle_id}",
-        json={"name": "Krąg Rodzinny", "layout_mode": "TABLE"},
+        json={"name": "Krąg Rodzinny"},
         headers=headers,
     )
     assert same.status_code == 200, same.text

@@ -5,6 +5,7 @@ import { LocationPicker } from "../../components/shared/LocationPicker";
 import { CapacityField, Field, INPUT_CLASS, PaidFields } from "../../components/shared/appComponents";
 import { useAppData } from "../panel/appDataStore";
 import { useAttendanceRules } from "../../hooks/useAttendanceRules";
+import { ScenePicker } from "../scenes/ScenePicker";
 import { AttendancePointsPicker } from "./components/AttendancePointsPicker";
 import { parseCapacity, parsePayment } from "../../utils/appHelpers";
 import { TERM_PAYMENT_PREFILL_HINT } from "./termDraft";
@@ -26,6 +27,7 @@ export function AddTermView() {
     termPrice,
     termPaymentUrl,
     termAttendancePoints,
+    termSceneTemplateId,
     neededDraft,
     draftNeededItem,
     busy,
@@ -37,6 +39,7 @@ export function AddTermView() {
     setTermPrice,
     setTermPaymentUrl,
     setTermAttendancePoints,
+    setTermSceneTemplateId,
     setDraftNeededItem,
     handleAddTerm,
     addDraftNeededItem,
@@ -136,6 +139,13 @@ export function AddTermView() {
                   minPresent={attendanceRules.min_present}
                 />
               )}
+              <ScenePicker
+                variant="term"
+                value={termSceneTemplateId}
+                onChange={setTermSceneTemplateId}
+                idPrefix="add-term"
+                group={termGroup}
+              />
               <Field label="Potrzebne rzeczy (opcjonalnie)">
                 {neededDraft.map((item, index) => (
                   <div key={index} className="mb-1.5 flex items-center gap-2 text-[13px]">

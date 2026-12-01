@@ -34,6 +34,8 @@ const term: PublicTermResponse = {
   price: "25.50",
   payment_url: null,
   payment_method: null,
+  scene_template_id: null,
+  scene: null,
 };
 
 const group: PublicCircleResponse = {
@@ -43,7 +45,6 @@ const group: PublicCircleResponse = {
   organizer_slug: "ania",
   organizer_party_id: "5f0c2a7e-3b1d-4e6a-9c8f-0000000000e1",
   visibility: "PUBLIC",
-  layout_mode: "CIRCLE",
   organization: null,
   term,
   guardians: [],
@@ -71,6 +72,7 @@ function renderSignUp({
       isMember: false,
       isActiveAttendee: isAttending,
       paymentStatus,
+      viewerPartyId: null,
     },
     isLoggedIn: true,
     displayName: "Ola Nowak",

@@ -1,10 +1,10 @@
 """`router/circles.py` HTTP-level tests for Task Group 3: the two new
 exchange-related GET endpoints (`/api/groups/{id}/exchange-summary`,
 `/api/groups/{id}/families/{family_id}/exchange-offers`) and the `PATCH
-/api/groups/{id}` `layout_mode` extension.
+/api/groups/{id}`.
 
 Flat `tests/` placement (no `tests/groups/` subpackage exists in this
-codebase — see `test_group_layout_mode.py` / `test_exchange_summary.py`).
+codebase — see `test_exchange_summary.py`).
 Membership/leadership authorization is exercised at the HTTP layer here
 (unlike `test_exchange_summary.py`, which calls `service.*` directly) since
 this group's job is verifying the router wiring itself."""
@@ -158,7 +158,7 @@ async def test_getFamilyExchangeOffers_familyOutsideGroup_returns404(
     assert response.status_code == 404
 
 
-async def test_patchGroup_organizerSetsLayoutMode_returns200WithLayoutMode(
+async def test_patchGroup_organizerRenames_returns200WithoutLayoutMode(
     client: AsyncClient,
 ) -> None:
     org_token, _ = await _register(client, "ORGANIZER", "router.patch.org5@example.com")
@@ -169,15 +169,18 @@ async def test_patchGroup_organizerSetsLayoutMode_returns200WithLayoutMode(
 
     response = await client.patch(
         f"/api/groups/{group_id}",
-        json={"name": "Krąg Layoutu", "layout_mode": "TABLE"},
+        json={"name": "Krąg Układu"},
         headers=_auth(org_token),
     )
 
     assert response.status_code == 200
-    assert response.json()["layout_mode"] == "TABLE"
+    assert response.json()["name"] == "Krąg Układu"
+    assert "layout_mode" not in response.json()
+    assert response.json()["scene_template_id"] is None
+    assert response.json()["scene"] is None
 
 
-async def test_patchGroup_nonOrganizerSetsLayoutMode_returns403(client: AsyncClient) -> None:
+async def test_patchGroup_nonOrganizer_returns403(client: AsyncClient) -> None:
     org_token, _ = await _register(client, "ORGANIZER", "router.patch.org6@example.com")
     circle = await client.post(
         "/api/groups/mine", json={"name": "Krąg Cudzy"}, headers=_auth(org_token)
@@ -187,7 +190,7 @@ async def test_patchGroup_nonOrganizerSetsLayoutMode_returns403(client: AsyncCli
 
     response = await client.patch(
         f"/api/groups/{group_id}",
-        json={"name": "Krąg Cudzy", "layout_mode": "PITCH"},
+        json={"name": "Krąg Cudzy"},
         headers=_auth(guest_token),
     )
 
@@ -203,7 +206,7 @@ async def test_patchGroup_missingName_returns400(client: AsyncClient) -> None:
 
     response = await client.patch(
         f"/api/groups/{group_id}",
-        json={"layout_mode": "TABLE"},
+        json={"visibility": "PUBLIC"},
         headers=_auth(org_token),
     )
 

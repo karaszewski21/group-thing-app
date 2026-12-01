@@ -5,7 +5,7 @@ import { useNearestLocality } from "../../hooks/useNearestLocality";
 import { useSearch } from "../../hooks/useSearch";
 import { Link } from "../../routing/navigation";
 import { SearchResultCard } from "../search/SearchResultCard";
-import { ITEM_GRID_CLASS, MEETING_LIST_CLASS, SearchResultsSkeleton } from "../search/SearchSkeleton";
+import { ITEM_GRID_CLASS, MEETING_GRID_CLASS, SearchResultsSkeleton } from "../search/SearchSkeleton";
 import {
   resolveHomeFeedView,
   resolveHomeSectionView,
@@ -21,7 +21,7 @@ const PAGE_SIZE: Record<SearchMode, number> = { items: 8, events: 4 };
 
 const SECTION_TITLE = "font-serif text-[22px] leading-tight font-extrabold tracking-tight text-ink @3xl:text-[30px]";
 const SECTION_LINK = "flex-none rounded text-sm font-extrabold whitespace-nowrap text-primary-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-const LIST_CLASS: Record<SearchMode, string> = { items: ITEM_GRID_CLASS, events: MEETING_LIST_CLASS };
+const LIST_CLASS: Record<SearchMode, string> = { items: ITEM_GRID_CLASS, events: MEETING_GRID_CLASS };
 
 const NO_FILTERS: SearchFilters = {
   category: null,

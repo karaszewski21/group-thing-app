@@ -52,8 +52,12 @@ export function buildAttendees(group: PublicCircleResponse): ParticipantRow[] {
 }
 
 /** The Term's guardians for `GroupVisualization`, flagged by whether they
- * offer an item and whether they bring a needed one. */
-export function buildVisualizationFamilies(group: PublicCircleResponse): VisualizationFamily[] {
+ * offer an item, whether they bring a needed one and whether the sign-up is
+ * the viewer's own (`viewerPartyId`, `null` when anonymous). */
+export function buildVisualizationFamilies(
+  group: PublicCircleResponse,
+  viewerPartyId: string | null,
+): VisualizationFamily[] {
   const listings = group.term?.item_listings ?? [];
   const neededItems = group.term?.needed_items ?? [];
   return group.guardians.map((g) => ({
@@ -61,5 +65,6 @@ export function buildVisualizationFamilies(group: PublicCircleResponse): Visuali
     name: g.display_name,
     sharesItem: listings.some((l) => l.lister_party_id === g.party_id),
     bringsItem: neededItems.some((n) => n.claimed_by_party_id === g.party_id),
+    isViewer: viewerPartyId !== null && g.party_id === viewerPartyId,
   }));
 }

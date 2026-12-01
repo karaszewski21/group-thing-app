@@ -28,6 +28,9 @@ export interface PluginObject {
   entityId?: string;
 }
 
+/** Whether the plugin has unsaved work. */
+export type PluginSaveState = "idle" | "saving" | "error";
+
 export interface PluginSDKType {
   /** Access host application data (products, plugins, arbitrary API calls). */
   hostApp: {
@@ -47,7 +50,7 @@ export interface PluginSDKType {
     }>;
     /**
      * Upload an image file; the host builds the multipart FormData (field "file"), so the Blob is posted as-is.
-     * Only the host-allowlisted upload path is accepted (max 5 MB, image MIME types). Same envelope as fetch; 60 s timeout (other calls: 10 s).
+     * Only the host-allowlisted upload paths are accepted (JPEG/PNG/WebP; 15 MB for scene uploads; 5 MB for the event banner). Same envelope as fetch; 60 s timeout (other calls: 10 s).
      */
     uploadImage(url: string, file: Blob): Promise<{
       status: number;
@@ -73,6 +76,16 @@ export interface PluginSDKType {
     removeData(productId: string): Promise<unknown>;
     /** Tell the host this plugin's flow is finished (fire-and-forget). Hosts without a done handler ignore it. */
     done(payload?: { name?: string }): void;
+    /**
+     * Report unsaved work (fire-and-forget). While it is not "idle", the host holds back navigation
+     * away from the plugin page and leaving the document; report "idle" once everything is saved.
+     */
+    saveState(state: PluginSaveState): void;
+    /**
+     * Report the plugin's own route, relative to its base (fire-and-forget). The admin plugin page
+     * mirrors it into its URL, so a reload or a shared link reopens the same screen; other hosts ignore it.
+     */
+    routeChange(path: string): void;
     /** CRUD for plugin-owned custom objects, stored in the host's plugin_objects table. */
     objects: {
       /**

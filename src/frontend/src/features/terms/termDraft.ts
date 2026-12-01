@@ -7,7 +7,8 @@ import { capacityText, priceText } from "../../utils/appHelpers";
  * `capacity`, `price` and `paymentUrl` are the raw input texts
  * (`parseCapacity`, `parsePrice` and `parsePaymentUrl` read them).
  * `attendancePoints` is the level picked in "Edytuj termin", `null` until
- * picked; the first-term stepper shows no picker and leaves it `null`. */
+ * picked; the first-term stepper shows no picker and leaves it `null`.
+ * `sceneTemplateId` is the term's own scene, `null` = as in the group. */
 export interface TermDraft {
   occursOn: string;
   description: string;
@@ -16,6 +17,7 @@ export interface TermDraft {
   price: string;
   paymentUrl: string;
   attendancePoints: number | null;
+  sceneTemplateId: string | null;
 }
 
 /** The price hint of the term create forms, which start from the circle's defaults. */
@@ -35,6 +37,7 @@ export function termEditDraftFrom(term: TermResponse): TermDraft {
     price: priceText(term.price),
     paymentUrl: term.payment_url ?? "",
     attendancePoints: null,
+    sceneTemplateId: term.scene_template_id,
   };
 }
 
@@ -53,5 +56,6 @@ export function newTermDraft(
     price: priceText(defaultPrice),
     paymentUrl: defaultPaymentUrl ?? "",
     attendancePoints: null,
+    sceneTemplateId: null,
   };
 }

@@ -1,7 +1,8 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithRoute } from "./renderWithRoute";
 import type { ReactElement } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getMeetingAvatar } from "../api/scenes";
 import type { OrganizationGroup, OrganizationLayoutResponse, PublicOrganizationResponse } from "../api/organizations";
 import { GroupsGridBlock, isGroupsGridEmpty } from "../features/organization-public/blocks/GroupsGridBlock";
 import { isItemStatsEmpty, ItemStatsBlock } from "../features/organization-public/blocks/ItemStatsBlock";
@@ -9,6 +10,9 @@ import { isMeetingLinksEmpty, MeetingLinksBlock } from "../features/organization
 import type { OrganizerPageData } from "../features/organization-public/layouts/types";
 import { ExchangeModeTabs } from "../features/items/blocks/ExchangeModeTabs";
 import { classicLayout, exchangeLayout, layoutGroup, meetingLink, scheduleLayout } from "./organizationLayoutFixtures";
+import { createQueryWrapper } from "./queryClient";
+
+vi.mock("../api/scenes", () => ({ getMeetingAvatar: vi.fn() }));
 
 const SLUG = "akademia-orlik";
 
@@ -39,8 +43,12 @@ function pageData(directory: OrganizationLayoutResponse): OrganizerPageData {
 }
 
 function renderWithRouter(ui: ReactElement) {
-  return renderWithRoute(ui, { url: "/" });
+  return renderWithRoute(ui, { url: "/", wrapper: createQueryWrapper() });
 }
+
+beforeEach(() => {
+  vi.mocked(getMeetingAvatar).mockResolvedValue(null);
+});
 
 describe("GroupsGridBlock", () => {
   it("cards link to the next term and to the group's terms page, never to a filtered list or all meetings", () => {
@@ -56,7 +64,6 @@ describe("GroupsGridBlock", () => {
     const withTermCard = withTerm.closest("li")!;
     expect(withTermCard).toHaveTextContent("najbliższy: Cz 15 paź, 09:30");
     expect(withTermCard).toHaveTextContent("4 terminy · zapisanych: 7");
-    expect(within(withTermCard).getByRole("img", { name: "Zapisanych 7 rodzin" })).toBeInTheDocument();
 
     const withoutTermCard = screen.getByRole("heading", { name: "Rytmika" }).closest("li")!;
     expect(withoutTermCard).toHaveTextContent("brak zaplanowanych terminów");
@@ -71,48 +78,47 @@ describe("GroupsGridBlock", () => {
     expect(screen.queryByRole("link", { name: "Wszystkie spotkania →" })).not.toBeInTheDocument();
   });
 
-  it("labels each card with its group layout: circle, pitch or table", () => {
+  it("shows each group's 4:5 scene avatar, else the brand fill with the group initial", async () => {
     const data = pageData(
       scheduleLayout({
         groups: [
-          group("a", { layout_mode: "CIRCLE" }),
-          group("b", { layout_mode: "PITCH" }),
-          group("c", { layout_mode: "TABLE" }),
+          group("a", {
+            name: "Orliki 2017",
+            scene_avatar: { url: "/media/scene/w1600.webp", thumb_url: "/media/scene/w400.webp", fit: null },
+          }),
+          group("b", { name: "Rytmika", scene_avatar: null }),
         ],
       }),
     );
-    renderWithRouter(<GroupsGridBlock data={data} variant="cards" mode="visitor" />);
+    const { container } = renderWithRouter(<GroupsGridBlock data={data} variant="cards" mode="visitor" />);
 
-    const cards = screen.getAllByRole("listitem");
-    ["Krąg", "Boisko", "Stół"].forEach((label, index) => {
-      expect(within(cards[index]).getByText(label)).toBeInTheDocument();
-    });
+    const [withScene, withoutScene] = screen.getAllByRole("listitem");
+    const image = withScene.querySelector("img")!;
+    expect(image).toHaveAttribute("src", "/media/scene/w400.webp");
+    expect(image).toHaveAttribute("alt", "");
+    expect(image.parentElement).toHaveClass("aspect-[4/5]");
+    expect(withScene).not.toHaveTextContent(/Krąg|Boisko|Stół/);
+    await waitFor(() => expect(getMeetingAvatar).toHaveBeenCalled());
+    expect(withoutScene.querySelector("img")).toBeNull();
+    expect(within(withoutScene).getByText("R")).toBeInTheDocument();
+    expect(container.querySelectorAll('[class~="aspect-[4/5]"]')).toHaveLength(2);
   });
 
-  it("featured renders an anonymous seat visual capped at 16 seats, and none at 0 attendees", () => {
+  it("featured spotlights the first group as 'Nasza grupa' with its next-term link", () => {
     const busy = group("a", {
       name: "Orliki 2017",
-      layout_mode: "PITCH",
       next_term: { id: "t1", occurs_on: "2026-10-14T17:00:00", attendee_count: 20 },
     });
-    const { unmount } = renderWithRouter(
-      <GroupsGridBlock data={pageData(scheduleLayout({ groups: [busy] }))} variant="featured" mode="visitor" />,
+    renderWithRouter(
+      <GroupsGridBlock data={pageData(scheduleLayout({ groups: [busy, group("b")] }))} variant="featured" mode="visitor" />,
     );
 
     expect(screen.getByRole("heading", { name: "Nasza grupa" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Wszystkie spotkania →" })).not.toBeInTheDocument();
-    const visual = screen.getByRole("img", { name: "Zapisanych 20 rodzin" });
-    expect(visual.querySelectorAll("[data-seat]")).toHaveLength(16);
-    expect(visual).toHaveTextContent("+4");
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Zobacz najbliższy termin grupy Orliki 2017" })).toHaveAttribute(
       "href",
       `/${SLUG}/group/a/term/t1`,
     );
-    unmount();
-
-    const quiet = group("a", { next_term: { id: "t1", occurs_on: "2026-10-14T17:00:00", attendee_count: 0 } });
-    renderWithRouter(<GroupsGridBlock data={pageData(scheduleLayout({ groups: [quiet] }))} variant="featured" mode="visitor" />);
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 });
 

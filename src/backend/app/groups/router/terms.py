@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +13,7 @@ from app.core.errors import EntityNotFoundException
 from app.core.pagination import Page, Pagination
 from app.db import get_db
 from app.groups import service
+from app.groups.infrastructure import scenes_acl
 from app.groups.models import Term
 from app.groups.schemas import (
     CreateNeededItemRequest,
@@ -26,6 +27,7 @@ from app.groups.schemas import (
     UpdateNeededItemRequest,
     UpdateTermRequest,
 )
+from app.storage.service import ObjectStorage, get_storage
 from app.users.service import get_profile_by_principal
 
 router = APIRouter(tags=["groups"])
@@ -34,6 +36,7 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
 ReadPrincipal = Annotated[Principal, Depends(require_any("READ", "mcp:read"))]
 EditPrincipal = Annotated[Principal, Depends(require_any("EDIT", "mcp:edit"))]
 ModerationPrincipal = Annotated[Principal, Depends(require_any("ADMIN"))]
+Storage = Annotated[ObjectStorage | None, Depends(get_storage)]
 
 MAX_NEEDED_ITEMS_TERM_IDS = 100
 
@@ -41,21 +44,26 @@ MAX_NEEDED_ITEMS_TERM_IDS = 100
 # --- Term / NeededItem ----------------------------------------------------------
 
 
-async def _term_response(db: AsyncSession, term: Term) -> TermResponse:
-    """A single `TermResponse` with its place (soft-deleted rows included)."""
+async def _term_response(
+    db: AsyncSession, term: Term, storage: ObjectStorage | None
+) -> TermResponse:
+    """A single `TermResponse` with its place (soft-deleted rows included)
+    and its resolved scene."""
+    term_id = cast(uuid.UUID, term.id)
     response = TermResponse.model_validate(term)
     response.location = service.location_ref_response(
         await service.get_location(db, term.location_id)
     )
+    response.scene = (await scenes_acl.load_term_scenes(db, storage, [term_id])).get(term_id)
     return response
 
 
 @router.post("/api/terms", response_model=TermResponse, status_code=status.HTTP_201_CREATED)
 async def create_term(
-    body: CreateTermRequest, db: DbSession, principal: EditPrincipal
+    body: CreateTermRequest, db: DbSession, storage: Storage, principal: EditPrincipal
 ) -> TermResponse:
     term = await service.create_term(db, principal, body)
-    return await _term_response(db, term)
+    return await _term_response(db, term, storage)
 
 
 async def _caller_party_id(db: AsyncSession, principal: Principal) -> uuid.UUID | None:
@@ -81,6 +89,7 @@ async def list_my_terms(
 async def list_group_terms(
     group_id: uuid.UUID,
     db: DbSession,
+    storage: Storage,
     principal: ReadPrincipal,
     pagination: Pagination,
     period: TermPeriod | None = None,
@@ -89,7 +98,9 @@ async def list_group_terms(
     latest first. `attendee_count`/`child_count` are filled only for the
     Circle's active organizer."""
     caller_party_id = await _caller_party_id(db, principal)
-    return await service.list_group_terms_page(db, group_id, caller_party_id, period, pagination)
+    return await service.list_group_terms_page(
+        db, group_id, caller_party_id, period, pagination, storage
+    )
 
 
 @router.get("/api/terms/moderation", response_model=Page[ModerationTermResponse])
@@ -103,18 +114,24 @@ async def list_terms_for_moderation(
 
 
 @router.get("/api/terms/{term_id}", response_model=TermResponse)
-async def get_term(term_id: uuid.UUID, db: DbSession, principal: ReadPrincipal) -> TermResponse:
+async def get_term(
+    term_id: uuid.UUID, db: DbSession, storage: Storage, principal: ReadPrincipal
+) -> TermResponse:
     term = await service.get_term(db, term_id)
-    return await _term_response(db, term)
+    return await _term_response(db, term, storage)
 
 
 @router.patch("/api/terms/{term_id}", response_model=TermResponse)
 async def update_term(
-    term_id: uuid.UUID, body: UpdateTermRequest, db: DbSession, principal: EditPrincipal
+    term_id: uuid.UUID,
+    body: UpdateTermRequest,
+    db: DbSession,
+    storage: Storage,
+    principal: EditPrincipal,
 ) -> TermResponse:
     profile = await get_profile_by_principal(db, principal)
     term = await service.update_term(db, term_id, profile.party_id, body)
-    return await _term_response(db, term)
+    return await _term_response(db, term, storage)
 
 
 @router.post(

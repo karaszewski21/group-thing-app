@@ -54,6 +54,9 @@ function mockPlugins(menuItems: Array<{ pluginId: string; pluginName: string; pa
     getProductDetailTabs: () => [],
     getProductListFilters: () => [],
     getProductDetailInfo: () => [],
+    saveStateOf: () => "idle",
+    routeOf: () => null,
+    resetSaveState: vi.fn(),
   });
 }
 

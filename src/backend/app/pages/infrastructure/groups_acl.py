@@ -9,7 +9,6 @@ must not import `..schemas`."""
 
 from __future__ import annotations
 
-from app.groups.models import GroupLayoutMode
 from app.groups.schemas import (
     ExchangeMode,
     OwnerItemCountsResponse,
@@ -36,7 +35,6 @@ from app.groups.service import (
 
 __all__ = [
     "ExchangeMode",
-    "GroupLayoutMode",
     "OwnerItemCountsResponse",
     "OwnerSummaryResponse",
     "ReservedByResponse",

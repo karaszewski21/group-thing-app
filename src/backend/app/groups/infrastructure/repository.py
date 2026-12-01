@@ -58,6 +58,7 @@ from .membership import active_membership_clause as active_membership_clause
 from .membership import group_ids_for as group_ids_for
 from .membership import holds_active_leadership as holds_active_leadership
 from .membership import live_group_clause
+from .scenes_acl import group_scene, join_scene, scene_columns
 from .visibility import parties_share_group
 
 # --- Group -------------------------------------------------------------------
@@ -1173,12 +1174,13 @@ async def list_owner_public_groups(
     *,
     group_id: uuid.UUID | None = None,
 ) -> list[Row[Any]]:
-    """`(id, name, description, layout_mode, term_id, occurs_on,
-    attendee_count, upcoming_term_count)` of the `limit` newest
-    `_owner_public_groups`, or only `group_id` when given (empty when it is
-    not one of them). The next term comes from a per-group LATERAL
+    """`(id, name, description, term_id, occurs_on,
+    attendee_count, upcoming_term_count, scene_<field>…)` of the `limit`
+    newest `_owner_public_groups`, or only `group_id` when given (empty when
+    it is not one of them). The next term comes from a per-group LATERAL
     lookup and the upcoming count from a correlated subquery, both served by
-    `ix_terms_circle_group_id_occurs_on`."""
+    `ix_terms_circle_group_id_occurs_on`; the scene columns (group → admin
+    default, all NULL without one) from a LEFT JOIN in the same statement."""
     next_term = (
         select(
             Term.id.label("term_id"),
@@ -1200,18 +1202,18 @@ async def list_owner_public_groups(
         .where(Term.circle_group_id == Group.id, Term.occurs_on >= now)
         .scalar_subquery()
     )
+    statement = select(
+        Group.id,
+        Group.name,
+        Group.description,
+        next_term.c.term_id,
+        next_term.c.occurs_on,
+        next_term.c.attendee_count,
+        upcoming_term_count.label("upcoming_term_count"),
+        *scene_columns(),
+    ).join_from(Group, next_term, true(), isouter=True)
     result = await db.execute(
-        select(
-            Group.id,
-            Group.name,
-            Group.description,
-            Group.layout_mode,
-            next_term.c.term_id,
-            next_term.c.occurs_on,
-            next_term.c.attendee_count,
-            upcoming_term_count.label("upcoming_term_count"),
-        )
-        .outerjoin(next_term, true())
+        join_scene(statement, Group, group_scene(Group.scene_template_id))
         .where(
             Group.id.in_(_owner_public_groups(owner_party_id)),
             Group.id == group_id if group_id is not None else true(),

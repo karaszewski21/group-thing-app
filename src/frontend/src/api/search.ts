@@ -1,6 +1,7 @@
 import { api } from "./client";
 import type { ExchangeMode } from "./groups";
 import type { ItemCondition } from "./inventories";
+import type { SceneAvatarResponse } from "./scenes";
 import { pageParams, type Page } from "./pagination";
 
 /** `items` searches offered items, `events` the meetings (terms, events,
@@ -54,24 +55,38 @@ export interface ProductSearchResult extends SearchResultBase {
 
 export interface TermSearchResult extends SearchResultBase {
   kind: "term";
-  /** `attendance_points`: the term's points for attendance, 0 when none. */
-  meta: { starts_at: string; place: string | null; in_my_groups: boolean; attendance_points: number };
+  /** `attendance_points`: the term's points for attendance, 0 when none.
+   * `scene_avatar`: the resolved scene's tile image (term → group → default). */
+  meta: {
+    starts_at: string;
+    place: string | null;
+    in_my_groups: boolean;
+    attendance_points: number;
+    scene_avatar: SceneAvatarResponse | null;
+  };
 }
 
 export interface EventSearchResult extends SearchResultBase {
   kind: "event";
-  meta: { starts_at: string; place: string | null };
+  /** `banner_thumb_url`: the approved banner's w400 image, else `null`. */
+  meta: { starts_at: string; place: string | null; banner_thumb_url: string | null };
 }
 
 export interface GroupSearchResult extends SearchResultBase {
   kind: "group";
   /** `next_starts_at` is set when `href` is the group's nearest upcoming term. */
-  meta: { description: string | null; next_starts_at: string | null; in_my_groups: boolean };
+  meta: {
+    description: string | null;
+    next_starts_at: string | null;
+    in_my_groups: boolean;
+    scene_avatar: SceneAvatarResponse | null;
+  };
 }
 
 export interface OrganizationSearchResult extends SearchResultBase {
   kind: "organization";
-  meta: { slug: string };
+  /** The w400 images of the approved logo and cover, else `null`. */
+  meta: { slug: string; logo_thumb_url: string | null; cover_thumb_url: string | null };
 }
 
 export type SearchResult =

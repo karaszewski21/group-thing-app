@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E2E Verification Report — 2026-11-30-group-scenes</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.verdict { background:var(--warn-soft); border-color:var(--warn); }
+.verdict b { color:var(--warn); font-size:18px; }
+.shots { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; margin-top:10px; }
+.shots figure { margin:0; } .shots figcaption { font-size:11.5px; color:var(--dim); }
+.scn h3 { margin:0 0 6px; font-size:15px; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a> <a href="../implementation/implementation-plan.html">Plan</a>
+  <a href="implementation-verification.html">Verification</a>
+  <span class="here">E2E</span>
+  <a href="visual-fidelity.html">Visual fidelity</a>
+  <a href="e2e-verification-report.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+<header>
+  <span class="badge">e2e verification</span>
+  <h1>E2E Verification Report — Group scenes, phase 1</h1>
+  <div style="color:var(--dim);font-size:12.5px">2026-11-30 · eee2c44 + uncommitted working tree · Playwright MCP Chromium · <code>http://localhost:5173</code></div>
+</header>
+<div class="tiles">
+  <div class="tile verdict"><b>GO WITH CAVEATS</b><span>verdict</span></div>
+  <div class="tile"><b class="pass">9 / 9</b><span>scenarios passed</span></div>
+  <div class="tile"><b>0</b><span>critical</span></div>
+  <div class="tile"><b>0</b><span>major</span></div>
+  <div class="tile"><b>1</b><span>minor</span></div>
+  <div class="tile"><b>6</b><span>cosmetic</span></div>
+</div>
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <ul>
+    <li><b>Verdict: GO WITH CAVEATS.</b> All 9 scenarios passed in a live browser: 7 cleanly, 2 with small issues. There are no Critical or Major findings.</li>
+    <li>Working end to end: the admin plugin editor (autosave, drag, keyboard, undo, uploads, publish, navigation guard), Settings (default scene, meeting avatar), the organizer pickers, the term-page <code>SceneView</code> and the organizer hint, the 4:5 search grid with every fallback, the organization-page cards and the home "Najbliższe spotkania" tiles.</li>
+    <li>Storage (DigitalOcean Spaces) worked, so every upload path was exercised.</li>
+    <li>Findings: 1 Minor (the host URL does not follow the plugin's editor route, so a reload returns to the list) and 6 Cosmetic.</li>
+  </ul>
+  <h2>Key Decisions</h2>
+  <ul>
+    <li><b>The backend ran as a fresh local uvicorn</b> on head 0118, after a <code>pg_dump</code> (<code>verification/local-predeploy.dump</code>, 6.0 MB). A stale non-reload uvicorn on :8080 was stopped first.</li>
+    <li><b>The admin is a freshly registered account given ADMIN + PLUGIN_MANAGEMENT through SQL</b>, as the orchestrator allowed. No password for the existing admins is known. The organizer and participant were registered through the API.</li>
+    <li><b>Data was seeded through the public API:</b> the group, terms, location, RSVPs, an event with a banner, and the template states for the fallback tiles. The 409 and network-error paths were forced with an out-of-band template PUT and a Playwright route stub.</li>
+    <li><b>Settings were put back</b> at the end (<code>max_featured_items</code> 3, default scene "Brak", no meeting avatar). The test templates, group, terms and event stay in the dev DB.</li>
+  </ul>
+  <h2>Open Questions / Risks</h2>
+  <ul>
+    <li><span class="sev warning">minor</span> While the plugin editor is open, the host URL stays <code>/admin/plugins/scenes</code>. A browser reload brings the admin back to the template list, not to the editor. The data is intact, so "survives a reload" holds for the values, not for the screen.</li>
+    <li><span class="sev info">cosmetic</span> In the desktop admin sidebar, "Sceny" is not highlighted while the plugin is open ("Plugins" is), and there is no "PLUGINY" section header as the mockup shows.</li>
+    <li>Not verified:
+      <ul>
+        <li>the Ctrl+Z path inside a text field;</li>
+        <li>touch dragging (mouse and keyboard only);</li>
+        <li>submitting the add-term form with an override;</li>
+        <li>the <code>FirstTermStepperOrganizer</code> picker;</li>
+        <li>the <code>prefers-reduced-transparency</code> fallback;</li>
+        <li>contrast measurements.</li>
+      </ul>
+    </li>
+  </ul>
+</section>
+<nav class="toc" style="font-size:13px">Contents: <a href="#env">Environment</a> · <a href="#scenarios">Scenarios</a> · <a href="#disc">Discrepancies</a> · <a href="#console">Console</a> · <a href="#exit">Exit criteria</a> · <a href="#reco">Recommendations</a></nav>
+<main>
+<h2 id="env">Test environment</h2>
+<div class="card"><table>
+<tr><th>Base URL</th><td>http://localhost:5173 (Next dev, proxying <code>/api</code> to uvicorn on :8080); plugin dev server http://localhost:3005</td></tr>
+<tr><th>Viewports</th><td>1280×900 (desktop), 375×800 (mobile drawer), 375 / 800 / 1200 wide (search grid)</td></tr>
+<tr><th>Auth</th><td>anonymous; admin (ADMIN + PLUGIN_MANAGEMENT); organizer; participant</td></tr>
+<tr><th>Data</th><td>Live dev DB migrated 0114 → 0118, seeded through the API; Spaces storage on</td></tr>
+</table></div>
+
+<h2 id="scenarios">Scenarios</h2>
+
+<div class="card scn"><h3>A. Admin navigation and plugin list — <span style="color:var(--warn)">⚠️ Passed with issues</span></h3>
+<p>The sidebar shows "Sceny" with the drama icon, and the iframe list loads. "＋ Nowy szablon" creates a draft (BASIC, 12 seats) and opens the editor. The mobile drawer shows "PLUGINY → Sceny" and closes on tap. The list shows category sections, the seat label, "Opublikowany" and the "Domyślna" marker. Issues: the sidebar highlights "Plugins" instead of "Sceny" (C1), and the host URL does not follow the plugin route (M1).</p>
+<div class="shots">
+<figure><img class="shot" src="screenshots/01-admin-plugin-list-empty.png" alt=""><figcaption>Empty list in the admin shell</figcaption></figure>
+<figure><img class="shot" src="screenshots/12-plugin-list-default-marker.png" alt=""><figcaption>Published templates with the "Domyślna" marker</figcaption></figure>
+<figure><img class="shot" src="screenshots/13-mobile-drawer-pluginy.png" alt=""><figcaption>Mobile drawer, PLUGINY → Sceny</figcaption></figure>
+<figure><img class="shot" src="screenshots/14-mobile-plugin-list.png" alt=""><figcaption>Plugin list at 375 px</figcaption></figure>
+</div></div>
+
+<div class="card scn"><h3>B. Scene editor — <span style="color:var(--warn)">⚠️ Passed with issues</span></h3>
+<table>
+<tr><th>Check</th><th>Result</th><th></th></tr>
+<tr><td>Liczba osób 16, slider "Miejsca ↔ reszta" →→</td><td>14 seats, Reszta 2, total 16; "Zapisywanie…" → "Zapisano"</td><td class="pass">✅</td></tr>
+<tr><td>Rozmiar awatarów ←×5</td><td>6.0 → 5.5, saved</td><td class="pass">✅</td></tr>
+<tr><td>Mouse drag of the organizer and seat 1</td><td>Moved; saved on drag end</td><td class="pass">✅</td></tr>
+<tr><td>Arrow keys, Shift+Arrow</td><td>+1 / +5 scene units</td><td class="pass">✅</td></tr>
+<tr><td>Overlap warning</td><td>"Nachodzą na siebie: 2 i 3"</td><td class="pass">✅</td></tr>
+<tr><td>Delete a seat / ★ / "+"; last seat</td><td>Seat removed; ★ and "+" kept; last seat never removed; "Usuń zaznaczone" disabled</td><td class="pass">✅</td></tr>
+<tr><td>Cofnij and Ctrl+Z</td><td>Undo one step each, with autosave</td><td class="pass">✅</td></tr>
+<tr><td>Podgląd</td><td>Sample families, "+13", slider max total + 10</td><td class="pass">✅</td></tr>
+<tr><td>Reload persistence</td><td>All values equal after reopening</td><td class="pass">✅</td></tr>
+<tr><td>Background, fit, avatar, "Użyj tła sceny", publish</td><td>Spaces renditions; fit 135 %; avatar previews; fallback to the background; "Opublikowany"</td><td class="pass">✅</td></tr>
+<tr><td>409 conflict</td><td>"Ktoś inny zmienił tę scenę. Odśwież stronę." with "Odśwież"</td><td class="pass">✅</td></tr>
+<tr><td>Guard on leaving in the error state</td><td>"Odrzucić zmiany?" dialog; released after a successful "Ponów"</td><td class="pass">✅</td></tr>
+<tr><td>500 error</td><td>"Nie udało się zapisać" with "Ponów"</td><td class="pass">✅</td></tr>
+</table>
+<div class="shots">
+<figure><img class="shot" src="screenshots/02-editor-new-draft.png" alt=""><figcaption>New draft</figcaption></figure>
+<figure><img class="shot" src="screenshots/03-editor-overlap-warning.png" alt=""><figcaption>Overlap warning</figcaption></figure>
+<figure><img class="shot" src="screenshots/04-editor-preview.png" alt=""><figcaption>Preview with "+13"</figcaption></figure>
+<figure><img class="shot" src="screenshots/05-editor-background-fit.png" alt=""><figcaption>Background fit</figcaption></figure>
+<figure><img class="shot" src="screenshots/06-editor-avatar-uploaded.png" alt=""><figcaption>Avatar section</figcaption></figure>
+<figure><img class="shot" src="screenshots/07-plugin-list-published.png" alt=""><figcaption>Published</figcaption></figure>
+<figure><img class="shot" src="screenshots/08-editor-conflict-409.png" alt=""><figcaption>409 conflict</figcaption></figure>
+<figure><img class="shot" src="screenshots/09-guard-dialog.png" alt=""><figcaption>Navigation guard</figcaption></figure>
+<figure><img class="shot" src="screenshots/10-editor-save-error-retry.png" alt=""><figcaption>Error with "Ponów"</figcaption></figure>
+</div></div>
+
+<div class="card scn"><h3>C. Admin settings — <span class="pass">✅ Passed</span></h3>
+<p>The select offers "Brak" plus the published templates. The .txt upload shows the inline error. A meeting-avatar upload keeps the unsaved draft (limit 5 + the default kept). "Zapisz" saves with no self-inflicted 409. Unpublishing the default returns 409 with the Polish message, and the plugin toggle is disabled with the hint. A draft as the default returns 400. Deleting the avatar works at once, with no dialog.</p>
+<div class="shots">
+<figure><img class="shot" src="screenshots/11-settings-avatar-uploaded-draft-kept.png" alt=""><figcaption>Upload keeps the draft</figcaption></figure>
+<figure><img class="shot" src="screenshots/26-settings-avatar-deleted.png" alt=""><figcaption>Avatar deleted, brand fallback</figcaption></figure>
+</div></div>
+
+<div class="card scn"><h3>D. Organizer pickers — <span class="pass">✅ Passed</span></h3>
+<p>Group picker variants "Domyślna scena (…)" / "Bez sceny"; arrows move and select (roving tabindex); a pick is saved. Term picker variants "Jak w grupie (Stół E2E)" / "(Domyślna scena: Ognisko E2E)" / "(brak sceny)" and the info line. The override is stored and the other term inherits. The unpublished current tile is grayscale with its badge and becomes <code>aria-disabled</code> after another pick. API: unpublished override → 400; non-organizer → 403.</p>
+<div class="shots">
+<figure><img class="shot" src="screenshots/15-group-scene-picker.png" alt=""><figcaption>Group picker</figcaption></figure>
+<figure><img class="shot" src="screenshots/16-term-scene-picker-override.png" alt=""><figcaption>Term override</figcaption></figure>
+<figure><img class="shot" src="screenshots/21-group-picker-bez-sceny.png" alt=""><figcaption>"Bez sceny"</figcaption></figure>
+<figure><img class="shot" src="screenshots/23-group-picker-unpublished-current.png" alt=""><figcaption>Unpublished current tile</figcaption></figure>
+</div></div>
+
+<div class="card scn"><h3>E1. Term page with a scene — <span class="pass">✅ Passed</span></h3>
+<p>"Kto przychodzi" is a labelled section. Ghost seats and the pill show when nobody has signed up. The viewer (signed up second) is seated and the other person goes into "+1". The organizer avatar has <code>title="gospodarz"</code>. "+1" scrolls to <code>#term-attendees</code> and focuses it. Anonymous visitors see the scene with no console errors. Cosmetic: the aria-label "Pokaż 1 kolejnych osób" (C2).</p>
+<div class="shots">
+<figure><img class="shot" src="screenshots/17-term-page-organizer-scene-empty.png" alt=""><figcaption>Empty scene</figcaption></figure>
+<figure><img class="shot" src="screenshots/18-term-page-participant-viewer-first-plusN.png" alt=""><figcaption>Viewer first, "+1"</figcaption></figure>
+<figure><img class="shot" src="screenshots/19-term-page-plusN-focus-attendees.png" alt=""><figcaption>Focus on the attendee list</figcaption></figure>
+</div></div>
+
+<div class="card scn"><h3>E2. Term page without a scene — <span class="pass">✅ Passed</span></h3>
+<p>The organizer sees the "🎭 Dodaj scenę grupy" hint, whose "Wybierz scenę" link goes to <code>/groups/{id}/edit</code>. The participant sees no section and no hint.</p>
+<div class="shots">
+<figure><img class="shot" src="screenshots/20-term-page-organizer-no-scene-hint.png" alt=""><figcaption>Organizer hint</figcaption></figure>
+<figure><img class="shot" src="screenshots/22-term-page-participant-no-scene.png" alt=""><figcaption>Participant: nothing</figcaption></figure>
+</div></div>
+
+<div class="card scn"><h3>F. Search grid and home tiles — <span class="pass">✅ Passed</span></h3>
+<p>Columns 2/3/4 at 375/800/1200, gap 12 px, 4:5, one link per tile. All four tile kinds show. The fallback chain (template avatar → background → system avatar → brand initial) is visible. The event banner is 4:3. Organization tiles show a cover and logo, or a gradient and initials. The home "Najbliższe spotkania" section uses 4:5 tiles.</p>
+<div class="shots">
+<figure><img class="shot" src="screenshots/24-search-grid-375.png" alt=""><figcaption>375 px, 2 columns</figcaption></figure>
+<figure><img class="shot" src="screenshots/24-search-grid-800.png" alt=""><figcaption>800 px, 3 columns</figcaption></figure>
+<figure><img class="shot" src="screenshots/24-search-grid-1200.png" alt=""><figcaption>1200 px, 4 columns</figcaption></figure>
+<figure><img class="shot" src="screenshots/25-search-scene-fallbacks.png" alt=""><figcaption>Avatar / system / background</figcaption></figure>
+<figure><img class="shot" src="screenshots/27-search-brand-initial-fallback.png" alt=""><figcaption>Brand initial</figcaption></figure>
+<figure><img class="shot" src="screenshots/32-search-four-tile-kinds.png" alt=""><figcaption>Group, term, event, term</figcaption></figure>
+<figure><img class="shot" src="screenshots/28-search-organization-tiles.png" alt=""><figcaption>Organization initials</figcaption></figure>
+<figure><img class="shot" src="screenshots/29-search-organization-logo-cover.png" alt=""><figcaption>Organization logo and cover</figcaption></figure>
+<figure><img class="shot" src="screenshots/31-home-spotkania-tiles.png" alt=""><figcaption>Home tiles</figcaption></figure>
+</div></div>
+
+<div class="card scn"><h3>G. Organization page group card — <span class="pass">✅ Passed</span></h3>
+<p>Two 220×275 <code>SceneAvatar</code> thumbnails and no layout label.</p>
+<div class="shots"><figure><img class="shot" src="screenshots/30-organization-page-group-cards.png" alt=""><figcaption>Group cards</figcaption></figure></div></div>
+
+<div class="card scn"><h3>H. API resolution and authorization — <span class="pass">✅ Passed</span></h3>
+<p><code>GroupResponse</code> has no <code>layout_mode</code> and carries <code>scene_template_id</code> and <code>scene</code>. <code>viewer_party_id</code> is present for the participant. An organizer calling an admin route gets 403. The backend logged no 5xx in the whole session.</p></div>
+
+<h2 id="disc">Discrepancies</h2>
+<div class="card"><table>
+<tr><th>Severity</th><th>ID</th><th>Finding</th><th>Fix</th></tr>
+<tr><td><span class="sev warning">minor</span></td><td>M1</td><td>The host URL does not follow the plugin editor route; a reload returns to the list (data intact)</td><td>Mirror the plugin sub-path into the host URL</td></tr>
+<tr><td><span class="sev info">cosmetic</span></td><td>C1</td><td>The desktop sidebar highlights "Plugins", not "Sceny"; no "PLUGINY" header</td><td>Exact path match for plugin items</td></tr>
+<tr><td><span class="sev info">cosmetic</span></td><td>C2</td><td>aria-label "Pokaż 1 kolejnych osób"</td><td>Plural helper</td></tr>
+<tr><td><span class="sev info">cosmetic</span></td><td>C3</td><td>Settings buttons render as plain text (likely pre-existing)</td><td>Check the admin-shell button styling</td></tr>
+<tr><td><span class="sev info">cosmetic</span></td><td>C4</td><td>Editor sections numbered 1, 3, 4</td><td>Renumber, or add "2 Obraz"</td></tr>
+<tr><td><span class="sev info">cosmetic</span></td><td>C5</td><td>Double scroll (the iframe inside the page)</td><td>Auto-size the iframe</td></tr>
+<tr><td><span class="sev info">cosmetic</span></td><td>C6</td><td>The organizer hint sits above the date card, not below it</td><td>Optional</td></tr>
+</table></div>
+
+<h2 id="console">Console &amp; network</h2>
+<div class="card"><ul>
+<li><code>/api/organizations/mine</code> 404: pre-existing, users without an organization</li>
+<li>Google GSI 403 / origin not allowed on <code>/login</code>: environment</li>
+<li>iframe sandbox warning: accepted risk in the spec</li>
+<li>Forced 409 / 500 on the template PUT: intentional</li>
+<li>No hydration errors, no uncaught exceptions, no backend 5xx</li>
+</ul></div>
+
+<h2 id="exit">Exit criteria</h2>
+<div class="card"><table>
+<tr><th>Criterion</th><th>Status</th></tr>
+<tr><td>1 Admin editor</td><td class="pass">✅</td></tr>
+<tr><td>2 Fields and slider</td><td class="pass">✅ (touch not tested)</td></tr>
+<tr><td>3 Settings</td><td class="pass">✅</td></tr>
+<tr><td>4 Organizer picks and overrides</td><td class="pass">✅</td></tr>
+<tr><td>5 Resolution consistent</td><td class="pass">✅</td></tr>
+<tr><td>6 Seating</td><td class="pass">✅</td></tr>
+<tr><td>7 No scene</td><td class="pass">✅</td></tr>
+<tr><td>8 Avatar fallback</td><td class="pass">✅</td></tr>
+<tr><td>9 Search grid</td><td class="pass">✅</td></tr>
+<tr><td>10 Clean removal of <code>layout_mode</code></td><td class="pass">✅</td></tr>
+<tr><td>11 Production nginx image</td><td class="fail">❌ not verifiable on the dev stack</td></tr>
+<tr><td>12 Tests and lint</td><td class="pass">✅ (out of E2E scope)</td></tr>
+</table></div>
+
+<h2 id="reco">Recommendations</h2>
+<div class="card"><ul>
+<li><b>Must fix before merge:</b> none.</li>
+<li><b>Should fix soon:</b> M1, C1.</li>
+<li><b>Nice to have:</b> C2–C6.</li>
+</ul>
+<p><b>Conclusion:</b> ⚠️ GO WITH CAVEATS. Merge, track M1 and C1 as follow-ups, and check the production nginx image during the runbook deploy.</p></div>
+</main>
+</body>
+</html>

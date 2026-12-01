@@ -2,6 +2,8 @@ import { useEffect, useRef, type KeyboardEvent } from "react";
 import { useRegisterOpenSheet } from "../../components/shared/openSheets";
 
 interface UnsavedChangesDialogProps {
+  /** What would be lost; defaults to the appearance editor's draft. */
+  body?: string;
   onDiscard: () => void;
   onKeepEditing: () => void;
 }
@@ -9,7 +11,11 @@ interface UnsavedChangesDialogProps {
 /** Confirms dropping an unsaved draft. Tailwind-only and rendered in place
  * (never Chakra's portalled ConfirmDialog), so it stays inside the
  * organizer's theme scope. It is the page's only focus trap. */
-export function UnsavedChangesDialog({ onDiscard, onKeepEditing }: UnsavedChangesDialogProps) {
+export function UnsavedChangesDialog({
+  body = "Wybrany układ i kolory nie zostały zapisane.",
+  onDiscard,
+  onKeepEditing,
+}: UnsavedChangesDialogProps) {
   const keepRef = useRef<HTMLButtonElement>(null);
   const discardRef = useRef<HTMLButtonElement>(null);
   useRegisterOpenSheet(true);
@@ -45,7 +51,7 @@ export function UnsavedChangesDialog({ onDiscard, onKeepEditing }: UnsavedChange
           Odrzucić zmiany?
         </h2>
         <p id="unsaved-changes-body" className="mt-2 text-sm text-ink-soft">
-          Wybrany układ i kolory nie zostały zapisane.
+          {body}
         </p>
         <div className="mt-5 flex gap-2.5">
           <button

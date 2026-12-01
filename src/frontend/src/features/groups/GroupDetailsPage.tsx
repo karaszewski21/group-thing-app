@@ -9,7 +9,6 @@ import { useOpenAndNavigate } from "../../hooks/useOpenAndNavigate";
 import dayjs from "../../utils/dayjs";
 import { pluralPl } from "../../utils/plural";
 
-const LAYOUT_LABEL = { CIRCLE: "Krąg", PITCH: "Boisko", TABLE: "Stół" } as const;
 const VISIBILITY_LABEL = { PUBLIC: "Publiczna", PRIVATE: "Prywatna (dostęp z kodem)" } as const;
 
 /** Group details plus everyone who signed up for its terms (`/groups/:groupId`),
@@ -167,7 +166,6 @@ function GroupChatCard({ groupId }: { groupId: string }) {
 function GroupDetailsCard({ group }: { group: GroupResponse }) {
   const rows: { label: string; value: string }[] = [
     { label: "Widoczność", value: VISIBILITY_LABEL[group.visibility] },
-    { label: "Układ", value: LAYOUT_LABEL[group.layout_mode] },
     {
       label: "Domyślne miejsce",
       value: group.default_location?.label ?? "Nie ustawiono",
