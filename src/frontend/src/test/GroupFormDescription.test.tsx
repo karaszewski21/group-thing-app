@@ -8,12 +8,11 @@ import * as locationsApi from "../api/locations";
 import * as organizationsApi from "../api/organizations";
 import * as peopleApi from "../api/people";
 import * as pledgesApi from "../api/pledges";
-import * as pluginsApi from "../api/plugins";
 import * as scenesApi from "../api/scenes";
 import { AppDataProvider } from "../features/panel/AppDataContext";
 import { GroupCreateView } from "../features/groups/GroupCreateView";
 import { GroupEditView } from "../features/groups/GroupEditView";
-import { makeOrganizerScene, makeScene, makeSceneList } from "./fixtures/scenes";
+import { makeScene, makeSceneList } from "./fixtures/scenes";
 import { createQueryWrapper } from "./queryClient";
 import { renderWithRoute } from "./renderWithRoute";
 
@@ -56,10 +55,8 @@ vi.mock("../api/locations", () => ({
 vi.mock("../api/scenes", () => ({
   getSceneTemplates: vi.fn(),
   getMeetingAvatar: vi.fn(),
-  getOrganizerScene: vi.fn(),
-  restoreOrganizerScene: vi.fn(),
+  getMyScenes: () => Promise.resolve({ scenes: [], max_scenes: 10 }),
 }));
-vi.mock("../api/plugins", () => ({ getPlugins: vi.fn() }));
 vi.mock("../api/organizations", () => ({ getMyOrganization: vi.fn() }));
 vi.mock("../api/pledges", () => ({ getMyPledges: vi.fn(), withdrawPledge: vi.fn() }));
 vi.mock("../api/itemListingPreferences", () => ({ setItemListingPreference: vi.fn() }));
@@ -145,8 +142,6 @@ beforeEach(() => {
   vi.mocked(locationsApi.getMyLocations).mockResolvedValue([]);
   vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(makeSceneList([OGNISKO], OGNISKO.id));
   vi.mocked(scenesApi.getMeetingAvatar).mockResolvedValue(null);
-  vi.mocked(scenesApi.getOrganizerScene).mockResolvedValue(makeOrganizerScene(null));
-  vi.mocked(pluginsApi.getPlugins).mockResolvedValue([]);
 });
 
 describe("Group form — Scena spotkań", () => {

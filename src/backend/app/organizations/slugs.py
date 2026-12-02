@@ -41,6 +41,8 @@ RESERVED_SLUGS: frozenset[str] = frozenset(
         "search",
         "wanted",
         "points",
+        # The own scene library (`/scenes`, `/scenes/new`, `/scenes/<id>`).
+        "scenes",
         # The public `/about/...` pages (`/about/points`).
         "about",
         # The e-mail link pages (`/verify-email`, `/reset-password`, `/unsubscribe`).

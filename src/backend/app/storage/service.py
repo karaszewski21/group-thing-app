@@ -66,7 +66,7 @@ class SpacesStorage:
                 request_checksum_calculation="when_required",
                 response_checksum_validation="when_required",
                 # Bounded, since some calls run while database locks are held
-                # (the scene copy-on-write).
+                # (uploads that swap keys under a row lock).
                 connect_timeout=_CONNECT_TIMEOUT_SECONDS,
                 read_timeout=_READ_TIMEOUT_SECONDS,
                 retries={"total_max_attempts": _TOTAL_MAX_ATTEMPTS, "mode": "standard"},

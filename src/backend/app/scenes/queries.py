@@ -1,11 +1,7 @@
 """The one rule for which scene applies, the SQL pieces joining queries use,
 and the response builders. Resolution ignores `is_published`: an assigned
-template keeps rendering after the admin unpublishes it.
-
-The template is `effective_template_id`; the organizer's customization on
-top of it comes from the owner (`owner_scene_columns`): a term owns its
-scene once it has its own template, layout or scene media, else it shows
-its group's."""
+template keeps rendering after the admin unpublishes it. A blocked user
+scene is skipped, so the next candidate applies."""
 
 from __future__ import annotations
 
@@ -13,11 +9,11 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from sqlalchemy import Case, ColumnElement, case, func, null, or_, select
+from sqlalchemy import Case, ColumnElement, and_, case, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
-from app.scenes.domain.layout import DEFAULT_DIM
-from app.scenes.infrastructure import media_acl, settings_acl
+from app.scenes.infrastructure import settings_acl
 from app.scenes.models import SceneCategory, SceneTemplate
 from app.scenes.schemas import (
     BackgroundFit,
@@ -45,10 +41,27 @@ _SCENE_FIELDS = (
 )
 
 
+def _unblocked(candidate: ColumnElement[Any]) -> ColumnElement[Any]:
+    """`(SELECT st.id FROM scene_templates st WHERE st.id = <candidate> AND
+    st.blocked_at IS NULL)` over its own alias, correlated with everything
+    but that alias, so it never binds to a joined `SceneTemplate`."""
+    assigned = aliased(SceneTemplate, name="assigned_scene")
+    return (
+        select(assigned.id)
+        .where(assigned.id == candidate, assigned.blocked_at.is_(None))
+        .correlate_except(assigned)
+        .scalar_subquery()
+    )
+
+
 def effective_template_id(*candidates: ColumnElement[Any]) -> ColumnElement[uuid.UUID]:
-    """`COALESCE(<candidates…>, (SELECT default_scene_template_id FROM
-    app_settings))`: the first assigned template, else the admin default."""
-    return func.coalesce(*candidates, settings_acl.default_template_id_subquery())
+    """`COALESCE(<unblocked candidates…>, (SELECT default_scene_template_id
+    FROM app_settings))`: the first assigned template that is not blocked,
+    else the admin default."""
+    return func.coalesce(
+        *(_unblocked(candidate) for candidate in candidates),
+        settings_acl.default_template_id_subquery(),
+    )
 
 
 def category_ordinal(category: ColumnElement[Any] | None = None) -> Case[int]:
@@ -62,72 +75,13 @@ def category_ordinal(category: ColumnElement[Any] | None = None) -> Case[int]:
 
 def scene_columns(template: type[SceneTemplate] | Any) -> list[ColumnElement[Any]]:
     """The columns a joining query selects, labelled `scene_<field>`;
-    `template` is `SceneTemplate` or an `aliased(SceneTemplate)`."""
-    return [getattr(template, field).label(f"scene_{field}") for field in _SCENE_FIELDS]
-
-
-def owner_scene_columns(
-    group: Any, term: Any | None, own_media_visible: ColumnElement[bool] | bool
-) -> list[ColumnElement[Any]]:
-    """The owner's customization for a joining query: `group` and `term` are
-    `Group`/`Term` (or aliases) with `id`, `scene_template_id` and the
-    `custom_*` columns; `term` is `None` for group reads. The own image keys
-    are the newest APPROVED ones, NULL where `own_media_visible` is false;
-    the dim is `COALESCE(dim, 30)` with an own background key, else 0.
-
-    Labels: `scene_custom_layout`, `scene_own_background_key`,
-    `scene_own_background_fit`, `scene_own_background_dim`,
-    `scene_own_avatar_key`."""
-
-    def own_key(kind: media_acl.SceneMediaKind) -> ColumnElement[Any]:
-        group_key = media_acl.newest_approved_scene_key(kind, group_id=group.id)
-        if term is None:
-            return group_key
-        return _owner(term, media_acl.newest_approved_scene_key(kind, term_id=term.id), group_key)
-
-    def owner_value(field: str) -> ColumnElement[Any]:
-        group_value = getattr(group, field)
-        return group_value if term is None else _owner(term, getattr(term, field), group_value)
-
-    background_key = _visible(own_key("SCENE_BACKGROUND"), own_media_visible)
+    `template` is `SceneTemplate` or an `aliased(SceneTemplate)`.
+    `scene_is_user_scene` tells a user scene from a system one; the owner
+    itself is never selected."""
     return [
-        owner_value("custom_layout").label("scene_custom_layout"),
-        background_key.label("scene_own_background_key"),
-        owner_value("custom_background_fit").label("scene_own_background_fit"),
-        case(
-            (
-                background_key.is_not(None),
-                func.coalesce(owner_value("custom_background_dim"), DEFAULT_DIM),
-            ),
-            else_=0,
-        ).label("scene_own_background_dim"),
-        _visible(own_key("SCENE_AVATAR"), own_media_visible).label("scene_own_avatar_key"),
+        *(getattr(template, field).label(f"scene_{field}") for field in _SCENE_FIELDS),
+        template.owner_party_id.isnot(None).label("scene_is_user_scene"),
     ]
-
-
-def term_owns_scene(term: Any) -> ColumnElement[bool]:
-    """The term owns its scene: its own template, a custom layout or any scene
-    media of its own; otherwise it shows its group's."""
-    return or_(
-        term.scene_template_id.is_not(None),
-        term.custom_layout.is_not(None),
-        media_acl.has_scene_media(term.id),
-    )
-
-
-def _owner(
-    term: Any, term_value: ColumnElement[Any], group_value: ColumnElement[Any]
-) -> ColumnElement[Any]:
-    """The term's value when the term owns its scene, else the group's."""
-    return case((term_owns_scene(term), term_value), else_=group_value)
-
-
-def _visible(key: ColumnElement[Any], visible: ColumnElement[bool] | bool) -> ColumnElement[Any]:
-    if visible is True:
-        return key
-    if visible is False:
-        return null()
-    return case((visible, key), else_=null())
 
 
 def renditions(storage: ObjectStorage, prefix: str) -> SceneBackgroundResponse:
@@ -160,12 +114,7 @@ def scene_avatar(
     return None
 
 
-def _fit(value: Mapping[str, Any] | None) -> BackgroundFit | None:
-    return None if value is None else BackgroundFit.model_validate(value)
-
-
 def _scene(storage: ObjectStorage | None, values: Mapping[str, Any]) -> SceneResponse:
-    """A template alone: no dim, not customized."""
     background_key = values["background_media_key"]
     fit = values["background_fit"]
     return SceneResponse(
@@ -179,83 +128,70 @@ def _scene(storage: ObjectStorage | None, values: Mapping[str, Any]) -> SceneRes
             if storage is None or background_key is None
             else renditions(storage, background_key)
         ),
-        background_fit=_fit(fit),
-        background_dim=0,
+        background_fit=None if fit is None else BackgroundFit.model_validate(fit),
         avatar=scene_avatar(storage, values["avatar_media_key"], background_key, fit),
         dark=values["dark"],
         is_published=values["is_published"],
-        customized=False,
+        is_user_scene=values["is_user_scene"],
     )
 
 
 def scene_response(template: SceneTemplate, storage: ObjectStorage | None) -> SceneResponse:
-    return _scene(storage, {field: getattr(template, field) for field in _SCENE_FIELDS})
+    values = {field: getattr(template, field) for field in _SCENE_FIELDS}
+    return _scene(storage, {**values, "is_user_scene": template.owner_party_id is not None})
 
 
 def scene_response_from_row(
     row: Mapping[str, Any], storage: ObjectStorage | None
 ) -> SceneResponse | None:
-    """Reads the `scene_columns` and `owner_scene_columns` of a row
-    (`row._mapping`): the custom layout over the template's, the own
-    background with its fit and dim over the template's, and the avatar
-    chain own avatar → own background → template avatar → template
-    background. Own images count only with storage. `None` without a
-    template and a custom layout."""
-    has_template = row["scene_id"] is not None
-    custom_layout = row["scene_custom_layout"]
-    if not has_template and custom_layout is None:
+    """Reads the `scene_columns` of a row (`row._mapping`); `None` when the
+    LEFT JOIN found no template."""
+    if row["scene_id"] is None:
         return None
-    own_background = row["scene_own_background_key"] if storage is not None else None
-    own_avatar = row["scene_own_avatar_key"] if storage is not None else None
-    template_background = row["scene_background_media_key"]
-    if own_background is not None:
-        background_key, fit = own_background, row["scene_own_background_fit"]
-    else:
-        background_key, fit = template_background, row["scene_background_fit"]
-    return SceneResponse(
-        id=row["scene_id"],
-        name=row["scene_name"],
-        category=row["scene_category"],
-        organizer_role=row["scene_organizer_role"],
-        layout=SceneLayout.model_validate(
-            custom_layout if custom_layout is not None else row["scene_layout"]
-        ),
-        background=(
-            None
-            if storage is None or background_key is None
-            else renditions(storage, background_key)
-        ),
-        background_fit=_fit(fit),
-        background_dim=row["scene_own_background_dim"] if own_background is not None else 0,
-        avatar=scene_avatar(storage, own_avatar, own_background, row["scene_own_background_fit"])
-        or scene_avatar(
-            storage,
-            row["scene_avatar_media_key"],
-            template_background,
-            row["scene_background_fit"],
-        ),
-        dark=bool(row["scene_dark"]),
-        is_published=bool(row["scene_is_published"]),
-        customized=(
-            custom_layout is not None or own_background is not None or own_avatar is not None
-        ),
+    return _scene(
+        storage,
+        {field: row[f"scene_{field}"] for field in (*_SCENE_FIELDS, "is_user_scene")},
     )
 
 
-async def published_or_current(
-    db: AsyncSession, template_id: uuid.UUID, current_id: uuid.UUID | None
+async def assignable(
+    db: AsyncSession,
+    template_id: uuid.UUID,
+    caller_party_id: uuid.UUID,
+    current_id: uuid.UUID | None,
 ) -> bool:
     """Locks the template `FOR SHARE` (after the caller's own row) and tells
-    whether it may be assigned: published, or already the current one."""
-    published = await db.scalar(
-        select(SceneTemplate.is_published)
-        .where(SceneTemplate.id == template_id)
+    whether the caller may assign it: a published system template, the
+    caller's own unblocked scene, or the row's current one (kept even when
+    unpublished, blocked or another organizer's). A missing id is `False`."""
+    found = await db.scalar(
+        select(SceneTemplate.id)
+        .where(
+            SceneTemplate.id == template_id,
+            or_(
+                and_(SceneTemplate.owner_party_id.is_(None), SceneTemplate.is_published),
+                and_(
+                    SceneTemplate.owner_party_id == caller_party_id,
+                    SceneTemplate.blocked_at.is_(None),
+                ),
+                (SceneTemplate.id == current_id) if current_id is not None else false(),
+            ),
+        )
         .with_for_update(read=True)
     )
-    return published is not None and (published or template_id == current_id)
+    return found is not None
 
 
 async def lock_published(db: AsyncSession, template_id: uuid.UUID) -> bool:
-    """Locks the template `FOR SHARE` and tells whether it exists and is
-    published."""
-    return await published_or_current(db, template_id, None)
+    """Locks the template `FOR SHARE` and tells whether it is a published
+    system template (a user scene never is one)."""
+    found = await db.scalar(
+        select(SceneTemplate.id)
+        .where(
+            SceneTemplate.id == template_id,
+            SceneTemplate.owner_party_id.is_(None),
+            SceneTemplate.is_published,
+        )
+        .with_for_update(read=True)
+    )
+    return found is not None

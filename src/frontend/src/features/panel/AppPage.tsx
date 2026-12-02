@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PhoneFrame } from "../../components/shared/PhoneFrame";
 import { useAppPathname } from "../../routing/navigation";
 import { threadPath } from "../../routing/messagesPaths";
-import { matchPath, viewPath } from "../../routing/paths";
+import { matchPath, scenePath, viewPath } from "../../routing/paths";
 import { EventFormSkeleton, ItemFormSkeleton, TermFormSkeleton, WantFormSkeleton } from "../add/AddFormSkeletons";
 import { AddSkeleton } from "../add/AddSkeleton";
 import { HomeFeedSkeleton } from "../home/HomeSkeleton";
@@ -92,9 +92,11 @@ function AppPageView({ children }: { children: ReactNode }) {
 }
 
 /** Every section in one padded scroller, but the chat thread, which scrolls
- * its own message list above the composer. */
+ * its own message list above the composer, and the scene editor
+ * (`/scenes/new`, `/scenes/<id>`), whose plugin frame fills the height. */
 function PanelSection({ children }: { children: ReactNode }) {
   const pathname = useAppPathname();
   if (matchPath(threadPath(":conversationId"), pathname)) return children;
+  if (matchPath(scenePath(":id"), pathname)) return <div className="flex min-h-0 flex-1 flex-col">{children}</div>;
   return <div className="flex-1 overflow-y-auto px-[18px] pb-6 pt-[18px]">{children}</div>;
 }

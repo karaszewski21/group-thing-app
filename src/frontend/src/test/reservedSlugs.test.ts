@@ -26,6 +26,11 @@ describe("reserved slugs", () => {
     expect(RESERVED_SLUGS).toEqual(expect.arrayContaining(["verify-email", "reset-password", "unsubscribe"]));
   });
 
+  it("reserves the scene library on both stacks", () => {
+    expect(RESERVED_SLUGS).toContain("scenes");
+    expect(backendReservedSlugs()).toContain("scenes");
+  });
+
   it("is reserved by the backend too", () => {
     const backend = backendReservedSlugs();
     expect(backend).toContain("home");

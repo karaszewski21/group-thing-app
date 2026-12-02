@@ -18,8 +18,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import cast
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.core import clock
 from app.core.errors import (
@@ -34,7 +35,7 @@ from app.moderation.text_guard import TextField, check_text
 from app.party.models import PartyType
 from app.party.service import create_party
 
-from ..infrastructure import locations_acl, media_acl, repository, scenes_acl
+from ..infrastructure import locations_acl, repository, scenes_acl
 from ..models import Group, GroupRoleType, GroupVisibility, Leadership
 from ..schemas import CreateCircleRequest, ModerationGroupResponse, UpdateGroupRequest
 from .group_roles import get_or_create_active_group_role
@@ -275,28 +276,40 @@ async def update_group(
     the merged pair is checked (a link needs a price) before any write and
     the payment method is re-derived from the merged link.
     `scene_template_id` follows `model_fields_set` (`null` = the admin
-    default); a different value is applied under the group's party lock and
-    row lock (see `_lock_template_change`), an equal one is a no-op."""
-    group = await get_group(db, group_id)
-    await _require_active_organizer(db, group_id, caller_party_id)
-    fields = data.model_fields_set
-    price = data.default_price if "default_price" in fields else group.default_price
-    payment_url = (
-        data.default_payment_url if "default_payment_url" in fields else group.default_payment_url
-    )
-    ensure_payment_url_has_price(price, payment_url)
-    await check_text(TextField.GROUP_NAME, data.name, group.name)
-    if "description" in fields:
-        await _check_description(data.description, group.description)
-    if (
-        "default_location_id" in fields
-        and data.default_location_id is not None
-        and data.default_location_id != group.default_location_id
-    ):
-        await locations_acl.get_owned_location(db, data.default_location_id, caller_party_id)
+    default); a new id is checked under the group row's lock, after the
+    text and place checks."""
     async with mapped_transaction_conflicts(db):
-        if "scene_template_id" in fields and data.scene_template_id != group.scene_template_id:
-            await _lock_template_change(db, group, data.scene_template_id)
+        group = await get_group(db, group_id)
+        await _require_active_organizer(db, group_id, caller_party_id)
+        fields = data.model_fields_set
+        # The slow checks (text classifier, place lookup) run before the row
+        # and template locks, against the unlocked row.
+        await check_text(TextField.GROUP_NAME, data.name, group.name)
+        if "description" in fields:
+            await _check_description(data.description, group.description)
+        if (
+            "default_location_id" in fields
+            and data.default_location_id is not None
+            and data.default_location_id != group.default_location_id
+        ):
+            await locations_acl.get_owned_location(db, data.default_location_id, caller_party_id)
+        if "scene_template_id" in fields and data.scene_template_id is not None:
+            loaded_version = group.updated_at
+            await db.refresh(group, with_for_update={"key_share": True})
+            # The refresh reloads `updated_at`, so the version check of the
+            # flush would no longer see a save committed since the load.
+            if group.updated_at != loaded_version:
+                raise StaleDataError("group changed before its row was locked")
+            await scenes_acl.check_assignable(
+                db, data.scene_template_id, caller_party_id, group.scene_template_id
+            )
+        price = data.default_price if "default_price" in fields else group.default_price
+        payment_url = (
+            data.default_payment_url
+            if "default_payment_url" in fields
+            else group.default_payment_url
+        )
+        ensure_payment_url_has_price(price, payment_url)
         group.name = data.name
         if data.visibility is not None:
             group.visibility = data.visibility
@@ -314,28 +327,6 @@ async def update_group(
         await db.commit()
     await db.refresh(group)
     return group
-
-
-async def _lock_template_change(
-    db: AsyncSession, group: Group, template_id: uuid.UUID | None
-) -> None:
-    """A different template: the group's party (media owner) lock, then the
-    row `FOR NO KEY UPDATE`, then the template `FOR SHARE`. Only under those
-    locks is the custom layout tested and cleared (token bumped), so a scene
-    PUT that committed after the unlocked read cannot outlive the template
-    change. The own images, crop and dim stay. A Core update, so the form's
-    version column is bumped only by the ORM flush of the form fields."""
-    await media_acl.lock_owner(db, group.party_id)
-    await db.refresh(group, with_for_update={"key_share": True})
-    if template_id is not None:
-        await scenes_acl.check_assignable(db, template_id, group.scene_template_id)
-    if template_id != group.scene_template_id and group.custom_layout is not None:
-        await db.execute(
-            update(Group)
-            .where(Group.id == group.id)
-            .values(custom_layout=None, scene_updated_at=datetime.utcnow())
-            .execution_options(synchronize_session=False)
-        )
 
 
 # --- Leadership (GroupRole(ORGANIZATOR) -> Group, strictly 1:N) ----------------

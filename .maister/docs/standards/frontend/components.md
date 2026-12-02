@@ -87,6 +87,6 @@ switch (view.kind) {
 ```
 
 ### Code Shared With plugins/scenes
-Files the scenes plugin imports from `src/frontend` (`features/scenes/sceneLayout.ts`, `features/scenes/sceneCopy.ts`) must have no imports at all, because the plugin's `tsc -b` follows every import into app code.
-`src/frontend/nginx.Dockerfile` copies each of them to the same relative path before the plugin build; check a new shared file with the plugin's `npx tsc -b` and `npx vite build`.
-Keep copy shared this way (e.g. the „Przywróć szablon” confirm text) so host and plugin cannot drift.
+The only file the scenes plugin imports from `src/frontend` is `features/scenes/sceneLayout.ts` (geometry and `defaultLayout()`). Such a file must have no imports at all, because the plugin's `tsc -b` follows every import into app code.
+`src/frontend/nginx.Dockerfile` copies it to the same relative path before the plugin build; a new shared file needs the same `COPY` line and a check with the plugin's `npx tsc -b` and `npx vite build`.
+Share code this way only when host and plugin must not drift.

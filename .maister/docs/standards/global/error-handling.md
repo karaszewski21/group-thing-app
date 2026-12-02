@@ -19,8 +19,8 @@ Reference: `src/backend/app/wants/application/writes.py` (`TRANSACTION_CONFLICTS
 
 ### Bounded Storage I/O Under Locks
 Object-storage calls made while database row locks are held must be bounded. The botocore client in `app/storage/service.py` sets `connect_timeout=5`, `read_timeout=30` and `retries={"total_max_attempts": 3, "mode": "standard"}` (`total_max_attempts` counts the first call; `max_attempts` counts only retries).
-The nginx `proxy_read_timeout`/`proxy_send_timeout` on routes doing such work must exceed the worst case (scene routes: 120 s); otherwise nginx answers 504 while the backend still commits, and a retry hits a false 409.
-Prefer doing storage I/O before taking locks where the design allows.
+If a route does storage I/O while holding locks, its nginx `proxy_read_timeout`/`proxy_send_timeout` must exceed that worst case; otherwise nginx answers 504 while the backend still commits, and a retry hits a false 409.
+Prefer doing storage I/O before taking locks where the design allows: the scene uploads (`app/scenes/service.py::_set_media`) process and store the files first and lock the row only for the key swap, so they keep the default timeouts.
 
 ### Graceful Degradation
 When non-critical services fail, continue operating with reduced functionality rather than crashing entirely.

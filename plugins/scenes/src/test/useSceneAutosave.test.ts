@@ -1,9 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultLayout } from "../../../../src/frontend/src/features/scenes/sceneLayout.ts";
-import { ownerSceneAutosave, templateAutosave, type OwnerSceneValue, type SceneTemplate } from "../domain";
+import { ownSceneAutosave, templateAutosave, type OwnScene, type SceneTemplate } from "../domain";
 import { useSceneAutosave } from "../hooks/useSceneAutosave";
-import { ownerScene, setSceneContext } from "./ownerScene";
 
 type HostResponse = { status: number; headers: Record<string, string>; body: string };
 
@@ -225,31 +224,45 @@ describe("useSceneAutosave", () => {
   });
 });
 
-describe("useSceneAutosave over the organizer scene adapter", () => {
-  it("PUTs the context's /scene with the token of the previous response, and a 409 stops on a conflict", async () => {
-    setSceneContext("term", "t9");
+describe("useSceneAutosave over the own-scene adapter", () => {
+  function ownScene(overrides: Partial<OwnScene> = {}): OwnScene {
+    return {
+      ...template({ id: "s9" }),
+      is_published: false,
+      is_user_scene: true,
+      blocked: false,
+      usage: { groups: 1, terms: 0 },
+      ...overrides,
+    };
+  }
+
+  it("PUTs /api/scenes/{id} without the admin fields, with the previous response's token, and a 409 stops on a conflict", async () => {
     fetchMock()
-      .mockResolvedValueOnce(reply(200, ownerScene({ target: "term", scene_updated_at: "2026-12-01T10:00:01" })))
-      .mockResolvedValueOnce(reply(409, { message: "Ktoś inny zmienił tę scenę. Odśwież stronę." }));
-    const initial: OwnerSceneValue = { layout: defaultLayout(), fit: null, dim: 30 };
+      .mockResolvedValueOnce(reply(200, ownScene({ updated_at: "2026-12-01T10:00:01" })))
+      .mockResolvedValueOnce(reply(409, { message: "Ta scena jest zablokowana przez administratora." }));
+    const initial = ownScene();
     const onSaved = vi.fn();
     const { result } = renderHook(() =>
-      useSceneAutosave({ initial, token: null, adapter: ownerSceneAutosave, onMedia: vi.fn(), onSaved }),
+      useSceneAutosave({ initial, token: initial.updated_at, adapter: ownSceneAutosave("s9"), onMedia: vi.fn(), onSaved }),
     );
 
-    act(() => result.current.save({ ...initial, dim: 40 }, "now"));
+    act(() => result.current.save({ ...initial, dark: true }, "now"));
     await flush();
-    expect(fetchMock().mock.calls[0][0]).toBe("/api/terms/t9/scene");
+    expect(fetchMock().mock.calls[0][0]).toBe("/api/scenes/s9");
     expect(fetchMock().mock.calls[0][1]?.method).toBe("PUT");
-    expect(sentBodies()[0]).toEqual({ layout: initial.layout, background_fit: null, background_dim: 40, scene_updated_at: null });
-    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ scene_updated_at: "2026-12-01T10:00:01" }));
+    expect(Object.keys(sentBodies()[0]).sort()).toEqual(
+      ["background_fit", "category", "dark", "layout", "name", "organizer_role", "updated_at"],
+    );
+    expect(sentBodies()[0]).toMatchObject({ dark: true, updated_at: "2026-11-30T10:00:00" });
+    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ updated_at: "2026-12-01T10:00:01" }));
 
-    act(() => result.current.save({ ...initial, dim: 50 }, "now"));
+    act(() => result.current.save({ ...initial, dark: false }, "now"));
     await flush();
-    expect(sentBodies()[1]).toMatchObject({ background_dim: 50, scene_updated_at: "2026-12-01T10:00:01" });
+    expect(sentBodies()[1]).toMatchObject({ updated_at: "2026-12-01T10:00:01" });
     expect(result.current.status).toBe("conflict");
+    expect(result.current.message).toBe("Ta scena jest zablokowana przez administratora.");
 
-    act(() => result.current.save({ ...initial, dim: 55 }, "now"));
+    act(() => result.current.save({ ...initial, dark: true }, "now"));
     await flush();
     expect(fetchMock()).toHaveBeenCalledTimes(2);
   });

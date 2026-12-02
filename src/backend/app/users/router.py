@@ -114,8 +114,6 @@ async def upload_my_media(
     """Multipart upload (`file`) of the caller's avatar, cover or a gallery
     photo, like an Organization's. Reads at most one byte past the limit."""
     profile = await service.get_profile_by_principal(db, principal)
-    if kind not in media.PROFILE_MEDIA_KINDS:
-        raise ValueError(media.UNSUPPORTED_KIND_MESSAGE)
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     return await media.upload_media(
         db, storage, profile.party_id, cast(uuid.UUID, profile.account_user_id), kind, data

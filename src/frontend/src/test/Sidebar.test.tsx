@@ -124,6 +124,19 @@ describe("Sidebar ADMIN gating", () => {
     expect(screen.queryByText("Settings")).not.toBeInTheDocument();
   });
 
+  it("User scenes nav entry after Settings for admins", () => {
+    mockAuth(["ADMIN"]);
+    const admin = renderSidebar();
+    const labels = Array.from(admin.container.querySelectorAll("a"), (link) => link.textContent?.trim());
+    expect(labels[labels.indexOf("Settings") + 1]).toBe("User scenes");
+    expect(screen.getByText("User scenes").closest("a")).toHaveAttribute("href", "/admin/user-scenes");
+    admin.unmount();
+
+    mockAuth(["PLUGIN_MANAGEMENT"]);
+    renderSidebar();
+    expect(screen.queryByText("User scenes")).not.toBeInTheDocument();
+  });
+
   it("shows Plugins NavItem and PluginMenuItems sub-items for PLUGIN_MANAGEMENT-only principal", () => {
     mockAuth(["PLUGIN_MANAGEMENT"]);
     mockPlugins(PLUGIN_MENU_ITEMS);

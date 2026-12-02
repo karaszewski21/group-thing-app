@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin – ustawienie limitu scen — Product Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    #status { font-size: 0.8rem; color: #4a4; font-weight: 500; }
+    #status.disconnected { color: #a44; }
+
+    /* Screen navigation */
+    .screen-nav {
+      background: #fafafa;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 0.5rem 1.5rem;
+    }
+    .nav-screens {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.25rem;
+    }
+    .nav-screen {
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      text-decoration: none;
+      color: #555;
+      font-size: 0.8rem;
+      background: #eee;
+      transition: background 0.15s;
+    }
+    .nav-screen:hover { background: #ddd; }
+    .nav-screen.active { background: #333; color: #fff; }
+    .nav-prevnext {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+    .nav-arrow {
+      font-size: 0.8rem;
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .nav-arrow:hover { text-decoration: underline; }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      padding: 1rem 0;
+    }
+    .gallery-card {
+      display: block;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .gallery-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+    .gallery-card-title {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #eee;
+      background: #fafafa;
+    }
+    .gallery-card-preview {
+      height: 230px;
+      overflow: hidden;
+      position: relative;
+      background: #0e0f11;
+    }
+    /* The screen renders in a private iframe at desktop width, scaled down to a
+       thumbnail. pointer-events off so the whole card stays a single click target. */
+    .gallery-frame {
+      width: 1280px;
+      height: 820px;
+      border: 0;
+      transform: scale(0.27);
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    /* Mockup content */
+    main {
+      max-width: 1200px;
+      margin: 1.5rem auto;
+      padding: 1.5rem;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      min-height: 300px;
+      position: relative;
+    }
+    .placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      color: #999;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.8;
+    }
+    .annotation-tooltip {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      pointer-events: none;
+      max-width: 250px;
+      z-index: 1000;
+      line-height: 1.3;
+    }
+    .annotation-tooltip::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 10px;
+      width: 8px;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      transform: rotate(45deg);
+    }
+
+    /* Interactive screen-to-screen navigation */
+    [data-screen] { cursor: pointer; }
+    [data-screen]:hover { outline: 2px solid #0066cc; outline-offset: 2px; border-radius: 2px; }
+
+    /* Annotation toggle */
+    .annotations-hidden .annotation-tooltip { display: none; }
+    #annotation-toggle {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #f0f0f0;
+      cursor: pointer;
+      margin-left: 0.75rem;
+    }
+    #annotation-toggle:hover { background: #e0e0e0; }
+    #annotation-toggle.active { background: #333; color: #fff; border-color: #333; }
+    #gallery-link {
+      display: inline-block; margin-right: 0.5rem; padding: 0.35rem 0.75rem;
+      border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem;
+      color: #333; text-decoration: none; background: #f5f5f5;
+    }
+    #gallery-link:hover { background: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Admin – ustawienie limitu scen</h1>
+    <div>
+      <a href="/" id="gallery-link" title="Back to the gallery of all screens">⊞ Gallery</a>
+      <button id="annotation-toggle" class="active" title="Toggle annotation tooltips">Annotations</button>
+      <span id="status">Connected</span>
+    </div>
+  </header>
+
+  <nav class="screen-nav"><div class="nav-screens"><a href="/screen/moje-sceny-lista-scenes" class="nav-screen">Moje sceny – lista /scenes</a><a href="/screen/kreator-sceny-scenes-new-i-scenes-id" class="nav-screen">Kreator sceny – /scenes/new i /scenes/<id></a><a href="/screen/wyb-r-sceny-w-grupie-i-terminie-moje-systemowe" class="nav-screen">Wybór sceny w grupie i terminie – Moje + Systemowe</a><a href="/screen/admin-sceny-u-ytkownik-w-z-blokowaniem" class="nav-screen">Admin – sceny użytkowników z blokowaniem</a><a href="/screen/admin-ustawienie-limitu-scen" class="nav-screen active">Admin – ustawienie limitu scen</a></div><div class="nav-prevnext"><a href="/screen/admin-sceny-u-ytkownik-w-z-blokowaniem" class="nav-arrow">&larr; Admin – sceny użytkowników z blokowaniem</a><span></span></div></nav>
+
+  <main id="mockup-container">
+    <style>
+:root{--primary:#1b8168;--primary-soft:#dcf5ec;--accent:#a9c24f;--stage:#edf1ea;--line:#e2eadf;--line-strong:#cbdac7;--paper:#fff;--ink:#1e2e27;--ink-soft:#5c7069;--orange:#ff6a0d;--danger:#b23b3b;--danger-soft:#f6e4e2;--warn-soft:#fdf1dc;--warn:#8a5a00;--chakra-bg:#f7f8fa;--chakra-line:#e2e8f0;--chakra-blue:#3182ce}
+*{box-sizing:border-box}
+body{font-family:Figtree,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--stage);margin:0}
+h1,h2,h3,h4{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;margin:0}
+.page{max-width:1180px;margin:0 auto;padding:20px}
+.muted{color:var(--ink-soft);font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);background:var(--paper);color:var(--ink);border-radius:12px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer;text-decoration:none}
+.btn.sm{padding:5px 10px;font-size:13px;border-radius:10px}
+.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn.danger{color:var(--danger)}
+.btn.dangerfill{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn[aria-disabled=true]{opacity:.5}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:18px}
+.scene-a{background:linear-gradient(180deg,#203a5a 0%,#2b4d6e 45%,#3c6b3a 46%,#2f5a2e 100%)}
+.scene-b{background:linear-gradient(180deg,#8fd0f0 0%,#bfe6f7 40%,#4caf50 41%,#3e9444 100%)}
+.scene-c{background:linear-gradient(180deg,#f3e2c4 0%,#e9cfa2 60%,#b98a55 61%,#a77845 100%)}
+.scene-d{background:linear-gradient(180deg,#0f3b2e 0%,#1b5e45 100%)}
+.own{background:radial-gradient(circle at 30% 30%,#f7c873 0 12%,transparent 13%),linear-gradient(160deg,#c4733b 0%,#8f4a2a 40%,#5a3a2a 41%,#3e2a20 100%)}
+.own2{background:radial-gradient(circle at 70% 25%,#fff3 0 10%,transparent 11%),linear-gradient(200deg,#6d5bd0 0%,#3d3289 55%,#2a2360 100%)}
+.own3{background:linear-gradient(180deg,#e8f0f7 0%,#c9d9e8 50%,#8aa6c1 51%,#6a87a3 100%)}
+.ratio45{aspect-ratio:4/5;position:relative;overflow:hidden;border-radius:16px}
+.dots{position:absolute;inset:0}
+.dots i{position:absolute;width:9%;aspect-ratio:1;border-radius:50%;background:#fff;border:2px solid rgba(0,0,0,.2);transform:translate(-50%,-50%)}
+.dots i.org{background:var(--orange);border-color:#fff}
+.dots i.sel{outline:3px solid #ffd84d;outline-offset:2px}
+.dots .rest{position:absolute;transform:translate(-50%,-50%);background:#fff;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+@media(min-width:720px){.tiles{grid-template-columns:repeat(4,1fr)}}
+.tile{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:8px;position:relative;text-decoration:none;color:inherit}
+.tile b{display:block;font-size:14px;margin-top:8px}
+.tile .meta{font-size:12px;color:var(--ink-soft)}
+.tile.new{display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px dashed var(--line-strong);min-height:200px;color:var(--primary);font-weight:800}
+.tile.blocked .ratio45{filter:grayscale(1);opacity:.55}
+.tag{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:800}
+.tag.used{background:var(--primary-soft);color:var(--primary)}
+.tag.block{background:var(--danger-soft);color:var(--danger)}
+.tag.other{background:var(--warn-soft);color:var(--warn)}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:18px 0 10px}
+.sec-h h2{font-size:20px}
+.cat{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);margin:14px 0 6px}
+.info{background:var(--primary-soft);border-radius:12px;padding:8px 12px;font-size:13px}
+.warn{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:8px 12px;font-size:13px}
+.phone{width:380px;border:10px solid #1c1c1c;border-radius:36px;overflow:hidden;background:var(--stage)}
+.phone .in{padding:14px}
+.back{color:var(--primary);font-weight:700;font-size:14px;text-decoration:none}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
+.caption{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);margin:0 0 8px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:10px 14px}
+.save{font-size:13px;font-weight:700;color:var(--ink-soft);display:inline-flex;align-items:center;gap:6px}
+.save i{width:8px;height:8px;border-radius:50%;background:var(--accent);display:inline-block}
+.frame{border:2px dashed var(--line-strong);border-radius:14px;margin-top:12px;position:relative;background:var(--paper)}
+.frame-label{position:absolute;top:-10px;left:14px;background:var(--paper);padding:0 6px;font-size:11px;font-weight:800;color:var(--ink-soft);letter-spacing:.04em;text-transform:uppercase}
+.editor{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;padding:18px}
+.group{border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+.group h4{font-size:15px;margin:0 0 8px}
+.field label{display:block;font-weight:700;font-size:13px;margin-bottom:4px}
+.input{background:var(--paper);border:1px solid var(--line-strong);border-radius:12px;padding:8px 12px}
+.slider{height:6px;border-radius:999px;background:var(--line);position:relative;margin:12px 0 6px}
+.slider b{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--primary)}
+.slider u{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--primary);transform:translate(-50%,-50%)}
+.kv{display:flex;justify-content:space-between;font-size:13px}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.num{border:1px solid var(--line-strong);border-radius:10px;padding:6px 10px;font-weight:700}
+.overlay{background:rgba(20,30,25,.55);padding:24px;border-radius:18px}
+.dialog{background:var(--paper);border-radius:18px;padding:18px;max-width:440px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.dialog h3{font-size:18px;margin-bottom:8px}
+.dialog p{font-size:14px;color:var(--ink-soft);margin:0 0 14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.form{max-width:720px}
+.opt{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:6px;position:relative;cursor:pointer}
+.opt .ratio45{border-radius:12px}
+.opt b{display:block;font-size:13px;margin-top:6px}
+.opt span{font-size:11px;color:var(--ink-soft)}
+.opt.on{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.opt.on:after{content:'✓';position:absolute;top:10px;right:10px;width:22px;height:22px;border-radius:50%;background:var(--primary);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;font-weight:800}
+.opt.dis{opacity:.75}
+.first{display:flex;gap:12px;align-items:center;background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:8px;margin:8px 0}
+.first .ratio45{width:64px;border-radius:10px;flex:none}
+.first.on{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+.ptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media(min-width:720px){.ptiles{grid-template-columns:repeat(5,1fr)}}
+.newlink{display:inline-flex;gap:6px;align-items:center;color:var(--primary);font-weight:800;font-size:14px;margin-top:10px}
+/* admin chakra-like */
+.admin{background:var(--chakra-bg);min-height:100%;font-family:Inter,"Segoe UI",system-ui,sans-serif}
+.admin .shell{display:grid;grid-template-columns:220px 1fr;min-height:640px}
+.admin nav{background:#fff;border-right:1px solid var(--chakra-line);padding:16px}
+.admin nav a{display:block;padding:8px 10px;border-radius:8px;color:#2d3748;font-size:14px;text-decoration:none}
+.admin nav a.on{background:#ebf8ff;color:#2b6cb0;font-weight:600}
+.admin main{padding:24px}
+.admin h1{font-family:Inter,"Segoe UI",sans-serif;font-size:22px;margin-bottom:4px}
+.atable{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--chakra-line);border-radius:8px;overflow:hidden;font-size:14px}
+.atable th{text-align:left;background:#f7fafc;color:#4a5568;font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px;border-bottom:1px solid var(--chakra-line)}
+.atable td{padding:10px;border-bottom:1px solid var(--chakra-line);vertical-align:middle}
+.atable .thumb{width:44px;aspect-ratio:4/5;border-radius:6px}
+.abtn{border:1px solid #cbd5e0;background:#fff;border-radius:6px;padding:5px 10px;font-size:13px;font-weight:600}
+.abtn.red{color:#c53030;border-color:#feb2b2}
+.abadge{display:inline-block;border-radius:4px;padding:1px 6px;font-size:11px;font-weight:700;text-transform:uppercase}
+.abadge.ok{background:#c6f6d5;color:#22543d}.abadge.bl{background:#fed7d7;color:#822727}
+.afield{background:#fff;border:1px solid var(--chakra-line);border-radius:8px;padding:16px;margin-bottom:14px;max-width:560px}
+.afield label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.ainput{border:1px solid #cbd5e0;border-radius:6px;padding:8px 10px;width:120px}
+.ahelp{font-size:12px;color:#718096;margin-top:6px}
+.afilters{display:flex;gap:8px;margin:14px 0}
+.afilters span{border:1px solid #cbd5e0;border-radius:999px;padding:4px 12px;font-size:13px;background:#fff}
+.afilters span.on{background:#2b6cb0;color:#fff;border-color:#2b6cb0}
+</style>
+<div id="mockup-content">
+<div class="admin"><div class="shell">
+<nav><a>Dashboard</a><a>Photos</a><a>Points</a><a class="on">Settings</a><a>User scenes</a></nav>
+<main>
+<h1>Settings</h1><p style="color:#718096;font-size:14px;margin:0 0 14px">Application settings.</p>
+<div class="afield"><label>Max featured items</label><input class="ainput" value="3"></div>
+<div class="afield"><label>Default scene</label><select class="ainput" style="width:240px"><option>Ognisko</option></select><div class="ahelp">Shown for groups without their own scene. Only system scenes can be the default.</div></div>
+<div class="afield"><label>Meeting avatar</label><div class="ahelp">Uploaded avatar shown on tiles without a scene.</div></div>
+<div class="afield" style="border-color:#90cdf4;box-shadow:0 0 0 3px #ebf8ff"><label>Limit scen na użytkownika</label><input class="ainput" value="20" inputmode="numeric"><div class="ahelp">How many own scenes one user may create (0–100). Lowering it keeps existing scenes; users above the limit cannot add new ones.</div></div>
+<button class="abtn" style="background:#2b6cb0;color:#fff;border-color:#2b6cb0">Save</button>
+</main></div></div></div>
+  </main>
+
+  <script>
+    // SSE client for live refresh. It must NOT hijack the user's location — during a
+    // multi-screen batch that would repeatedly yank the browser to the newest screen and
+    // make it impossible to browse the gallery. On the gallery/latest we reload in place
+    // (so new cards appear live); on an individual screen we show a dismissible toast so a
+    // reader is never interrupted mid-review.
+    const statusEl = document.getElementById('status');
+    const evtSource = new EventSource('/events');
+    function showRefreshToast() {
+      if (document.getElementById('refresh-toast')) return;
+      const t = document.createElement('button');
+      t.id = 'refresh-toast';
+      t.textContent = '↻ Screens updated — click to refresh';
+      t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;'
+        + 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 13px Inter,sans-serif;'
+        + 'cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+      t.onclick = function(){ window.location.reload(); };
+      document.body.appendChild(t);
+    }
+    evtSource.onmessage = function(e) {
+      if (e.data !== 'refresh') return;
+      if (window.location.pathname === '/' || window.location.pathname === '/latest') {
+        window.location.reload();
+      } else {
+        showRefreshToast();
+      }
+    };
+    evtSource.onopen = function() {
+      statusEl.textContent = 'Connected';
+      statusEl.className = '';
+    };
+    evtSource.onerror = function() {
+      statusEl.textContent = 'Reconnecting...';
+      statusEl.className = 'disconnected';
+    };
+
+    // Annotation overlay rendering
+    const annotations = [{"selector":".afield:last-of-type","text":"Nowa kolumna app_settings; PUT /api/admin/settings z tokenem updated_at"}];
+    function renderAnnotations() {
+      const container = document.getElementById('mockup-container');
+      annotations.forEach(function(ann) {
+        if (!ann.selector) return;
+        const target = container.querySelector(ann.selector);
+        if (!target) return;
+        const text = ann.note || ann.text || '';
+        if (!text) return;
+        const rect = target.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const tooltip = document.createElement('div');
+        tooltip.className = 'annotation-tooltip';
+        tooltip.textContent = text;
+        tooltip.style.top = (rect.bottom - containerRect.top + 6) + 'px';
+        tooltip.style.left = (rect.left - containerRect.left) + 'px';
+        container.appendChild(tooltip);
+      });
+    }
+    if (annotations.length > 0) requestAnimationFrame(renderAnnotations);
+
+    // Annotation toggle with localStorage persistence
+    var toggleBtn = document.getElementById('annotation-toggle');
+    var container = document.getElementById('mockup-container');
+    var annotationsVisible = localStorage.getItem('annotations-visible') !== 'false'; // default: true
+    function updateToggle() {
+      if (annotationsVisible) {
+        container.classList.remove('annotations-hidden');
+        toggleBtn.classList.add('active');
+      } else {
+        container.classList.add('annotations-hidden');
+        toggleBtn.classList.remove('active');
+      }
+    }
+    updateToggle();
+    toggleBtn.addEventListener('click', function() {
+      annotationsVisible = !annotationsVisible;
+      localStorage.setItem('annotations-visible', annotationsVisible);
+      updateToggle();
+    });
+
+    // Screen-to-screen navigation: clicking elements with data-screen="slug" navigates to that screen
+    document.getElementById('mockup-container').addEventListener('click', function(e) {
+      var target = e.target.closest('[data-screen]');
+      if (target) {
+        e.preventDefault();
+        window.location.href = '/screen/' + target.getAttribute('data-screen');
+      }
+    });
+  </script>
+</body>
+</html>

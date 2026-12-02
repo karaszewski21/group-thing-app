@@ -23,6 +23,7 @@ class AppSettingsResponse(BaseModel):
     max_featured_items: int
     default_scene_template_id: uuid.UUID | None
     meeting_avatar: MeetingAvatarResponse | None
+    max_user_scenes: int
     updated_at: datetime
 
 
@@ -34,4 +35,5 @@ class AppSettingsUpdateRequest(BaseModel):
 
     max_featured_items: StrictInt
     default_scene_template_id: uuid.UUID | None
+    max_user_scenes: StrictInt
     updated_at: datetime

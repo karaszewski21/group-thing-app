@@ -19,7 +19,11 @@ import { makeScene, makeSceneList } from "./fixtures/scenes";
 import { createQueryWrapper } from "./queryClient";
 
 vi.mock("../api/terms", () => ({ createTerm: vi.fn() }));
-vi.mock("../api/scenes", () => ({ getSceneTemplates: vi.fn(), getMeetingAvatar: vi.fn() }));
+vi.mock("../api/scenes", () => ({
+  getSceneTemplates: vi.fn(),
+  getMeetingAvatar: vi.fn(),
+  getMyScenes: () => Promise.resolve({ scenes: [], max_scenes: 10 }),
+}));
 vi.mock("../api/locations", () => ({
   getMyLocations: vi.fn(),
   createLocation: vi.fn(),

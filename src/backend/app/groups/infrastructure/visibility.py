@@ -135,13 +135,3 @@ def terms_visible_to(viewer: uuid.UUID | None, scope: VisibilityScope) -> Column
         circle.deleted_at.is_(None),
         _groups_visible(circle, viewer, scope),
     )
-
-
-def own_scene_media_visible_to(
-    viewer: uuid.UUID | None, group: type[Group] = Group
-) -> ColumnElement[bool]:
-    """Predicate over `group`: the viewer may see the group's (and its
-    terms') own scene images: a PUBLIC group, or one the viewer is in
-    (`group_ids_for`). A guest sees PUBLIC only. The custom layout is never
-    gated, only the images."""
-    return _groups_visible(group, viewer, VisibilityScope.ALL)

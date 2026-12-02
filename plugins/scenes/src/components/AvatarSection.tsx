@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { BackgroundFit } from "../../../../src/frontend/src/features/scenes/sceneLayout.ts";
-import { validateUpload, type ModerationStatus, type SceneAvatar, type SceneImage as SceneImageUrls } from "../domain";
+import { validateUpload, type SceneAvatar, type SceneImage as SceneImageUrls } from "../domain";
 import { SceneImage } from "./Stage";
 
 interface AvatarSectionProps {
@@ -11,21 +11,12 @@ interface AvatarSectionProps {
   fit: BackgroundFit | null;
   /** The uploaded avatar, or null when the avatar comes from the background. */
   uploaded: SceneAvatar | null;
-  /** The uploaded avatar's moderation status (organizer page only). */
-  status?: ModerationStatus;
   title?: string;
   uploadLabel?: string;
   /** Added to the section (to hide it under another phone tab). */
   className?: string;
   onUpload: (file: File) => void;
   onUseBackground: () => void;
-}
-
-/** „Odrzucone” (danger) or „W weryfikacji” (warn); nothing for an approved image. */
-export function ModerationTag({ status }: { status: ModerationStatus | undefined }) {
-  if (status === "REJECTED") return <span className="tag tag--danger">Odrzucone</span>;
-  if (status === "PENDING" || status === "NEEDS_REVIEW") return <span className="tag tag--warn">W weryfikacji</span>;
-  return null;
 }
 
 function Avatar({ src, fit, className }: { src: string | null; fit: BackgroundFit | null; className: string }) {
@@ -42,7 +33,6 @@ export function AvatarSection({
   background,
   fit,
   uploaded,
-  status,
   title = "Awatar",
   uploadLabel = "Wgraj inny awatar",
   className = "",
@@ -58,18 +48,12 @@ export function AvatarSection({
       <h3 id="avatar-title" className="step">
         {title}
       </h3>
-      {uploaded && status && (
-        <div className="media-status">
-          <b>Własny awatar</b> <ModerationTag status={status} />
-          {status === "REJECTED" && <p className="hint">Admin odrzucił ten obraz. Kafelki pokazują tło sceny. Wgraj inny.</p>}
-        </div>
-      )}
       <p className="hint">
         {uploaded
           ? "Awatar jest wgrany osobno."
           : background
             ? "Awatar to tło sceny w obecnym kadrze."
-            : "Bez tła i awatara kafelki pokazują znak Gooo."}
+            : "Bez tła i awatara kafelki pokazują awatar systemowy."}
       </p>
       <div className="avatar-previews">
         <Avatar src={src} fit={avatarFit} className="avatar--tile" />

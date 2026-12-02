@@ -13,14 +13,12 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.models import User
-from app.groups.models import Group, Term
 from app.media import service as media_module
 from app.media.models import Media, MediaKind
 from app.media.service import load_public_media, sweep_superseded_media
 from app.moderation.models import ModerationDecision, ModerationSource, ModerationSubjectType
 from app.moderation.status import ModerationStatus
 from app.outbox.models import OutboxEntry
-from app.party.models import Party, PartyType
 from app.product.models import ProductPhoto
 from app.storage.outbox_listener import OBJECTS_DELETE
 from tests.fake_storage import FakeStorage, StoredObject
@@ -417,42 +415,3 @@ async def test_deleteUpload_currentApprovedLogo_retiresOlderApproved_keepsPendin
     assert await _remaining_ids(db_session, owner_party_id) == {pending.id}
     assert sorted(await _deleted_keys(db_session)) == sorted(_files(older) + _files(current))
     assert (await load_public_media(db_session, fake_storage, owner_party_id)).logo is None
-
-
-async def test_listPhotos_sceneMedia_labelsNameTheGroupOrTheTermDate(
-    client: AsyncClient, db_session: AsyncSession
-) -> None:
-    party = Party(party_type=PartyType.ORGANIZATION)
-    db_session.add(party)
-    await db_session.flush()
-    group = Group(party_id=party.id, name="Krąg Etykiet")
-    db_session.add(group)
-    await db_session.flush()
-    term = Term(circle_group_id=group.id, occurs_on=datetime(2030, 3, 9, 18, 30))
-    db_session.add(term)
-    await db_session.flush()
-    uploader = await _uploader_id(db_session)
-    rows = [
-        Media(
-            owner_party_id=party.id,
-            kind=MediaKind.SCENE_BACKGROUND,
-            storage_key=f"media/{party.id}/{uuid.uuid4()}",
-            size_bytes=1000,
-            content_sha256=uuid.uuid4().hex * 2,
-            status=ModerationStatus.APPROVED,
-            uploaded_by_user_id=uploader,
-            scene_group_id=group_id,
-            scene_term_id=term_id,
-        )
-        for group_id, term_id in ((group.id, None), (None, term.id))
-    ]
-    db_session.add_all(rows)
-    await db_session.commit()
-    admin = await _admin_headers(client, db_session, "orgmod.scene.admin@example.com")
-
-    listed = await client.get("/api/moderation/photos?size=100", headers=admin)
-
-    assert listed.status_code == 200, listed.text
-    names = {entry["subject_id"]: entry["product_name"] for entry in listed.json()["items"]}
-    assert names[str(rows[0].id)] == "Scene: Krąg Etykiet"
-    assert names[str(rows[1].id)] == "Scene: Krąg Etykiet · term 2030-03-09"

@@ -2,9 +2,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
-// The editor imports `sceneLayout.ts` and `sceneCopy.ts` from
-// `src/frontend/src/features/scenes/` by relative path, so the dev server may
-// read the repository root.
+// The editor imports `src/frontend/src/features/scenes/sceneLayout.ts` by
+// relative path, so the dev server may read the repository root.
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 export default defineConfig(({ command }) => ({

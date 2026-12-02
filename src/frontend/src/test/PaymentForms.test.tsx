@@ -65,6 +65,7 @@ vi.mock("../api/points", () => ({ getAttendanceRules: vi.fn() }));
 vi.mock("../api/scenes", () => ({
   getSceneTemplates: () => Promise.resolve({ templates: [], default_template_id: null }),
   getMeetingAvatar: () => Promise.resolve(null),
+  getMyScenes: () => Promise.resolve({ scenes: [], max_scenes: 10 }),
 }));
 vi.mock("../api/terms", () => ({
   createTerm: vi.fn(),

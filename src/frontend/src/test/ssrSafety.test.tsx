@@ -22,7 +22,10 @@ import { AuthProvider } from "../auth/AuthContext";
 import { PublicLayout } from "../components/layout/PublicLayout";
 import { LoginPage } from "../features/auth/LoginPage";
 import { EmailSettingsView } from "../features/email/EmailSettingsView";
+import { AppDataProvider } from "../features/panel/AppDataContext";
 import { SceneAvatar } from "../features/scenes/SceneAvatar";
+import { SceneEditorPage } from "../features/scenes/SceneEditorPage";
+import { SceneLibraryView } from "../features/scenes/SceneLibraryView";
 import { SceneView } from "../features/scenes/SceneView";
 import { appearanceRouteElement, itemRouteElement, ownerRouteElement } from "./itemRoute";
 import { eventRouteElement } from "./eventRoute";
@@ -341,6 +344,36 @@ describe("SSR safety", () => {
   });
 
   it.each([
+    { page: "scene library", url: "/scenes", pattern: "/scenes", element: <SceneLibraryView /> },
+    {
+      page: "new scene editor",
+      url: "/scenes/new",
+      pattern: "/scenes/new",
+      element: (
+        <AppDataProvider>
+          <SceneEditorPage />
+        </AppDataProvider>
+      ),
+    },
+    {
+      page: "scene editor",
+      url: `/scenes/${GROUP_ID}`,
+      pattern: "/scenes/:id",
+      element: (
+        <AppDataProvider>
+          <SceneEditorPage />
+        </AppDataProvider>
+      ),
+    },
+  ])("renders the $page on its own for a cookie session without a request", ({ url, pattern, element }) => {
+    const html = renderOnServer(url, pattern, element, createTestQueryClient(), SESSION);
+
+    expect(html.length).toBeGreaterThan(0);
+    expect(html).not.toContain("<iframe");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
     { page: "organization page", url: "/zielony-krag", pattern: "/:slug", element: ORGANIZATION_ROUTE, text: null },
     {
       page: "party profile",
@@ -565,8 +598,7 @@ describe("SSR safety", () => {
             avatar: null,
             dark: true,
             is_published: true,
-            background_dim: 0,
-            customized: false,
+            is_user_scene: false,
           }}
           families={[
             { familyId: "1", name: "Rodzina Nowak" },

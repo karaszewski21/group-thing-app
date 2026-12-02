@@ -182,14 +182,6 @@ _visible_preferences(include_private=False)                # PUBLIC only (defaul
 _visible_preferences(False, private_circle_id=circle.id)   # + PRIVATE of circle members/organizer
 ```
 
-### Second Editor of a Row: Own Conflict Token
-When a second editor writes columns of a row that also has a regular edit form (e.g. the organizer scene editor beside the group/term edit form), give it its own nullable token column (`scene_updated_at`, naive UTC via `datetime.utcnow()`). Write those columns with Core `update(Model).where(...).values(...)` and `execution_options(synchronize_session=False)`, compare the token with `IS NOT DISTINCT FROM` (it may be NULL), and never bump the ORM `version_id_col` (`updated_at`) — so neither editor causes the other a spurious 409. Example: `app/groups/application/scene.py`.
-```python
-update(Group).where(Group.id == group_id, Group.scene_updated_at.is_not_distinct_from(expected)) \
-    .values(scene_template_id=template_id, scene_updated_at=datetime.utcnow()) \
-    .execution_options(synchronize_session=False)
-```
-
 ### Entity Identity
 
 Use a business key (natural ID) for `__eq__`/`__hash__` when a mapped class has one — never the surrogate `id`, which is `None` until first flush and therefore useless for identity comparison before that point.
@@ -254,7 +246,5 @@ The listing-visibility section was added with the product-page reservations task
 The locality-dictionary PK carve-out and the loader-backed `Location.locality` section were added with the item-location task (`0078`–`0080`).
 
 The money section was added with the paid-terms task (`0106`).
-
-The second-editor conflict-token section was added with the organizer scene customization task (group scenes phase 2, `0119`–`0120`).
 
 *Last Updated*: 2026-12-01

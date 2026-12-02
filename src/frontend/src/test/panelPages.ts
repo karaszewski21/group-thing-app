@@ -28,6 +28,9 @@ import PlacesPage from "../app/(public)/(panel)/places/page";
 import PlacesLocationIdEditPage from "../app/(public)/(panel)/places/[locationId]/edit/page";
 import PlacesNewPage from "../app/(public)/(panel)/places/new/page";
 import ProfilePage from "../app/(public)/(panel)/profile/page";
+import ScenesPage from "../app/(public)/(panel)/scenes/page";
+import ScenesIdPage from "../app/(public)/(panel)/scenes/[id]/page";
+import ScenesNewPage from "../app/(public)/(panel)/scenes/new/page";
 import SettingsPage from "../app/(public)/(panel)/settings/page";
 import TermsTermIdAttendeesPage from "../app/(public)/(panel)/terms/[termId]/attendees/page";
 import TermsTermIdEditPage from "../app/(public)/(panel)/terms/[termId]/edit/page";
@@ -69,6 +72,9 @@ export const PANEL_PAGES: Record<string, ComponentType> = {
   "/places/:locationId/edit": PlacesLocationIdEditPage,
   "/places/new": PlacesNewPage,
   "/profile": ProfilePage,
+  "/scenes": ScenesPage,
+  "/scenes/:id": ScenesIdPage,
+  "/scenes/new": ScenesNewPage,
   "/settings": SettingsPage,
   "/terms/:termId/attendees": TermsTermIdAttendeesPage,
   "/terms/:termId/edit": TermsTermIdEditPage,

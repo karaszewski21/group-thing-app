@@ -4,13 +4,17 @@ category-ordinal order, Polish 400s, 404, the stale and default-unpublish
 
 from __future__ import annotations
 
+import io
 import uuid
 from typing import Any
 
 from httpx import AsyncClient
+from PIL import Image
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.scenes.models import SceneCategory, SceneTemplate
+from tests.fake_storage import FakeStorage
 from tests.test_category_tree import _admin, _register
 
 BASE = "/api/admin/scene-templates"
@@ -23,11 +27,10 @@ SCENE_KEYS = {
     "layout",
     "background",
     "background_fit",
-    "background_dim",
     "avatar",
     "dark",
     "is_published",
-    "customized",
+    "is_user_scene",
 }
 ADMIN_KEYS = SCENE_KEYS | {
     "sort_order",
@@ -83,6 +86,25 @@ async def _put(
     )
 
 
+async def _user_scene(client: AsyncClient, db_session: AsyncSession, email: str) -> str:
+    """A scene owned by a freshly registered person, published so only the
+    owner filter can hide it."""
+    registered = await client.post(
+        "/api/auth/register", json={"role": "GUEST", "email": email, "password": "secret123"}
+    )
+    assert registered.status_code == 201, registered.text
+    template = SceneTemplate(
+        name="Cudza",
+        category=SceneCategory.BASIC,
+        layout=LAYOUT,
+        is_published=True,
+        owner_party_id=uuid.UUID(registered.json()["party_id"]),
+    )
+    db_session.add(template)
+    await db_session.commit()
+    return str(template.id)
+
+
 async def _set_default(db_session: AsyncSession, template_id: str | None) -> None:
     await db_session.execute(
         text("UPDATE app_settings SET default_scene_template_id = :id"), {"id": template_id}
@@ -103,7 +125,6 @@ async def test_createTemplate_admin_returns201DraftAdminShape(
     assert created["layout"] == LAYOUT
     assert (created["is_published"], created["dark"], created["sort_order"]) == (False, False, 0)
     assert created["background"] is None and created["avatar"] is None
-    assert (created["background_dim"], created["customized"]) == (0, False)
     assert (created["avatar_uploaded"], created["is_default"]) == (False, False)
     fetched = await client.get(f"{BASE}/{created['id']}", headers=headers)
     assert fetched.status_code == 200
@@ -193,7 +214,49 @@ async def test_publicList_anonymous_onlyPublishedWithDefaultId(
     ids = [t["id"] for t in before.json()["templates"]]
     assert shown["id"] in ids and draft["id"] not in ids
     assert all(set(t) == SCENE_KEYS and t["is_published"] for t in before.json()["templates"])
-    assert all(
-        (t["background_dim"], t["customized"]) == (0, False) for t in before.json()["templates"]
-    )
     assert after.json()["default_template_id"] == shown["id"]
+
+
+async def test_adminAndPublicLists_userScene_absent(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _admin(client, db_session, "scenes-user-lists@example.com")
+    system = await _create(client, headers, "Systemowa")
+    assert (await _put(client, headers, system, is_published=True)).status_code == 200
+    user_scene_id = await _user_scene(client, db_session, "scenes-user-lists-owner@example.com")
+
+    admin_list = await client.get(BASE, headers=headers)
+    public_list = await client.get("/api/public/scene-templates")
+
+    admin_ids = {t["id"] for t in admin_list.json()}
+    public_ids = {t["id"] for t in public_list.json()["templates"]}
+    assert system["id"] in admin_ids and system["id"] in public_ids
+    assert user_scene_id not in admin_ids
+    assert user_scene_id not in public_ids
+    assert all(t["is_user_scene"] is False for t in admin_list.json())
+
+
+async def test_adminGetPutUpload_userSceneId_notFound(
+    client: AsyncClient, db_session: AsyncSession, fake_storage: FakeStorage
+) -> None:
+    headers = await _admin(client, db_session, "scenes-user-404@example.com")
+    system = await _create(client, headers, "Wzorzec")
+    user_scene_id = await _user_scene(client, db_session, "scenes-user-404-owner@example.com")
+    url = f"{BASE}/{user_scene_id}"
+    png = io.BytesIO()
+    Image.new("RGB", (20, 20), (10, 30, 90)).save(png, "PNG")
+    image = {"file": ("s.png", png.getvalue(), "image/png")}
+
+    responses = [
+        await client.get(url, headers=headers),
+        await client.put(url, json=_update_body(system), headers=headers),
+        await client.post(f"{url}/background", files=image, headers=headers),
+        await client.post(f"{url}/avatar", files=image, headers=headers),
+        await client.delete(f"{url}/avatar", headers=headers),
+    ]
+
+    assert [response.status_code for response in responses] == [404] * 5
+    assert {response.json()["message"] for response in responses} == {
+        "Nie znaleziono szablonu sceny."
+    }
+    assert fake_storage.objects == {}

@@ -85,7 +85,7 @@ export function NumberField({
 
 function selectionText(selected: HandleId | null, variant: Variant): string {
   if (selected === null) return "Przeciągnij miejsce albo kliknij je, żeby zaznaczyć. Kliknięcie w tło odznacza.";
-  const suffix = variant === "owner" ? " Przeciągnij albo użyj strzałek. Ctrl+Z cofa." : "";
+  const suffix = variant === "own" ? " Przeciągnij albo użyj strzałek. Ctrl+Z cofa." : "";
   if (selected === "organizer") return `Zaznaczono miejsce organizatora.${suffix}`;
   if (selected === "rest") return `Zaznaczono punkt reszty.${suffix}`;
   return `Zaznaczono miejsce ${selected + 1}.${suffix}`;
@@ -98,8 +98,8 @@ function isTextTarget(target: EventTarget | null): boolean {
   );
 }
 
-/** "template": the admin template editor; "owner": the organizer's `/customize` page. */
-type Variant = "template" | "owner";
+/** "template": the admin template editor; "own": a user's own scene (`/mine/:id`). */
+type Variant = "template" | "own";
 
 interface SceneEditorProps {
   value: SceneValue;
@@ -107,10 +107,6 @@ interface SceneEditorProps {
   /** The background image URL that `value.fit` frames, or null for none. */
   background: string | null;
   dark: boolean;
-  /** Shown when `background` is null: an image with its own fixed framing, not pannable. */
-  fallbackBackground?: { url: string; fit: BackgroundFit | null } | null;
-  /** The dim over `background` (0–60). */
-  dim?: number;
   /** The „Dopasowanie” sliders; false where the page frames the background itself. */
   showFit?: boolean;
   variant?: Variant;
@@ -128,8 +124,6 @@ export function SceneEditor({
   onChange,
   background,
   dark,
-  fallbackBackground = null,
-  dim = 0,
   showFit = true,
   variant = "template",
   panelStart,
@@ -137,9 +131,8 @@ export function SceneEditor({
   children,
 }: SceneEditorProps) {
   const { layout } = value;
-  const owner = variant === "owner";
+  const own = variant === "own";
   const sectionClass = `group ${layoutClassName}`.trim();
-  const shown = background ? { url: background, fit: value.fit, pannable: true } : fallbackBackground && { ...fallbackBackground, pannable: false };
   const [history, setHistory] = useState<SceneValue[]>([]);
   const [selected, setSelected] = useState<HandleId | null>(null);
   const [view, setView] = useState<"edit" | "preview">("edit");
@@ -212,7 +205,7 @@ export function SceneEditor({
   const canRemove = typeof selected === "number" && seatsOnStage > 1;
 
   return (
-    <div className={owner ? "editor editor--owner" : "editor"}>
+    <div className={own ? "editor editor--own" : "editor"}>
       <div className="editor-stage">
         <div className="toggle" role="group" aria-label="Widok sceny">
           <button type="button" aria-pressed={view === "edit"} onClick={() => setView("edit")}>
@@ -224,10 +217,8 @@ export function SceneEditor({
         </div>
         <Stage
           layout={layout}
-          fit={shown ? shown.fit : null}
-          background={shown ? shown.url : null}
-          pannable={shown ? shown.pannable : false}
-          dim={background ? dim : 0}
+          fit={value.fit}
+          background={background}
           dark={dark}
           view={view}
           savedCount={savedCount}
@@ -271,7 +262,7 @@ export function SceneEditor({
         {panelStart}
         <section className={sectionClass} aria-labelledby="step-seats">
           <h3 id="step-seats" className="step">
-            {owner ? "Układ" : <><span>1</span> Układ miejsc</>}
+            {own ? "Układ" : <><span>1</span> Układ miejsc</>}
           </h3>
           <div className="fields">
             <NumberField
@@ -334,7 +325,7 @@ export function SceneEditor({
 
         <section className={sectionClass} aria-labelledby="step-manual">
           <h3 id="step-manual" className="step">
-            {owner ? "Miejsca ręcznie" : <><span>4</span> Miejsca ręcznie</>}
+            {own ? "Miejsca ręcznie" : <><span>4</span> Miejsca ręcznie</>}
           </h3>
           <p className="hint">
             Przeciągnij kółka tam, gdzie na obrazie są maty, krzesła albo koce. Numer to kolejność zapełniania. Zaznaczone

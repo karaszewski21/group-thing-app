@@ -1,9 +1,22 @@
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type ComponentType } from "react";
 import { Link, useParams } from "react-router-dom";
 import { SCENE_CATEGORY_LABELS, type SceneCategory } from "../../../../src/frontend/src/features/scenes/sceneLayout.ts";
 import { AvatarSection } from "../components/AvatarSection";
+import { BackgroundSection } from "../components/BackgroundSection";
 import { NumberField, SceneEditor, type SceneValue } from "../components/SceneEditor";
-import { ApiError, MESSAGES, getTemplate, templateAutosave, validateUpload, type SceneTemplate } from "../domain";
+import {
+  ApiError,
+  MESSAGES,
+  getOwnScene,
+  getTemplate,
+  ownSceneAutosave,
+  templateAutosave,
+  validateUpload,
+  type EditableScene,
+  type OwnScene,
+  type SceneAutosaveAdapter,
+  type SceneTemplate,
+} from "../domain";
 import { useSceneAutosave, type SaveTiming } from "../hooks/useSceneAutosave";
 
 const NAME_MAX = 80;
@@ -21,45 +34,110 @@ function roleError(role: string | null): string | null {
   return charCount((role ?? "").trim()) > ROLE_MAX ? "Rola organizatora może mieć najwyżej 40 znaków." : null;
 }
 
-type PageState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; template: SceneTemplate };
+const sentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
 
-export function TemplateEditPage() {
+type Adapter<T> = SceneAutosaveAdapter<T, T, "avatar">;
+
+interface EditorProps<T> {
+  initial: T;
+  adapter: (id: string) => Adapter<T>;
+  onReload: () => void;
+}
+
+/** What differs between the admin template editor and a user's own scene. */
+interface EditorMode<T extends EditableScene> {
+  load: (id: string) => Promise<T>;
+  loadFailed: string;
+  adapter: (id: string) => Adapter<T>;
+  /** Why the scene cannot be edited, or null. */
+  locked: (scene: T) => string | null;
+  /** „← Sceny”: the admin page has no host chrome around it. */
+  backLink: boolean;
+  /** The visible fields and their grouping. */
+  Editor: ComponentType<EditorProps<T>>;
+}
+
+type PageState<T> = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; scene: T };
+
+/** The scene editor: an admin template (`/templates/:id`) or the caller's own scene (`/mine/:id`). */
+export function TemplateEditPage({ mode = "admin" }: { mode?: "admin" | "own" }) {
+  return mode === "own" ? <EditPage mode={OWN_MODE} /> : <EditPage mode={ADMIN_MODE} />;
+}
+
+function EditPage<T extends EditableScene>({ mode }: { mode: EditorMode<T> }) {
   const { id = "" } = useParams<{ id: string }>();
-  const [state, setState] = useState<PageState>({ kind: "loading" });
+  const [state, setState] = useState<PageState<T>>({ kind: "loading" });
   const [loads, setLoads] = useState(0);
 
   useEffect(() => {
     let active = true;
-    getTemplate(id).then(
-      (template) => active && setState({ kind: "ready", template }),
+    mode.load(id).then(
+      (scene) => active && setState({ kind: "ready", scene }),
       (error: unknown) =>
-        active &&
-        setState({ kind: "error", message: error instanceof ApiError ? error.message : MESSAGES.templateLoadFailed }),
+        active && setState({ kind: "error", message: error instanceof ApiError ? error.message : mode.loadFailed }),
     );
     return () => {
       active = false;
     };
-  }, [id, loads]);
+  }, [id, loads, mode]);
 
   const reload = () => {
     setState({ kind: "loading" });
     setLoads((n) => n + 1);
   };
 
+  const locked = state.kind === "ready" ? mode.locked(state.scene) : null;
+  const Editor = mode.Editor;
+
   return (
     <main className="page">
-      <Link to="/" className="back">
-        ← Sceny
-      </Link>
+      {mode.backLink && (
+        <Link to="/" className="back">
+          ← Sceny
+        </Link>
+      )}
       {state.kind === "loading" && <p className="hint">Wczytywanie…</p>}
       {state.kind === "error" && (
         <p role="alert" className="tc-error">
           {state.message}
         </p>
       )}
-      {state.kind === "ready" && <TemplateEditor key={loads} initial={state.template} onReload={reload} />}
+      {locked && (
+        <p role="alert" className="tc-error">
+          {locked}
+        </p>
+      )}
+      {state.kind === "ready" && !locked && (
+        <Editor key={loads} initial={state.scene} adapter={mode.adapter} onReload={reload} />
+      )}
     </main>
   );
+}
+
+/** The draft, its autosave queue and the text-field errors of one editor. */
+function useSceneDraft<T extends EditableScene>(initial: T, makeAdapter: (id: string) => Adapter<T>) {
+  const [draft, setDraft] = useState(initial);
+
+  const onMedia = useCallback((saved: T) => {
+    setDraft((current) => ({
+      ...current,
+      background: saved.background,
+      background_fit: saved.background_fit,
+      avatar: saved.avatar,
+      avatar_uploaded: saved.avatar_uploaded,
+    }));
+  }, []);
+  const adapter = useMemo(() => makeAdapter(initial.id), [makeAdapter, initial.id]);
+  const autosave = useSceneAutosave({ initial, token: initial.updated_at, adapter, onMedia });
+
+  function update(patch: Partial<T>, timing: SaveTiming) {
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    // An invalid text stays on screen with its error; it is sent once fixed.
+    if (nameError(next.name) === null && roleError(next.organizer_role) === null) autosave.save(next, timing);
+  }
+
+  return { draft, update, autosave, name: nameError(draft.name), role: roleError(draft.organizer_role) };
 }
 
 function Switch({
@@ -98,35 +176,63 @@ function Switch({
   );
 }
 
-function TemplateEditor({ initial, onReload }: { initial: SceneTemplate; onReload: () => void }) {
-  const [draft, setDraft] = useState(initial);
+function TextField({
+  label,
+  value,
+  error,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  error: string | null;
+  placeholder?: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        className="tc-input"
+        type="text"
+        placeholder={placeholder}
+        value={value}
+        aria-invalid={error !== null}
+        aria-describedby={error ? `${id}-error` : undefined}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {error && (
+        <p id={`${id}-error`} role="alert" className="field-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CategoryField({ value, onChange }: { value: SceneCategory; onChange: (value: SceneCategory) => void }) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>Kategoria</label>
+      <select id={id} className="tc-select" value={value} onChange={(event) => onChange(event.target.value as SceneCategory)}>
+        {SCENE_CATEGORY_LABELS.map(([category, label]) => (
+          <option key={category} value={category}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+function TemplateEditor({ initial, adapter, onReload }: EditorProps<SceneTemplate>) {
+  const { draft, update, autosave, name, role } = useSceneDraft(initial, adapter);
   const [backgroundError, setBackgroundError] = useState<string | null>(null);
-  const nameId = useId();
-  const roleId = useId();
-  const categoryId = useId();
-
-  const onMedia = useCallback((saved: SceneTemplate) => {
-    setDraft((current) => ({
-      ...current,
-      background: saved.background,
-      background_fit: saved.background_fit,
-      avatar: saved.avatar,
-      avatar_uploaded: saved.avatar_uploaded,
-    }));
-  }, []);
-  const adapter = useMemo(() => templateAutosave(initial.id), [initial.id]);
-  const autosave = useSceneAutosave({ initial, token: initial.updated_at, adapter, onMedia });
-
-  function update(patch: Partial<SceneTemplate>, timing: SaveTiming) {
-    const next = { ...draft, ...patch };
-    setDraft(next);
-    // An invalid text stays on screen with its error; it is sent once fixed.
-    if (nameError(next.name) === null && roleError(next.organizer_role) === null) autosave.save(next, timing);
-  }
 
   const scene: SceneValue = { layout: draft.layout, fit: draft.background_fit };
-  const name = nameError(draft.name);
-  const role = roleError(draft.organizer_role);
 
   return (
     <div className="edit">
@@ -148,56 +254,15 @@ function TemplateEditor({ initial, onReload }: { initial: SceneTemplate; onReloa
       </header>
 
       <section className="group meta" aria-label="Dane szablonu">
-        <div className="field">
-          <label htmlFor={nameId}>Nazwa</label>
-          <input
-            id={nameId}
-            className="tc-input"
-            type="text"
-            value={draft.name}
-            aria-invalid={name !== null}
-            aria-describedby={name ? `${nameId}-error` : undefined}
-            onChange={(event) => update({ name: event.target.value }, "debounced")}
-          />
-          {name && (
-            <p id={`${nameId}-error`} role="alert" className="field-error">
-              {name}
-            </p>
-          )}
-        </div>
-        <div className="field">
-          <label htmlFor={categoryId}>Kategoria</label>
-          <select
-            id={categoryId}
-            className="tc-select"
-            value={draft.category}
-            onChange={(event) => update({ category: event.target.value as SceneCategory }, "now")}
-          >
-            {SCENE_CATEGORY_LABELS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor={roleId}>Rola organizatora</label>
-          <input
-            id={roleId}
-            className="tc-input"
-            type="text"
-            placeholder="np. prowadzący"
-            value={draft.organizer_role ?? ""}
-            aria-invalid={role !== null}
-            aria-describedby={role ? `${roleId}-error` : undefined}
-            onChange={(event) => update({ organizer_role: event.target.value }, "debounced")}
-          />
-          {role && (
-            <p id={`${roleId}-error`} role="alert" className="field-error">
-              {role}
-            </p>
-          )}
-        </div>
+        <TextField label="Nazwa" value={draft.name} error={name} onChange={(value) => update({ name: value }, "debounced")} />
+        <CategoryField value={draft.category} onChange={(category) => update({ category }, "now")} />
+        <TextField
+          label="Rola organizatora"
+          placeholder="np. prowadzący"
+          value={draft.organizer_role ?? ""}
+          error={role}
+          onChange={(value) => update({ organizer_role: value }, "debounced")}
+        />
         <NumberField
           label="Kolejność"
           value={draft.sort_order}
@@ -257,3 +322,121 @@ function TemplateEditor({ initial, onReload }: { initial: SceneTemplate; onReloa
     </div>
   );
 }
+
+type Tab = "layout" | "background" | "avatar" | "meta";
+
+const TABS: [Tab, string][] = [
+  ["layout", "Układ"],
+  ["background", "Tło"],
+  ["avatar", "Awatar"],
+  ["meta", "Dane"],
+];
+
+/**
+ * A user's own scene inside the host's scene editor page, which shows the
+ * name, the save status and „Usuń scenę”; the plugin shows only errors.
+ */
+function OwnSceneEditor({ initial, adapter, onReload }: EditorProps<OwnScene>) {
+  const { draft, update, autosave, name, role } = useSceneDraft(initial, adapter);
+  const [tab, setTab] = useState<Tab>("layout");
+  const metaId = useId();
+  const hidden = (section: Tab) => (tab === section ? "" : "tab-hidden");
+
+  return (
+    <div className="edit">
+      {autosave.status === "error" && (
+        <div role="alert" className="banner">
+          <span>{sentence(autosave.message ?? MESSAGES.saveFailed)}</span>
+          <button type="button" className="tc-ghost-button" onClick={autosave.retry}>
+            Ponów
+          </button>
+        </div>
+      )}
+      {autosave.status === "conflict" && (
+        <div role="alert" className="banner">
+          <span>{autosave.message ?? MESSAGES.conflict}</span>
+          <button type="button" className="tc-ghost-button" onClick={onReload}>
+            Odśwież
+          </button>
+        </div>
+      )}
+
+      <SceneEditor
+        variant="own"
+        showFit={false}
+        value={{ layout: draft.layout, fit: draft.background_fit }}
+        onChange={(next, timing) => update({ layout: next.layout, background_fit: next.fit }, timing)}
+        background={draft.background?.url ?? null}
+        dark={draft.dark}
+        layoutClassName={hidden("layout")}
+        panelStart={
+          <>
+            <div className="toggle section-tabs" role="group" aria-label="Sekcje edytora">
+              {TABS.map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <section className={`group ${hidden("meta")}`.trim()} aria-labelledby={metaId}>
+              <h3 id={metaId} className="step">
+                Dane sceny
+              </h3>
+              <TextField label="Nazwa" value={draft.name} error={name} onChange={(value) => update({ name: value }, "debounced")} />
+              <div className="fields">
+                <CategoryField value={draft.category} onChange={(category) => update({ category }, "now")} />
+                <TextField
+                  label="Rola organizatora"
+                  placeholder="np. gospodarz"
+                  value={draft.organizer_role ?? ""}
+                  error={role}
+                  onChange={(value) => update({ organizer_role: value }, "debounced")}
+                />
+              </div>
+              <p className="hint">Nazwa i rola są sprawdzane jak inne teksty w aplikacji.</p>
+            </section>
+          </>
+        }
+      >
+        <BackgroundSection
+          className={hidden("background")}
+          background={draft.background}
+          fit={draft.background_fit}
+          onUpload={(file) => autosave.upload("background", file)}
+          onFit={(background_fit) => update({ background_fit }, "debounced")}
+        >
+          <Switch label="Ciemne tło" checked={draft.dark} onChange={(dark) => update({ dark }, "now")} />
+        </BackgroundSection>
+        <AvatarSection
+          className={hidden("avatar")}
+          name={draft.name}
+          title="Awatar sceny"
+          uploadLabel="Wgraj awatar"
+          background={draft.background}
+          fit={draft.background_fit}
+          uploaded={draft.avatar_uploaded ? draft.avatar : null}
+          onUpload={(file) => autosave.upload("avatar", file)}
+          onUseBackground={() => autosave.clear("avatar")}
+        />
+      </SceneEditor>
+    </div>
+  );
+}
+
+const ADMIN_MODE: EditorMode<SceneTemplate> = {
+  load: getTemplate,
+  loadFailed: MESSAGES.templateLoadFailed,
+  adapter: templateAutosave,
+  locked: () => null,
+  backLink: true,
+  Editor: TemplateEditor,
+};
+
+const OWN_MODE: EditorMode<OwnScene> = {
+  load: getOwnScene,
+  loadFailed: MESSAGES.ownLoadFailed,
+  adapter: ownSceneAutosave,
+  locked: (scene) => (scene.blocked ? MESSAGES.blocked : null),
+  backLink: false,
+  Editor: OwnSceneEditor,
+};

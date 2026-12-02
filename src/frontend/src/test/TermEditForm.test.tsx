@@ -28,31 +28,11 @@ vi.mock("../api/groups", () => ({
   setPresence: vi.fn(),
   closeAttendance: vi.fn(),
 }));
-// Plain functions for the organizer scene and the plugin list, so they survive
-// `vi.resetAllMocks()`: a template-less term scene and no scene editor plugin.
-vi.mock("../api/scenes", () => {
-  const organizerScene = () =>
-    Promise.resolve({
-      target: "term",
-      inherits: true,
-      template: null,
-      layout: null,
-      layout_customized: false,
-      background: null,
-      avatar: null,
-      background_fit: null,
-      background_dim: 30,
-      scene_updated_at: null,
-      own_template_id: null,
-    });
-  return {
-    getSceneTemplates: vi.fn(),
-    getMeetingAvatar: vi.fn(),
-    getOrganizerScene: organizerScene,
-    restoreOrganizerScene: organizerScene,
-  };
-});
-vi.mock("../api/plugins", () => ({ getPlugins: () => Promise.resolve([]) }));
+vi.mock("../api/scenes", () => ({
+  getSceneTemplates: vi.fn(),
+  getMeetingAvatar: vi.fn(),
+  getMyScenes: () => Promise.resolve({ scenes: [], max_scenes: 10 }),
+}));
 vi.mock("../api/locations", () => ({
   getMyLocations: vi.fn(),
   createLocation: vi.fn(),

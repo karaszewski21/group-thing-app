@@ -7,10 +7,12 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.groups.application import circles
 from app.scenes.models import SceneCategory, SceneTemplate
 
 GROUP_KEYS = {
@@ -39,13 +41,12 @@ SCENE_KEYS = {
     "layout",
     "background",
     "background_fit",
-    "background_dim",
     "avatar",
     "dark",
     "is_published",
-    "customized",
+    "is_user_scene",
 }
-UNPUBLISHED_MESSAGE = "Wybierz opublikowaną scenę."
+UNPUBLISHED_MESSAGE = "Wybierz scenę systemową albo jedną ze swoich scen."
 
 _LAYOUT = {
     "total": 2,
@@ -197,4 +198,88 @@ async def test_patchGroup_nonOrganizerScene_returns403(
 
     assert response.status_code == 403
     fetched = await client.get(f"/api/groups/{group['id']}", headers=auth(token))
+    assert fetched.json()["scene_template_id"] is None
+
+
+async def test_sceneRoute_afterRemoval_notFound(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, _ = await register(client, "gscene.noroute@example.com")
+    group = await create_group(client, token, "Krąg Bez Edytora")
+    body = {"layout": _LAYOUT}
+
+    group_put = await client.put(f"/api/groups/{group['id']}/scene", json=body, headers=auth(token))
+    term_put = await client.put(f"/api/terms/{uuid.uuid4()}/scene", json=body, headers=auth(token))
+
+    assert group_put.status_code in (404, 405)
+    assert term_put.status_code in (404, 405)
+
+
+async def test_groupScene_keySet_phaseOneShape(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, _ = await register(client, "gscene.keys@example.com")
+    group = await create_group(client, token, "Krąg Kluczy")
+    template_id = await create_template(db_session, "Klucze")
+    assert (await patch_scene(client, token, group, template_id)).status_code == 200
+
+    fetched = await client.get(f"/api/groups/{group['id']}", headers=auth(token))
+
+    scene = fetched.json()["scene"]
+    assert set(scene) == SCENE_KEYS
+    assert len(scene) == 11
+    assert scene["is_user_scene"] is False
+
+
+async def test_groupScene_ownScene_assignedAndRendered(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, _ = await register(client, "gscene.own@example.com")
+    group = await create_group(client, token, "Krąg Mojej Sceny")
+    created = await client.post(
+        "/api/scenes",
+        json={"name": "Moja scena", "category": "BASIC", "layout": _LAYOUT},
+        headers=auth(token),
+    )
+    assert created.status_code == 201, created.text
+    scene_id = created.json()["id"]
+
+    response = await patch_scene(client, token, group, scene_id)
+
+    assert response.status_code == 200, response.text
+    fetched = await client.get(f"/api/groups/{group['id']}", headers=auth(token))
+    scene = fetched.json()["scene"]
+    assert set(scene) == SCENE_KEYS
+    assert scene["id"] == scene_id
+    assert scene["is_user_scene"] is True
+    assert scene["is_published"] is False
+
+
+async def test_patchGroupScene_saveCommittedDuringTextCheck_409KeepsConcurrentSave(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token, _ = await register(client, "gscene.race@example.com")
+    group = await create_group(client, token, "Krąg Wyścigu")
+    template_id = await create_template(db_session, "Wyścig")
+    check_text = circles.check_text
+
+    async def check_then_concurrent_save(*args: Any, **kwargs: Any) -> None:
+        await check_text(*args, **kwargs)
+        # Another form save lands while the classifier runs (unlocked row).
+        await db_session.execute(
+            text(
+                "UPDATE groups SET name = 'Zapis równoległy',"
+                " updated_at = updated_at + interval '1 second' WHERE id = :id"
+            ),
+            {"id": uuid.UUID(group["id"])},
+        )
+
+    monkeypatch.setattr(circles, "check_text", check_then_concurrent_save)
+
+    response = await patch_scene(client, token, group, template_id)
+
+    assert response.status_code == 409, response.text
+    monkeypatch.undo()
+    fetched = await client.get(f"/api/groups/{group['id']}", headers=auth(token))
+    assert fetched.json()["name"] == "Zapis równoległy"
     assert fetched.json()["scene_template_id"] is None

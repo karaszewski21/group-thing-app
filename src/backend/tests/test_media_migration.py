@@ -111,38 +111,19 @@ async def test_upgrade_createsMediaWithConstraintsAndIndexes_dropsLegacyTables(
     assert schema["pk"]["constrained_columns"] == ["id"]
     assert schema["fks"]["fk_media_owner_party_id_parties"]["referred_table"] == "parties"
     assert schema["fks"]["fk_media_uploaded_by_user_id_users"]["referred_table"] == "users"
-    assert "uq_media_owner_party_id_kind_content_sha256" not in schema["uniques"]
-    unique = schema["uniques"]["uq_media_owner_party_id_kind_scene_target_content_sha256"]
-    assert unique["column_names"] == [
+    assert schema["uniques"]["uq_media_owner_party_id_kind_content_sha256"]["column_names"] == [
         "owner_party_id",
         "kind",
-        "scene_group_id",
-        "scene_term_id",
         "content_sha256",
     ]
-    assert unique["dialect_options"]["postgresql_nulls_not_distinct"] is True
     assert schema["indexes"]["ix_media_status"]["column_names"] == ["status"]
     assert schema["indexes"]["ix_media_pending_created_at"]["column_names"] == ["created_at", "id"]
     assert "'PENDING'" in await _indexdef(engine, "ix_media_pending_created_at")
     one_pending = schema["indexes"]["uq_media_one_pending_per_slot"]
     assert one_pending["unique"] is True
-    assert one_pending["column_names"] == [
-        "owner_party_id",
-        "kind",
-        "scene_group_id",
-        "scene_term_id",
-    ]
+    assert one_pending["column_names"] == ["owner_party_id", "kind"]
     one_pending_def = await _indexdef(engine, "uq_media_one_pending_per_slot")
-    assert "NULLS NOT DISTINCT" in one_pending_def
-    for literal in (
-        "'PENDING'",
-        "'NEEDS_REVIEW'",
-        "'LOGO'",
-        "'AVATAR'",
-        "'COVER'",
-        "'SCENE_BACKGROUND'",
-        "'SCENE_AVATAR'",
-    ):
+    for literal in ("'PENDING'", "'NEEDS_REVIEW'", "'LOGO'", "'AVATAR'", "'COVER'"):
         assert literal in one_pending_def
     assert "'GALLERY'" not in one_pending_def
 

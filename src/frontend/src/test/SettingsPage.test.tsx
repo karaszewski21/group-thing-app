@@ -27,6 +27,7 @@ const SETTINGS: AppSettingsResponse = {
   max_featured_items: 3,
   default_scene_template_id: null,
   meeting_avatar: null,
+  max_user_scenes: 20,
   updated_at: "2026-11-27T10:00:00",
 };
 
@@ -44,8 +45,7 @@ function template(id: string, name: string): SceneResponse {
     avatar: null,
     dark: false,
     is_published: true,
-    background_dim: 0,
-    customized: false,
+    is_user_scene: false,
   };
 }
 
@@ -53,6 +53,7 @@ const CAMPFIRE = template("11111111-1111-4111-8111-111111111111", "Ognisko");
 const GYM = template("22222222-2222-4222-8222-222222222222", "Sala gimnastyczna");
 
 const LABEL = "Limit wyróżnionych rzeczy";
+const SCENES_LABEL = "Limit scen na użytkownika";
 const SAVE = "Zapisz";
 
 function renderPage(client = createTestQueryClient()) {
@@ -147,6 +148,7 @@ describe("SettingsPage", () => {
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
         max_featured_items: 5,
         default_scene_template_id: null,
+        max_user_scenes: 20,
         updated_at: SETTINGS.updated_at,
       }),
     );
@@ -171,7 +173,7 @@ describe("SettingsPage", () => {
     );
     expect(select).toHaveValue("");
     expect(
-      screen.getByText("Pokazuje się w grupach i terminach, które nie mają własnej sceny. Tylko opublikowane szablony."),
+      screen.getByText("Pokazuje się w grupach i terminach, które nie mają własnej sceny. Domyślną sceną może być tylko scena systemowa."),
     ).toBeInTheDocument();
 
     fireEvent.change(select, { target: { value: GYM.id } });
@@ -183,10 +185,25 @@ describe("SettingsPage", () => {
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
         max_featured_items: 3,
         default_scene_template_id: GYM.id,
+        max_user_scenes: 20,
         updated_at: SETTINGS.updated_at,
       }),
     );
     expect(await screen.findByRole("status")).toHaveTextContent("Zapisano ustawienia.");
+  });
+
+  it("default scene picker lists only the public templates", async () => {
+    renderPage();
+
+    const select = await screen.findByRole("combobox", { name: SCENE_LABEL });
+    await waitFor(() =>
+      expect(Array.from((select as HTMLSelectElement).options).map((o) => [o.value, o.text])).toEqual([
+        ["", "Brak"],
+        [CAMPFIRE.id, "Ognisko"],
+        [GYM.id, "Sala gimnastyczna"],
+      ]),
+    );
+    expect(scenesApi.getSceneTemplates).toHaveBeenCalled();
   });
 
   it("keeps the unsaved draft over an own avatar upload and then saves with the post-upload updated_at", async () => {
@@ -221,6 +238,7 @@ describe("SettingsPage", () => {
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
         max_featured_items: 7,
         default_scene_template_id: CAMPFIRE.id,
+        max_user_scenes: 20,
         updated_at: afterUpload.updated_at,
       }),
     );
@@ -255,10 +273,65 @@ describe("SettingsPage", () => {
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
         max_featured_items: 9,
         default_scene_template_id: null,
+        max_user_scenes: 20,
         updated_at: SETTINGS.updated_at,
       }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
+  });
+
+  it("limit field parses, shows inline error and disables submit when invalid", async () => {
+    renderPage();
+
+    const input = await screen.findByLabelText(SCENES_LABEL);
+    expect(input).toHaveValue("20");
+    expect(input).toHaveAttribute("type", "text");
+    expect(input).toHaveAttribute("inputmode", "numeric");
+    expect(input).toHaveAttribute("pattern", "[0-9]*");
+    expect(
+      screen.getByText(
+        "Ile własnych scen może utworzyć jeden użytkownik (0–100). Obniżenie limitu zostawia istniejące sceny; użytkownicy powyżej limitu nie dodadzą nowych.",
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "101" } });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Limit scen na użytkownika musi być liczbą całkowitą ≤ 100.");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAttribute("aria-describedby", expect.stringContaining(alert.id));
+    expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
+
+    fireEvent.change(input, { target: { value: "x" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Limit scen na użytkownika musi być liczbą całkowitą ≥ 0.");
+    expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
+
+    fireEvent.change(input, { target: { value: "0" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(input).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("button", { name: SAVE })).toBeEnabled();
+  });
+
+  it("submits max_user_scenes", async () => {
+    vi.mocked(settingsApi.updateAppSettings).mockResolvedValue({
+      ...SETTINGS,
+      max_user_scenes: 35,
+      updated_at: "2026-11-27T11:00:00",
+    });
+    renderPage();
+
+    fireEvent.change(await screen.findByLabelText(SCENES_LABEL), { target: { value: "35" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: SAVE }));
+    });
+
+    await waitFor(() =>
+      expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
+        max_featured_items: 3,
+        default_scene_template_id: null,
+        max_user_scenes: 35,
+        updated_at: SETTINGS.updated_at,
+      }),
+    );
   });
 
   it.each([

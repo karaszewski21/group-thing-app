@@ -30,6 +30,8 @@ logger = logging.getLogger(__name__)
 
 MAX_FEATURED_ITEMS_LIMIT = 20
 _MAX_FEATURED_ITEMS_LABEL = "Limit wyróżnionych rzeczy"
+MAX_USER_SCENES_LIMIT = 100
+_MAX_USER_SCENES_LABEL = "Limit scen na użytkownika"
 DEFAULT_SCENE_UNPUBLISHED_MESSAGE = "Domyślna scena musi być opublikowanym szablonem."
 UPLOAD_DISABLED_MESSAGE = "Dodawanie zdjęć jest chwilowo niedostępne"
 MEETING_AVATAR_PREFIX = "settings/meeting-avatar"
@@ -68,6 +70,7 @@ def settings_response(settings: AppSettings, storage: ObjectStorage | None) -> A
         max_featured_items=settings.max_featured_items,
         default_scene_template_id=settings.default_scene_template_id,
         meeting_avatar=_meeting_avatar(storage, settings.meeting_avatar_key),
+        max_user_scenes=settings.max_user_scenes,
         updated_at=settings.updated_at,
     )
 
@@ -80,14 +83,17 @@ async def get_meeting_avatar(
     return _meeting_avatar(storage, (await load_settings(db)).meeting_avatar_key)
 
 
+def _validate_range(value: int, label: str, limit: int) -> None:
+    if value < 0:
+        raise ValueError(f"{label} musi być liczbą całkowitą ≥ 0.")
+    if value > limit:
+        raise ValueError(f"{label} musi być liczbą całkowitą ≤ {limit}.")
+
+
 def _validate(body: AppSettingsUpdateRequest) -> None:
     """Raises `ValueError` (400) with the Polish message that applies."""
-    if body.max_featured_items < 0:
-        raise ValueError(f"{_MAX_FEATURED_ITEMS_LABEL} musi być liczbą całkowitą ≥ 0.")
-    if body.max_featured_items > MAX_FEATURED_ITEMS_LIMIT:
-        raise ValueError(
-            f"{_MAX_FEATURED_ITEMS_LABEL} musi być liczbą całkowitą ≤ {MAX_FEATURED_ITEMS_LIMIT}."
-        )
+    _validate_range(body.max_featured_items, _MAX_FEATURED_ITEMS_LABEL, MAX_FEATURED_ITEMS_LIMIT)
+    _validate_range(body.max_user_scenes, _MAX_USER_SCENES_LABEL, MAX_USER_SCENES_LIMIT)
 
 
 def _naive_utc(value: datetime) -> datetime:
@@ -98,8 +104,8 @@ async def update_settings(db: AsyncSession, body: AppSettingsUpdateRequest) -> A
     """A full replace guarded by the `updated_at` the admin read: a change
     saved in between is a 409, never overwritten. The compare comes before
     the published check, so a stale form asks for a refresh rather than
-    rejecting a template unpublished meanwhile. Lowering the limit keeps the
-    existing featured marks."""
+    rejecting a template unpublished meanwhile. Lowering a limit keeps the
+    existing featured marks and user scenes."""
     _validate(body)
     async with mapped_transaction_conflicts(db):
         settings = await _lock_settings(db)
@@ -112,6 +118,7 @@ async def update_settings(db: AsyncSession, body: AppSettingsUpdateRequest) -> A
             raise ValueError(DEFAULT_SCENE_UNPUBLISHED_MESSAGE)
         settings.max_featured_items = body.max_featured_items
         settings.default_scene_template_id = template_id
+        settings.max_user_scenes = body.max_user_scenes
         await db.commit()
     await db.refresh(settings)
     return settings

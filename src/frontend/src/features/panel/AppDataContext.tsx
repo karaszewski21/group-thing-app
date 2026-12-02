@@ -57,11 +57,11 @@ import { hasStatus, serverMessageOr } from "../../api/problem";
 import { setItemFeatured as saveItemFeatured, setItemListingPreference, type ItemVisibility } from "../../api/itemListingPreferences";
 import { descriptionRequestValue, isDescriptionTooLong, type GroupFormValue } from "../groups/GroupFormFields";
 import { EMPTY_EVENT_DRAFT, type EventDraft } from "../events/eventDraft";
-import { newTermDraft, type TermEditDraft } from "../terms/termDraft";
+import { newTermDraft, type TermDraft } from "../terms/termDraft";
 import { useFirstTermStepper } from "../terms/hooks/useFirstTermStepper";
 import { createEmptyItemQuickAddValue, type ItemEditDraft, type ItemQuickAddValue } from "../../utils/itemQuickAdd";
 import { defaultVisibility, ITEM_MODE_TO_RESERVATION_TYPE, RESERVATION_TYPE_TO_ITEM_MODE, type GuestTermCard, type ItemMode, type ModalKind, type NewFamilyMember, capacityText, circleTermPath, parseCapacity, parsePayment, priceText } from "../../utils/appHelpers";
-import { type View, viewPath } from "../../routing/paths";
+import { SCENE_NEW_PATH, type View, viewPath } from "../../routing/paths";
 import { AppDataContext } from "./appDataStore";
 
 /* ------------------------------------------------------------------ */
@@ -187,7 +187,7 @@ function useAppDataValue() {
   // --- /terms/:termId/edit and the first-term stepper — kept here for the
   // same trip. `termEdit` (seeded once per term) is cleared on save and
   // cancel; the stepper's draft lifecycle lives in `useFirstTermStepper`. ---
-  const [termEdit, setTermEdit] = useState<{ termId: string; draft: TermEditDraft } | null>(null);
+  const [termEdit, setTermEdit] = useState<{ termId: string; draft: TermDraft } | null>(null);
   const firstGroup = myGroups[0];
   const firstTermDefaults = useMemo(
     () =>
@@ -200,6 +200,24 @@ function useAppDataValue() {
     [firstGroup],
   );
   const firstTerm = useFirstTermStepper(setModal, firstTermDefaults);
+  // The stepper's „＋ Utwórz własną scenę” leaves for /scenes/new: the sheet
+  // closes keeping its draft, and reopens on coming back to the page it was
+  // opened on (a trip through the /scenes pages keeps it pending).
+  const { closeStepperForPlace } = firstTerm;
+  const previousPathname = useRef(pathname);
+  const sceneTripOrigin = useRef<string | null>(null);
+  useEffect(() => {
+    const from = previousPathname.current;
+    if (from === pathname) return;
+    previousPathname.current = pathname;
+    if (pathname === SCENE_NEW_PATH && modal === "pierwszy-termin") {
+      sceneTripOrigin.current = from;
+      closeStepperForPlace();
+    } else if (sceneTripOrigin.current !== null && !isScenesPath(pathname)) {
+      if (pathname === sceneTripOrigin.current) setModal("pierwszy-termin");
+      sceneTripOrigin.current = null;
+    }
+  }, [pathname, modal, closeStepperForPlace]);
 
   // --- formularz: dodaj termin ---
   const [termGroupId, setTermGroupId] = useState<string | null>(null);
@@ -859,6 +877,10 @@ function useAppDataValue() {
     saveEditGroup,
     handleDeleteItem,
   };
+}
+
+function isScenesPath(pathname: string): boolean {
+  return pathname === viewPath("scenes") || pathname.startsWith(`${viewPath("scenes")}/`);
 }
 
 export function AppDataProvider({ children }: { children: ReactNode }) {

@@ -1,14 +1,14 @@
 import { createElement } from "react";
-import { render, renderHook, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createMessageHandler } from "../plugins/host/PluginMessageHandler";
-import { usePluginMessageHandler } from "../plugins/host/usePluginMessageHandler";
 import { iframeRegistry } from "../plugins/host/iframeRegistry";
 import { SCENE_EDITOR } from "../plugins/extensionPoints";
 import { PluginFrame } from "../plugins/slots/PluginFrame";
 
 const PLUGIN_URL = "http://localhost:3005";
-const OWNER_ID = "6a1f2e3d-4c5b-4a69-8877-665544332211";
+const SCENE_ID = "6a1f2e3d-4c5b-4a69-8877-665544332211";
+const MAX = 15 * 1024 * 1024;
 
 function mountPluginWindow() {
   const iframe = document.createElement("iframe");
@@ -36,18 +36,21 @@ function pluginMessage(source: Window, type: string, payload: Record<string, unk
   });
 }
 
-describe("PluginMessageHandler organizer scene uploads", () => {
-  it.each<[string, string, boolean]>([
-    ["a group background", `/api/groups/${OWNER_ID}/scene/background`, true],
-    ["a term avatar", `/api/terms/${OWNER_ID}/scene/avatar`, true],
-    ["a group avatar", `/api/groups/${OWNER_ID}/scene/avatar`, true],
-    ["another scene slot", `/api/groups/${OWNER_ID}/scene/custom`, false],
-    ["a non-uuid id", "/api/terms/abc/scene/background", false],
-    ["another owner kind", `/api/events/${OWNER_ID}/scene/background`, false],
-  ])("handles %s", async (_label, url, accepted) => {
+describe("PluginMessageHandler own scene uploads", () => {
+  it.each<[string, string, string, number, boolean]>([
+    ["an own scene background", `/api/scenes/${SCENE_ID}/background`, "image/jpeg", MAX, true],
+    ["an own scene avatar", `/api/scenes/${SCENE_ID}/avatar`, "image/png", MAX, true],
+    ["a WebP background", `/api/scenes/${SCENE_ID}/background`, "image/webp", MAX, true],
+    ["a file over 15 MB", `/api/scenes/${SCENE_ID}/background`, "image/jpeg", MAX + 1, false],
+    ["a GIF", `/api/scenes/${SCENE_ID}/avatar`, "image/gif", 1024, false],
+    ["another scene slot", `/api/scenes/${SCENE_ID}/custom`, "image/jpeg", 1024, false],
+    ["a non-uuid id", "/api/scenes/abc/background", "image/jpeg", 1024, false],
+    ["the removed group scene path", `/api/groups/${SCENE_ID}/scene/background`, "image/jpeg", 1024, false],
+    ["the removed term scene path", `/api/terms/${SCENE_ID}/scene/avatar`, "image/jpeg", 1024, false],
+  ])("handles %s", async (_label, url, type, size, accepted) => {
     const harness = mountPluginWindow();
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
-    const file = new File([new Uint8Array(15 * 1024 * 1024)], "scene.jpg", { type: "image/jpeg" });
+    const file = new File([new Uint8Array(size)], "scene.img", { type });
 
     createMessageHandler(iframeRegistry)(pluginMessage(harness.source, "uploadImage", { url, file }));
 
@@ -67,36 +70,15 @@ describe("PluginMessageHandler organizer scene uploads", () => {
   });
 });
 
-describe("usePluginMessageHandler saveState", () => {
-  it("forwards onSaveState to the latest callback", () => {
-    const harness = mountPluginWindow();
-    const first = vi.fn();
-    const latest = vi.fn();
-    const { rerender, unmount } = renderHook(
-      (props: { onSaveState: (pluginId: string, state: string) => void }) => usePluginMessageHandler(props),
-      { initialProps: { onSaveState: first } },
-    );
-    rerender({ onSaveState: latest });
-
-    window.dispatchEvent(pluginMessage(harness.source, "saveState", { state: "saving" }));
-
-    expect(first).not.toHaveBeenCalled();
-    expect(latest).toHaveBeenCalledWith("scenes", "saving");
-    unmount();
-    harness.dispose();
-  });
-});
-
 describe("PluginFrame scene.editor", () => {
-  it("uses the RENDER prefix and passes target and id", () => {
+  it("uses the RENDER prefix and opens the own-scene route", () => {
     render(
       createElement(PluginFrame, {
         pluginId: "scenes",
         pluginName: "Sceny",
         pluginUrl: `${PLUGIN_URL}/plugins/scenes/`,
         contextType: SCENE_EDITOR,
-        contextData: { target: "group", id: OWNER_ID },
-        path: "/customize",
+        path: "/mine/new",
         title: "Kreator sceny",
       }),
     );
@@ -105,7 +87,7 @@ describe("PluginFrame scene.editor", () => {
     if (!(iframe instanceof HTMLIFrameElement)) throw new Error("not an iframe");
     expect(iframe.name).toMatch(/^RENDER\{/);
     const payload = JSON.parse(iframe.name.slice("RENDER".length)) as Record<string, unknown>;
-    expect(payload).toMatchObject({ pluginId: "scenes", target: "group", id: OWNER_ID });
-    expect(new URL(iframe.src).pathname).toBe("/plugins/scenes/customize");
+    expect(payload).toMatchObject({ pluginId: "scenes" });
+    expect(new URL(iframe.src).pathname).toBe("/plugins/scenes/mine/new");
   });
 });

@@ -4,10 +4,6 @@ export interface PluginContext {
   pluginName: string;
   hostOrigin: string;
   productId?: string;
-  /** Present only for scene.editor: whose scene the plugin edits. */
-  target?: "group" | "term";
-  /** Present only for scene.editor: the group or term id. */
-  id?: string;
 }
 
 export interface Product {

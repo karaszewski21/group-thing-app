@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visual Fidelity — user scene library</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.badge.ok { background:var(--ok-soft); color:var(--ok); } .badge.warn { background:var(--warn-soft); color:var(--warn); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.pair figcaption { font-size:11.5px; color:var(--dim); }
+.pair figure { margin:0; max-height:520px; overflow:auto; }
+@media (max-width:700px) { .pair { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a>
+  <a href="implementation-verification.html">Verification</a>
+  <a href="e2e-verification-report.html">E2E</a>
+  <span class="here">Visual fidelity</span>
+  <a href="visual-fidelity.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+<header>
+  <h1>Visual Fidelity Report <span class="badge">report-only</span></h1>
+  <div style="color:var(--dim)">LLM-judged structural match, not pixel diff · source <code>analysis/design-context/INDEX.md</code></div>
+</header>
+<div class="tiles">
+  <div class="tile"><b>7</b><span>compared</span></div>
+  <div class="tile"><b style="color:var(--ok)">5</b><span>✓ match</span></div>
+  <div class="tile"><b style="color:var(--warn)">2</b><span>⚠ minor</span></div>
+  <div class="tile"><b>0</b><span>✗ drift</span></div>
+</div>
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <p>Structural fidelity is high: 5 match, 2 minor deviations, 0 drift. The picker has no „Odrzucić zmiany?” dialog (an owner decision recorded in the spec). The own-mode editor shows two extra phase-1 controls (Edycja/Podgląd, „Miejsca ręcznie”). Copy, section order, states and primary actions follow the mockups.</p>
+</section>
+<main>
+<div class="card">
+<h2 style="margin-top:0">screen:scenes-library <span class="badge ok">✓ match</span></h2>
+<p>Header, „Moje sceny” counter, 4:5 grid with „＋ Nowa scena” first (2-up on a phone), usage tags, blocked greyed tile, „Systemowe” by category; empty and limit states covered. The „ + reszta N” meta was not verified.</p>
+<div class="pair">
+<figure><img class="shot" src="screenshots/mockup-moje-sceny-lista-scenes.png" alt="Mockup"><figcaption>Mockup</figcaption></figure>
+<figure><img class="shot" src="screenshots/19-library-blocked-tile.png" alt="Implementation"><figcaption>Implementation (19, plus 02, 27, 30)</figcaption></figure>
+</div>
+</div>
+<div class="card">
+<h2 style="margin-top:0">screen:scene-editor-page <span class="badge warn">⚠ minor</span></h2>
+<p>Top bar, stage left, Dane sceny / Układ / Tło / Awatar sceny, delete dialog and phone tabs all match. Extra phase-1 Edycja/Podgląd toggle and „Miejsca ręcznie” group; „Ciemne tło” per spec Assumption 12.</p>
+<div class="pair">
+<figure><img class="shot" src="screenshots/mockup-kreator-sceny-scenes-new-i-scenes-id.png" alt="Mockup"><figcaption>Mockup</figcaption></figure>
+<figure><img class="shot" src="screenshots/06-editor-background-avatar-uploaded.png" alt="Implementation"><figcaption>Implementation (06, plus 24, 31)</figcaption></figure>
+</div>
+</div>
+<div class="card">
+<h2 style="margin-top:0">screen:scene-picker-sections <span class="badge warn">⚠ minor</span></h2>
+<p>Order, titles and the co-organizer tag and note match. The „Odrzucić zmiany?” dialog is intentionally not built (owner decision, AC21.2); drafts persist instead.</p>
+<div class="pair">
+<figure><img class="shot" src="screenshots/mockup-wyb-r-sceny-w-grupie-i-terminie-moje-systemowe.png" alt="Mockup"><figcaption>Mockup</figcaption></figure>
+<figure><img class="shot" src="screenshots/15-coorganizer-foreign-scene-option.png" alt="Implementation"><figcaption>Implementation (15, plus 09, 11, 21)</figcaption></figure>
+</div>
+</div>
+<div class="card">
+<h2 style="margin-top:0">screen:admin-user-scenes <span class="badge ok">✓ match</span></h2>
+<p>Heading, description, filters with counts, columns, Block/Unblock, the confirm copy, and the nav order all match.</p>
+<div class="pair">
+<figure><img class="shot" src="screenshots/mockup-admin-sceny-u-ytkownik-w-z-blokowaniem.png" alt="Mockup"><figcaption>Mockup</figcaption></figure>
+<figure><img class="shot" src="screenshots/18-admin-after-block.png" alt="Implementation"><figcaption>Implementation (18, plus 16, 17)</figcaption></figure>
+</div>
+</div>
+<div class="card">
+<h2 style="margin-top:0">screen:admin-settings-scene-limit <span class="badge ok">✓ match</span></h2>
+<p>The field comes after the max-featured, default-scene and meeting-avatar blocks, with the help text and Save. Polish help per spec Assumption 9. Unstyled inputs are pre-existing (E2E D5).</p>
+<div class="pair">
+<figure><img class="shot" src="screenshots/mockup-admin-ustawienie-limitu-scen.png" alt="Mockup"><figcaption>Mockup</figcaption></figure>
+<figure><img class="shot" src="screenshots/26-admin-settings-limit-saved.png" alt="Implementation"><figcaption>Implementation (26, plus 25)</figcaption></figure>
+</div>
+</div>
+<div class="card">
+<h2 style="margin-top:0">component:scene-usage-tag <span class="badge ok">✓ match</span> · component:scene-blocked-tag <span class="badge ok">✓ match</span></h2>
+<p>„Używana: 1 grupa” / „Używana: 1 termin” / „Nieużywana”; the red „Zablokowana przez administratora” tag on a greyed tile in the library and the picker; the blocked card in the editor host.</p>
+<div class="pair">
+<figure><img class="shot" src="screenshots/12-scenes-library-usage-tags.png" alt="Usage tags"><figcaption>12 usage tags</figcaption></figure>
+<figure><img class="shot" src="screenshots/20-editor-blocked-card.png" alt="Blocked card"><figcaption>20 blocked card</figcaption></figure>
+</div>
+</div>
+</main>
+</body>
+</html>

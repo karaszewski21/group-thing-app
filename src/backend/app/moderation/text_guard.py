@@ -35,6 +35,8 @@ class TextField(StrEnum):
     EVENT_DESCRIPTION = "EVENT_DESCRIPTION"
     WANT_NAME = "WANT_NAME"
     WANT_NOTE = "WANT_NOTE"
+    SCENE_NAME = "SCENE_NAME"
+    SCENE_ORGANIZER_ROLE = "SCENE_ORGANIZER_ROLE"
 
 
 MESSAGES: dict[TextField, str] = {
@@ -74,6 +76,10 @@ MESSAGES: dict[TextField, str] = {
         "Nazwa poszukiwania narusza zasady społeczności. Zmień ją i spróbuj ponownie."
     ),
     TextField.WANT_NOTE: "Notatka narusza zasady społeczności. Zmień ją i spróbuj ponownie.",
+    TextField.SCENE_NAME: "Nazwa sceny narusza zasady społeczności. Zmień ją i spróbuj ponownie.",
+    TextField.SCENE_ORGANIZER_ROLE: (
+        "Rola organizatora narusza zasady społeczności. Zmień ją i spróbuj ponownie."
+    ),
 }
 
 _classifier: TextClassifier | None = None

@@ -15,6 +15,7 @@ export const RESERVED_SLUGS: readonly string[] = [
   "search",
   "wanted",
   "points",
+  "scenes",
   "add",
   "events",
   "terms",

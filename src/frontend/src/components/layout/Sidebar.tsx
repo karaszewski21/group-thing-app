@@ -1,7 +1,7 @@
 import { Box, Flex } from "@chakra-ui/react";
 import { AdminBrand } from "./AdminBrand";
 import { Link, useAppPathname } from "../../routing/navigation";
-import { Coins as PointsIcon, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
+import { Coins as PointsIcon, Drama as UserScenesIcon, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
 import { ProductsIcon, PluginsIcon, KragIcon, CategoriesIcon, GroupsIcon, TermsIcon, PhotosIcon } from "../shared/Icons";
 import { PluginMenuItems } from "./PluginMenuItems";
 import { useAuth } from "../../auth/AuthContext";
@@ -67,6 +67,7 @@ export function Sidebar() {
         {isAdmin && <NavItem to="/admin/photos" label="Photos" icon={PhotosIcon} />}
         {isAdmin && <NavItem to="/admin/points" label="Points" icon={PointsIcon} />}
         {isAdmin && <NavItem to="/admin/settings" label="Settings" icon={SettingsIcon} />}
+        {isAdmin && <NavItem to="/admin/user-scenes" label="User scenes" icon={UserScenesIcon} />}
         {(hasPluginManagement || isAdmin) && <PluginMenuItems renderItem={(link) => <NavItem {...link} />} />}
         {(hasPluginManagement || isAdmin) && (
           <NavItem to="/admin/plugins" label="Plugins" icon={PluginsIcon} />

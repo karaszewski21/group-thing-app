@@ -16,7 +16,6 @@ from pydantic import (
     ConfigDict,
     Field,
     StrictBool,
-    StrictInt,
     field_validator,
     model_validator,
 )
@@ -29,8 +28,7 @@ from .infrastructure.locations_acl import (
     LocationRefResponse,
     PublicLocationResponse,
 )
-from .infrastructure.media_acl import OwnerMediaResponse
-from .infrastructure.scenes_acl import BackgroundFit, SceneLayout, SceneResponse
+from .infrastructure.scenes_acl import SceneResponse
 from .models import (
     GroupRoleType,
     GroupVisibility,
@@ -192,8 +190,9 @@ class UpdateGroupRequest(BaseModel):
     default_price: Decimal | None = None
     default_payment_url: str | None = None
     description: str | None = None
-    # Applied when present: an id must be published (or already the current
-    # one), `null` falls back to the admin default.
+    # Applied when present: an id must be a published system scene or one of
+    # the caller's own unblocked scenes (or already the current one), `null`
+    # falls back to the admin default.
     scene_template_id: uuid.UUID | None = None
 
     _strip_name = field_validator("name")(_reject_blank_name)
@@ -1173,43 +1172,3 @@ class CancelTransactionResponse(BaseModel):
     reservation_id: uuid.UUID
     status: str
     already_resolved: bool = False
-
-
-# --- Organizer scene editor (`/api/{groups|terms}/{id}/scene`) ---------------
-
-
-class UpdateOwnerSceneRequest(BaseModel):
-    """A full replace of the owner's custom layout, crop and dim. Ranges are
-    checked by the scenes validators in the service (Polish 400s);
-    `scene_updated_at` is the token the editor read (`null` before the
-    first write)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    layout: SceneLayout
-    background_fit: BackgroundFit | None
-    background_dim: StrictInt
-    scene_updated_at: datetime | None
-
-
-class OrganizerSceneResponse(BaseModel):
-    """The organizer's editable scene of a group or term. `inherits`: a term
-    that does not own its scene yet, shown with its group's values (the
-    first write copies them). `template` is the effective template alone;
-    `background`/`avatar` the owner's newest scene image of each kind in any
-    status (an inheriting term: the group's APPROVED ones);
-    `scene_updated_at` is always the target row's token; `own_template_id`
-    the target row's own `scene_template_id` (null on a term that inherits
-    its group's template, unlike `template`)."""
-
-    target: Literal["group", "term"]
-    inherits: bool
-    template: SceneResponse | None
-    layout: SceneLayout | None
-    layout_customized: bool
-    background: OwnerMediaResponse | None
-    avatar: OwnerMediaResponse | None
-    background_fit: BackgroundFit | None
-    background_dim: int
-    scene_updated_at: datetime | None
-    own_template_id: uuid.UUID | None

@@ -23,7 +23,6 @@ from tests.test_organizer_page import (
     _organization_slug,
     _term,
 )
-from tests.test_scene_privacy import customize_group
 from tests.test_term_item_listings import _auth, _register, _rsvp
 
 # Owner resolution (2) and the stats (4) for every layout; the dates
@@ -56,9 +55,7 @@ async def _populated_organizer(
     """An organizer whose every circle has a term with an attendee and a
     needed item, and one listed item of the owner per circle with an
     APPROVED photo (`taken`: reserved by a second attendee of that term).
-    An admin default scene gives every group tile its avatar, and every
-    group is customized (own background, every other one also an own
-    avatar), which must not cost a statement."""
+    An admin default scene gives every group tile its avatar."""
     await set_default(db_session, await create_template(db_session, f"Scena {prefix}"))
     owner_token, _ = await _register(client, "ORGANIZER", f"{prefix}.owner@example.com")
     slug = await _organization_slug(client, owner_token, f"Budżet {prefix}")
@@ -68,7 +65,6 @@ async def _populated_organizer(
     )
     for index, item_id in enumerate(item_ids):
         group_id = await _circle(client, owner_token, f"Krąg {index}")
-        await customize_group(db_session, group_id, f"{prefix}-{index}", avatar=index % 2 == 0)
         term_id = await _term(client, owner_token, group_id, _in_days(index + 1))
         await _needed_item(client, owner_token, term_id, f"{prefix} potrzeba {index}")
         guest_token, _ = await _register(client, "GUEST", f"{prefix}.g{index}@example.com")

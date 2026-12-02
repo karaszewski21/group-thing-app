@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specification — Sceny grupy, faza 3: biblioteka scen użytkownika</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+/* extensions */
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.tldr { border-left:4px solid var(--accent); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:720px) { .grid2 { grid-template-columns:1fr; } }
+.stories { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+.story { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; }
+.story b { display:block; font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.04em; }
+.in li::marker { color:var(--ok); } .out li::marker { color:var(--crit); }
+.muted { color:var(--dim); }
+.group-row td { background:var(--accent-soft); font-weight:650; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Spec</span>
+  <a href="implementation-plan.html">Plan</a>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Specification</span>
+  <h1>Sceny grupy, faza 3 — biblioteka scen użytkownika</h1>
+  <p class="muted">Generated 2026-12-01 (revised after the spec audit) · task <code>2026-12-01-user-scene-library</code> · source <a href="spec.md" target="_blank" rel="noopener">spec.md</a></p>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>25</b><span>requirements</span></div>
+  <div class="tile"><b>113</b><span>acceptance criteria</span></div>
+  <div class="tile"><b>17 / 7</b><span>reused / new areas</span></div>
+  <div class="tile"><b>7</b><span>mockup refs</span></div>
+  <div class="tile"><b>19</b><span>assumptions</span></div>
+  <div class="tile"><b>17</b><span>audit findings resolved</span></div>
+  <div class="tile"><b style="color:var(--warn)">Med-High</b><span>risk</span></div>
+</div>
+
+<section class="card tldr">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <p>Any logged-in user gets a private scene library: <code>/scenes</code> lists „Moje sceny” and „Systemowe”, <code>/scenes/new</code> and <code>/scenes/&lt;id&gt;</code> host the scenes plugin editor as a full panel page, and group/term pickers offer both sections plus „＋ Utwórz własną scenę”.
+  Own scenes are <code>scene_templates</code> rows with <code>owner_party_id</code>. They are unmoderated, count against an admin limit (<code>app_settings.max_user_scenes</code>, default 20), are reusable, and deleting one detaches it through <code>ON DELETE SET NULL</code>. Admins can block a scene, after which it stops rendering and falls back.
+  All phase-2 per-group/term customization (514546b, 0119/0120, row 85) is removed, and a new <code>0119</code> replaces those migrations. Read paths keep their statement budgets: the blocked fall-through runs as a correlated subquery inside <code>effective_template_id</code>.</p>
+  <div class="grid2">
+    <div>
+      <h2>Key Decisions</h2>
+      <ul>
+        <li><b>Own scenes in <code>scene_templates</code></b>, with nullable <code>owner_party_id</code>. One resolution rule keeps the budgets.</li>
+        <li><b><code>blocked_at</code></b> applies to user scenes only (CHECK). A blocked scene is skipped in resolution, cannot be newly assigned, and is read-only for its owner, who can still delete it.</li>
+        <li><b>Detach by the database:</b> the groups/terms FKs become <code>ON DELETE SET NULL</code>. The settings default FK stays RESTRICT.</li>
+        <li><b><code>/api/scenes</code> is login-only</b> (READ/EDIT, no mcp). The owner comes from the principal, and a foreign scene is a 404. <code>/api/admin/user-scenes</code> is ADMIN. These are rows 85–87, after row 84.</li>
+        <li><b>One assignability predicate:</b> <code>(system AND published) OR (own AND NOT blocked) OR current</code>. The caller is threaded from the group/term writes.</li>
+        <li><b>The plugin creates the draft</b> at <code>/mine/new</code>. The host mirrors the route to <code>/scenes/&lt;id&gt;</code> through the forwarded <code>onRouteChange</code>, with one listener and a save guard.</li>
+        <li><b>„Usuń scenę”</b> sits in the host top bar, and its confirm shows the usage counts.</li>
+        <li><b>No dialog on the picker link</b> (owner decision 2026-12-01). The <code>AppDataContext</code> drafts survive the trip to <code>/scenes/new</code>.</li>
+        <li><b>A deadlock-safe delete:</b> referencing groups → terms (<code>ORDER BY id</code>) → template. Saves run under <code>mapped_transaction_conflicts</code>.</li>
+        <li><b><code>SceneResponse</code></b> is the phase-1 shape plus <code>is_user_scene</code>.</li>
+        <li><b>Migrations:</b> delete 0119/0120 and write a new guarded 0119. Dev DBs run <code>downgrade 0118</code> first.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Open Questions / Risks</h2>
+      <ul>
+        <li><span class="sev warning">warning</span>Unmoderated public uploads. The only remedy is an admin block after the fact.</li>
+        <li><span class="sev critical">critical</span>A dev DB at the old 0119 reads as the new 0119, so the detection query is mandatory.</li>
+        <li><span class="sev info">info</span>Detach changes co-organized groups. This was accepted, and the confirm shows the counts.</li>
+        <li><span class="sev info">info</span>Delete vs save: the lock order plus <code>mapped_transaction_conflicts</code> mean the worst case is a 409, never a 500 (tested).</li>
+        <li><span class="sev info">info</span>The dev-DB transition stays manual, with no startup check (AC3.4).</li>
+        <li><span class="sev warning">warning</span>The manifest must be re-registered (<code>scene.editor</code> → <code>/mine</code>) and the SDK rebuilt. Backend, web, nginx and plugin ship together.</li>
+        <li><span class="sev info">info</span>Run the <code>scenes</code> slug-collision query first.</li>
+        <li><span class="sev warning">warning</span>The budget suites (search ≤7, <code>LAYOUT_BUDGETS</code>, term counts) must pass unchanged.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<p class="muted">Contents: <a href="#scope">Scope</a> · <a href="#stories">User Stories</a> · <a href="#requirements">Requirements</a> · <a href="#assumptions">Assumptions</a> · <a href="#visual">Visual Design</a> · <a href="#reuse">Reuse vs New</a> · <a href="#technical">Technical Approach</a> · <a href="#testing">Testing</a> · <a href="#success">Success Criteria</a> · <a href="#audit">Audit resolution</a></p>
+
+<main>
+<h2 id="scope">Scope</h2>
+<div class="grid2">
+  <div class="card in"><b>In scope</b>
+    <ul>
+      <li>The owner and blocking columns, the new 0119, detach FKs and the settings limit column</li>
+      <li>The user API <code>/api/scenes</code>: list, create, get, put, images, delete</li>
+      <li>System-only admin, public and settings paths</li>
+      <li>Owner-aware assignability and the blocked fall-through in rendering</li>
+      <li>Admin user-scenes list with Block/Unblock, and the settings limit field</li>
+      <li>The <code>/scenes</code> list, the <code>/scenes/new</code> and <code>/scenes/&lt;id&gt;</code> plugin host, picker sections and link, the Konto entry</li>
+      <li>The plugin's own-scene mode and the manifest path</li>
+      <li>Complete phase-2 removal, docs and the runbook</li>
+    </ul>
+  </div>
+  <div class="card out"><b>Out of scope</b>
+    <ul>
+      <li>Image moderation or AI scanning of user scenes</li>
+      <li>Sharing scenes, organization-owned scenes, admins editing user scenes, promoting a user scene to a system one</li>
+      <li>Block notifications, reasons or audit</li>
+      <li>An automatic return from <code>/scenes/new</code> to the form</li>
+      <li>An account-deletion rule for <code>owner_party_id</code></li>
+      <li><code>mcp:*</code> access to <code>/api/scenes</code></li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="stories">User Stories</h2>
+<div class="stories">
+  <div class="story"><b>Logged-in user</b>A „Moje sceny” page to create, edit and delete own scenes.</div>
+  <div class="story"><b>Organizer</b>Own scenes next to the system ones in the group and term pickers. Editing a scene updates every place that uses it.</div>
+  <div class="story"><b>Organizer</b>A „Utwórz własną scenę” link straight from the picker.</div>
+  <div class="story"><b>Co-organizer</b>Keep or replace another organizer's assigned scene, but never edit or reuse it.</div>
+  <div class="story"><b>Owner</b>See the usage counts before deleting, and know the fallback that follows.</div>
+  <div class="story"><b>Admin</b>A list of user scenes with Block/Unblock that hides abuse everywhere.</div>
+  <div class="story"><b>Admin</b>Set how many own scenes one user may create.</div>
+</div>
+
+<h2 id="requirements">Requirements</h2>
+<div class="card" style="padding:0;overflow-x:auto">
+<table>
+<thead><tr><th>ID</th><th>Requirement</th><th>Priority</th><th>ACs</th></tr></thead>
+<tbody>
+<tr class="group-row"><td colspan="4">A. Data model &amp; migration</td></tr>
+<tr><td>R1</td><td><code>owner_party_id</code> (FK parties, index), <code>blocked_at</code> + CHECK user-only, user scenes unpublished, groups/terms FKs <code>SET NULL</code>, <code>max_user_scenes</code> 0–100 default 20, partial <code>scene_template_id</code> indexes</td><td>Must</td><td>6</td></tr>
+<tr><td>R2</td><td>New <code>0119_user_scene_library.py</code>, concurrent indexes, a guarded downgrade with an SQL/dump recovery, deletion of the old 0119/0120</td><td>Must</td><td>4</td></tr>
+<tr><td>R3</td><td>Dev-DB detection query, a mandatory <code>downgrade 0118</code>, the 0119 runbook, no startup check</td><td>Must</td><td>4</td></tr>
+<tr class="group-row"><td colspan="4">B. User API</td></tr>
+<tr><td>R4</td><td>Matrix rows 85 (admin user-scenes), 86 (GET READ) and 87 (POST/PUT/DELETE EDIT) after row 84; mcp tokens 403</td><td>Must</td><td>3</td></tr>
+<tr><td>R5</td><td><code>GET /api/scenes</code>: own scenes with <code>usage</code>, <code>blocked</code> and <code>max_scenes</code> in constant statements</td><td>Must</td><td>4</td></tr>
+<tr><td>R6</td><td><code>POST /api/scenes</code>: draft creation, validation before lock, party cap lock, limit 409</td><td>Must</td><td>4</td></tr>
+<tr><td>R7</td><td>GET/PUT <code>/api/scenes/{id}</code>: foreign 404, text check, blocked 409 before the token 409</td><td>Must</td><td>4</td></tr>
+<tr><td>R8</td><td>Background/avatar uploads and avatar clear reusing <code>_set_media</code></td><td>Must</td><td>3</td></tr>
+<tr><td>R9</td><td><code>DELETE /api/scenes/{id}</code>: deadlock-safe lock order, outbox staging, FK detach, fallback</td><td>Must</td><td>4</td></tr>
+<tr><td>R10</td><td><code>TextField.SCENE_NAME</code> / <code>SCENE_ORGANIZER_ROLE</code> + <code>ensure_no_contact_info</code></td><td>Must</td><td>2</td></tr>
+<tr class="group-row"><td colspan="4">C–D. System paths, assignability, rendering</td></tr>
+<tr><td>R11</td><td>Admin, public and settings-default paths are system-only</td><td>Must</td><td>3</td></tr>
+<tr><td>R12</td><td>Owner-aware <code>check_assignable</code> with the caller; co-organizer current exception; blocked rule; saves under <code>mapped_transaction_conflicts</code></td><td>Must</td><td>5</td></tr>
+<tr><td>R13</td><td>Blocked fall-through inside <code>effective_template_id</code>; budgets unchanged</td><td>Must</td><td>3</td></tr>
+<tr><td>R14</td><td>Phase-1 <code>SceneResponse</code> + <code>is_user_scene</code></td><td>Must</td><td>2</td></tr>
+<tr class="group-row"><td colspan="4">E. Admin</td></tr>
+<tr><td>R15</td><td><code>GET /api/admin/user-scenes</code> (counts, filter, paging) and <code>PUT …/{id}/blocked</code></td><td>Must</td><td>3</td></tr>
+<tr><td>R16</td><td><code>/admin/user-scenes</code> page, block confirm, nav entry</td><td>Must</td><td>3</td></tr>
+<tr><td>R17</td><td>Settings <code>max_user_scenes</code> field, API and validation; the default picker stays system-only</td><td>Must</td><td>4</td></tr>
+<tr class="group-row"><td colspan="4">F–G. Frontend</td></tr>
+<tr><td>R18</td><td><code>/scenes</code> library page with its states</td><td>Must</td><td>7</td></tr>
+<tr><td>R19</td><td>Editor host page: top bar, single listener, route mirroring with a sticky editor view (no remount), guard, delete confirm (removeQueries → navigate → invalidate), blocked card, full height</td><td>Must</td><td>10</td></tr>
+<tr><td>R20</td><td>API calls, hooks, leaf key, invalidation, <code>sceneUsage.ts</code></td><td>Must</td><td>3</td></tr>
+<tr><td>R21</td><td>Picker sections, two radiogroups with the link between them, no dialog, draft survival, foreign/blocked current; phase-2 sections removed</td><td>Must</td><td>7</td></tr>
+<tr class="group-row"><td colspan="4">H–K. Plugin, plumbing, removal, docs</td></tr>
+<tr><td>R22</td><td>Plugin own mode (<code>/mine/new</code>, <code>/mine/:id</code>), adapter, manifest, dim removed</td><td>Must</td><td>7</td></tr>
+<tr><td>R23</td><td>Paths, <code>PROTECTED_PREFIXES</code>, Konto entry, reserved slug, route files, upload allowlist, nginx, SDK context</td><td>Must</td><td>7</td></tr>
+<tr><td>R24</td><td>Phase-2 removal (delete / revert / keep per inventory), with a grep check</td><td>Must</td><td>8</td></tr>
+<tr><td>R25</td><td>architecture.md, INDEX.md, CHANGELOG, plugins/CLAUDE.md, feature doc, standards examples</td><td>Must</td><td>3</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="assumptions">Assumptions (resolved details)</h2>
+<div class="card">
+<ol>
+  <li>„Usuń scenę” sits in the host top bar. The list page has no delete.</li>
+  <li><code>/scenes/new</code> → plugin <code>/mine/new</code> POSTs once (ref-guarded), then replaces its route with <code>/mine/&lt;id&gt;</code> → host <code>replaceAddress('/scenes/&lt;id&gt;')</code>.</li>
+  <li>Draft defaults: „Nowa scena”, <code>BASIC</code>, <code>defaultLayout()</code>.</li>
+  <li>Usage counts live groups plus all terms of live groups, past terms included.</li>
+  <li>Admin routes: <code>/api/admin/user-scenes</code> and <code>PUT …/{id}/blocked {blocked}</code>. The page is <code>/admin/user-scenes</code>.</li>
+  <li>Blocking is a single <code>blocked_at</code> (no by, reason or notification).</li>
+  <li>The limit is 0–100, default 20; 0 disables creation; lowering it keeps existing scenes; blocked scenes count.</li>
+  <li>A blocked scene is read-only for its owner and deletable; <code>/scenes/&lt;id&gt;</code> shows the blocked card.</li>
+  <li>The settings field label stays Polish („Limit scen na użytkownika”), and its help text is Polish.</li>
+  <li>Own scenes are ordered by name, then creation date. The admin list is newest first.</li>
+  <li>Tiles use <code>SceneAvatar</code>. The mockup dots are illustrative.</li>
+  <li>„Ciemne tło” stays in the own editor's „Tło” group.</li>
+  <li>The Konto row „Moje sceny” has no count meta.</li>
+  <li>No picker guard: the link navigates directly, and the <code>AppDataContext</code> drafts carry the data.</li>
+  <li><code>is_published</code> is on the wire and always <code>false</code> for user scenes; <code>sort_order</code> is not on the user shapes.</li>
+  <li>The nginx rate limit also covers <code>DELETE …/avatar</code>.</li>
+  <li>No startup check for an old-0119 DB.</li>
+  <li>The blocked check wins over the idempotent avatar clear (always a 409).</li>
+  <li>The partial indexes are built <code>CONCURRENTLY</code> in an autocommit block.</li>
+</ol>
+</div>
+
+<h2 id="visual">Visual Design</h2>
+<p class="muted">The mockups in <code>analysis/design-context/</code> are binding inputs. The implementation-planner will attach <code>Visual References</code> to UI task groups.</p>
+<div class="card" style="padding:0;overflow-x:auto">
+<table>
+<thead><tr><th>ID</th><th>Mockup</th><th>Requirements</th><th>Key elements</th></tr></thead>
+<tbody>
+<tr><td><code>screen:scenes-library</code></td><td><a href="../analysis/design-context/mockups/moje-sceny-lista-scenes.html">moje-sceny-lista-scenes.html</a></td><td>R18, AC23.2</td><td>‹ Konto, „Sceny”, „Moje sceny” + „3 z 20”, „＋ Nowa scena” tile, usage tag, blocked tile, „Systemowe” by category; empty, limit and blocked states</td></tr>
+<tr><td><code>screen:scene-editor-page</code></td><td><a href="../analysis/design-context/mockups/kreator-sceny-scenes-new-i-scenes-id.html">kreator-sceny-scenes-new-i-scenes-id.html</a></td><td>R19, R22</td><td>Top bar (‹ Sceny, name, „Zapisano”, „Usuń scenę”), full-page iframe, Dane sceny / Układ / Tło / Awatar sceny, delete dialog with counts, phone tabs</td></tr>
+<tr><td><code>screen:scene-picker-sections</code></td><td><a href="../analysis/design-context/mockups/wyb-r-sceny-w-grupie-i-terminie-moje-systemowe.html">wyb-r-sceny-w-grupie-i-terminie-moje-systemowe.html</a></td><td>R21, AC12.3</td><td>First option, „Moje sceny”, „＋ Utwórz własną scenę”, „Systemowe · kategoria”, „Scena innego organizatora”. <b>Deviation:</b> no „Odrzucić zmiany?” dialog (owner decision); the link sits between two radiogroups</td></tr>
+<tr><td><code>screen:admin-user-scenes</code></td><td><a href="../analysis/design-context/mockups/admin-sceny-u-ytkownik-w-z-blokowaniem.html">admin-sceny-u-ytkownik-w-z-blokowaniem.html</a></td><td>R15, R16</td><td>Filters with counts, a table (thumbnail, scene, owner, used in, created, status, action), the Block confirm</td></tr>
+<tr><td><code>screen:admin-settings-scene-limit</code></td><td><a href="../analysis/design-context/mockups/admin-ustawienie-limitu-scen.html">admin-ustawienie-limitu-scen.html</a></td><td>R17</td><td>The „Limit scen na użytkownika” numeric field and its help</td></tr>
+<tr><td><code>component:scene-usage-tag</code></td><td>moje-sceny-lista-scenes.html</td><td>AC18.3, AC20.3</td><td>„Używana: N grup, M termin” / „Nieużywana”</td></tr>
+<tr><td><code>component:scene-blocked-tag</code></td><td>moje-sceny-lista-scenes.html</td><td>AC18.3, AC19.7, AC21.3</td><td>„Zablokowana przez administratora” and a greyed tile</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="reuse">Reuse vs New</h2>
+<div class="grid2">
+<div class="card"><b>Existing code to leverage</b>
+<ul>
+  <li><code>scenes/service.py</code>: <code>_set_media</code>, <code>clear_avatar</code>, the lock/token pattern, extended by an owner/system scope</li>
+  <li><code>scenes/queries.py</code>: <code>effective_template_id</code>, <code>scene_columns</code>, <code>scene_avatar</code>, <code>rendition_keys</code></li>
+  <li><code>scenes/infrastructure/settings_acl.py</code> Core ref (plus <code>max_user_scenes</code>)</li>
+  <li><code>wants/infrastructure/users_acl.get_caller_profile</code>, <code>points/infrastructure/users_acl.display_names</code></li>
+  <li><code>media/service.lock_owner</code> (party lock), <code>wants/application/writes._ensure_below_cap</code></li>
+  <li><code>moderation/text_guard.check_text</code>, <code>rules.ensure_no_contact_info</code></li>
+  <li><code>settings/service.update_settings</code> token flow, <code>core/pagination.Page</code></li>
+  <li><code>features/places/PlacesView.tsx</code>, <code>SceneAvatar</code>, <code>sceneLayout.ts</code>, <code>useSceneTemplates</code></li>
+  <li><code>PluginPageRoute</code> (guard, <code>routeOf</code> → <code>replaceAddress</code>), <code>SceneEditorModal</code> (as a model), <code>PluginFrame</code></li>
+  <li><code>ConfirmDeleteDialog</code>, <code>UnsavedChangesDialog</code>, <code>useNavigationGuard</code>, the Chakra <code>ConfirmDialog</code></li>
+  <li><code>invalidateSceneQueries</code> (repurposed), <code>PhotoModerationPage</code>, <code>AdminTable</code>, <code>Pagination</code></li>
+  <li><code>settingsForm.ts</code> parser pattern, <code>AppPage</code> <code>PanelSection</code> exception</li>
+  <li>Plugin: <code>TemplateEditPage</code>, <code>SceneEditor</code>, <code>AvatarSection</code>, <code>BackgroundSection</code>, <code>FitControls</code>, <code>useSceneAutosave</code>, <code>SceneAutosaveAdapter</code></li>
+</ul>
+</div>
+<div class="card"><b>New components (why)</b>
+<ul>
+  <li><b>Migration 0119</b>: new columns, FK actions and CHECKs</li>
+  <li><b>User and admin-user routers</b>: no owner-scoped routes exist; the service is extended, not copied</li>
+  <li><b>scenes ACLs</b> (<code>users</code>, <code>moderation</code>, <code>party</code>, <code>groups</code> Core refs): module-boundary rule</li>
+  <li><b><code>SceneLibraryView</code>, <code>SceneEditorPage</code>, <code>sceneUsage.ts</code></b>: no library or panel plugin host exists</li>
+  <li><b><code>useMyScenes</code>, <code>useMyScene</code>, <code>myScenesKey</code>, <code>useAdminUserScenes</code></b>: new endpoints</li>
+  <li><b><code>UserScenesPage</code></b>: a new admin list</li>
+  <li><b>Plugin <code>/mine/new</code>, own mode, <code>ownSceneAutosave</code></b>: a new API surface; the edit page is parameterised, not forked</li>
+</ul>
+</div>
+</div>
+
+<h2 id="technical">Technical Approach</h2>
+<details class="card"><summary>Data flows, lock orders, module boundaries</summary>
+<ul>
+  <li><b>Scope parameter:</b> <code>_load</code>/<code>_lock</code> take <code>SYSTEM</code> (owner NULL) or the caller's party id; a mismatch is a 404. Admin routes pass <code>SYSTEM</code>; user routes pass the caller from <code>users_acl</code>.</li>
+  <li><b>Create:</b> plugin <code>/mine/new</code> → POST → validation and text check → party lock → limit → insert → <code>/mine/&lt;id&gt;</code> → <code>RouteReporter</code> → host <code>onRouteChange</code> → <code>replaceAddress</code>.</li>
+  <li><b>Edit:</b> the autosave queue → PUT/upload through the host allowlist → the owner-scoped service → <code>saveState</code> → host status and guard → <code>my-scenes</code> invalidation on idle → <code>invalidateSceneQueries</code> on unmount.</li>
+  <li><b>Render:</b> unchanged ACL joins; the blocked filter sits inside the COALESCE candidates (a dedicated alias, so no auto-correlation).</li>
+  <li><b>Lock orders:</b>
+    <ul>
+      <li>create: party → settings read → insert;</li>
+      <li>update, upload and clear: template <code>FOR NO KEY UPDATE</code>;</li>
+      <li>delete: referencing groups → referencing terms (<code>ORDER BY id</code>, <code>FOR NO KEY UPDATE</code>) → template <code>FOR UPDATE</code> → FK <code>SET NULL</code>;</li>
+      <li>group/term save: own row → template <code>FOR SHARE</code>, under <code>mapped_transaction_conflicts</code>; term create: template only;</li>
+      <li>admin template PUT: settings → template;</li>
+      <li>block: template <code>FOR NO KEY UPDATE</code>.</li>
+    </ul>
+  </li>
+  <li><b>Boundaries:</b> <code>_SCENES_IMPORTERS</code> is unchanged; the new ACLs never import <code>app.settings</code> or <code>app.groups</code> modules.</li>
+  <li><b>Frontend state:</b> <code>resolveSceneEditorView()</code> → <code>loading | notFound | blocked | noEditor | editor</code>. <code>editor</code> is sticky for an adopted id while pending or refetching, and a deleted page never shows <code>notFound</code>.</li>
+  <li><b>Work order:</b>
+    <ol>
+      <li>Dev-DB downgrade.</li>
+      <li>Phase-2 removal back to a green baseline (run the budget tests).</li>
+      <li>0119 and the model.</li>
+      <li>Backend gates and the user API.</li>
+      <li>Admin API.</li>
+      <li>Frontend library, host and picker.</li>
+      <li>Plugin.</li>
+      <li>nginx and docs.</li>
+    </ol>
+  </li>
+</ul>
+</details>
+<details class="card"><summary>API surface and errors</summary>
+<table>
+<thead><tr><th>Route</th><th>Row</th><th>Success</th><th>Errors</th></tr></thead>
+<tbody>
+<tr><td><code>GET /api/scenes</code></td><td>86</td><td>200 <code>{scenes, max_scenes}</code></td><td>401, 403 (mcp)</td></tr>
+<tr><td><code>POST /api/scenes</code></td><td>87</td><td>201 <code>MySceneResponse</code></td><td>400 validation/text; 409 „Masz już N scen — to limit…” / „Dodawanie własnych scen jest wyłączone.”</td></tr>
+<tr><td><code>GET /api/scenes/{id}</code></td><td>86</td><td>200</td><td>404 „Nie znaleziono sceny.”</td></tr>
+<tr><td><code>PUT /api/scenes/{id}</code></td><td>87</td><td>200</td><td>400; 404; 409 „Ta scena jest zablokowana przez administratora.”; 409 „Ktoś inny zmienił tę scenę. Odśwież stronę.”</td></tr>
+<tr><td><code>POST /api/scenes/{id}/background|avatar</code>, <code>DELETE …/avatar</code></td><td>87</td><td>200</td><td>400 image; 404; 409 blocked / „Dodawanie zdjęć jest chwilowo niedostępne”</td></tr>
+<tr><td><code>DELETE /api/scenes/{id}</code></td><td>87</td><td>204</td><td>404</td></tr>
+<tr><td><code>GET /api/admin/user-scenes</code></td><td>85</td><td>200 page with <code>counts</code></td><td>403 non-admin</td></tr>
+<tr><td><code>PUT /api/admin/user-scenes/{id}/blocked</code></td><td>85</td><td>200</td><td>404 system or missing</td></tr>
+<tr><td><code>PUT /api/admin/settings</code> (+<code>max_user_scenes</code>)</td><td>83</td><td>200</td><td>400 range / user default; 409 token</td></tr>
+</tbody>
+</table>
+</details>
+<details class="card"><summary>Phase-2 removal summary (R24)</summary>
+<ul>
+  <li><b>Backend, delete:</b> <code>groups/application/scene.py</code>, <code>groups/router/scene.py</code>, both <code>media_acl.py</code>, 0119/0120, and seven test files (move the <code>lock_owner</code> test first).</li>
+  <li><b>Backend, revert:</b> scenes queries/schemas/layout dim, the groups models/schemas/visibility/public_view/repository/circles/terms/routers/ACL, media kinds, moderation labels, search, pages, main, matrix row 85, and the test hunks.</li>
+  <li><b>Backend, keep:</b> <code>lock_owner</code>, bounded storage timeouts, <code>test_storage_client</code>, <code>test_media_gates</code>, <code>*.dump</code> ignore, the <code>server</code> script.</li>
+  <li><b>Frontend, delete:</b> <code>SceneEditorModal</code>, <code>SceneCustomizeControls</code>, <code>CustomSceneSummary</code>, <code>customScene</code>, <code>sceneCopy</code>, <code>useOrganizerScene</code>, <code>organizerSceneKey</code>, and their tests plus <code>pluginSdkContext.test</code>.</li>
+  <li><b>Frontend, keep:</b> the ModalSheet/trapFocus/UnsavedChangesDialog fixes, <code>onSaveState</code>, the exported <code>GROUP_KEY</code>, <code>invalidateSceneQueries</code> (repurposed).</li>
+  <li><b>Plugin:</b> delete <code>CustomizePage</code> and its test/fixture; keep <code>FitControls</code>, the simplified <code>BackgroundSection</code>, and the adapter with the 409 rule.</li>
+  <li><b>Also:</b> the <code>media/__init__.py</code> re-exports, the <code>storage/service.py</code> comment, the plugin <code>AvatarSection</code> moderation tag, the <code>styles.css</code> dim/moderation rules, the <code>vite.config.ts</code> comment, <code>OwnerSceneTemplate</code> and <code>MESSAGES.sceneLoadFailed</code>.</li>
+  <li><b>Grep check:</b> no <code>custom_layout</code>, <code>scene_updated_at</code>, <code>owner_scene_columns</code>, <code>background_dim</code>, <code>SCENE_BACKGROUND</code>, <code>SCENE_MEDIA_KINDS</code>, <code>SceneTarget</code>, <code>copy_scene_media</code>, <code>ModerationTag</code>, <code>ownerScene</code>, <code>organizer-scene</code>, <code>/customize</code> or <code>sceneCopy</code> in code.</li>
+</ul>
+</details>
+
+<h2 id="testing">Testing</h2>
+<p>Write 2–8 focused tests per step group. Verification runs only new and changed tests, plus an explicit re-run of the budget suites. Tests that commit user scenes delete them (and their parties/groups/terms) in <code>finally</code> before restoring the alembic head.</p>
+<details class="card"><summary>Backend</summary>
+<ul>
+  <li><b>New:</b> <code>test_user_scene_migration</code>, <code>test_user_scenes_api</code>, <code>test_user_scene_uploads</code>, <code>test_user_scene_delete</code>, <code>test_user_scene_assignability</code>, <code>test_user_scene_blocking</code>.</li>
+  <li><b>New cases:</b> the delete-vs-save two-session race (no 500); upload/clear blocked 409; the migration creates the concurrent indexes.</li>
+  <li><b>Changed:</b> <code>test_scene_templates_api</code> (system-only, <code>SCENE_KEYS</code> and <code>ADMIN_KEYS</code>), <code>test_group_scenes</code> (<code>SCENE_KEYS</code>, <code>UNPUBLISHED_MESSAGE</code>), <code>test_app_settings_api</code> (limit, user default 400), <code>test_authorization_matrix</code> (rows 85–87, mcp 403), <code>test_group_scenes</code>, slug parity, <code>test_media_organization</code> (moved <code>lock_owner</code> test), the budget suites unchanged. The six phantom key-set files need no edit.</li>
+  <li><b>Deleted:</b> the seven phase-2 files.</li>
+</ul>
+</details>
+<details class="card"><summary>Frontend &amp; plugin</summary>
+<ul>
+  <li><b>New:</b> <code>SceneLibraryView.test</code>, <code>SceneEditorPage.test</code> (delete never renders not-found; iframe not remounted after <code>/scenes/new</code>), <code>sceneEditorViewState.test</code> (sticky-editor rows), <code>sceneUsage.test</code>, <code>UserScenesPage.test</code>.</li>
+  <li><b>Changed:</b> <code>ScenePicker.test</code>, the rewritten <code>GroupFormScene</code>/<code>TermEditFormScene</code> tests (draft survives the link), <code>PluginMessageHandler.test</code>, <code>usePluginMessageHandler</code> (route forwarding), <code>SettingsPage.test</code>, the AccountView, reservedSlugs, routeManifest (PANEL, ADMIN, View), panelPages, proxy, AppPage and Sidebar/MobileDrawer tests.</li>
+  <li><b>Plugin:</b> <code>OwnSceneNewPage.test</code> (one POST under StrictMode), the own-mode <code>TemplateEditPage</code> test, updated <code>BackgroundSection</code>/<code>SceneEditor</code> tests, <code>CustomizePage.test</code> deleted.</li>
+</ul>
+</details>
+
+<h2 id="success">Success Criteria</h2>
+<div class="card">
+<ul>
+  <li>Users can create, edit, reuse and delete own scenes, and a deleted scene detaches with the documented fallback.</li>
+  <li>System lists, the admin editor and the settings default never show or accept a user scene.</li>
+  <li>A blocked scene renders nowhere, cannot be newly assigned and is read-only for its owner. Unblocking restores it.</li>
+  <li>The budget suites pass with unchanged numbers, the matrix order tests pass, and mcp tokens get 403 on <code>/api/scenes</code>.</li>
+  <li>No phase-2 identifiers remain in code. Suites, <code>tsc</code>, <code>mypy</code> (15) and <code>ruff</code> (64) stay at their baselines.</li>
+  <li>The 0119 downgrade/upgrade and refusal tests pass, and the runbook and dev-DB detection steps are documented.</li>
+</ul>
+</div>
+<h2 id="audit">Audit resolution</h2>
+<p class="muted">Resolves <a href="../verification/spec-audit.md" target="_blank" rel="noopener">spec-audit.md</a> (0 critical, 1 high, 5 medium, 11 low).</p>
+<div class="card" style="padding:0;overflow-x:auto">
+<table>
+<thead><tr><th>Finding</th><th>Severity</th><th>Resolution</th></tr></thead>
+<tbody>
+<tr><td>H1</td><td><span class="sev critical">high</span></td><td>No guard or dialog on the picker link (owner decision). AC21.2a: drafts survive the round trip. The mockup deviation is noted.</td></tr>
+<tr><td>M1</td><td><span class="sev warning">medium</span></td><td>AC9.1: delete locks groups → terms (<code>ORDER BY id</code>) → template, all inside <code>mapped_transaction_conflicts</code>. AC12.5: saves run under <code>mapped_transaction_conflicts</code>. Covered by a two-session test.</td></tr>
+<tr><td>M2</td><td><span class="sev warning">medium</span></td><td>AC1.6/AC2.1a: the partial <code>ix_groups_/ix_terms_scene_template_id</code> indexes, built <code>CONCURRENTLY</code>. Budgets are unchanged.</td></tr>
+<tr><td>M3</td><td><span class="sev warning">medium</span></td><td>AC19.6: DELETE → <code>removeQueries</code> → navigate (replace) → invalidate. Tested.</td></tr>
+<tr><td>M4</td><td><span class="sev warning">medium</span></td><td>AC19.3a: the editor view is sticky for an adopted id, the frame path is fixed, and the iframe is never remounted, so there is a single draft. Tested.</td></tr>
+<tr><td>M5</td><td><span class="sev warning">medium</span></td><td>Committed rows are deleted in <code>finally</code> before restoring head.</td></tr>
+<tr><td>L1</td><td><span class="sev info">low</span></td><td>The removal inventory and the AC24.8 grep are extended.</td></tr>
+<tr><td>L2</td><td><span class="sev info">low</span></td><td>AC21.6 corrected; <code>AddTermView</code>/<code>FirstTermStepperOrganizer</code> are verify-only.</td></tr>
+<tr><td>L3</td><td><span class="sev info">low</span></td><td><code>is_published</code> is on the wire and always <code>false</code> for user scenes.</td></tr>
+<tr><td>L4</td><td><span class="sev info">low</span></td><td>AC11.3 module names corrected.</td></tr>
+<tr><td>L5</td><td><span class="sev info">low</span></td><td>routeManifest: PANEL, ADMIN <code>/admin/user-scenes</code>, View <code>"scenes"</code>.</td></tr>
+<tr><td>L6</td><td><span class="sev info">low</span></td><td>The <code>test_group_scenes</code> message change is listed.</td></tr>
+<tr><td>L7</td><td><span class="sev info">low</span></td><td>The key-set work is limited to <code>test_group_scenes</code>/<code>test_scene_templates_api</code> (incl. <code>ADMIN_KEYS</code>).</td></tr>
+<tr><td>L8</td><td><span class="sev info">low</span></td><td>Decided: no startup check (AC3.4).</td></tr>
+<tr><td>L9</td><td><span class="sev info">low</span></td><td>Two radiogroups with the link outside both (AC21.5).</td></tr>
+<tr><td>L10</td><td><span class="sev info">low</span></td><td>Blocked wins: avatar clear on a blocked scene is always a 409.</td></tr>
+<tr><td>L11</td><td><span class="sev info">low</span></td><td><code>create_term</code> lock wording fixed; SQL/dump recovery; <code>ORGANIZATION_LAYOUT_KEY</code> invalidated.</td></tr>
+</tbody>
+</table>
+</div>
+</main>
+</body>
+</html>

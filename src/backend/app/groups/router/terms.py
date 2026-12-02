@@ -45,20 +45,16 @@ MAX_NEEDED_ITEMS_TERM_IDS = 100
 
 
 async def _term_response(
-    db: AsyncSession, term: Term, storage: ObjectStorage | None, viewer_party_id: uuid.UUID | None
+    db: AsyncSession, term: Term, storage: ObjectStorage | None
 ) -> TermResponse:
     """A single `TermResponse` with its place (soft-deleted rows included)
-    and its resolved scene (own images by `viewer_party_id`'s PRIVATE
-    gate)."""
+    and its resolved scene."""
     term_id = cast(uuid.UUID, term.id)
     response = TermResponse.model_validate(term)
     response.location = service.location_ref_response(
         await service.get_location(db, term.location_id)
     )
-    scenes = await scenes_acl.load_term_scenes(
-        db, storage, [term_id], viewer_party_id=viewer_party_id
-    )
-    response.scene = scenes.get(term_id)
+    response.scene = (await scenes_acl.load_term_scenes(db, storage, [term_id])).get(term_id)
     return response
 
 
@@ -67,7 +63,7 @@ async def create_term(
     body: CreateTermRequest, db: DbSession, storage: Storage, principal: EditPrincipal
 ) -> TermResponse:
     term = await service.create_term(db, principal, body)
-    return await _term_response(db, term, storage, await _caller_party_id(db, principal))
+    return await _term_response(db, term, storage)
 
 
 async def _caller_party_id(db: AsyncSession, principal: Principal) -> uuid.UUID | None:
@@ -122,7 +118,7 @@ async def get_term(
     term_id: uuid.UUID, db: DbSession, storage: Storage, principal: ReadPrincipal
 ) -> TermResponse:
     term = await service.get_term(db, term_id)
-    return await _term_response(db, term, storage, await _caller_party_id(db, principal))
+    return await _term_response(db, term, storage)
 
 
 @router.patch("/api/terms/{term_id}", response_model=TermResponse)
@@ -135,7 +131,7 @@ async def update_term(
 ) -> TermResponse:
     profile = await get_profile_by_principal(db, principal)
     term = await service.update_term(db, term_id, profile.party_id, body)
-    return await _term_response(db, term, storage, profile.party_id)
+    return await _term_response(db, term, storage)
 
 
 @router.post(

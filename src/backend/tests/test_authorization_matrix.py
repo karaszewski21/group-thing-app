@@ -245,6 +245,87 @@ def test_matrix_sceneTemplatesRow84_followsRow83BeforeCatchAll() -> None:
     assert patterns[-1] == r"^.*$"
 
 
+def test_matrix_rows85to87_orderAfterRow84() -> None:
+    """85 (admin user scenes), 86 (own scenes GET) and 87 (own scenes
+    writes) follow row 84 in this order, before row 69; no `mcp:*` scope."""
+    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
+    row_84 = patterns.index(r"^/api/admin/scene-templates(/.*)?$")
+    rows = AUTHORIZATION_MATRIX[row_84 + 1 : row_84 + 4]
+
+    assert [entry.pattern.pattern for entry in rows] == [
+        r"^/api/admin/user-scenes(/.*)?$",
+        r"^/api/scenes(/.*)?$",
+        r"^/api/scenes(/.*)?$",
+    ]
+    assert rows[0].methods is None
+    assert rows[1].methods == frozenset({"GET"})
+    assert rows[2].methods == frozenset({"POST", "PUT", "DELETE"})
+    assert [entry.requirement for entry in rows] == [("ADMIN",), ("READ",), ("EDIT",)]
+    assert patterns[row_84 + 4] == r"^/api/points(/.*)?$"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "expected"),
+    [
+        ("GET", "/api/admin/user-scenes", ("ADMIN",)),
+        ("PUT", "/api/admin/user-scenes/42/blocked", ("ADMIN",)),
+        ("GET", "/api/scenes", ("READ",)),
+        ("GET", "/api/scenes/42", ("READ",)),
+        ("POST", "/api/scenes", ("EDIT",)),
+        ("PUT", "/api/scenes/42", ("EDIT",)),
+        ("POST", "/api/scenes/42/background", ("EDIT",)),
+        ("DELETE", "/api/scenes/42", ("EDIT",)),
+        ("GET", "/api/scenesX", "AUTHENTICATED"),
+    ],
+)
+def test_resolveRequirement_userSceneRoutes_rows85to87(
+    method: str, path: str, expected: tuple[str, ...] | str
+) -> None:
+    assert resolve_requirement(method, path) == expected
+
+
+async def test_apiScenes_mcpToken_403_guest_401_login_reaches(client: AsyncClient) -> None:
+    registered = await client.post(
+        "/api/auth/register",
+        json={"role": "GUEST", "email": "matrix.scenes@example.com", "password": "secret123"},
+    )
+    assert registered.status_code == 201, registered.text
+    login_token = registered.json()["token"]
+    username = jwt.decode(login_token, options={"verify_signature": False})["sub"]
+    mcp = {"Authorization": f"Bearer {_oauth_token(username, ['mcp:read', 'mcp:edit'])}"}
+    login = {"Authorization": f"Bearer {login_token}"}
+    scene_url = f"/api/scenes/{uuid.uuid4()}"
+    draft = {
+        "name": "Moja",
+        "category": "BASIC",
+        "layout": {
+            "total": 1,
+            "rest": 0,
+            "seat_size": 4.0,
+            "organizer": [80.0, 20.0],
+            "rest_point": [140.0, 180.0],
+            "seats": [[50.0, 100.0]],
+        },
+    }
+
+    refused = [
+        await client.get("/api/scenes", headers=mcp),
+        await client.get(scene_url, headers=mcp),
+        await client.post("/api/scenes", json=draft, headers=mcp),
+        await client.put(scene_url, json={}, headers=mcp),
+    ]
+    guest = [await client.get("/api/scenes"), await client.post("/api/scenes", json=draft)]
+    listed = await client.get("/api/scenes", headers=login)
+    unknown = await client.get(scene_url, headers=login)
+
+    for response in refused:
+        assert response.status_code == 403, response.text
+    for response in guest:
+        assert response.status_code == 401, response.text
+    assert listed.status_code == 200, listed.text
+    assert unknown.status_code == 404, unknown.text
+
+
 def test_matrix_emailRows_orderedAfterRows73And69() -> None:
     """Rows 74, 75, 76, 82, 77 follow row 73 in exactly this order (77's
     `/email-verification` never shadows 76's `/confirm`, both being anchored);
@@ -662,45 +743,3 @@ def test_resolveRequirement_row71_matchesOnlyPaymentPut() -> None:
     )
     assert resolve_requirement("PUT", "/api/groups/g1/terms/t1/attendees/p1/presence") == EDIT
     assert resolve_requirement("GET", "/api/groups/g1/terms/t1/attendees") == READ
-
-
-_SCENE_PATTERN = r"^/api/(groups|terms)/[^/]+/scene(/(background|avatar|custom))?$"
-
-
-@pytest.mark.parametrize("target", ["groups", "terms"])
-def test_resolveRequirement_organizerSceneRoutes_putDeleteRow85_getPostRows26To33(
-    target: str,
-) -> None:
-    """Row 85: the organizer scene PUT/DELETE routes need EDIT/mcp:edit; the
-    GET falls to the blanket READ row and the uploads to the EDIT POST row
-    of their resource (26/32, 27/33)."""
-    base = f"/api/{target}/x1/scene"
-    for path in (base, f"{base}/background", f"{base}/avatar", f"{base}/custom"):
-        for method in ("PUT", "DELETE"):
-            entry = next(
-                e
-                for e in AUTHORIZATION_MATRIX
-                if (e.methods is None or method in e.methods) and e.pattern.match(path)
-            )
-            assert entry.pattern.pattern == _SCENE_PATTERN
-            assert entry.requirement == EDIT
-    assert resolve_requirement("GET", base) == READ
-    assert resolve_requirement("POST", f"{base}/background") == EDIT
-    assert resolve_requirement("POST", f"{base}/avatar") == EDIT
-    blanket = r"^/api/groups(/.*)?$" if target == "groups" else r"^/api/terms(/.*)?$"
-    get_row = next(
-        e for e in AUTHORIZATION_MATRIX if e.pattern.match(base) and "GET" in (e.methods or ())
-    )
-    assert get_row.pattern.pattern == blanket
-    assert resolve_requirement("PUT", f"{base}/other") == "AUTHENTICATED"
-    assert resolve_requirement("DELETE", f"/api/{target}/x1/scenes") == "AUTHENTICATED"
-
-
-def test_matrix_sceneRow85_nextToRows70And71_beforeRows26And32() -> None:
-    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
-    row_71 = patterns.index(_PAYMENT_PATTERN)
-    row_85 = patterns.index(_SCENE_PATTERN)
-    assert row_85 == row_71 + 1
-    assert row_85 < patterns.index(r"^/api/groups(/.*)?$")
-    assert row_85 < patterns.index(r"^/api/terms(/.*)?$")
-    assert AUTHORIZATION_MATRIX[row_85].methods == frozenset({"PUT", "DELETE"})

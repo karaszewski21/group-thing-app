@@ -28,13 +28,13 @@ Wrap related operations in a single `AsyncSession` transaction (`async with sess
 Set timeouts (e.g. via the connection pool / `asyncpg` statement timeout) to prevent runaway queries from impacting performance. Scope them to the transaction (`SET LOCAL` / `set_config(..., true)`), as the public search does per request (`app/search/application/search.py`, `SET LOCAL statement_timeout`) and the wants matcher per run (`src/matcher/matcher/db.py::limit_transaction`, 30 s).
 
 ### Party Row Locks: FOR NO KEY UPDATE
-Row locks on `parties` are always `FOR NO KEY UPDATE` (`.with_for_update(key_share=True)`), never `FOR UPDATE`. Every insert of a row referencing a party takes `FOR KEY SHARE` on it for the FK check, and `FOR UPDATE` conflicts with that lock, so unrelated writes would stall behind the holder. Examples: `app/media/service.py::lock_owner`, the featured-items owner lock. Pinned by a test that a Party-referencing insert does not wait while the lock is held (`tests/test_scene_media.py`).
+Row locks on `parties` are always `FOR NO KEY UPDATE` (`.with_for_update(key_share=True)`), never `FOR UPDATE`. Every insert of a row referencing a party takes `FOR KEY SHARE` on it for the FK check, and `FOR UPDATE` conflicts with that lock, so unrelated writes would stall behind the holder. Examples: `app/media/service.py::lock_owner`, the featured-items owner lock, and the per-owner scene cap lock of `POST /api/scenes` (`app/scenes/infrastructure/party_acl.py::lock_party`, taken before counting the caller's scenes against `app_settings.max_user_scenes`). Pinned by a test that a Party-referencing insert does not wait while the lock is held (`tests/test_media_organization.py::test_lockOwner_heldLock_partyReferencingInsertDoesNotWait_secondLockDoes`).
 ```python
 await session.execute(select(Party.id).where(Party.id == party_id).with_for_update(key_share=True))
 ```
 
-### Scene Rows Select Both Column Sets
-Every row passed to `app/scenes/queries.py::scene_response_from_row` selects both `scene_columns(...)` and `owner_scene_columns(...)`, through the consuming module's scenes ACL wrapper. The builder requires the owner columns on purpose: a select that forgets them fails with `KeyError` → 500. The owner columns are correlated subqueries inside the existing statement, so statement budgets stay unchanged.
+### Scene Rows Come From `scene_columns` and Keep Statement Budgets
+Every read that embeds a scene selects `app/scenes/queries.py::scene_columns(...)` through its own module's scenes ACL wrapper and builds the response with `scene_response_from_row` (no second query per row). Rendering rules belong in SQL inside the same statement: the blocked fall-through of user scenes is a correlated scalar subquery per candidate inside `effective_template_id` (over a dedicated `scene_templates` alias, so it never auto-correlates with the outer joined template), and usage counts are correlated subqueries in the list select. Statement budgets (search ≤ 7 per mode, the organization-page `LAYOUT_BUDGETS`/`GROUP_TERMS_BUDGET`, the term scene reads) therefore stay unchanged, pinned by `count_queries` tests.
 
 ### Cache Expensive Queries
 Cache results of complex or frequent queries when appropriate. Not currently needed by any listing endpoint in this codebase.

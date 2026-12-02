@@ -8,6 +8,8 @@ export interface AppSettingsResponse {
   /** A published scene template, or `null` for none. */
   default_scene_template_id: string | null;
   meeting_avatar: MeetingAvatarResponse | null;
+  /** How many own scenes one user may create (0–100; 0 turns creation off). */
+  max_user_scenes: number;
   updated_at: string;
 }
 
@@ -16,6 +18,7 @@ export interface AppSettingsResponse {
 export interface AppSettingsUpdateRequest {
   max_featured_items: number;
   default_scene_template_id: string | null;
+  max_user_scenes: number;
   updated_at: string;
 }
 

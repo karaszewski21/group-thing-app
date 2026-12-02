@@ -1,9 +1,8 @@
 import { api } from "./client";
 import type { ModerationStatus } from "./products";
 
-/** LOGO, AVATAR and COVER are single-photo slots; GALLERY is a short list.
- * SCENE_BACKGROUND and SCENE_AVATAR belong to a group's or term's scene. */
-export type MediaKind = "LOGO" | "AVATAR" | "COVER" | "GALLERY" | "SCENE_BACKGROUND" | "SCENE_AVATAR";
+/** LOGO, AVATAR and COVER are single-photo slots; GALLERY is a short list. */
+export type MediaKind = "LOGO" | "AVATAR" | "COVER" | "GALLERY";
 
 export interface PublicMedia {
   url: string;

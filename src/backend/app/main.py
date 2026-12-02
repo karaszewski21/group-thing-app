@@ -43,7 +43,6 @@ from app.families.router import router as families_router
 from app.groups.application.attendance_points import close_due_attendance
 from app.groups.application.term_end_scan import scan_for_term_ended
 from app.groups.router import router as groups_router
-from app.groups.router.scene import router as groups_scene_router
 from app.inventory.router import router as inventory_router
 from app.locations.router import router as locations_router
 from app.media.service import sweep_superseded_media
@@ -62,7 +61,9 @@ from app.points.router import router as points_router
 from app.product import embeddings as product_embeddings
 from app.product.router import router as product_router
 from app.scenes.router import admin_router as scenes_admin_router
+from app.scenes.router import admin_user_router as scenes_admin_user_router
 from app.scenes.router import public_router as scenes_public_router
+from app.scenes.router import user_router as scenes_user_router
 from app.search.router import router as search_router
 from app.settings.router import public_router as settings_public_router
 from app.settings.router import router as settings_router
@@ -380,7 +381,6 @@ app.include_router(plugin_router)
 app.include_router(users_router)
 app.include_router(pages_router)
 app.include_router(groups_router)
-app.include_router(groups_scene_router)
 app.include_router(organizations_router)
 app.include_router(locations_router)
 app.include_router(events_router)
@@ -396,5 +396,7 @@ app.include_router(email_router)
 app.include_router(settings_router)
 app.include_router(settings_public_router)
 app.include_router(scenes_admin_router)
+app.include_router(scenes_admin_user_router)
 app.include_router(scenes_public_router)
+app.include_router(scenes_user_router)
 app.include_router(system_router)

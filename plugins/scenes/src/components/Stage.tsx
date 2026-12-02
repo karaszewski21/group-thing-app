@@ -54,9 +54,6 @@ export function SceneImage({
   );
 }
 
-/** The light pad under a seat on a dimmed own background, as in the app's `SceneView`. */
-const PAD_SCALE = 1.32;
-
 const SAMPLE_COLORS = ["#1b8168", "#c2571a", "#5b5fc7", "#b23b6b", "#2f7fa8", "#7a6a1f"];
 
 interface SampleFamily {
@@ -107,10 +104,6 @@ interface StageProps {
   dark: boolean;
   /** "edit": draggable handles; "preview": sample families; "thumb": a static list thumbnail. */
   view: "edit" | "preview" | "thumb";
-  /** 0–60: the dark layer over an own background and the light pads under the seats; 0 draws neither. */
-  dim?: number;
-  /** Whether dragging the background pans it (false for a template background the organizer cannot crop). */
-  pannable?: boolean;
   /** Preview only: how many sample families have signed up. */
   savedCount?: number;
   selected?: HandleId | null;
@@ -124,10 +117,9 @@ interface StageProps {
   onDelete?: (index: number) => void;
 }
 
-/** The 4:5 scene built from `sceneLayout.ts`: background, dim and pads, seats, organizer and rest point. */
+/** The 4:5 scene built from `sceneLayout.ts`: background, seats, organizer and rest point. */
 export function Stage(props: StageProps) {
-  const { layout, fit, background, dark, view, savedCount = 0, selected = null, dim = 0, pannable = true } = props;
-  const canPan = view === "edit" && background !== null && pannable;
+  const { layout, fit, background, dark, view, savedCount = 0, selected = null } = props;
   const handles = useRef(new Map<string, HTMLButtonElement>());
   const [natural, setNatural] = useState<NaturalSize | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -138,7 +130,7 @@ export function Stage(props: StageProps) {
     handles.current.get(handleKey(selected))?.focus({ preventScroll: true });
   }, [selected, layout.seats.length]);
 
-  const classes = ["stage", dark ? "stage--dark" : "", drag ? "stage--dragging" : "", canPan ? "stage--pannable" : ""];
+  const classes = ["stage", dark ? "stage--dark" : "", drag ? "stage--dragging" : "", view === "edit" && background ? "stage--pannable" : ""];
 
   function scenePoint(event: PointerEvent): ScenePoint {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -171,7 +163,7 @@ export function Stage(props: StageProps) {
       return;
     }
     props.onSelect?.(null);
-    if (!canPan || !natural) return;
+    if (!background || !natural) return;
     const box = imageBox(natural.width, natural.height, fit);
     setDrag({
       kind: "pan",
@@ -267,15 +259,6 @@ export function Stage(props: StageProps) {
         <SceneImage key={background} src={background} fit={fit} onNaturalSize={setNatural} />
       ) : (
         <div className="stage-empty" />
-      )}
-
-      {dim > 0 && (
-        <>
-          <div data-scene-dim aria-hidden="true" className="stage-dim" style={{ backgroundColor: `rgba(10, 20, 15, ${dim / 100})` }} />
-          {layout.seats.map((point, index) => (
-            <span key={`pad-${index}`} data-seat-pad aria-hidden="true" className="seat-pad" style={at(point, layout.seat_size, PAD_SCALE)} />
-          ))}
-        </>
       )}
 
       {view === "edit" && (

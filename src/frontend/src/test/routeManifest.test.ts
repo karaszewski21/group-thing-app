@@ -58,6 +58,9 @@ const PANEL = [
   "/messages",
   "/messages/:conversationId",
   "/organization",
+  "/scenes",
+  "/scenes/new",
+  "/scenes/:id",
 ];
 
 const ADMIN = [
@@ -74,6 +77,7 @@ const ADMIN = [
   "/admin/photos",
   "/admin/points",
   "/admin/settings",
+  "/admin/user-scenes",
   "/admin/plugins",
   "/admin/plugins/new",
   "/admin/plugins/:pluginId/detail",
@@ -146,6 +150,7 @@ describe("App Router route manifest", () => {
         "add/wanted",
         "messages",
         "organization",
+        "scenes",
       ] satisfies View[]
     ).map(viewPath);
     const urls = [

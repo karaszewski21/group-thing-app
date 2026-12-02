@@ -14,7 +14,7 @@
     {
       "type": "scene.editor",
       "label": "Scena",
-      "path": "/customize",
+      "path": "/mine",
       "priority": 50
     }
   ]

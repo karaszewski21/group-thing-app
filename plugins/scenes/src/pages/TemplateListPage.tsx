@@ -36,7 +36,7 @@ export function TemplateListPage() {
       const created = await createTemplate("Nowy szablon", "BASIC", defaultLayout());
       navigate(`/templates/${created.id}`);
     } catch (error) {
-      setCreateError(errorText(error, MESSAGES.createFailed));
+      setCreateError(errorText(error, MESSAGES.templateCreateFailed));
       setCreating(false);
     }
   }

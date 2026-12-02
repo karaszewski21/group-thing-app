@@ -16,6 +16,7 @@ export function usePluginMessageHandler(options: MessageHandlerOptions): void {
       onFilterChange: (pluginId, payload) => optionsRef.current.onFilterChange?.(pluginId, payload),
       onDone: (pluginId, payload) => optionsRef.current.onDone?.(pluginId, payload),
       onSaveState: (pluginId, state) => optionsRef.current.onSaveState?.(pluginId, state),
+      onRouteChange: (pluginId, path) => optionsRef.current.onRouteChange?.(pluginId, path),
     });
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);

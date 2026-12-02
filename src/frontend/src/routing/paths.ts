@@ -25,7 +25,8 @@ export type View =
   | "add/event"
   | "add/wanted"
   | "messages"
-  | "organization";
+  | "organization"
+  | "scenes";
 
 /** The URL of a panel view: `/` for home, `/<view>` otherwise. */
 export function viewPath(view: View): string {
@@ -56,6 +57,14 @@ export function termAttendeesPath(termId: string): string {
 
 export function groupEditPath(groupId: string): string {
   return `/groups/${groupId}/edit`;
+}
+
+/** The editor of a new own scene; the plugin creates the draft. */
+export const SCENE_NEW_PATH = "/scenes/new";
+
+/** The editor of one of the caller's own scenes. */
+export function scenePath(sceneId: string): string {
+  return `/scenes/${sceneId}`;
 }
 
 export function placeEditPath(locationId: string): string {
@@ -157,6 +166,7 @@ export const PROTECTED_PREFIXES: readonly string[] = [
   "/terms/",
   "/messages",
   "/organization",
+  "/scenes",
   "/oauth2/authorize",
   "/admin",
 ];

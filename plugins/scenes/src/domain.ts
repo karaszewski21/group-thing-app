@@ -5,9 +5,11 @@ import type { BackgroundFit, SceneCategory, SceneLayout } from "../../../src/fro
 export const MESSAGES = {
   loadFailed: "Nie udało się wczytać scen.",
   templateLoadFailed: "Nie udało się wczytać szablonu.",
-  sceneLoadFailed: "Nie udało się wczytać sceny.",
+  ownLoadFailed: "Nie udało się wczytać sceny.",
   conflict: "Ktoś inny zmienił tę scenę.",
-  createFailed: "Nie udało się utworzyć szablonu.",
+  templateCreateFailed: "Nie udało się utworzyć szablonu.",
+  createFailed: "Nie udało się utworzyć sceny.",
+  blocked: "Ta scena jest zablokowana przez administratora.",
   saveFailed: "Nie udało się zapisać",
   session: "Sesja wygasła — zaloguj się ponownie.",
   uploadInvalid: "Nieobsługiwany plik — dodaj zdjęcie JPG, PNG lub WebP.",
@@ -26,8 +28,8 @@ export interface SceneAvatar extends SceneImage {
   fit: BackgroundFit | null;
 }
 
-/** `SceneTemplateAdminResponse`; `updated_at` is the next PUT's token. */
-export interface SceneTemplate {
+/** What both editors edit; `updated_at` is the next PUT's token. */
+export interface EditableScene {
   id: string;
   name: string;
   category: SceneCategory;
@@ -37,12 +39,24 @@ export interface SceneTemplate {
   background_fit: BackgroundFit | null;
   avatar: SceneAvatar | null;
   dark: boolean;
-  is_published: boolean;
-  sort_order: number;
   avatar_uploaded: boolean;
-  is_default: boolean;
   created_at: string;
   updated_at: string;
+}
+
+/** `SceneTemplateAdminResponse`. */
+export interface SceneTemplate extends EditableScene {
+  is_published: boolean;
+  sort_order: number;
+  is_default: boolean;
+}
+
+/** `MySceneResponse`: the caller's own scene; `is_published` is always false. */
+export interface OwnScene extends EditableScene {
+  is_published: boolean;
+  is_user_scene: boolean;
+  blocked: boolean;
+  usage: { groups: number; terms: number };
 }
 
 export type MediaKind = "background" | "avatar";
@@ -57,57 +71,6 @@ export interface SceneAutosaveAdapter<V, R, C extends string> {
   /** The draft after an upload or a DELETE (a new or removed background resets the fit). */
   afterMedia(draft: V, result: R): V;
 }
-
-export type ModerationStatus = "PENDING" | "NEEDS_REVIEW" | "APPROVED" | "REJECTED";
-
-/** `OwnerMediaResponse`: an organizer's own scene image in any moderation status. */
-export interface OwnerMedia {
-  id: string;
-  kind: string;
-  status: ModerationStatus;
-  url: string;
-  thumb_url: string;
-  sort_order: number;
-}
-
-/** The effective template inside `OrganizerSceneResponse`, without custom data. */
-export interface OwnerSceneTemplate {
-  id: string | null;
-  name: string | null;
-  organizer_role: string | null;
-  layout: SceneLayout;
-  background: SceneImage | null;
-  background_fit: BackgroundFit | null;
-  avatar: SceneAvatar | null;
-  dark: boolean;
-}
-
-/** `GET /api/{groups|terms}/{id}/scene`; `scene_updated_at` is the next PUT's token. */
-export interface OrganizerScene {
-  target: "group" | "term";
-  /** A term that does not own its scene yet: the group's scene is shown and the first write copies it. */
-  inherits: boolean;
-  template: OwnerSceneTemplate | null;
-  layout: SceneLayout | null;
-  layout_customized: boolean;
-  background: OwnerMedia | null;
-  avatar: OwnerMedia | null;
-  background_fit: BackgroundFit | null;
-  background_dim: number;
-  scene_updated_at: string | null;
-  /** The target row's own template id; null on a term that inherits its group's template. */
-  own_template_id: string | null;
-}
-
-/** What the organizer edits: the layout, the own background's crop and its dim. */
-export interface OwnerSceneValue {
-  layout: SceneLayout;
-  fit: BackgroundFit | null;
-  dim: number;
-}
-
-/** `custom` is „Przywróć szablon”. */
-export type OwnerClearSlot = MediaKind | "custom";
 
 /** A failed host call; `message` is the server's top-level text when it sent one. */
 export class ApiError extends Error {
@@ -159,16 +122,6 @@ async function request(run: () => Promise<HostResponse>, ok: number, fallback: s
   return body;
 }
 
-function isOrganizerScene(value: unknown): value is OrganizerScene {
-  return (
-    isRecord(value) &&
-    (value.target === "group" || value.target === "term") &&
-    typeof value.inherits === "boolean" &&
-    (value.scene_updated_at === null || typeof value.scene_updated_at === "string") &&
-    (value.layout === null || (isRecord(value.layout) && Array.isArray(value.layout.seats)))
-  );
-}
-
 async function templateRequest(run: () => Promise<HostResponse>, ok: number, fallback: string): Promise<SceneTemplate> {
   const body = await request(run, ok, fallback);
   if (!isTemplate(body)) throw new ApiError(0, fallback);
@@ -192,7 +145,7 @@ export function createTemplate(name: string, category: SceneCategory, layout: Sc
   return templateRequest(
     () => getSDK().hostApp.fetch(BASE, jsonRequest("POST", { name, category, layout })),
     201,
-    MESSAGES.createFailed,
+    MESSAGES.templateCreateFailed,
   );
 }
 
@@ -200,20 +153,22 @@ export function getTemplate(id: string): Promise<SceneTemplate> {
   return templateRequest(() => getSDK().hostApp.fetch(templateUrl(id)), 200, MESSAGES.templateLoadFailed);
 }
 
+/** The fields both PUTs replace, trimmed; a blank role is none. */
+function editableFields(scene: EditableScene) {
+  const role = (scene.organizer_role ?? "").trim();
+  return {
+    name: scene.name.trim(),
+    category: scene.category,
+    organizer_role: role === "" ? null : role,
+    layout: scene.layout,
+    background_fit: scene.background_fit,
+    dark: scene.dark,
+  };
+}
+
 /** The PUT body: a full replace guarded by the `updated_at` the client read. */
 export function toUpdateRequest(template: SceneTemplate, token: string) {
-  const role = (template.organizer_role ?? "").trim();
-  return {
-    name: template.name.trim(),
-    category: template.category,
-    organizer_role: role === "" ? null : role,
-    layout: template.layout,
-    background_fit: template.background_fit,
-    dark: template.dark,
-    is_published: template.is_published,
-    sort_order: template.sort_order,
-    updated_at: token,
-  };
+  return { ...editableFields(template), is_published: template.is_published, sort_order: template.sort_order, updated_at: token };
 }
 
 export function updateTemplate(template: SceneTemplate, token: string): Promise<SceneTemplate> {
@@ -247,57 +202,54 @@ export function templateAutosave(id: string): SceneAutosaveAdapter<SceneTemplate
   };
 }
 
-/** `/api/groups/{id}/scene` or `/api/terms/{id}/scene`, from the host's `scene.editor` context. */
-function ownerSceneUrl(): string {
-  const { target, id } = getSDK().thisPlugin.getContext();
-  if ((target !== "group" && target !== "term") || !id) throw new ApiError(0, MESSAGES.sceneLoadFailed);
-  return `/api/${target === "group" ? "groups" : "terms"}/${encodeURIComponent(id)}/scene`;
+const OWN_BASE = "/api/scenes";
+const ownSceneUrl = (id: string) => `${OWN_BASE}/${encodeURIComponent(id)}`;
+
+function isOwnScene(value: unknown): value is OwnScene {
+  return isTemplate(value) && typeof (value as { blocked?: unknown }).blocked === "boolean";
 }
 
-async function ownerSceneRequest(run: (url: string) => Promise<HostResponse>, fallback: string): Promise<OrganizerScene> {
-  const url = ownerSceneUrl();
-  const body = await request(() => run(url), 200, fallback);
-  if (!isOrganizerScene(body)) throw new ApiError(0, fallback);
+async function ownSceneRequest(run: () => Promise<HostResponse>, ok: number, fallback: string): Promise<OwnScene> {
+  const body = await request(run, ok, fallback);
+  if (!isOwnScene(body)) throw new ApiError(0, fallback);
   return body;
 }
 
-export function getOwnerScene(): Promise<OrganizerScene> {
-  return ownerSceneRequest((url) => getSDK().hostApp.fetch(url), MESSAGES.sceneLoadFailed);
+/** A new draft of the caller's own scene; a 409 is the per-user limit. */
+export function createOwnScene(name: string, category: SceneCategory, layout: SceneLayout): Promise<OwnScene> {
+  return ownSceneRequest(
+    () => getSDK().hostApp.fetch(OWN_BASE, jsonRequest("POST", { name, category, layout })),
+    201,
+    MESSAGES.createFailed,
+  );
 }
 
-/** A full replace of the custom layout, crop and dim, guarded by the token the client read. */
-export function putOwnerScene(value: OwnerSceneValue, token: string | null): Promise<OrganizerScene> {
-  const payload = {
-    layout: value.layout,
-    background_fit: value.fit,
-    background_dim: value.dim,
-    scene_updated_at: token,
+export function getOwnScene(id: string): Promise<OwnScene> {
+  return ownSceneRequest(() => getSDK().hostApp.fetch(ownSceneUrl(id)), 200, MESSAGES.ownLoadFailed);
+}
+
+/** The own-scene PUT body: no `is_published` or `sort_order` (the server rejects them). */
+export function toOwnUpdateRequest(scene: OwnScene, token: string) {
+  return { ...editableFields(scene), updated_at: token };
+}
+
+/** The own-scene editor's queue: PUT, uploads and the avatar DELETE under `/api/scenes/{id}`. */
+export function ownSceneAutosave(id: string): SceneAutosaveAdapter<OwnScene, OwnScene, "avatar"> {
+  return {
+    save: (scene, token) =>
+      ownSceneRequest(
+        () => getSDK().hostApp.fetch(ownSceneUrl(id), jsonRequest("PUT", toOwnUpdateRequest(scene, token ?? scene.updated_at))),
+        200,
+        MESSAGES.saveFailed,
+      ),
+    upload: (slot, file) =>
+      ownSceneRequest(() => getSDK().hostApp.uploadImage(`${ownSceneUrl(id)}/${slot}`, file), 200, MESSAGES.saveFailed),
+    clear: () =>
+      ownSceneRequest(() => getSDK().hostApp.fetch(`${ownSceneUrl(id)}/avatar`, { method: "DELETE" }), 200, MESSAGES.saveFailed),
+    tokenOf: (scene) => scene.updated_at,
+    afterMedia: (draft, saved) => ({ ...draft, background_fit: saved.background_fit }),
   };
-  return ownerSceneRequest((url) => getSDK().hostApp.fetch(url, jsonRequest("PUT", payload)), MESSAGES.saveFailed);
 }
-
-export function uploadOwnerSceneImage(slot: MediaKind, file: File): Promise<OrganizerScene> {
-  return ownerSceneRequest((url) => getSDK().hostApp.uploadImage(`${url}/${slot}`, file), MESSAGES.saveFailed);
-}
-
-/** „Usuń tło” / „Użyj tła sceny”; on an inheriting term the server copies the group's scene first. */
-export function clearOwnerSceneImage(slot: MediaKind): Promise<OrganizerScene> {
-  return ownerSceneRequest((url) => getSDK().hostApp.fetch(`${url}/${slot}`, { method: "DELETE" }), MESSAGES.saveFailed);
-}
-
-/** „Przywróć szablon”: clears the custom layout, crop, dim and own images. */
-export function restoreOwnerScene(): Promise<OrganizerScene> {
-  return ownerSceneRequest((url) => getSDK().hostApp.fetch(`${url}/custom`, { method: "DELETE" }), MESSAGES.saveFailed);
-}
-
-/** The organizer editor's queue over the `/scene` routes of the context's group or term. */
-export const ownerSceneAutosave: SceneAutosaveAdapter<OwnerSceneValue, OrganizerScene, OwnerClearSlot> = {
-  save: putOwnerScene,
-  upload: uploadOwnerSceneImage,
-  clear: (slot) => (slot === "custom" ? restoreOwnerScene() : clearOwnerSceneImage(slot)),
-  tokenOf: (scene) => scene.scene_updated_at,
-  afterMedia: (draft, scene) => ({ ...draft, fit: scene.background_fit }),
-};
 
 /** The host refuses other files outright; this names the reason first. */
 export function validateUpload(file: File): string | null {

@@ -93,3 +93,23 @@ describe("MobileDrawer plugin items", () => {
     expect(screen.queryByRole("link", { name: "Sceny" })).not.toBeInTheDocument();
   });
 });
+
+describe("MobileDrawer admin items", () => {
+  it("User scenes nav entry after Settings for admins", async () => {
+    mockPermissions(["ADMIN"]);
+    renderDrawer(vi.fn());
+
+    const link = await screen.findByRole("link", { name: "User scenes" });
+    expect(link).toHaveAttribute("href", "/admin/user-scenes");
+    const labels = screen.getAllByRole("link").map((item) => item.textContent?.trim());
+    expect(labels[labels.indexOf("Settings") + 1]).toBe("User scenes");
+  });
+
+  it("hides User scenes without admin", async () => {
+    mockPermissions(["PLUGIN_MANAGEMENT"]);
+    renderDrawer(vi.fn());
+
+    await screen.findByRole("link", { name: "Products" });
+    expect(screen.queryByRole("link", { name: "User scenes" })).not.toBeInTheDocument();
+  });
+});

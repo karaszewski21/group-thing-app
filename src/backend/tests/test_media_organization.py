@@ -7,20 +7,24 @@ approved immediately, retires the older approved ones."""
 
 from __future__ import annotations
 
+import asyncio
 import io
 import uuid
 
 import pytest
 from httpx import AsyncClient, Response
 from PIL import Image
-from sqlalchemy import func, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+import app.main  # noqa: F401 - registers every model's table for FK resolution
 from app.config import settings
+from app.groups.models import Group
 from app.media import service as media
 from app.media.models import Media, MediaKind
 from app.moderation.status import ModerationStatus
 from app.outbox.models import OutboxEntry
+from app.party.models import Party, PartyType
 from app.storage.outbox_listener import OBJECTS_DELETE
 from tests.fake_storage import FakeStorage
 
@@ -458,14 +462,10 @@ async def test_raceH2_replaceUpload_doesNotDeleteJustApprovedRow(
     reject_duplicate = media._reject_duplicate
 
     async def cron_approves_then_dedup(
-        db: AsyncSession,
-        owner_party_id: uuid.UUID,
-        kind: MediaKind,
-        sha256: str,
-        target: media.SceneTarget | None = None,
+        db: AsyncSession, owner_party_id: uuid.UUID, kind: MediaKind, sha256: str
     ) -> None:
         await _set_status(db, pending["id"], ModerationStatus.APPROVED)
-        await reject_duplicate(db, owner_party_id, kind, sha256, target)
+        await reject_duplicate(db, owner_party_id, kind, sha256)
 
     monkeypatch.setattr(media, "_reject_duplicate", cron_approves_then_dedup)
 
@@ -508,11 +508,7 @@ async def test_uploadLogo_racingPendingRow_integrityBackstopReturns409_newFilesD
     pending = await _uploaded(client, token, org_id, "LOGO", _image(1))
 
     async def replace_missed(
-        db: AsyncSession,
-        owner_party_id: uuid.UUID,
-        kind: MediaKind,
-        sha256: str,
-        target: media.SceneTarget | None = None,
+        db: AsyncSession, owner_party_id: uuid.UUID, kind: MediaKind, sha256: str
     ) -> None:
         """A writer that slipped past the slot replace (the lock is the guard)."""
 
@@ -630,3 +626,37 @@ async def test_upload_cleanupDeleteFails_originalErrorRaised(
         await _upload(client, token, organization["id"], "LOGO", _image(1))
 
     assert await _media_ids(db_session, organization["party_id"]) == set()
+
+
+async def test_lockOwner_heldLock_partyReferencingInsertDoesNotWait_secondLockDoes(
+    engine: AsyncEngine,
+) -> None:
+    """`lock_owner` is `FOR NO KEY UPDATE`: an insert referencing the party
+    (its FK check takes `FOR KEY SHARE`) goes through, while a second media
+    writer of the same owner waits."""
+    party_id = uuid.uuid4()
+    async with AsyncSession(engine) as seed:
+        seed.add(Party(id=party_id, party_type=PartyType.ORGANIZATION))
+        await seed.commit()
+    try:
+        async with (
+            AsyncSession(engine) as holder,
+            AsyncSession(engine) as inserter,
+            AsyncSession(engine) as writer,
+        ):
+            await media.lock_owner(holder, party_id)
+
+            inserter.add(Group(party_id=party_id, name="Krąg Obok"))
+            await asyncio.wait_for(inserter.flush(), timeout=5)
+            await inserter.rollback()
+
+            second = asyncio.create_task(media.lock_owner(writer, party_id))
+            await asyncio.sleep(0.5)
+            assert not second.done()
+            await holder.rollback()
+            await asyncio.wait_for(second, timeout=10)
+            await writer.rollback()
+    finally:
+        async with AsyncSession(engine) as session:
+            await session.execute(delete(Party).where(Party.id == party_id))
+            await session.commit()

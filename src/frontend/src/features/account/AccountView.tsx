@@ -47,7 +47,9 @@ export function AccountView() {
           { label: "Moje lokalizacje", to: viewPath("places") },
           { label: "Mój dom", to: viewPath("family") },
           { label: "Moje grupy", meta: myGroups.length > 0 ? String(myGroups.length) : "brak", to: viewPath("groups") },
-          { label: "Moje terminy", to: viewPath("meetings") },        ]}
+          { label: "Moje terminy", to: viewPath("meetings") },
+          { label: "Moje sceny", to: viewPath("scenes") },
+        ]}
       />
 
       <section aria-labelledby="konto-rzeczy" className="mt-6">

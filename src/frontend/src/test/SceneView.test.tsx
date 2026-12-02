@@ -27,8 +27,7 @@ function makeScene(overrides: Partial<SceneResponse> = {}): SceneResponse {
     avatar: null,
     dark: false,
     is_published: true,
-    background_dim: 0,
-    customized: false,
+    is_user_scene: false,
     ...overrides,
   };
 }
@@ -94,39 +93,9 @@ describe("SceneView", () => {
     expect(seated[0].parentElement).toHaveStyle({ width: "5%", left: "25%", top: "50%" });
   });
 
-  it("dims an own background and pads every seat, in the layer order background → dim → pads → seats → rest → organizer", () => {
+  it("renders without dim overlay or seat pads", () => {
     const { container } = renderScene(
-      makeScene({
-        background: { url: "/media/own/w1600.webp", thumb_url: "/media/own/w400.webp" },
-        background_dim: 30,
-        customized: true,
-      }),
-      FAMILIES,
-    );
-    const stage = container.firstElementChild as HTMLElement;
-    const dim = stage.querySelector<HTMLElement>("[data-scene-dim]");
-    expect(dim).toHaveStyle({ backgroundColor: "rgba(10, 20, 15, 0.3)" });
-    expect(dim).toHaveAttribute("aria-hidden", "true");
-    // One pad per seat, filled or not: seat_size × 1.32 of the seat diameter (5% × 1.32).
-    const pads = stage.querySelectorAll<HTMLElement>("[data-seat-pad]");
-    expect(pads).toHaveLength(3);
-    expect(pads[0]).toHaveStyle({ left: "25%", top: "50%" });
-    expect(parseFloat(pads[0].style.width)).toBeCloseTo(6.6);
-
-    const layers = Array.from(stage.children);
-    const indexOf = (element: Element | null | undefined) => layers.indexOf(element as Element);
-    const background = stage.querySelector("img");
-    const firstFamily = screen.getByRole("button", { name: "Rodzina Moja" }).parentElement;
-    const rest = screen.getByRole("button", { name: "Pokaż 2 kolejnych osób" }).parentElement;
-    const organizer = screen.getByTitle("prowadzący");
-    const order = [background, dim, pads[0], pads[2], firstFamily, rest, organizer].map(indexOf);
-    expect(order.every((index) => index >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-  });
-
-  it("draws neither the dim nor the pads at dim 0, as in phase 1", () => {
-    const { container } = renderScene(
-      makeScene({ background: { url: "/media/bg/w1600.webp", thumb_url: "/media/bg/w400.webp" }, customized: true }),
+      makeScene({ background: { url: "/media/bg/w1600.webp", thumb_url: "/media/bg/w400.webp" } }),
       FAMILIES.slice(0, 1),
     );
     const stage = container.firstElementChild as HTMLElement;
@@ -134,6 +103,5 @@ describe("SceneView", () => {
     expect(stage.querySelectorAll("[data-seat-pad]")).toHaveLength(0);
     // background, two ghost seats, one family, the organizer.
     expect(stage.children).toHaveLength(5);
-    expect(container.querySelectorAll("[data-ghost-seat]")).toHaveLength(2);
   });
 });

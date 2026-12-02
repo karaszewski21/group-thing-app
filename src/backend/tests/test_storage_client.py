@@ -1,5 +1,6 @@
 """The Spaces client is bounded: storage calls also run under row locks
-(the scene copy-on-write), so a slow endpoint must fail within seconds."""
+(uploads that swap keys under a row lock), so a slow endpoint must fail
+within seconds."""
 
 from __future__ import annotations
 

@@ -149,31 +149,12 @@ vi.mock("../api/locations", () => ({
   deleteLocation: vi.fn(),
 }));
 
-// Plain functions, so they survive `vi.resetAllMocks()`: no published scenes,
-// a template-less organizer scene and no scene editor plugin.
-vi.mock("../api/scenes", () => {
-  const organizerScene = (target: "group" | "term") =>
-    Promise.resolve({
-      target,
-      inherits: false,
-      template: null,
-      layout: null,
-      layout_customized: false,
-      background: null,
-      avatar: null,
-      background_fit: null,
-      background_dim: 30,
-      scene_updated_at: null,
-      own_template_id: null,
-    });
-  return {
-    getSceneTemplates: () => Promise.resolve({ templates: [], default_template_id: null }),
-    getMeetingAvatar: () => Promise.resolve(null),
-    getOrganizerScene: organizerScene,
-    restoreOrganizerScene: organizerScene,
-  };
-});
-vi.mock("../api/plugins", () => ({ getPlugins: () => Promise.resolve([]) }));
+// Plain functions, so they survive `vi.resetAllMocks()`: no published scenes.
+vi.mock("../api/scenes", () => ({
+  getSceneTemplates: () => Promise.resolve({ templates: [], default_template_id: null }),
+  getMeetingAvatar: () => Promise.resolve(null),
+  getMyScenes: () => Promise.resolve({ scenes: [], max_scenes: 10 }),
+}));
 vi.mock("../api/search", () => ({ searchPublic: vi.fn() }));
 
 vi.mock("../api/events", () => ({
@@ -667,6 +648,43 @@ describe("AppPage — Załóż grupę (first group)", () => {
     expect(within(dialog).queryByLabelText("Nazwa grupy")).not.toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Dodaj termin" })).toBeInTheDocument();
   });
+
+  it("the stepper's „Utwórz własną scenę” closes the sheet for /scenes/new and reopens it with the draft on coming back", async () => {
+    mockOrganizerDefaults();
+    const page = (element: ReactNode) => (
+      <>
+        {element}
+        {HEADER_SPOTKANIA}
+        <BottomNav />
+      </>
+    );
+    renderWithRoute(page(PANEL), {
+      url: "/",
+      pattern: "/",
+      routes: {
+        ...appRoutes(page),
+        "/scenes/new": page(
+          <AppPage>
+            <p>Kreator sceny</p>
+          </AppPage>,
+        ),
+      },
+      wrapper: createQueryWrapper(),
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Dodaj termin →" }));
+    const dialog = await screen.findByRole("dialog", { name: "Dodaj pierwszy termin" });
+    fireEvent.change(within(dialog).getByLabelText("Opis (opcjonalnie)"), { target: { value: "Park Sołacki" } });
+    fireEvent.click(await within(dialog).findByRole("link", { name: "Utwórz własną scenę" }));
+
+    await waitFor(() => expect(getTestLocation().pathname).toBe("/scenes/new"));
+    expect(await screen.findByText("Kreator sceny")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    act(() => getTestRouter().navigate("/"));
+    const reopened = await screen.findByRole("dialog", { name: "Dodaj pierwszy termin" });
+    expect(within(reopened).getByLabelText("Opis (opcjonalnie)")).toHaveValue("Park Sołacki");
+  });
 });
 
 describe("AppPage — item add entry point", () => {
@@ -879,6 +897,35 @@ describe("AppPage — Moje miejsca section", () => {
     renderPanel("/places");
 
     expect(await screen.findByText("Nie masz jeszcze zapisanych miejsc.")).toBeInTheDocument();
+  });
+});
+
+describe("AppPage — scene editor layout", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it.each([
+    ["/scenes/new", false],
+    ["/scenes/6a1f2e3d-4c5b-4a69-8877-665544332211", false],
+    ["/scenes", true],
+  ])("%s renders padded: %s", async (url, padded) => {
+    mockGuestDefaults();
+    renderWithRoute(
+      <AppPage>
+        <p>Sekcja</p>
+      </AppPage>,
+      { url, wrapper: createQueryWrapper() },
+    );
+
+    const section = await screen.findByText("Sekcja");
+    const scroller = section.parentElement as HTMLElement;
+    if (padded) {
+      expect(scroller).toHaveClass("overflow-y-auto", "px-[18px]");
+    } else {
+      expect(scroller).not.toHaveClass("overflow-y-auto");
+      expect(scroller).toHaveClass("flex", "min-h-0", "flex-1", "flex-col");
+    }
   });
 });
 
@@ -3066,6 +3113,7 @@ describe("AppPage — redesigned navigation and pages", () => {
       ["Mój dom", "/family"],
       ["Moje grupybrak", "/groups"],
       ["Moje terminy", "/meetings"],
+      ["Moje sceny", "/scenes"],
       [expect.stringMatching(/^Moje rzeczy/), "/items"],
       ["Zarezerwowane1", "/items/reserved"],
       ["Szukambrak", "/wanted"],

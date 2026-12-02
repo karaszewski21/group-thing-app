@@ -21,6 +21,7 @@ export const ACCOUNT_SUBVIEWS: readonly View[] = [
   "points",
   "organization",
   "settings",
+  "scenes",
 ];
 
 /** A "Konto" sub-page or a page under one (`/wanted/<id>/edit`, `/places/new`, `/groups/<id>`). */

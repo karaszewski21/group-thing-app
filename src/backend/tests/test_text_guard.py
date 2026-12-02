@@ -75,6 +75,14 @@ def _text_moderation_on(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None
             TextField.PRODUCT_DESCRIPTION,
             "Opis rzeczy narusza zasady społeczności. Zmień go i spróbuj ponownie.",
         ),
+        (
+            TextField.SCENE_NAME,
+            "Nazwa sceny narusza zasady społeczności. Zmień ją i spróbuj ponownie.",
+        ),
+        (
+            TextField.SCENE_ORGANIZER_ROLE,
+            "Rola organizatora narusza zasady społeczności. Zmień ją i spróbuj ponownie.",
+        ),
     ],
 )
 async def test_checkText_scoreAtOrAboveThreshold_raisesRejectionWithFieldMessage(

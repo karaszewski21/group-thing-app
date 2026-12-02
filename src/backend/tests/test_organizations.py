@@ -123,6 +123,7 @@ def test_reservedSlugs_organizerSubPaths_areReserved(slug: str) -> None:
     [
         "meetings", "items", "podarki", "profile", "settings", "places",
         "family", "account", "search", "wanted", "add", "messages", "groups",
+        "scenes",
     ],
 )
 def test_reservedSlugs_topLevelPanelRoutes_areReserved(slug: str) -> None:

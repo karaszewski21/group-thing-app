@@ -115,16 +115,22 @@ async def test_downgradeTo0114ThenUpgradeHead_sceneSchema_restored(
         "dark",
         "is_published",
         "sort_order",
+        "owner_party_id",
+        "blocked_at",
     }
     assert "layout_mode" not in schema["group_columns"]
     assert schema["group_columns"]["scene_template_id"]["nullable"] is True
     assert schema["term_columns"]["scene_template_id"]["nullable"] is True
     assert schema["settings_columns"]["default_scene_template_id"]["nullable"] is True
     assert schema["settings_columns"]["meeting_avatar_key"]["nullable"] is True
-    for name in (_GROUP_FK, _TERM_FK, _SETTINGS_FK):
+    for name, ondelete in (
+        (_GROUP_FK, "SET NULL"),
+        (_TERM_FK, "SET NULL"),
+        (_SETTINGS_FK, "RESTRICT"),
+    ):
         fk = schema["fks"][name]
         assert fk["referred_table"] == "scene_templates"
-        assert fk["options"].get("ondelete") == "RESTRICT"
+        assert fk["options"].get("ondelete") == ondelete
 
 
 async def test_downgrade0117_existingGroup_getsCircleLayout(

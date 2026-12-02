@@ -1,6 +1,6 @@
 import type { BackgroundFit, SceneLayout } from "../features/scenes/sceneLayout";
 import { api } from "./client";
-import type { OwnerMedia } from "./media";
+import { pageParams, type Page } from "./pagination";
 
 export type { BackgroundFit, SceneLayout };
 
@@ -18,13 +18,12 @@ export interface SceneAvatarResponse {
   fit: BackgroundFit | null;
 }
 
-/** A resolved scene as embedded in groups and terms, or a template as listed
- * publicly. `id`, `name` and `category` are null only for a custom scene
- * without a template; `background_dim` (0–60) applies to an own background. */
+/** A scene template as embedded in groups and terms and listed publicly;
+ * `is_user_scene` marks a user's own scene, not a system template. */
 export interface SceneResponse {
-  id: string | null;
-  name: string | null;
-  category: SceneCategory | null;
+  id: string;
+  name: string;
+  category: SceneCategory;
   organizer_role: string | null;
   layout: SceneLayout;
   background: SceneBackgroundResponse | null;
@@ -32,36 +31,53 @@ export interface SceneResponse {
   avatar: SceneAvatarResponse | null;
   dark: boolean;
   is_published: boolean;
-  background_dim: number;
-  /** A custom layout, or an own image shown. */
-  customized: boolean;
-}
-
-export type SceneTarget = "group" | "term";
-
-/** `GET /api/{groups|terms}/{id}/scene`: the organizer's editable scene state. */
-export interface OrganizerSceneResponse {
-  target: SceneTarget;
-  /** A term that does not own its scene: the group's scene is shown. */
-  inherits: boolean;
-  /** The effective template alone, without custom data. */
-  template: SceneResponse | null;
-  layout: SceneLayout | null;
-  layout_customized: boolean;
-  background: OwnerMedia | null;
-  avatar: OwnerMedia | null;
-  background_fit: BackgroundFit | null;
-  background_dim: number;
-  /** The target row's change token; null before the first write. */
-  scene_updated_at: string | null;
-  /** The target row's own template id; null on a term that inherits its group's template. */
-  own_template_id: string | null;
+  is_user_scene: boolean;
 }
 
 /** The published templates; `default_template_id` is the admin default, if any. */
 export interface SceneTemplateListResponse {
   templates: SceneResponse[];
   default_template_id: string | null;
+}
+
+/** How many live groups and terms (past ones too) use a scene. */
+export interface SceneUsage {
+  groups: number;
+  terms: number;
+}
+
+/** One of the caller's own scenes (`GET /api/scenes/{id}`): always
+ * unpublished and `is_user_scene`. `updated_at` is the PUT token. */
+export interface MySceneResponse extends SceneResponse {
+  blocked: boolean;
+  avatar_uploaded: boolean;
+  usage: SceneUsage;
+  created_at: string;
+  updated_at: string;
+}
+
+/** `GET /api/scenes`: the caller's scenes and the per-user limit. */
+export interface MySceneListResponse {
+  scenes: MySceneResponse[];
+  max_scenes: number;
+}
+
+/** A user scene in the admin list. */
+export interface AdminUserSceneResponse {
+  id: string;
+  name: string;
+  organizer_role: string | null;
+  owner_party_id: string;
+  owner_name: string;
+  avatar: SceneAvatarResponse | null;
+  usage: SceneUsage;
+  blocked: boolean;
+  created_at: string;
+}
+
+/** One page of the admin user-scene list, with the counts behind the filters. */
+export interface AdminUserScenePage extends Page<AdminUserSceneResponse> {
+  counts: { all: number; active: number; blocked: number };
 }
 
 /** The admin's system meeting avatar, shown on tiles without a scene. */
@@ -79,15 +95,26 @@ export async function getMeetingAvatar(): Promise<MeetingAvatarResponse | null> 
   return (await api.get<MeetingAvatarResponse | null>("/public/settings/meeting-avatar")) ?? null;
 }
 
-function organizerScenePath(target: SceneTarget, id: string): string {
-  return `/${target === "group" ? "groups" : "terms"}/${encodeURIComponent(id)}/scene`;
+export function getMyScenes(): Promise<MySceneListResponse> {
+  return api.get("/scenes");
 }
 
-export function getOrganizerScene(target: SceneTarget, id: string): Promise<OrganizerSceneResponse> {
-  return api.get(organizerScenePath(target, id));
+export function getMyScene(id: string): Promise<MySceneResponse> {
+  return api.get(`/scenes/${encodeURIComponent(id)}`);
 }
 
-/** „Przywróć szablon”: clears the custom layout, crop, dim and own images. */
-export function restoreOrganizerScene(target: SceneTarget, id: string): Promise<OrganizerSceneResponse> {
-  return api.delete(`${organizerScenePath(target, id)}/custom`);
+/** Deletes an own scene; groups and terms using it fall back to their group or default scene. */
+export function deleteMyScene(id: string): Promise<void> {
+  return api.delete(`/scenes/${encodeURIComponent(id)}`);
+}
+
+/** `GET /api/admin/user-scenes`: `blocked` null lists every user scene. */
+export function getAdminUserScenes(blocked: boolean | null, page: number): Promise<AdminUserScenePage> {
+  const query = new URLSearchParams(pageParams(page));
+  if (blocked !== null) query.set("blocked", String(blocked));
+  return api.get(`/admin/user-scenes?${query}`);
+}
+
+export function setUserSceneBlocked(id: string, blocked: boolean): Promise<AdminUserSceneResponse> {
+  return api.put(`/admin/user-scenes/${encodeURIComponent(id)}/blocked`, { blocked });
 }

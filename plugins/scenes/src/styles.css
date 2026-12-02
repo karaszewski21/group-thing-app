@@ -330,7 +330,7 @@ h3 {
   color: #9a4300;
 }
 
-/* The organizer's media actions: outline buttons in the host's teal (mockup `.btn`). */
+/* The own-scene media actions: outline buttons in the host's teal (mockup `.btn`). */
 .outline-button {
   display: inline-flex;
   align-items: center;
@@ -356,14 +356,6 @@ h3 {
 .outline-button:focus-visible {
   outline: 2.5px solid var(--color-orange);
   outline-offset: 2px;
-}
-
-.outline-button--danger {
-  color: var(--color-danger);
-}
-
-.outline-button--danger:hover {
-  background: #fbeaea;
 }
 
 .btns {
@@ -564,13 +556,13 @@ h3 {
   font-size: 14px;
 }
 
-/* Organizer page (/customize) */
-.editor--owner {
+/* Own-scene page (/mine/:id) */
+.editor--own {
   grid-template-columns: minmax(0, 1fr);
 }
 
 @media (min-width: 640px) {
-  .editor--owner {
+  .editor--own {
     grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   }
 
@@ -586,7 +578,7 @@ h3 {
 }
 
 .section-tabs {
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
 }
 
 .toggle--small {
@@ -607,73 +599,6 @@ h3 {
   font-size: 13px;
 }
 
-.stage-dim {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.seat-pad {
-  position: absolute;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.32);
-  pointer-events: none;
-}
-
-.media-row {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-
-.avatar--thumb {
-  width: 64px;
-  flex: none;
-  border-radius: 8px;
-}
-
-.media-thumb {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.media-status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 6px;
-  font-size: 14px;
-  min-width: 0;
-}
-
-.media-status b {
-  overflow-wrap: anywhere;
-}
-
-.media-status .hint {
-  flex-basis: 100%;
-}
-
-.tag {
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 6px;
-  padding: 1px 6px;
-}
-
-.tag--danger {
-  background: #fbe4e4;
-  color: var(--color-danger);
-}
-
-.tag--warn {
-  background: #fff1d6;
-  color: #8a4b00;
-}
-
 .banner {
   display: flex;
   flex-wrap: wrap;
@@ -684,26 +609,4 @@ h3 {
   background: #fff1d6;
   color: #6b3a00;
   font-size: 14px;
-}
-
-.restore {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: flex-start;
-}
-
-.confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: 12px;
-  background: var(--color-paper);
-}
-
-.confirm h4 {
-  margin: 0;
-  font-size: 15px;
 }

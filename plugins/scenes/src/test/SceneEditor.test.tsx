@@ -145,23 +145,17 @@ describe("AvatarSection", () => {
   });
 });
 
-describe("AvatarSection on the organizer page", () => {
-  const avatar = { url: "https://cdn/av/w1600.webp", thumb_url: "https://cdn/av/w400.webp", fit: null };
-
-  it.each([
-    ["REJECTED", "Odrzucone", "Admin odrzucił ten obraz. Kafelki pokazują tło sceny. Wgraj inny."],
-    ["PENDING", "W weryfikacji", null],
-    ["APPROVED", null, null],
-  ] as const)("tags a %s own avatar", (status, tag, text) => {
+describe("AvatarSection on the own-scene page", () => {
+  it("names the section „Awatar sceny” and offers „Wgraj awatar” and „Użyj tła sceny” without a moderation tag", () => {
+    const avatar = { url: "https://cdn/av/w1600.webp", thumb_url: "https://cdn/av/w400.webp", fit: null };
     render(
       <AvatarSection
-        name=""
+        name="Ognisko"
         title="Awatar sceny"
         uploadLabel="Wgraj awatar"
         background={null}
         fit={null}
         uploaded={avatar}
-        status={status}
         onUpload={vi.fn()}
         onUseBackground={vi.fn()}
       />,
@@ -170,24 +164,17 @@ describe("AvatarSection on the organizer page", () => {
     expect(screen.getByRole("heading", { name: "Awatar sceny" })).toBeInTheDocument();
     expect(screen.getByLabelText("Wgraj awatar")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Użyj tła sceny" })).toBeInTheDocument();
-    if (tag) expect(screen.getByText(tag)).toBeInTheDocument();
-    else expect(screen.queryByText(/Odrzucone|W weryfikacji/)).not.toBeInTheDocument();
-    if (text) expect(screen.getByText(text)).toBeInTheDocument();
-    else expect(screen.queryByText(/Admin odrzucił/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Odrzucone|W weryfikacji|Admin odrzucił/)).not.toBeInTheDocument();
   });
 });
 
 describe("Stage", () => {
-  it("draws the dim layer and a pad under every seat only with a dim", () => {
-    const seats = layout(THREE_SEATS);
-    const { container, rerender } = render(
-      <Stage layout={seats} fit={null} background="https://cdn/bg/w1600.webp" dark={false} view="edit" dim={40} />,
+  it("draws no dim layer and no seat pads over a background", () => {
+    const { container } = render(
+      <Stage layout={layout(THREE_SEATS)} fit={null} background="https://cdn/bg/w1600.webp" dark={false} view="edit" />,
     );
-    expect(container.querySelector("[data-scene-dim]")).toHaveStyle({ backgroundColor: "rgba(10, 20, 15, 0.4)" });
-    expect(container.querySelectorAll("[data-seat-pad]")).toHaveLength(3);
-
-    rerender(<Stage layout={seats} fit={null} background="https://cdn/bg/w1600.webp" dark={false} view="edit" dim={0} />);
-    expect(container.querySelector("[data-scene-dim]")).toBeNull();
-    expect(container.querySelectorAll("[data-seat-pad]")).toHaveLength(0);
+    expect(container.querySelector(".scene-image")).toBeInTheDocument();
+    expect(container.querySelector("[data-scene-dim], .stage-dim")).toBeNull();
+    expect(container.querySelectorAll("[data-seat-pad], .seat-pad")).toHaveLength(0);
   });
 });

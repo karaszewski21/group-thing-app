@@ -2,7 +2,7 @@
 
 > Wejście dla `/maister:development`.
 > **Faza 1 jest zrealizowana** (zadanie `.maister/tasks/development/2026-11-30-group-scenes/`). Decyzje podjęte w trakcie zmieniły pkt 2–9 tego dokumentu: bez startowych szablonów, scena grupy opcjonalna, domyślna scena admina, istniejące grupy bez mapowania, migracje 0115–0118. Wiążący opis fazy 1 to `implementation/spec.md` tego zadania. **Wejściem dla fazy 2 był pkt 10.**
-> **Faza 2 jest zrealizowana** (zadanie `.maister/tasks/development/2026-11-30-group-scene-customization/`, migracje 0119–0120). Wiążący opis fazy 2 to `implementation/spec.md` tego zadania. Decyzje podjęte w trakcie zmieniły pkt 10–12: obrazy sceny są **moderowane po fakcie** (APPROVED od razu, bez skanu AI, admin może je zdjąć w `/admin/photos`) zamiast czekać jako PENDING; okno kreatora zamyka przycisk **„Gotowe” w aplikacji**, nie komunikat `done` z pluginu; organizator **nie dostaje powiadomienia** o odrzuceniu; odrzucenie obrazu grupy **nie odrzuca kopii** w terminach (decyzja właściciela z 2026-12-01).
+> **Faza 2 (dostosowanie sceny grupy lub terminu przez organizatora) została zastąpiona fazą 3** — decyzja właściciela z 2026-12-01, przed wydaniem fazy 2. Faza 3 to **biblioteka scen użytkownika** (zadanie `.maister/tasks/development/2026-12-01-user-scene-library/`, migracje `0119_user_scene_library` i `0120_user_scene_indexes`); jej wiążący opis to `implementation/spec.md` tego zadania. Pkt 10–12 streszczają fazę 3; wszystko z fazy 2 usunięto z kodu.
 > Makieta wyglądu scen i edytora: [docs/mockups/sceny-grupy.html](mockups/sceny-grupy.html). Rysunki i współrzędne startowych szablonów pochodzą z tej makiety (tam w formacie 16:10; tu przeliczamy je na 4:5, pkt 6.3). Model danych opisany niżej ma pierwszeństwo przed makietą.
 > Projekt ekranów (edytor admina, awatar, picker, termin, kafel spotkania w wyszukiwarce): canvas „Sceny grupy”, <https://claude.ai/artifact/4q1zUhvwQqxXztdNDFddWo>
 
@@ -14,7 +14,7 @@ Sceny nie są zaszyte w kodzie:
 
 - **Admin** tworzy i publikuje **szablony scen** w **kreatorze scen**: wgrywa tło i rozstawia punkty. Kreator jest pluginem (`plugins/scenes`), który aplikacja otwiera w iframe (pkt 2.1).
 - **Organizator** wybiera szablon jako **scenę domyślną grupy**. **Termin może ją nadpisać** innym szablonem, np. ognisko tylko na wakacyjnym spotkaniu.
-- W fazie 2 organizator może dostosować scenę grupy lub terminu w **tym samym kreatorze** albo podłożyć własne tło.
+- W fazie 3 **każdy zalogowany użytkownik** tworzy w **tym samym kreatorze** własne sceny (z własnym tłem i awatarem) i wybiera je w swoich grupach i terminach.
 
 **Scena** = tło + **układ punktów**:
 
@@ -43,12 +43,10 @@ Awatar pokazujemy na kaflu terminu w wyszukiwarce (scena terminu, czyli nadpisan
 - awatar sceny na kaflu terminu w wyszukiwarce i na karcie grupy;
 - migracja istniejących grup.
 
-**Faza 2, osobne zadanie (pkt 10):**
-- dostosowanie układu grupy lub terminu przez organizatora w tym samym kreatorze (nowy punkt rozszerzenia `scene.editor`), z autozapisem;
-- własne tło grupy lub terminu (upload z moderacją, kadrowanie, przyciemnienie);
-- własny awatar sceny grupy lub terminu (upload z moderacją).
-
-Generator promptu do AI wypadł z fazy 2 (decyzja użytkownika).
+**Faza 3, osobne zadanie (pkt 10; zastąpiła niewydaną fazę 2):**
+- biblioteka własnych scen każdego zalogowanego użytkownika (`/scenes`) i kreator na całą stronę (punkt rozszerzenia `scene.editor`), z autozapisem;
+- własne sceny w pickerze grupy i terminu obok scen systemowych;
+- limit scen na użytkownika i blokowanie scen przez admina (bez moderacji obrazów).
 
 **Poza zakresem:**
 - wydarzenia poza wyszukiwarką: ich baner, strona i formularz zostają bez zmian (baner wydarzenia jest tylko przycinany do 4:3 w kaflu);
@@ -64,14 +62,14 @@ Generator promptu do AI wypadł z fazy 2 (decyzja użytkownika).
 |---|---|---|
 | Kreator scen (edycja układu, tła, awatara) | **plugin** `plugins/scenes` w iframe | jedna duża strona naraz, iframe nie przeszkadza; kreator da się wymienić lub wyłączyć |
 | Dane: szablony, przypisanie do grupy i terminu | **aplikacja**: tabela `scene_templates`, kolumny `groups.scene_template_id` i `terms.scene_template_id` | walidacja (`SceneLayout`), uprawnienia, klucze obce, jedno zapytanie w wyszukiwarce |
-| Upload tła i awatara | **aplikacja** (`app/storage`, moderacja w fazie 2); plugin wysyła plik przez `uploadImage` | plugin nie ma dostępu do storage ani moderacji |
+| Upload tła i awatara | **aplikacja** (`app/storage`; obrazy scen użytkowników w fazie 3 bez moderacji); plugin wysyła plik przez `uploadImage` | plugin nie ma dostępu do storage ani moderacji |
 | Wybór sceny (picker) | **aplikacja**: formularz grupy i formularz terminu | to tylko wybór id; zapis razem z formularzem, pełna dostępność bez granicy iframe |
 | Wyświetlanie (termin, widok publiczny, miniatura, kafel w wyszukiwarce, karta grupy) | **aplikacja** | w listach iframe odpada: N stron naraz, link na całej karcie, brak automatycznej wysokości |
 
 **Komunikacja pluginu z aplikacją** (istniejące mechanizmy `plugins/host/PluginMessageHandler.ts`):
 - `pluginFetch`: odczyt i zapis przez `/api/...` aplikacji z tokenem zalogowanej osoby; aplikacja sprawdza uprawnienia jak przy każdym innym wywołaniu;
 - `uploadImage`: upload tła i awatara, tylko na adresy z `UPLOAD_IMAGE_RULES`;
-- `done`: plugin kończy pracę (w fazie 2 okno kreatora zamyka jednak przycisk „Gotowe” w aplikacji, pkt 10.3);
+- `done`: plugin kończy pracę (kreator scen go nie używa: u admina i na stronie `/scenes/<id>` z kreatora wychodzi się nawigacją aplikacji, pkt 10.3);
 - **nowy** komunikat `saveState` (`{ state: "idle" | "saving" | "error" }`, fire-and-forget): aplikacja włącza `useNavigationGuard`, gdy zapis trwa albo się nie udał (pkt 5.4).
 
 **Dlaczego nie `plugin_data` / `plugin_objects`:**
@@ -123,7 +121,7 @@ Generator promptu do AI wypadł z fazy 2 (decyzja użytkownika).
 
 ### 4.1 JSON
 
-Ten sam kształt trzymamy w szablonie (faza 1) i w dostosowanym układzie grupy (faza 2):
+Ten sam kształt trzymamy w szablonie admina (faza 1) i we własnej scenie użytkownika (faza 3, ta sama tabela):
 
 ```json
 {
@@ -170,9 +168,9 @@ Plugin to aplikacja Vite według `plugins/CLAUDE.md` (style `plugin-ui.css`, SDK
 | Punkt | Ścieżka | Faza | Kontekst |
 |---|---|---|---|
 | `menu.main`, etykieta „Sceny” | `/` (lista), `/templates/:id` (edycja) | 1 | brak |
-| `scene.editor` (nowy) | `/customize` | 2 | `{ target: "group" \| "term", id }` |
+| `scene.editor` (nowy) | `/mine/new` (tworzy szkic), `/mine/:id` (edycja własnej sceny) | 3 | brak (id sceny w ścieżce) |
 
-Komponent `plugins/scenes/src/components/SceneEditor.tsx` z propsami `value: SceneLayout`, `onChange`, `background` i `mode: "admin" | "organizer"`. Ten sam komponent działa u admina (faza 1) i u organizatora (faza 2). Geometria pochodzi ze wspólnego `sceneLayout.ts` (pkt 2.1).
+Komponent `plugins/scenes/src/components/SceneEditor.tsx` z propsami `value: SceneLayout`, `onChange` i `background`. Ten sam komponent działa u admina (faza 1) i we własnych scenach użytkownika (faza 3, `TemplateEditPage` w trybie `own`). Geometria pochodzi ze wspólnego `sceneLayout.ts` (pkt 2.1).
 
 ### 5.1 Pola i suwaki
 
@@ -223,7 +221,7 @@ Każda zmiana zapisuje się sama (hook pluginu `useSceneAutosave`, zapytania prz
   - przy 409 „Ktoś inny zmienił tę scenę” + „Odśwież”.
 - **Wersjonowanie:** każdy zapis wysyła `expected_updated_at`, a odpowiedź zwraca nowe `updated_at` do następnego zapisu.
 - **„Cofnij”** i Ctrl+Z działają dla 20 ostatnich zmian w sesji. Cofnięcie też się zapisuje.
-- **Ochrona przed wyjściem:** plugin wysyła `saveState` przy każdej zmianie stanu zapisu. Aplikacja (`PluginPageRoute`, w fazie 2 okno `scene.editor`) włącza `useNavigationGuard` tylko wtedy, gdy zapis trwa albo się nie udał.
+- **Ochrona przed wyjściem:** plugin wysyła `saveState` przy każdej zmianie stanu zapisu. Aplikacja (`PluginPageRoute`, w fazie 3 strona `/scenes/<id>`) włącza `useNavigationGuard` tylko wtedy, gdy zapis trwa albo się nie udał.
 
 ### 5.5 Awatar sceny w edytorze
 
@@ -301,7 +299,7 @@ Seedujemy 18 opublikowanych szablonów: 17 scen z makiety oraz neutralny **„Kr
 
 ### 6.4 Edycja szablonu a grupy
 
-Grupa wskazuje szablon (`groups.scene_template_id`), a termin może wskazać inny (`terms.scene_template_id`, pkt 7.1). Dopóki organizator nie dostosuje układu (faza 2), **grupa i termin zawsze pokazują aktualną wersję szablonu**, łącznie z awatarem. Zmiana szablonu przez admina od razu zmienia wszystkie grupy i terminy, które go używają (także terminy dziedziczące scenę grupy). Kreator informuje o tym: „Ten szablon ma N grup i M terminów z nadpisaną sceną”.
+Grupa wskazuje szablon (`groups.scene_template_id`), a termin może wskazać inny (`terms.scene_template_id`, pkt 7.1). **Grupa i termin zawsze pokazują aktualną wersję szablonu**, łącznie z awatarem. Zmiana szablonu przez admina od razu zmienia wszystkie grupy i terminy, które go używają (także terminy dziedziczące scenę grupy). Kreator informuje o tym: „Ten szablon ma N grup i M terminów z nadpisaną sceną”.
 
 Szablonu nie usuwamy, tylko go odpublikowujemy (`is_published = false`):
 - znika z pickera;
@@ -538,133 +536,61 @@ Widok terminu i widok publiczny terminu rysują `scene` terminu (rozstrzygnięt�
 - `EventCard`: baner 4:3 przycięty ze środka, biały pasek z etykietą „Wydarzenie”, tytułem (2 linie) i „godzina · miejsce”, organizator w ukrytej linii, fallback bez banera, kafel 4:5 jak kafel terminu;
 - do aktualizacji: `GroupVisualization.test.tsx`, `themeDefects.test.tsx`, `CircleVisualMini`, `GroupFormFields`, formularze terminu, `PublicKragGrupyPage` i testy wyszukiwarki dla terminów.
 
-## 10. Faza 2: dostosowanie sceny przez organizatora
+## 10. Faza 3: biblioteka scen użytkownika (zastępuje fazę 2)
 
-### 10.0 Punkt wyjścia (stan po fazie 1)
+### 10.0 Co się stało z fazą 2
 
-- **Backend:**
-  - `app/scenes`: tabela `scene_templates`, API admina, uploady z renditionami `w1600`/`w400` i outboxem;
-  - jedna reguła wyboru szablonu w `scenes/queries.py::effective_template_id`: `COALESCE(termin, grupa, domyślna admina)`, z której korzystają grupy, strona organizacji i wyszukiwarka;
-  - nullable `groups.scene_template_id` i `terms.scene_template_id`;
-  - `app_settings.default_scene_template_id` i `meeting_avatar_key`;
-  - ostatnia migracja to `0118`, więc faza 2 zaczyna od **`0119`** (sprawdzić przed implementacją).
-- **Frontend:**
-  - `features/scenes` (`sceneLayout.ts` bez zależności, `SceneView`, `SceneAvatar` z łańcuchem awatarów, `ScenePicker` w wariantach grupa i termin);
-  - picker jest w edycji grupy i we wszystkich trzech formularzach terminu.
-- **Plugin `plugins/scenes`:** `SceneEditor` (jeden tryb, bez propsa `mode`), `Stage`, `AvatarSection`, `useSceneAutosave` (kolejka, token `updated_at`, `saveState`).
-- **Host pluginów:**
-  - komunikat `saveState`, `UPLOAD_IMAGE_RULES` dla `/api/admin/scene-templates/<uuid>/(background|avatar)`;
-  - `PluginFrame` zachowuje ścieżkę bazową manifestu.
-  - **`PluginProvider` (jedyny nasłuch komunikatów) jest zamontowany tylko w `app/admin/(shell)/layout.tsx`.** Formularze organizatora leżą w panelu, więc faza 2 musi zamontować obsługę komunikatów także tam. Nadal musi być jeden nasłuch na stronę, bo drugi wykonałby `pluginFetch`/`uploadImage` dwa razy.
-- **Media:** `app/media` (tabela `media` przypięta do `owner_party_id`, sloty LOGO / AVATAR / COVER / GALLERY, moderacja PENDING → APPROVED przez cron na VPS B i panel `/admin/photos`; pliki prywatne do czasu akceptacji).
+Faza 2 (dostosowanie sceny pojedynczej grupy albo terminu przez organizatora, zadanie `.maister/tasks/development/2026-11-30-group-scene-customization/`, commit `514546b`) została zbudowana, ale **nie trafiła na produkcję**. Właściciel zdecydował 2026-12-01, że zastępuje ją **faza 3**: biblioteka własnych scen każdego zalogowanego użytkownika. Całą fazę 2 usunięto: migracje, kolumny dostosowania w `groups`/`terms`, obrazy sceny w `app/media`, API organizatora, okno kreatora w formularzu, kopiowanie sceny grupy do terminu, przyciemnienie i podkładki pod miejscami. Nowa migracja nosi numer **`0119_user_scene_library`** (po `0118`).
 
-### 10.1 Zakres (decyzje użytkownika)
+**Wiążący opis fazy 3** to `implementation/spec.md` zadania `.maister/tasks/development/2026-12-01-user-scene-library/`. Ten punkt tylko streszcza decyzje.
+
+### 10.1 Zakres (decyzje właściciela)
 
 | Pytanie | Decyzja |
 |---|---|
-| Kto dostosowuje | **Aktywny organizator grupy** (`holds_active_leadership`). Uczestnicy i goście tylko oglądają. |
-| Co | **Układ miejsc** (organizator, miejsca, punkt reszty, liczba osób, reszta, rozmiar awatarów), **własne tło** z kadrowaniem i przyciemnieniem, **własny awatar sceny**. Tło i awatar przechodzą moderację. |
-| Gdzie | **Grupa i termin**. Termin może mieć własny układ, tło i awatar. |
-| Poza zakresem | Generator promptu do AI. Kreator dla zwykłych użytkowników. Sceny wydarzeń. |
+| Kto tworzy sceny | **Każdy zalogowany użytkownik**, we własnej bibliotece. Sceny są prywatne: widzi je i edytuje tylko właściciel. |
+| Gdzie ich używa | W **każdej swojej grupie i terminie**, obok scen systemowych admina. Zmiana sceny od razu zmienia wszystkie grupy i terminy, które jej używają (bez kopiowania). |
+| Moderacja | **Brak** (świadome ryzyko). Admin może scenę **zablokować** po fakcie. |
+| Limit | `app_settings.max_user_scenes`, 0–100, domyślnie 20, ustawiany w `/admin/settings`. 0 wyłącza dodawanie. Obniżenie limitu zostawia istniejące sceny. |
+| Usuwanie | Właściciel usuwa scenę. Grupy i terminy, które jej używały, tracą ją automatycznie: termin pokazuje scenę grupy, grupa scenę domyślną. |
+| Link w pickerze | Zwykły link „＋ Utwórz własną scenę” do `/scenes/new`, **bez okna „Odrzucić zmiany?”** (decyzja z 2026-12-01). Wpisane dane formularza grupy i terminu zostają w `AppDataContext` i są na miejscu po powrocie. |
+| Poza zakresem | Moderacja obrazów, udostępnianie scen innym, sceny organizacji, edycja scen użytkowników przez admina, powiadomienia o blokadzie, dostęp `mcp:*`. |
 
-### 10.2 Dane (migracje `0119_custom_scene_columns` i `0120_scene_media`)
+### 10.2 Dane (migracje `0119_user_scene_library` i `0120_user_scene_indexes`)
 
-**0119:** te same kolumny dostają **`groups` i `terms`** (nullable, bez uzupełniania istniejących wierszy):
-
-| Kolumna | Typ | Opis |
-|---|---|---|
-| `custom_layout` | `JSONB` null | dostosowany układ (format z pkt 4.1, walidacja `domain/layout.py`); `NULL` = układ z szablonu |
-| `custom_background_fit` | `JSONB` null | kadrowanie własnego tła; `NULL` = `{1, 0, 0}` |
-| `custom_background_dim` | `SmallInteger` null | przyciemnienie 0–60 %, `NULL` czytane jako 30; CHECK `ck_groups_custom_background_dim_range` / `ck_terms_custom_background_dim_range` |
-| `scene_updated_at` | `DateTime` (naive UTC) null | token kreatora (409 przy konflikcie); `NULL` = jeszcze nie zapisano |
-
-Obie kolumny JSONB używają `none_as_null`, więc wyczyszczony układ to SQL `NULL`, a nie JSON `null`. Zapisy sceny idą przez Core `update()` i nie podbijają `updated_at`, więc formularze grupy i terminu nie dostają fałszywego 409.
-
-**0120: własne tło i własny awatar w `app/media`** (wariant (a)):
-- nowe `MediaKind`: `SCENE_BACKGROUND` i `SCENE_AVATAR`; `media.kind` poszerzone do `VARCHAR(20)`;
-- nullable `media.scene_group_id` / `media.scene_term_id` (FK **`ON DELETE RESTRICT`**, częściowe indeksy) z CHECK `ck_media_scene_target`: rodzaje sceny mają dokładnie jeden cel, pozostałe rodzaje żaden;
-- unikalność z celem: `uq_media_owner_party_id_kind_scene_target_content_sha256` (`NULLS NOT DISTINCT`) i przebudowany `uq_media_one_pending_per_slot`;
-- `owner_party_id` = party grupy (ta sama blokada właściciela szereguje grupę i wszystkie jej terminy);
-- slot = najnowszy APPROVED dla danego celu i rodzaju; starszy plik usuwany przez outbox, jak przy zdjęciach profilu;
-- **moderacja po fakcie:** obraz sceny trafia do bazy od razu jako APPROVED z publicznymi plikami (bez względu na `MODERATION_IMAGE_ENABLED`). Cron na VPS B bierze tylko wiersze PENDING, więc obrazów sceny nie skanuje. Admin widzi je w `/admin/photos` (filtry „All” i „Approved”) z etykietą „Scene: <grupa>” albo „Scene: <grupa> · term RRRR-MM-DD” i może je odrzucić;
-- trasy zdjęć profilu i organizacji nie przyjmują rodzajów sceny (400 „Nieobsługiwany rodzaj zdjęcia.”).
-
-**Zasady rozstrzygania:**
-- **Szablon:** bez zmian, `effective_template_id` = termin → grupa → domyślna admina.
-- **Właściciel sceny:**
-  1. Termin ma cokolwiek własnego (`scene_template_id`, `custom_*` albo własne media) → scena terminu.
-  2. W przeciwnym razie → scena grupy.
-- **Elementy sceny u właściciela:**
-  - **Układ:** `custom_layout` → układ szablonu.
-  - **Tło:** własne tło APPROVED i widoczne dla oglądającego → tło szablonu → neutralne.
-  - **Kadrowanie i przyciemnienie:** tylko dla własnego tła.
-  - **Awatar (kafle):** własny awatar APPROVED → własne tło APPROVED (w jego kadrowaniu) → łańcuch z fazy 1 (awatar szablonu → tło szablonu → awatar systemowy → kolor marki).
-- **Scena bez szablonu:** dozwolona, gdy właściciel ma `custom_layout`. Pokazuje własne tło albo neutralne.
-- **Stan REJECTED** (po zdjęciu przez admina): pokazujemy tło lub awatar szablonu. Organizator widzi w kreatorze i w podsumowaniu znacznik „Odrzucone” (bez powiadomienia). „W weryfikacji” (PENDING) przy moderacji po fakcie nie występuje, ale zostaje w mapowaniu statusów.
-- **Reguła właściciela** jest jedna, w SQL: `app/scenes/queries.py::owner_scene_columns`, obok `effective_template_id`; wchodzi do istniejących zapytań, więc liczba zapytań się nie zmienia.
-- **Prywatność:** w grupie PRIVATE własne tło i awatar widzą tylko członkowie i organizatorzy (predykat `groups/infrastructure/visibility.py::own_scene_media_visible_to`). Inni widzą obrazy szablonu z własnym układem grupy; układ nie jest ukrywany. Pliki są publiczne pod nieodgadywalnym adresem, ukrywane są tylko odpowiedzi API (świadome ryzyko).
-- **Wyszukiwarka i strona organizacji:** nadal jedno zapytanie UNION i limit ≤ 7 zapytań na tryb. Własne media wchodzą skorelowanymi podzapytaniami z warunkiem `status = APPROVED`. Wyszukiwarka pokazuje wiersz PRIVATE tylko jego członkom, a strona organizacji tylko grupy PUBLIC, więc nie potrzebują osobnego warunku widoczności.
+- `scene_templates.owner_party_id` (nullable, FK do `parties` bez akcji `ON DELETE`, indeks): `NULL` = scena systemowa admina, inaczej własna scena użytkownika. Usuwanie konta, gdy powstanie, musi to obsłużyć.
+- `scene_templates.blocked_at` (nullable, naive UTC) z CHECK `ck_scene_templates_blocked_user_scene`: zablokować można tylko scenę użytkownika.
+- Sceny użytkowników są zawsze nieopublikowane (`is_published = false`, `sort_order = 0`).
+- FK `groups.scene_template_id` i `terms.scene_template_id` mają teraz `ON DELETE SET NULL`. Domyślna scena w `app_settings` zostaje przy RESTRICT, bo scena użytkownika nie może być domyślna.
+- Częściowe indeksy `ix_groups_scene_template_id` i `ix_terms_scene_template_id` (`WHERE scene_template_id IS NOT NULL`, budowane `CONCURRENTLY` w osobnej migracji 0120, więc nieudana budowa nie zostawia 0119 w połowie).
+- `app_settings.max_user_scenes` z CHECK 0–100.
+- Downgrade jest **chroniony**: odmawia, dopóki istnieje choć jedna scena użytkownika. Wyjście: przywrócić zrzut sprzed 0119 albo w jednej transakcji SQL zlecić przez outbox usunięcie plików tych scen i je skasować. Runbook jest w `architecture.md`.
 
 ### 10.3 Zachowanie
 
-- **„Dostosuj”**
-  - Przycisk stoi obok pickera w edycji grupy i w **edycji** terminu. Przy tworzeniu terminu go nie ma, bo termin jeszcze nie istnieje.
-  - Otwiera `SceneEditorModal` (`ModalSheet size="wide"`) z iframe pluginu w nowym punkcie rozszerzenia **`scene.editor`**: stała `SCENE_EDITOR` w `extensionPoints.ts`, prefiks `RENDER` w `CONTEXT_TYPE_PREFIX`, ścieżka pluginu `/customize`, kontekst `{ target: "group" | "term", id }`. Manifest `plugins/scenes` dostaje ten punkt.
-  - Przycisk jest widoczny tylko dla aktywnego organizatora i tylko wtedy, gdy włączony plugin deklaruje `scene.editor`. Bez pluginu sceny, picker i kafle działają dalej.
-- **Start edycji (*copy-on-write*):**
-  - Kreator otwiera się na rozstrzygniętej scenie właściciela.
-  - Termin bez własnej sceny przy pierwszym zapisie dostaje `scene_template_id` = bieżący szablon efektywny (z grupy albo domyślny), kopię rozstrzygniętego układu, kadrowanie i przyciemnienie grupy oraz **kopie obrazów grupy jako nowe pliki** (osobne wiersze `media` terminu). Potem termin zmienia się niezależnie od grupy.
-  - Gdy nie ma żadnego szablonu, start następuje z `defaultLayout()` i neutralnego tła.
-- **Po dostosowaniu:**
-  - Zmiana układu szablonu przez admina nie dotyczy już tego właściciela.
-  - Tło i awatar szablonu dalej działają, dopóki nie ma własnych.
-  - Formularz pokazuje podsumowanie „<szablon> ✓ Dostosowano” (`CustomSceneSummary`) ze statusem obrazów („Odrzucone”, „W weryfikacji”, nic dla APPROVED).
-- **„Przywróć szablon”** (`DELETE …/scene/custom`, po potwierdzeniu, od razu, bez „Zapisz”) czyści `custom_layout`, `custom_background_*` i usuwa własne media. Pliki są usuwane przez outbox. Termin zostaje przy swoim przypiętym szablonie.
-- **„Jak w grupie”** na dostosowanym terminie to **pełny reset** po potwierdzeniu i „Zapisz”: szablon, kolumny `custom_*`, własne obrazy i token. Termin wraca do sceny grupy.
-- **Zmiana szablonu przy dostosowanym układzie** wymaga potwierdzenia przez `ConfirmDeleteDialog` („Zmienić szablon?”) i czyści tylko `custom_layout`; własne tło i awatar zostają.
-- **Formularz terminu** wysyła `scene_template_id` tylko po jawnym wyborze w pickerze, więc zwykłe „Zapisz” po pracy w kreatorze nie cofa dostosowania.
-- **Przyciemnienie:**
-  - warstwa `rgba(10,20,15, dim/100)` nad własnym tłem;
-  - jasna podkładka pod każdym miejscem (`seat_size × 1,32`, biel 32 %).
-  - Rysuje to `SceneView` (aplikacja) i `Stage` (plugin).
-- **Kreator w trybie organizatora:**
-  - Te same pola, suwaki, przeciąganie, klawiatura, cofanie i autozapis co u admina.
-  - Bez metadanych szablonu (nazwa, kategoria, publikacja, kolejność).
-  - Dochodzą sekcje „Tło” (upload, kadrowanie, przyciemnienie, status) i „Awatar sceny” (upload, „Użyj tła sceny”, status).
-  - Tryb organizatora to osobna strona pluginu `/customize` złożona z `SceneEditor`, `Stage`, `AvatarSection` i nowego `BackgroundSection`; `useSceneAutosave` dostaje wstrzykiwany adapter. Strona admina działa jak wcześniej.
-- **Zamknięcie okna:**
-  - Okno zamyka przycisk **„Gotowe” w aplikacji** (obok statusu zapisu: w nagłówku na komputerze, na dole na telefonie). Plugin nie wysyła `done`.
-  - „Gotowe”, ✕, kliknięcie w tło i Esc z elementów aplikacji idą tą samą drogą: gdy zapis trwa albo się nie udał, aplikacja pyta („Wróć do edycji” / „Zamknij mimo to”). Esc wewnątrz iframe nie dociera do aplikacji (świadome ograniczenie).
-  - Po zamknięciu aplikacja unieważnia zapytania `organizer-scene`, `term`, `groupAccess`, `groupTerms`, `organizationGroupTerms`, `group` i `search`, więc nową scenę widać bez przeładowania.
-- **API organizatora** (autoryzacja: aktywny organizator grupy, dla terminu organizator jego grupy, inaczej 403; kolejność 404 → 403 → 400 → 409; token `scene_updated_at` w treści `PUT`, 409 „Ktoś inny zmienił tę scenę. Odśwież stronę.”; polskie 400 z serwisu; każda trasa odpowiada 200 z `OrganizerSceneResponse`):
-  - `GET` i `PUT /api/groups/{id}/scene`, `GET` i `PUT /api/terms/{id}/scene`: układ, kadrowanie, przyciemnienie, obrazy ze statusami, `inherits`, `scene_updated_at` i `own_template_id` (własny `scene_template_id` grupy lub terminu; `null` dla terminu, który tylko dziedziczy szablon grupy — wtedy potwierdzenie „Przywróć szablon” we wtyczce mówi „Termin wróci do sceny grupy.”);
-  - `POST` i `DELETE .../scene/background`, `POST` i `DELETE .../scene/avatar` (upload ≤ 15 MB, JPEG/PNG/WebP);
-  - `DELETE .../scene/custom` = „Przywróć szablon”;
-  - wiersz 85 macierzy uprawnień (`PUT`/`DELETE`, EDIT/`mcp:edit`); `GET` i uploady `POST` są w wierszach 26/27/32/33; nowy wzorzec w `UPLOAD_IMAGE_RULES`.
-  - Osobne endpointy są potrzebne, bo `UpdateGroupRequest` wymaga `name`.
-- **Host pluginu w panelu:** jedyny nasłuch komunikatów (`usePluginMessageHandler` z `onSaveState`) żyje w `SceneEditorModal`, tylko gdy okno jest otwarte. Okno ignoruje `routeChange`, więc nie zmienia adresu strony.
+- **Strona „Sceny” (`/scenes`)**, wejście z konta („Moje sceny”):
+  - sekcja „Moje sceny” z licznikiem „{n} z {max}”, kafelkiem „＋ Nowa scena” i kafelkami własnych scen (awatar 4:5, nazwa, liczba miejsc, znacznik „Używana: …” albo „Nieużywana”);
+  - zablokowana scena jest wyszarzona i ma znacznik „Zablokowana przez administratora”;
+  - stan pusty i stan limitu (przycisk „＋ Nowa scena” nieaktywny z komunikatem);
+  - sekcja „Systemowe” tylko do podglądu, według kategorii.
+- **Kreator na całą stronę (`/scenes/new`, `/scenes/<id>`):**
+  - górny pasek aplikacji: „‹ Sceny”, nazwa sceny, status zapisu („Zapisywanie…”, „Zapisano”, „Nie zapisano”) i „Usuń scenę”;
+  - pod nim iframe pluginu w punkcie `scene.editor` (ścieżka `/mine`). Plugin na `/mine/new` sam tworzy szkic (jeden POST) i przechodzi na `/mine/<id>`; aplikacja zmienia adres na `/scenes/<id>` bez przeładowania ramki, więc powstaje dokładnie jeden szkic;
+  - w pluginie grupy pól „Dane sceny”, „Układ”, „Tło” (kadrowanie, „Ciemne tło”) i „Awatar sceny”, na telefonie zakładki; autozapis jak u admina;
+  - gdy zapis trwa albo się nie udał, aplikacja pyta przed wyjściem;
+  - „Usuń scenę” pokazuje, w ilu grupach i terminach scena jest używana, i ostrzega, że pokażą scenę grupy albo domyślną;
+  - zablokowana scena nie otwiera kreatora, tylko kartę z wyjaśnieniem; można ją usunąć.
+- **Picker w grupie i terminie:** jedna lista przewijana w poziomie, bez podziału na sekcje: pierwsza opcja (domyślna scena albo „Jak w grupie”), potem własne sceny, potem sceny systemowe w kolejności kategorii. Jedna grupa radiowa; link „＋ Utwórz własną scenę” pod listą (zmiana z 2026-12-02).
+  - Współorganizator widzi przypisaną scenę innego organizatora ze znacznikiem „Scena innego organizatora”: może ją zostawić albo zmienić, ale nie edytować ani użyć gdzie indziej.
+  - Serwer przyjmuje scenę systemową opublikowaną, własną niezablokowaną albo bieżącą wartość; inaczej 400 „Wybierz scenę systemową albo jedną ze swoich scen.”.
+- **Wyświetlanie:** reguła termin → grupa → domyślna admina zostaje jedna, w SQL (`effective_template_id`). Zablokowana scena jest w niej pomijana podzapytaniem, więc liczba zapytań wyszukiwarki, strony organizacji i terminu się nie zmienia.
+- **API:** `/api/scenes` tylko dla zalogowanych (lista z użyciem i limitem, tworzenie z limitem i blokadą wiersza `parties`, odczyt, zapis z tokenem `updated_at`, tło i awatar, usuwanie), wiersze 86–87 macierzy; obca, systemowa albo brakująca scena to 404 „Nie znaleziono sceny.”. Nazwa i rola przechodzą sprawdzenie tekstu (`SCENE_NAME`, `SCENE_ORGANIZER_ROLE`).
+- **Admin:** strona „User scenes” (`/admin/user-scenes`, `/api/admin/user-scenes`, wiersz 85) z filtrami All/Active/Blocked, licznikami, właścicielem i użyciem; „Block” z potwierdzeniem, „Unblock” od razu.
+- **Plugin i host:** kontekst SDK wraca do kształtu z fazy 1 (bez pól sceny), upload z pluginu tylko na `/api/scenes/{uuid}/(background|avatar)`, nginx ogranicza te uploady (6 na minutę na adres). Wdrożenie: backend, web, nginx i plugin razem, ponowna rejestracja manifestu w każdym środowisku.
 
-### 10.4 Testy fazy 2
+### 10.4 Testy fazy 3
 
-- **Backend:**
-  - migracja `0119+`: round-trip, outbox przy downgrade dla plików;
-  - `GET`/`PUT /scene` grupy i terminu: walidacja, 409, 403 dla nie-organizatora i dla organizatora innej grupy;
-  - copy-on-write: zmiana układu szablonu nie rusza dostosowanego właściciela;
-  - „Dostosuj” na terminie bez nadpisania przypina szablon efektywny;
-  - rozstrzyganie: dostosowany termin, termin dziedziczący po dostosowanej grupie, własne tło APPROVED / REJECTED (moderacja po fakcie), własny awatar przed tłem;
-  - prywatność: grupa PRIVATE, członek kontra anonim kontra wyszukiwarka;
-  - `DELETE /scene/custom` z outboxem;
-  - budżet zapytań wyszukiwarki i strony organizacji bez zmian (`count_queries`).
-- **Frontend (aplikacja):**
-  - przycisk „Dostosuj” (tylko edycja), okno `scene.editor` z kontekstem, zamknięcie przyciskiem „Gotowe” z ochroną przed utratą zmian, unieważnienie zapytań;
-  - znacznik „Dostosowano” i potwierdzenie przy zmianie szablonu;
-  - przyciemnienie i podkładki w `SceneView`;
-  - jeden nasłuch komunikatów w panelu.
-- **Plugin:**
-  - trasa `/customize` dla grupy i terminu;
-  - sekcje tła i awatara ze statusem moderacji;
-  - autozapis do endpointów organizatora;
-  - `saveState` (bez `done`).
+Lista testów jest w specyfikacji zadania (część „Testing Approach”): migracja i jej chroniony downgrade, API użytkownika (limit także przy dwóch równoczesnych żądaniach), uploady, usuwanie z odpięciem (także wyścig z zapisem grupy), przypisywanie, blokowanie i pomijanie zablokowanej sceny, niezmienione budżety zapytań; po stronie aplikacji `/scenes`, kreator na stronie (jeden szkic, iframe bez ponownego montowania), picker i strona admina; w pluginie `/mine/new` i tryb własnej sceny.
 
 ## 11. Kryteria akceptacji
 
@@ -685,25 +611,27 @@ Obie kolumny JSONB używają `none_as_null`, więc wyczyszczony układ to SQL `N
 14. Zmiana sceny grupy od razu zmienia wszystkie jej terminy bez nadpisania. Terminy z nadpisaniem zostają bez zmian.
 15. Kreator działa jako plugin w panelu admina („Sceny”). Wybór sceny w formularzach grupy i terminu działa bez iframe.
 
-**Faza 2:**
+**Faza 3** (pełna lista: kryteria w specyfikacji zadania):
 
-16. Organizator klika „🎨 Dostosuj scenę” w edycji grupy albo „🎨 Dostosuj dla tego terminu” w edycji terminu. W oknie z kreatorem przestawia miejsca, zmienia liczbę osób, resztę i rozmiar awatarów. Każda zmiana zapisuje się sama. Od tej chwili zmiany układu szablonu przez admina go nie dotyczą. „Przywróć szablon” (po potwierdzeniu) od razu wraca do szablonu, bez „Zapisz”.
-17. Organizator wgrywa własne tło, kadruje je i ustawia przyciemnienie 0–60 %. Tło widać **od razu** z tym kadrem, przyciemnieniem i jasnymi podkładkami pod miejscami: wszystkim w grupie PUBLIC, a w grupie PRIVATE tylko członkom i organizatorom. Nie-członkowie, goście i anonimowi w grupie PRIVATE widzą obrazy szablonu z własnym układem grupy. Gdy admin odrzuci obraz w `/admin/photos`, grupa lub termin tego obrazu znów pokazuje wszystkim tło szablonu, a organizator widzi „Odrzucone” w kreatorze i w podsumowaniu (bez powiadomienia). Kopie, które terminy dostały przy copy-on-write, to osobne wiersze z etykietą terminu i admin odrzuca je osobno (świadome ryzyko).
-18. Organizator wgrywa własny awatar sceny. Od razu pokazuje się on na kaflach terminu i grupy (wyszukiwarka, strona organizacji) tym, którzy mogą go widzieć. „Użyj tła sceny” wraca do tła. Po odrzuceniu kafel wraca po łańcuchu: własne tło → awatar szablonu → tło szablonu → awatar systemowy → kolor marki.
-19. Termin może mieć własny układ, tło i awatar. Jego pierwsza zmiana kopiuje scenę grupy (szablon, układ, kadr, przyciemnienie, obrazy jako nowe pliki). Pozostałe terminy dalej dziedziczą po grupie. „Jak w grupie” na dostosowanym terminie najpierw pyta, a przy „Zapisz” usuwa własny układ i obrazy terminu.
-20. Uczestnik, gość, organizator innej grupy i admin, który nie jest organizatorem, nie widzą „Dostosuj” i dostają 403 z każdego endpointu sceny (404 dla brakującej albo usuniętej grupy lub terminu).
-21. Wybór innego szablonu przy dostosowanej scenie pyta „Zmienić szablon?” i zastępuje tylko układ miejsc. Własne tło i awatar zostają.
-22. Zamknięcie kreatora („Gotowe”, ✕, tło albo Esc z elementów aplikacji), gdy zapis trwa albo się nie udał, pyta „Odrzucić zmiany?” („Wróć do edycji” / „Zamknij mimo to”). Tab nie wychodzi poza okno. Po zamknięciu unieważniane są prefiksy `organizer-scene`, `term`, `groupAccess`, `groupTerms`, `organizationGroupTerms`, `group` i `search`, więc formularz, strona terminu, widoki grupy i kafle wyszukiwarki pokazują nową scenę bez przeładowania. Zwykłe „Zapisz” formularza terminu potem zachowuje dostosowanie. Nieaktualny kreator dostaje „Ktoś inny zmienił tę scenę. Odśwież”.
-23. Wyszukiwarka zostaje przy ≤ 7 zapytaniach na tryb. Budżety strony organizacji i wsadowe odczyty scen grup i terminów mają tyle samo zapytań co wcześniej.
-24. Bez pluginu deklarującego `scene.editor` przycisk „Dostosuj” jest ukryty, a sceny, picker i kafle działają dalej.
+16. Zalogowany użytkownik na `/scenes` tworzy scenę („＋ Nowa scena”), układa ją w kreatorze na całą stronę i każda zmiana zapisuje się sama. Adres zmienia się raz z `/scenes/new` na `/scenes/<id>` i powstaje jedna scena.
+17. Własna scena pojawia się w pickerze grupy i terminu, na wspólnej liście przed scenami systemowymi. Po jej wyborze widok terminu, widok publiczny i kafle pokazują tę scenę. Zmiana sceny w kreatorze od razu zmienia wszystkie miejsca, w których jest używana.
+18. Link „＋ Utwórz własną scenę” prowadzi do `/scenes/new` bez pytania. Po powrocie formularz ma wpisane wcześniej dane, a nowa scena jest do wyboru.
+19. Po usunięciu sceny (potwierdzenie z liczbą grup i terminów) termin pokazuje scenę grupy, a grupa scenę domyślną. Nieaktualny formularz, który zapisze usuniętą scenę, dostaje 400, nigdy błąd 500.
+20. Przy limicie użytkownik dostaje komunikat „Masz już {N} … — to limit. …” (przy limicie 0: „Dodawanie własnych scen jest wyłączone.”), także przy dwóch równoczesnych próbach.
+21. Współorganizator może zostawić albo zmienić scenę innego organizatora, ale nie może jej edytować ani użyć w innej grupie lub terminie.
+22. Admin blokuje scenę w „User scenes”: znika ona ze wszystkich grup, terminów, wyszukiwarki i strony organizacji (zamiast niej scena grupy albo domyślna), właściciel widzi „Zablokowana przez administratora”, nie może jej edytować ani wybrać na nowo, może ją usunąć. „Unblock” przywraca ją.
+23. Ścieżki admina, publiczna lista szablonów i domyślna scena w ustawieniach nigdy nie pokazują ani nie przyjmują sceny użytkownika.
+24. Wyszukiwarka zostaje przy ≤ 7 zapytaniach na tryb, a budżety strony organizacji i odczytów scen grup i terminów się nie zmieniają.
 
 ## 12. Do ustalenia w analizie
 
-**Faza 2 (rozstrzygnięte):**
-- **Model mediów:** rozszerzenie `app/media` (wariant (a)) o `SCENE_BACKGROUND`/`SCENE_AVATAR` z celem `scene_group_id`/`scene_term_id`, FK `ON DELETE RESTRICT` (grupy i terminy są usuwane miękko). Obrazy sceny są moderowane po fakcie: APPROVED od razu, cron na VPS B ich nie skanuje (bierze tylko PENDING), admin zdejmuje je w `/admin/photos`. Bez powiadomienia organizatora. Odrzucenie nie przechodzi na kopie w terminach (decyzja właściciela z 2026-12-01).
-- **Obsługa komunikatów pluginu w panelu:** w samym oknie `scene.editor` (`SceneEditorModal`), tylko gdy jest otwarte; jeden nasłuch na stronę. Okno zamyka „Gotowe” w aplikacji, a `routeChange` jest ignorowany.
-- **Tryb organizatora w kreatorze:** osobna strona `/customize` złożona z istniejących części, bez propsa `mode`.
-- **Wyszukiwarka a PRIVATE:** bez osobnego warunku. Wyszukiwarka pokazuje wiersz PRIVATE tylko jego członkom, więc własne obrazy wchodzą bez personalizacji i limit ≤ 7 zapytań zostaje.
+**Faza 3 (rozstrzygnięte):**
+- **Gdzie trzymać sceny użytkowników:** w tej samej tabeli `scene_templates` z kolumną `owner_party_id`, a nie w nowej tabeli. Dzięki temu reguła wyboru i zapytania z kolumnami sceny są jedne.
+- **Blokada:** jedna kolumna `blocked_at`, bez powodu, autora i powiadomienia. Zablokowana scena jest pomijana w regule wyboru, nie da się jej przypisać na nowo i jest tylko do odczytu dla właściciela.
+- **Odpięcie przy usuwaniu:** robi to baza (`ON DELETE SET NULL`). Usuwanie blokuje najpierw grupy, potem terminy, potem samą scenę, a zapisy grup i terminów są w `mapped_transaction_conflicts`, więc wyścig kończy się 400 albo 409.
+- **Kto tworzy szkic:** plugin (`/mine/new`), a aplikacja tylko odzwierciedla adres. Przycisk „Usuń scenę” jest w pasku aplikacji, nie w pluginie.
+- **Picker:** zwykły link bez okna pytania; dane formularzy trzyma `AppDataContext`.
+- **Brak sprawdzenia przy starcie** dla baz deweloperskich ze starą migracją fazy 2. Takie bazy trzeba ręcznie cofnąć do `0118` starym kodem (zapytanie wykrywające i kroki są w runbooku w `architecture.md`).
 
 **Faza 1 (rozstrzygnięte, dla porządku):**
 

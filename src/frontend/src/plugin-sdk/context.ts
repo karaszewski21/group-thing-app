@@ -13,20 +13,15 @@ function parseContextString(raw: string): PluginContext {
     pluginName: string;
     hostOrigin: string;
     productId?: string;
-    target?: unknown;
-    id?: unknown;
   };
 
-  const context: PluginContext = {
+  return {
     extensionPoint,
     pluginId: metadata.pluginId,
     pluginName: metadata.pluginName,
     hostOrigin: metadata.hostOrigin,
     productId: metadata.productId,
   };
-  if (metadata.target === "group" || metadata.target === "term") context.target = metadata.target;
-  if (typeof metadata.id === "string") context.id = metadata.id;
-  return context;
 }
 
 /**

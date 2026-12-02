@@ -8,7 +8,7 @@ import { capacityText, priceText } from "../../utils/appHelpers";
  * (`parseCapacity`, `parsePrice` and `parsePaymentUrl` read them).
  * `attendancePoints` is the level picked in "Edytuj termin", `null` until
  * picked; the first-term stepper shows no picker and leaves it `null`.
- * `sceneTemplateId` is the new term's own scene, `null` = as in the group. */
+ * `sceneTemplateId` is the term's own scene, `null` = as in the group. */
 export interface TermDraft {
   occursOn: string;
   description: string;
@@ -20,17 +20,6 @@ export interface TermDraft {
   sceneTemplateId: string | null;
 }
 
-/** The scene choice of "Edytuj termin" (audit C1): `saved` shows the term's
- * current saved scene and sends nothing; only an explicit pick of a template
- * or of "Jak w grupie" (`group`) is sent. The draft keeps no copy of the
- * saved id, so a change made in the scene editor is never undone by "Zapisz". */
-export type ScenePick = { kind: "saved" } | { kind: "template"; id: string } | { kind: "group" };
-
-export const SAVED_SCENE_PICK: ScenePick = { kind: "saved" };
-
-/** The "Edytuj termin" draft: the term fields with the scene as a `ScenePick`. */
-export type TermEditDraft = Omit<TermDraft, "sceneTemplateId"> & { scenePick: ScenePick };
-
 /** The price hint of the term create forms, which start from the circle's defaults. */
 export const TERM_PAYMENT_PREFILL_HINT = "Cena i link podpowiedziane z ustawień kręgu — możesz je zmienić.";
 
@@ -39,7 +28,7 @@ export const TERM_PAYMENT_PREFILL_HINT = "Cena i link podpowiedziane z ustawień
 export const toLocalInput = (iso: string): string =>
   iso.length >= 16 ? iso.slice(0, 16) : `${iso.slice(0, 10)}T00:00`;
 
-export function termEditDraftFrom(term: TermResponse): TermEditDraft {
+export function termEditDraftFrom(term: TermResponse): TermDraft {
   return {
     occursOn: toLocalInput(term.occurs_on),
     description: term.description ?? "",
@@ -48,7 +37,7 @@ export function termEditDraftFrom(term: TermResponse): TermEditDraft {
     price: priceText(term.price),
     paymentUrl: term.payment_url ?? "",
     attendancePoints: null,
-    scenePick: SAVED_SCENE_PICK,
+    sceneTemplateId: term.scene_template_id,
   };
 }
 

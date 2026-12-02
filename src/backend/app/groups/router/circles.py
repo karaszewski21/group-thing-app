@@ -64,23 +64,17 @@ Storage = Annotated[ObjectStorage | None, Depends(get_storage)]
 
 
 async def _group_response(
-    db: AsyncSession,
-    group: Group,
-    storage: ObjectStorage | None,
-    viewer_party_id: uuid.UUID | None,
+    db: AsyncSession, group: Group, storage: ObjectStorage | None
 ) -> GroupResponse:
     """A single `GroupResponse` with its organizer slug, default location and
-    resolved scene (own images by `viewer_party_id`'s PRIVATE gate)."""
+    resolved scene."""
     group_id = cast(uuid.UUID, group.id)
     response = GroupResponse.model_validate(group)
     response.organizer_slug = await service.resolve_organizer_slug(db, group_id)
     response.default_location = service.location_ref_response(
         await service.get_location(db, group.default_location_id)
     )
-    scenes = await scenes_acl.load_group_scenes(
-        db, storage, [group_id], viewer_party_id=viewer_party_id
-    )
-    response.scene = scenes.get(group_id)
+    response.scene = (await scenes_acl.load_group_scenes(db, storage, [group_id])).get(group_id)
     return response
 
 
@@ -89,8 +83,7 @@ async def create_circle(
     body: CreateCircleRequest, db: DbSession, storage: Storage, principal: EditPrincipal
 ) -> GroupResponse:
     group = await service.create_circle(db, body)
-    viewer_party_id = await service.resolve_viewer_party_id(db, principal)
-    return await _group_response(db, group, storage, viewer_party_id)
+    return await _group_response(db, group, storage)
 
 
 @router.post("/api/groups/mine", response_model=GroupResponse, status_code=status.HTTP_201_CREATED)
@@ -103,7 +96,7 @@ async def create_my_circle(
     `create_additional_my_circle` below)."""
     profile = await get_profile_by_principal(db, principal)
     circle = await service.create_own_circle(db, profile.party_id, body.name, body.description)
-    return await _group_response(db, circle, storage, profile.party_id)
+    return await _group_response(db, circle, storage)
 
 
 @router.post(
@@ -129,7 +122,7 @@ async def create_additional_my_circle(
         default_price=body.default_price,
         default_payment_url=body.default_payment_url,
     )
-    return await _group_response(db, circle, storage, profile.party_id)
+    return await _group_response(db, circle, storage)
 
 
 @router.get("/api/groups", response_model=list[GroupResponse])
@@ -141,10 +134,7 @@ async def list_groups(
         db, {group.default_location_id for group in groups if group.default_location_id}
     )
     scenes = await scenes_acl.load_group_scenes(
-        db,
-        storage,
-        [cast(uuid.UUID, group.id) for group in groups],
-        viewer_party_id=await service.resolve_viewer_party_id(db, principal),
+        db, storage, [cast(uuid.UUID, group.id) for group in groups]
     )
     responses = []
     for group in groups:
@@ -354,7 +344,7 @@ async def update_group(
 ) -> GroupResponse:
     profile = await get_profile_by_principal(db, principal)
     group = await service.update_group(db, group_id, profile.party_id, body)
-    return await _group_response(db, group, storage, profile.party_id)
+    return await _group_response(db, group, storage)
 
 
 @router.delete("/api/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -375,8 +365,7 @@ async def get_group(
     group_id: uuid.UUID, db: DbSession, storage: Storage, principal: ReadPrincipal
 ) -> GroupResponse:
     group = await service.get_group(db, group_id)
-    viewer_party_id = await service.resolve_viewer_party_id(db, principal)
-    response = await _group_response(db, group, storage, viewer_party_id)
+    response = await _group_response(db, group, storage)
     response.term_count = (await service.count_terms_by_group(db, [group_id])).get(group_id, 0)
     return response
 

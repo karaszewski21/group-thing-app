@@ -1,0 +1,202 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases: [phase-1, phase-2, phase-4, phase-5, phase-6, phase-7, phase-8, phase-10, phase-11, phase-12, phase-13, phase-14]
+  failed_phases: []
+  phase_gates:
+    phase-2: "10 decisions taken; continue to Phase 4 mockups (user: yes)"
+    phase-4: "Mockups approved incl. blocking assumption; continue to Phase 5"
+    phase-5: "Spec accepted; run spec audit (user: yes)"
+    phase-6: "Audit pass-with-concerns (0/1/5/11); user: H1 no dialog, fix spec then plan; all resolved"
+    phase-7: "Plan approved (parallel waves); Group 1 local DB transition confirmed by user (pg_dump + downgrade 0118)"
+    phase-11-pause: "Paused by user after cycle-1 fixes; resume: rerun full backend suite, rewrite canonical verification report, then Phase 12 E2E"
+    phase-10: "All 4 reviews + E2E + user docs; test suite skipped (passed in implementation)"
+    phase-13: "User guide done (30 screenshots); continue to Phase 14 (user: yes)"
+    phase-12: "E2E GO 14/14; user: fix D1–D3 then Phase 13 (D1, D2 fixed; D3 not reproducible from code; D4/D5 deferred)"
+    phase-11: "Passed after fix cycle 1, suites = baseline; continue to Phase 12 E2E (user: yes)"
+    phase-8: "Implementation accepted (17/17, suites = baseline); continue to verification"
+  auto_fix_attempts: {}
+  options:
+    sequential: false
+    html_output: true
+    mockup_format: html
+    spec_audit_enabled: true
+    skip_test_suite: true
+    e2e_enabled: true
+    user_docs_enabled: true
+    code_review_enabled: true
+    pragmatic_review_enabled: true
+    reality_check_enabled: true
+    production_check_enabled: true
+  created: "2026-12-01T14:04:40Z"
+  updated: "2026-12-02T09:53:11Z"
+  task_path: .maister/tasks/development/2026-12-01-user-scene-library
+  task_ids: {}
+task:
+  title: "Sceny grupy, faza 3: biblioteka scen użytkownika"
+  description: "Replace phase-2 per-group/term scene customization with a user scene library: /scenes (Moje sceny + Systemowe), /scenes/new and /scenes/<id> hosting the scenes plugin editor as a full page; own scenes private, reusable in group/term pickers with two sections; remove SceneEditorModal, custom_* columns, scene media targets, organizer scene API, matrix row 85, plugin /customize; 0119/0120 unreleased and may be amended."
+  status: completed
+  tags: [scenes, groups, terms, media, plugin]
+  priority: null
+task_context:
+  risk_level: medium-high
+  clarifications_resolved: true
+  scope_expanded: false
+  architecture_decision: "User scenes as owned scene_templates rows; blocked skipped in resolution"
+  task_characteristics:
+    has_reproducible_defect: false
+    modifies_existing_code: true
+    creates_new_entities: true
+    involves_data_operations: true
+    ui_heavy: true
+  research_reference:
+    path: null
+    research_question: null
+    research_type: null
+    confidence_level: null
+  design_reference:
+    source: phase-4-generated
+    product_design_path: null
+    mockup_count: 5
+    has_brief: false
+    index_path: analysis/design-context/INDEX.md
+  project_context:
+    project_doc_paths:
+      - .maister/docs/project/tech-stack.md
+      - .maister/docs/project/architecture.md
+  input_documents:
+    - docs/feature-sceny-grupy.md
+    - .maister/tasks/development/2026-11-30-group-scenes/implementation/spec.md
+    - .maister/tasks/development/2026-11-30-group-scene-customization/implementation/spec.md
+  owner_decisions:
+    - "/scenes with sections Moje sceny and Systemowe; any logged-in user"
+    - "/scenes/new and /scenes/<id>: scenes plugin editor as a full panel page"
+    - "Own scenes private; visible to others only where used"
+    - "Group/term picker with Moje sceny + Systemowe; own scene reusable; editing changes every user"
+    - "Remove phase-2 per-group/term customization entirely"
+  phase_summaries:
+    codebase_analysis:
+      summary: "Library fits scene_templates with a nullable owner_party_id; reads barely change (effective_template_id ignores owner/published); work is assignability gating, user routes, the panel plugin host and the phase-2 removal (~107 non-doc files). Dev DBs at 0120 must downgrade to 0118 first."
+      key_files: [src/backend/app/scenes/queries.py, src/backend/app/scenes/service.py, src/backend/app/scenes/models.py, src/backend/app/scenes/router.py, src/backend/app/groups/infrastructure/scenes_acl.py, src/backend/app/core/authorization_matrix.py, src/frontend/src/features/scenes/ScenePicker.tsx, plugins/scenes/src/pages/TemplateEditPage.tsx, plugins/scenes/src/domain.ts]
+      primary_language: Python + TypeScript
+      decisions:
+        - {decision: "owner_party_id on scene_templates (NULL = system)", rationale: "reuse admin template machinery"}
+        - {decision: "Assignable = (system AND published) OR own OR current", rationale: "prevent assigning others' private scenes by UUID"}
+        - {decision: "Admin lists, public list and settings default stay system-only; foreign scene → 404", rationale: "privacy"}
+        - {decision: "usePluginMessageHandler must forward onRouteChange", rationale: "route mirroring on the panel page"}
+      risks: ["Dev DBs already at 0120 (npm run server migrates)", "Statement budgets (search ≤7, org page) and matrix row order", "Moderation of user uploads"]
+      artifacts:
+        - {path: analysis/codebase-analysis.md, label: Codebase analysis, html: null}
+        - {path: analysis/clarifications.md, label: Clarifications, html: null}
+    clarifications:
+      - "No moderation for user scene images (like admin); phase-2 media scene kinds/targets removed"
+      - "Delete own scene in use = delete and detach (fallback), confirm with count"
+      - "No PRIVATE image gate: visible to anyone who sees the group/term"
+      - "/scenes native list; plugin full-page only at /scenes/new and /scenes/<id>"
+    gap_analysis:
+      summary: "~20% complete: only rendering of user scenes works. New: owner_party_id, /api/scenes CRUD+uploads+delete-detach, owner-aware assignability, system-only filters, native /scenes + panel plugin host, picker Moje sceny; remove phase 2; replace unreleased 0119/0120 with a new 0119 after dev DB downgrade."
+      integration_points: [app/scenes, app/groups scenes_acl + circles/terms PATCH, app/settings default, authorization_matrix, plugin host + upload allowlist, ScenePicker, AccountView, reserved slugs, proxy PROTECTED_PREFIXES, plugins/scenes]
+      decisions:
+        - {decision: "Co-organizer keeps/replaces another organizer's scene, no edit/reuse", rationale: "user (C-1)"}
+        - {decision: "Repurpose scene.editor extension point", rationale: "user (C-2)"}
+        - {decision: "Delete detaches via FK ON DELETE SET NULL", rationale: "user (I-1)"}
+        - {decision: "/api/scenes login-only", rationale: "user (I-2)"}
+        - {decision: "Admin list of user scenes with manual blocking", rationale: "user (I-3, custom)"}
+        - {decision: "Text check on scene name and organizer role", rationale: "user (I-4)"}
+        - {decision: "Picker link Utworz wlasna scene to /scenes/new", rationale: "user (I-5)"}
+        - {decision: "Per-user scene limit configured by admin in app settings", rationale: "user (I-6, custom)"}
+        - {decision: "Keep generic phase-2 improvements; drop dim and 120 s timeouts", rationale: "user (I-7)"}
+        - {decision: "Delete 0119/0120, new 0119 after local DB downgrade", rationale: "user (I-8)"}
+      risks: ["Dev DBs must downgrade to 0118 before deleting 0119/0120 (old-0119 DB would be silently misread)", "User scenes leak into admin/public lists or settings default unless filtered owner IS NULL", "Standards from 14bdc5a reference removed code"]
+      artifacts:
+        - {path: analysis/gap-analysis.md, label: Gap analysis, html: null}
+    scope_clarifications:
+      scope_expanded: false
+      summary: "All 10 gap decisions taken; two custom answers add admin blocking of user scenes and an admin-configured per-user scene limit."
+      decisions: []
+      risks: ["Blocking semantics to specify in Phase 5"]
+      artifacts:
+        - {path: analysis/scope-clarifications.md, label: Scope clarifications, html: null}
+    ui_mockups:
+      summary: "5 HTML screens: /scenes library, plugin editor page, picker with Moje + Systemowe, admin user scenes with blocking, admin settings limit."
+      format_used: html
+      components_designed: [scene-usage-tag, scene-blocked-tag]
+      decisions:
+        - {decision: "Blocked scene: greyed tile with tag, not rendered where used, cannot be assigned", rationale: "confirmed by user at Phase 4 gate"}
+        - {decision: "Editor page has a Dane sceny section (name, category, organizer role) and Usun scene in the top bar", rationale: "user scenes need name/category; delete with detach"}
+      risks: ["Admin list copy in English to match the admin shell"]
+      artifacts:
+        - {path: analysis/design-context/mockups/moje-sceny-lista-scenes.html, label: "Scenes library", html: null}
+        - {path: analysis/design-context/mockups/kreator-sceny-scenes-new-i-scenes-id.html, label: "Scene editor page", html: null}
+        - {path: analysis/design-context/mockups/wyb-r-sceny-w-grupie-i-terminie-moje-systemowe.html, label: "Picker sections", html: null}
+        - {path: analysis/design-context/mockups/admin-sceny-u-ytkownik-w-z-blokowaniem.html, label: "Admin user scenes", html: null}
+        - {path: analysis/design-context/mockups/admin-ustawienie-limitu-scen.html, label: "Admin settings limit", html: null}
+        - {path: analysis/design-context/INDEX.md, label: Design index, html: null}
+    design: {summary: "Phase-3 mockups; binding for spec and plan.", screen_count: 5, component_count: 2, index_path: analysis/design-context/INDEX.md, decisions: [], risks: [], artifacts: [{path: analysis/design-context/INDEX.md, label: Design index, html: null}]}
+    specification:
+      summary: "25 requirements, 107 AC, 16 assumptions: scene_templates + owner_party_id + blocked_at, /api/scenes login-only, admin user-scenes block API/page, settings limit, owner-aware assignability, blocked skipped inside effective_template_id, new guarded 0119, full phase-2 removal."
+      decisions:
+        - {decision: "blocked_at column (user scenes only), skipped in effective_template_id, read-only for owner, deletable", rationale: "blocking semantics confirmed at Phase 4"}
+        - {decision: "Matrix rows 85 admin user-scenes, 86 GET /api/scenes, 87 writes", rationale: "after row 84; old row 85 removed"}
+        - {decision: "Plugin /mine/new creates draft once then routes to /mine/<id>; host mirrors to /scenes/<id>", rationale: "single listener + onRouteChange forwarding"}
+        - {decision: "SceneResponse back to phase-1 shape + is_user_scene", rationale: "picker tag for foreign scene"}
+        - {decision: "New 0119_user_scene_library; downgrade refuses while user scenes exist", rationale: "unreleased 0119/0120 replaced"}
+      risks: ["Unmoderated public uploads (admin block only)", "Old-0119 dev DB misread as new 0119; detection query mandatory", "Delete vs concurrent save deadlock → 409", "Manifest re-registration + SDK rebuild; scenes slug collision check", "Budget suites must stay unchanged"]
+      artifacts:
+        - {path: implementation/spec.md, label: Specification, html: implementation/spec.html}
+        - {path: analysis/requirements.md, label: Requirements, html: null}
+    spec_audit:
+      summary: "Pass with concerns (0/1/5/11); all 17 resolved in spec (113 AC, 19 assumptions)."
+      decisions:
+        - {decision: "H1: picker link without unsaved-changes dialog; drafts persist", rationale: "user"}
+        - {decision: "Fix spec before planning", rationale: "user"}
+      risks:
+        - "H1 picker-link guard (AC21.2) does not exist in the four forms; drafts survive in AppDataContext"
+        - "M1 delete vs group/term save deadlock gives 500 (saves not in mapped_transaction_conflicts)"
+        - "M2 no index on groups/terms.scene_template_id for SET NULL and usage counts"
+        - "M3 delete flow can show not-found before navigating"
+        - "M4 editor may unmount iframe after /scenes/new adopts id (double draft)"
+        - "M5 committed test rows make downgrade tests refuse"
+      artifacts:
+        - {path: verification/spec-audit.md, label: Spec audit, html: null}
+    implementation_plan:
+      summary: "17 groups, 127 steps, ~104 tests; G1 dev-DB transition (user confirmation); backend chain 2→3→4→5→6 then 7∥8; frontend 9→10 then 11-14; plugin 15 parallel; docs 16; test review 17."
+      decisions:
+        - {decision: "Removal first on both stacks", rationale: "budget failures point at new work"}
+        - {decision: "published_or_current stays until Group 7 replaces it with owner-aware assignable", rationale: "compiles at every step"}
+      risks: ["Group 1 touches the user's local DB (pg_dump + downgrade 0118)", "Groups 11/12/14 queue on shared registry test files"]
+      artifacts:
+        - {path: implementation/implementation-plan.md, label: Implementation plan, html: implementation/implementation-plan.html}
+        - {path: implementation/visual-coverage.md, label: Visual coverage, html: null}
+    implementation:
+      summary: "17/17 groups in 9 waves; ~110 new tests; full suites = baseline (backend 2257/2259, vitest 49 baseline in 11 files, plugin 27/27, mypy 15, ruff 34/64, tsc 0, eslint 39)."
+      decisions:
+        - {decision: "Blocked scenes skipped in effective_template_id via alias subquery", rationale: "no extra statements"}
+        - {decision: "Group/term saves wrapped in mapped_transaction_conflicts; delete locks referencing rows first", rationale: "deadlock-safe, 409 not 500"}
+        - {decision: "First-term stepper closes keeping its draft on the /scenes/new trip and reopens on return", rationale: "H1 drafts persist"}
+      risks:
+        - "Local backend container image still contains phase-2 migrations; rebuild before starting it"
+        - "Next replaceState must not remount the editor segment (E2E check)"
+        - "Warn colour token missing; accent used for warning boxes/tags"
+      artifacts:
+        - {path: implementation/work-log.md, label: Work log, html: null}
+        - {path: implementation/implementation-plan.md, label: Implementation plan, html: implementation/implementation-plan.html}
+    architecture_decision: {decision: null, summary: null}
+verification_context:
+  last_status: passed
+  issues_found:
+    - "N2 (info, open): no startup guard for old phase-2 revision ids; documented in runbook steps 0/10"
+    - "PG-M1 (info, open): generic EditorMode<T> could be a useLoadedScene hook"
+    - "RC-1 (open): live run pending, Phase 12"
+  fixes_applied:
+    - "CR-W1: indexes moved to 0120_user_scene_indexes; 0119 transactional"
+    - "CR-W2: text/place checks before row and template locks"
+    - "CR-W3/I7: rollback before slow I/O; blocked check before classifier"
+    - "CO-W1: admin date via dayjs"
+    - "PR-C2/C3/C5/R3: runbook step 0, off-peak, INVALID check, recovery SQL"
+    - "I2: OwnSceneNewPage idle on rejection; useMyScene fetching removed"
+    - "N1: updated_at compare around the scene-path refresh keeps the 409"
+    - "N3: test for the 0120 INVALID-index branch"
+  decisions_made:
+    - "Recompiled canonical report without re-running reviews; full suites re-run 2026-12-02 = baseline"
+    - "Post-E2E: D1 aria-label and D2 hint copy fixed; D3 no change (aria-disabled already set, test-covered); D4/D5 deferred"
+  reverify_count: 1

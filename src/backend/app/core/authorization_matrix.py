@@ -115,15 +115,6 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
         r"^/api/groups/[^/]+/terms/[^/]+/attendees/[^/]+/payment$",
         ("EDIT", "mcp:edit"),
     ),  # 71
-    # 85: the organizer's scene editor (app.groups `application/scene.py`):
-    # the PUT and the image/restore DELETEs, which rows 26-27/32-33 (GET/POST
-    # only) would leave to the catch-all; the GET and the uploads stay on
-    # those rows. The active-organizer check lives in the service.
-    (
-        _methods("PUT", "DELETE"),
-        r"^/api/(groups|terms)/[^/]+/scene(/(background|avatar|custom))?$",
-        ("EDIT", "mcp:edit"),
-    ),  # 85
     # 26-47: app.party / app.inventory — added beyond spec.md's original 25
     # rows for the Organizer/Circle/Family + Wypożyczalnia domain. Ownership
     # checks the matrix itself can't express (active organizer, own-family
@@ -303,6 +294,12 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
     # 84: app.scenes - the scene template editor API (plugin `scenes`). The
     # published list is a PUBLIC read under `/api/public/`.
     (None, r"^/api/admin/scene-templates(/.*)?$", ("ADMIN",)),  # 84
+    # 85-87: app.scenes - the admin list and block of user scenes, then each
+    # user's own scene library; personal routes, so, as for wants, the OAuth
+    # `mcp:*` scopes are not accepted.
+    (None, r"^/api/admin/user-scenes(/.*)?$", ("ADMIN",)),  # 85
+    (_methods("GET"), r"^/api/scenes(/.*)?$", ("READ",)),  # 86
+    (_methods("POST", "PUT", "DELETE"), r"^/api/scenes(/.*)?$", ("EDIT",)),  # 87
     (_methods("GET"), r"^/api/points(/.*)?$", ("READ",)),  # 69
     # 78-79: app.email provider and link routes. The one-click unsubscribe
     # POST (RFC 8058) is authorised by the signed token in its path, and the

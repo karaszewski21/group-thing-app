@@ -107,6 +107,17 @@ describe("proxy", () => {
     expect(resolveProxy(request({ pathname, search: "?token=abc" }), BACKEND)).toEqual({ kind: "next" });
   });
 
+  it.each(["/scenes", "/scenes/new", "/scenes/6a1f2e3d-4c5b-4a69-8877-665544332211"])(
+    "gates the scene library page %s without a cookie",
+    (pathname) => {
+      expect(resolveProxy(request({ pathname }), BACKEND)).toEqual({
+        kind: "redirect",
+        location: `/login?returnTo=${encodeURIComponent(pathname)}`,
+      });
+      expect(resolveProxy(request({ pathname, hasSession: true }), BACKEND)).toEqual({ kind: "next" });
+    },
+  );
+
   it("gates nested paths of a prefix on a segment boundary", () => {
     expect(resolveProxy(request({ pathname: "/groups/42/members" }), BACKEND)).toEqual({
       kind: "redirect",

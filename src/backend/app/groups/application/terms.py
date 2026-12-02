@@ -7,8 +7,9 @@ import uuid
 from datetime import datetime, time
 from typing import Any, cast
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.core import clock
 from app.core.auth_deps import Principal
@@ -22,7 +23,6 @@ from app.users.service import get_profile_by_principal
 
 from ..infrastructure import (
     locations_acl,
-    media_acl,
     notifications_bridge,
     points_acl,
     repository,
@@ -72,46 +72,47 @@ async def create_term(db: AsyncSession, principal: Principal, data: CreateTermRe
     `CreateTermRequest`); the payment method is derived from the link.
     `scene_template_id` is never copied from the Circle: omitted or `null`
     keeps the term inheriting the Circle's scene."""
-    profile = await get_profile_by_principal(db, principal)
-    group = await get_group(db, data.group_id)
-    await _require_active_organizer(db, data.group_id, profile.party_id)
-    await check_text(TextField.TERM_DESCRIPTION, data.description)
+    async with mapped_transaction_conflicts(db):
+        profile = await get_profile_by_principal(db, principal)
+        group = await get_group(db, data.group_id)
+        await _require_active_organizer(db, data.group_id, profile.party_id)
+        await check_text(TextField.TERM_DESCRIPTION, data.description)
 
-    if "location_id" in data.model_fields_set:
-        location_id = data.location_id
-        if location_id is not None and location_id != group.default_location_id:
-            await locations_acl.get_owned_location(db, location_id, profile.party_id)
-    else:
-        location_id = group.default_location_id
-    if location_id is None:
-        raise ValueError(TERM_LOCATION_REQUIRED_MESSAGE)
-    capacity = data.capacity if "capacity" in data.model_fields_set else group.default_capacity
-    price = data.price if "price" in data.model_fields_set else group.default_price
-    if "payment_url" in data.model_fields_set:
-        payment_url = data.payment_url
-    elif "price" in data.model_fields_set and data.price is None:
-        payment_url = None  # an explicit free term does not inherit the link
-    else:
-        payment_url = group.default_payment_url
-    ensure_payment_url_has_price(price, payment_url)
-    attendance_points = await _allowed_level(db, data.attendance_points)
-    if data.scene_template_id is not None:
-        await scenes_acl.check_assignable(db, data.scene_template_id, None)
+        if "location_id" in data.model_fields_set:
+            location_id = data.location_id
+            if location_id is not None and location_id != group.default_location_id:
+                await locations_acl.get_owned_location(db, location_id, profile.party_id)
+        else:
+            location_id = group.default_location_id
+        if location_id is None:
+            raise ValueError(TERM_LOCATION_REQUIRED_MESSAGE)
+        capacity = data.capacity if "capacity" in data.model_fields_set else group.default_capacity
+        price = data.price if "price" in data.model_fields_set else group.default_price
+        if "payment_url" in data.model_fields_set:
+            payment_url = data.payment_url
+        elif "price" in data.model_fields_set and data.price is None:
+            payment_url = None  # an explicit free term does not inherit the link
+        else:
+            payment_url = group.default_payment_url
+        ensure_payment_url_has_price(price, payment_url)
+        attendance_points = await _allowed_level(db, data.attendance_points)
+        if data.scene_template_id is not None:
+            await scenes_acl.check_assignable(db, data.scene_template_id, profile.party_id, None)
 
-    term = Term(
-        circle_group_id=data.group_id,
-        occurs_on=data.occurs_on,
-        description=data.description,
-        location_id=location_id,
-        capacity=capacity,
-        price=price,
-        payment_url=payment_url,
-        payment_method=derive_payment_method(payment_url),
-        attendance_points=attendance_points,
-        scene_template_id=data.scene_template_id,
-    )
-    db.add(term)
-    await db.commit()
+        term = Term(
+            circle_group_id=data.group_id,
+            occurs_on=data.occurs_on,
+            description=data.description,
+            location_id=location_id,
+            capacity=capacity,
+            price=price,
+            payment_url=payment_url,
+            payment_method=derive_payment_method(payment_url),
+            attendance_points=attendance_points,
+            scene_template_id=data.scene_template_id,
+        )
+        db.add(term)
+        await db.commit()
     await db.refresh(term)
     return term
 
@@ -151,22 +152,16 @@ async def _term_responses(
     with_counts: bool,
     with_scenes: bool = False,
     storage: ObjectStorage | None = None,
-    viewer_party_id: uuid.UUID | None = None,
 ) -> list[TermResponse]:
     """`TermResponse`s with their places (one batched lookup), for the
     circle's organizer the non-withdrawn signup counts (one grouped query)
-    and, `with_scenes`, the resolved scenes (one batched lookup, own images
-    by `viewer_party_id`'s PRIVATE gate)."""
+    and, `with_scenes`, the resolved scenes (one batched lookup)."""
     term_ids = [cast(uuid.UUID, term.id) for term in terms]
     counts = await repository.count_active_attendances_by_term(db, term_ids) if with_counts else {}
     locations = await locations_acl.get_locations_by_ids(
         db, {term.location_id for term in terms if term.location_id is not None}
     )
-    scenes = (
-        await scenes_acl.load_term_scenes(db, storage, term_ids, viewer_party_id=viewer_party_id)
-        if with_scenes
-        else {}
-    )
+    scenes = await scenes_acl.load_term_scenes(db, storage, term_ids) if with_scenes else {}
     responses = []
     for term in terms:
         response = TermResponse.model_validate(term)
@@ -202,12 +197,7 @@ async def list_group_terms_page(
         db, group_id, caller_party_id
     )
     items = await _term_responses(
-        db,
-        [term for term, _ in rows],
-        with_counts=is_organizer,
-        with_scenes=True,
-        storage=storage,
-        viewer_party_id=caller_party_id,
+        db, [term for term, _ in rows], with_counts=is_organizer, with_scenes=True, storage=storage
     )
     return Page(items=items, total=total, page=params.page, size=params.size)
 
@@ -297,43 +287,46 @@ async def update_term(
     `price`/`payment_url` follow `model_fields_set` independently; the
     merged pair is checked (a link needs a price) before any assignment and
     the payment method is re-derived from the merged link.
-    `scene_template_id` follows `model_fields_set`: a different template is
-    applied under the group's party lock and the term row lock (see
-    `_lock_template_change`); `null` on a term that owns its scene is the
-    full „Jak w grupie” reset (see `_reset_to_group_scene`)."""
-    term = await get_term(db, term_id)
-    await _require_active_organizer(db, term.circle_group_id, caller_party_id)
-    fields = data.model_fields_set
-    if "location_id" in fields and data.location_id is None:
-        raise ValueError(TERM_LOCATION_REQUIRED_MESSAGE)
-    price = data.price if "price" in fields else term.price
-    payment_url = data.payment_url if "payment_url" in fields else term.payment_url
-    ensure_payment_url_has_price(price, payment_url)
-    await check_text(TextField.TERM_DESCRIPTION, data.description, term.description)
-    # Re-sending the current level is a no-op, even when it was retired or
-    # the attendance list is already closed.
-    level: int | None = None
-    if data.attendance_points is not None and data.attendance_points != term.attendance_points:
-        if term.attendance_closed_at is not None:
-            raise BusinessConflictException(ATTENDANCE_LEVEL_FROZEN_MESSAGE)
-        level = await _allowed_level(db, data.attendance_points)
-    if (
-        "location_id" in fields
-        and data.location_id is not None
-        and data.location_id != term.location_id
-    ):
-        group = await get_group(db, term.circle_group_id)
-        if data.location_id != group.default_location_id:
-            await locations_acl.get_owned_location(db, data.location_id, caller_party_id)
-
+    `scene_template_id` follows `model_fields_set` (`null` = as in the
+    Circle); a new id is checked under the term row's lock, after the text
+    and place checks."""
     async with mapped_transaction_conflicts(db):
-        if "scene_template_id" in fields:
-            if data.scene_template_id is None:
-                await _reset_to_group_scene(db, term)
-            elif data.scene_template_id != term.scene_template_id:
-                await _lock_template_change(db, term, data.scene_template_id)
-        if level is not None:
-            term.attendance_points = level
+        term = await get_term(db, term_id)
+        await _require_active_organizer(db, term.circle_group_id, caller_party_id)
+        fields = data.model_fields_set
+        if "location_id" in fields and data.location_id is None:
+            raise ValueError(TERM_LOCATION_REQUIRED_MESSAGE)
+        # The slow checks (text classifier, place lookup) run before the row
+        # and template locks, against the unlocked row.
+        await check_text(TextField.TERM_DESCRIPTION, data.description, term.description)
+        if (
+            "location_id" in fields
+            and data.location_id is not None
+            and data.location_id != term.location_id
+        ):
+            group = await get_group(db, term.circle_group_id)
+            if data.location_id != group.default_location_id:
+                await locations_acl.get_owned_location(db, data.location_id, caller_party_id)
+        if "scene_template_id" in fields and data.scene_template_id is not None:
+            loaded_version = term.updated_at
+            await db.refresh(term, with_for_update={"key_share": True})
+            # The refresh reloads `updated_at`, so the version check of the
+            # flush would no longer see a save committed since the load.
+            if term.updated_at != loaded_version:
+                raise StaleDataError("term changed before its row was locked")
+            await scenes_acl.check_assignable(
+                db, data.scene_template_id, caller_party_id, term.scene_template_id
+            )
+        price = data.price if "price" in fields else term.price
+        payment_url = data.payment_url if "payment_url" in fields else term.payment_url
+        ensure_payment_url_has_price(price, payment_url)
+        # Re-sending the current level is a no-op, even when it was retired or
+        # the attendance list is already closed.
+        if data.attendance_points is not None and data.attendance_points != term.attendance_points:
+            if term.attendance_closed_at is not None:
+                raise BusinessConflictException(ATTENDANCE_LEVEL_FROZEN_MESSAGE)
+            term.attendance_points = await _allowed_level(db, data.attendance_points)
+
         if data.occurs_on is not None:
             term.occurs_on = data.occurs_on
         if data.description is not None:
@@ -347,64 +340,10 @@ async def update_term(
         term.price = price
         term.payment_url = payment_url
         term.payment_method = derive_payment_method(payment_url)
+
         await db.commit()
     await db.refresh(term)
     return term
-
-
-async def _lock_term_scene(db: AsyncSession, term: Term) -> None:
-    """The group's party (media owner) lock, then the term row `FOR NO KEY
-    UPDATE` — the scene editor's lock order."""
-    group = await get_group(db, term.circle_group_id)
-    await media_acl.lock_owner(db, group.party_id)
-    await db.refresh(term, with_for_update={"key_share": True})
-
-
-async def _write_scene(db: AsyncSession, term: Term, **values: Any) -> None:
-    """A Core update of scene columns; the form's version column is bumped
-    only by the ORM flush of the form fields."""
-    await db.execute(
-        update(Term)
-        .where(Term.id == term.id)
-        .values(**values)
-        .execution_options(synchronize_session=False)
-    )
-
-
-async def _lock_template_change(db: AsyncSession, term: Term, template_id: uuid.UUID) -> None:
-    """A different template: locks, then the template `FOR SHARE`. Only
-    under the locks is the custom layout tested and cleared (token bumped),
-    so a scene PUT that committed after the unlocked read cannot outlive the
-    change. The own images, crop and dim stay."""
-    await _lock_term_scene(db, term)
-    await scenes_acl.check_assignable(db, template_id, term.scene_template_id)
-    if template_id != term.scene_template_id and term.custom_layout is not None:
-        await _write_scene(db, term, custom_layout=None, scene_updated_at=datetime.utcnow())
-
-
-async def _reset_to_group_scene(db: AsyncSession, term: Term) -> None:
-    """„Jak w grupie”: when the term owns its scene (tested under the
-    locks), its template, custom columns and token go back to NULL and its
-    own scene images are deleted (files through the outbox). A term that
-    shows its group's scene is left alone."""
-    await _lock_term_scene(db, term)
-    owns = await db.scalar(select(scenes_acl.term_owns_scene()).where(Term.id == term.id))
-    if not owns:
-        return
-    await media_acl.delete_scene_media(
-        db,
-        media_acl.SceneTarget(term_id=cast(uuid.UUID, term.id)),
-        [media_acl.SCENE_BACKGROUND, media_acl.SCENE_AVATAR],
-    )
-    await _write_scene(
-        db,
-        term,
-        scene_template_id=None,
-        custom_layout=None,
-        custom_background_fit=None,
-        custom_background_dim=None,
-        scene_updated_at=None,
-    )
 
 
 def _needed_item_view(item: NeededItem, *, claimed: bool) -> dict[str, Any]:
