@@ -423,8 +423,9 @@ async def test_privateItem_pendingPersonalProposal_proposerKeepsAccessUntilRejec
     )
 
     assert as_proposer.status_code == 200, as_proposer.text
-    assert as_proposer.json()["party_reservation"]["proposal_id"] == proposal["id"]
-    assert as_proposer.json()["reservation"]["by_me"] is True
+    assert as_proposer.json()["party_reservation"] is None
+    assert as_proposer.json()["reservation"] is None
+    assert as_proposer.json()["my_proposal"]["id"] == proposal["id"]
     assert await _status(client, f"/api/public/items/{listed}/actions", stranger) == 404
     assert stranger_take.status_code == 404, stranger_take.text
     assert proposer_chat.status_code == 201, proposer_chat.text

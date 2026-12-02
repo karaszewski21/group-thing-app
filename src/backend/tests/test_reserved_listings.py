@@ -1,6 +1,7 @@
 """Reserved items on lists (implementation/spec.md R7-R10): the
-`listed_items_with_product_select` read, the pending-proposal guard on
-`POST /api/items/{id}/take|propose`, the per-viewer `reservation` badge on
+`listed_items_with_product_select` read, several accounts proposing for one
+item through `POST /api/items/{id}/propose` and its one-per-proposer guard,
+the per-viewer `reservation` badge on
 every list and on `/actions`, the organizer/owner counts, the per-principal
 cache headers and the term page's constant statement count. Setup reuses
 the term fixtures of `test_term_item_listings.py`."""
@@ -25,6 +26,7 @@ from tests.conftest import count_queries, create_location
 from tests.test_item_visibility import _world as _private_world
 from tests.test_organizer_bridges import _register_items
 from tests.test_organizer_page import _circle, _in_days, _listed_items, _organization_slug, _term
+from tests.test_swap_proposal_concurrency import _another_swap_item
 from tests.test_term_item_listings import (
     _auth,
     _create_circle_and_term,
@@ -37,7 +39,9 @@ from tests.test_term_item_listings import (
     _take_in_term,
 )
 
-_PENDING_PROPOSAL_MESSAGE = "Ktoś już zaproponował zamianę za tę rzecz"
+_DUPLICATE_PROPOSAL_MESSAGE = (
+    "Masz już propozycję zamiany za tę rzecz — wycofaj ją, aby zaproponować inną."
+)
 
 
 async def _account_user_id(client: AsyncClient, token: str) -> uuid.UUID:
@@ -124,7 +128,7 @@ async def test_listedItemsSelect_includesReservedAndInTransitWithReserver_exclud
     assert by_item[reserved_id].condition == ItemCondition.GOOD
 
 
-async def test_takeItem_pendingProposal_returns409(
+async def test_proposeSwap_secondAccount_succeedsBothPending(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     _, proposer_token, group_id, term_id, listed_item_id, offered_item_id = await _swap_listing(
@@ -136,58 +140,65 @@ async def test_takeItem_pendingProposal_returns409(
     rival_token, rival_item_id = await _swap_offer(
         client, db_session, group_id, term_id, "rl2-rival"
     )
-    context = {"kind": "TERM", "id": str(term_id)}
 
-    take = await client.post(
-        f"/api/items/{listed_item_id}/take",
-        json={"context": context, "reservation_type": "SWAP"},
-        headers=_auth(rival_token),
-    )
     propose = await client.post(
         f"/api/items/{listed_item_id}/propose",
-        json={"context": context, "offered_item_id": str(rival_item_id)},
+        json={
+            "context": {"kind": "TERM", "id": str(term_id)},
+            "offered_item_id": str(rival_item_id),
+        },
         headers=_auth(rival_token),
     )
 
-    assert take.status_code == 409, take.text
-    assert take.json()["message"] == _PENDING_PROPOSAL_MESSAGE
-    assert propose.status_code == 409, propose.text
-    assert propose.json()["message"] == _PENDING_PROPOSAL_MESSAGE
-    balance = await client.get(
-        f"/api/inventory-items/{rival_item_id}/balance", headers=_auth(rival_token)
+    assert propose.status_code == 200, propose.text
+    proposals = (
+        (
+            await db_session.execute(
+                select(SwapProposal)
+                .where(SwapProposal.listing_item_id == listed_item_id)
+                .execution_options(populate_existing=True)
+            )
+        )
+        .scalars()
+        .all()
     )
-    assert balance.json()["status"] == "AVAILABLE"
+    assert sorted((p.offered_item_id, p.status) for p in proposals) == sorted(
+        [
+            (offered_item_id, SwapProposalStatus.PROPOSED),
+            (rival_item_id, SwapProposalStatus.PROPOSED),
+        ]
+    )
+    listed_balance = await inventory_bridge.get_item_balance(db_session, listed_item_id)
+    assert listed_balance.status == BalanceStatus.AVAILABLE
 
 
-async def test_takeAndPropose_concurrent_secondReturns409(
+async def test_proposeSwap_sameProposerConcurrent_secondReturns409(
     client: AsyncClient,
     db_session: AsyncSession,
     engine: AsyncEngine,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Deterministic stand-in for two concurrent proposals: the first one
-    runs to its commit while the second is waiting on the listing
-    preference's `FOR UPDATE` lock, so the second must re-check after the
-    lock and lose."""
-    _, first_token, group_id, term_id, listed_item_id, first_item_id = await _swap_listing(
+    """Deterministic stand-in for one account proposing twice at once: the
+    first proposal runs to its commit while the second is waiting on the
+    listing preferences' `FOR UPDATE` lock, so the second must re-check
+    after the lock and lose."""
+    _, proposer_token, _, term_id, listed_item_id, first_item_id = await _swap_listing(
         client, db_session, "rl3"
     )
-    second_token, second_item_id = await _swap_offer(
-        client, db_session, group_id, term_id, "rl3-second"
-    )
-    original_lock = repository.lock_item_listing_preference
+    second_item_id = await _another_swap_item(client, db_session, proposer_token, first_item_id)
+    original_lock = repository.lock_item_listing_preferences
     raced = False
 
-    async def lock_after_rival_commits(db: AsyncSession, item_id: uuid.UUID) -> Any:
+    async def lock_after_rival_commits(db: AsyncSession, item_ids: Any) -> Any:
         nonlocal raced
         if not raced:
             raced = True
             await _propose_in_term(
-                db, _principal(first_token), listed_item_id, first_item_id, term_id
+                db, _principal(proposer_token), listed_item_id, first_item_id, term_id
             )
-        return await original_lock(db, item_id)
+        return await original_lock(db, item_ids)
 
-    monkeypatch.setattr(repository, "lock_item_listing_preference", lock_after_rival_commits)
+    monkeypatch.setattr(repository, "lock_item_listing_preferences", lock_after_rival_commits)
 
     with count_queries(engine) as statements:
         response = await client.post(
@@ -196,11 +207,11 @@ async def test_takeAndPropose_concurrent_secondReturns409(
                 "context": {"kind": "TERM", "id": str(term_id)},
                 "offered_item_id": str(second_item_id),
             },
-            headers=_auth(second_token),
+            headers=_auth(proposer_token),
         )
 
     assert response.status_code == 409, response.text
-    assert response.json()["message"] == _PENDING_PROPOSAL_MESSAGE
+    assert response.json()["message"] == _DUPLICATE_PROPOSAL_MESSAGE
     assert any("FROM item_listing_preferences" in sql and "FOR UPDATE" in sql for sql in statements)
     proposals = (
         (
@@ -214,6 +225,8 @@ async def test_takeAndPropose_concurrent_secondReturns409(
     assert [(p.offered_item_id, p.status) for p in proposals] == [
         (first_item_id, SwapProposalStatus.PROPOSED)
     ]
+    second_balance = await inventory_bridge.get_item_balance(db_session, second_item_id)
+    assert second_balance.status == BalanceStatus.AVAILABLE
 
 
 _PUBLIC_CACHE = "public, max-age=0, s-maxage=60"
@@ -329,7 +342,7 @@ async def test_reservedBy_perViewer_anonymousNullLoggedInNameRecipientByMe(
     }
 
 
-async def test_reservedBy_offeredItem_labelsListingOwner_pendingProposalLabelsProposer(
+async def test_reservedBy_offeredItem_labelsListingOwner_pendingProposalNotReserved_countAndProposedByMe(  # noqa: E501
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     lister_token, proposer_token, group_id, term_id, listed_id, offered_id = await _swap_listing(
@@ -338,23 +351,36 @@ async def test_reservedBy_offeredItem_labelsListingOwner_pendingProposalLabelsPr
     await _propose_in_term(db_session, _principal(proposer_token), listed_id, offered_id, term_id)
     third_token, _ = await _register(client, "GUEST", "rb-swap.third@example.com")
     lister_name = await _display_name(client, lister_token)
-    proposer_name = await _display_name(client, proposer_token)
 
-    third = await _access_listings(client, group_id, term_id, third_token)
-    proposer = await _access_listings(client, group_id, term_id, proposer_token)
-    lister = await _access_listings(client, group_id, term_id, lister_token)
+    async def listings(token: str | None) -> dict[uuid.UUID, Any]:
+        response = await client.get(
+            f"/api/public/groups/{group_id}/access?term_id={term_id}", headers=_headers(token)
+        )
+        assert response.status_code == 200, response.text
+        return {
+            uuid.UUID(item["item_id"]): (
+                item["reservation"],
+                item["pending_proposals"],
+                item["proposed_by_me"],
+            )
+            for item in response.json()["group"]["term"]["item_listings"]
+        }
+
+    third = await listings(third_token)
+    proposer = await listings(proposer_token)
+    lister = await listings(lister_token)
 
     assert third == {
-        listed_id: {"by_name": proposer_name, "by_me": False},
-        offered_id: {"by_name": lister_name, "by_me": False},
+        listed_id: (None, 1, False),
+        offered_id: ({"by_name": lister_name, "by_me": False}, 0, False),
     }
     assert proposer == {
-        listed_id: {"by_name": proposer_name, "by_me": True},
-        offered_id: {"by_name": lister_name, "by_me": False},
+        listed_id: (None, 1, True),
+        offered_id: ({"by_name": lister_name, "by_me": False}, 0, False),
     }
     assert lister == {
-        listed_id: {"by_name": proposer_name, "by_me": False},
-        offered_id: {"by_name": lister_name, "by_me": True},
+        listed_id: (None, 1, False),
+        offered_id: ({"by_name": lister_name, "by_me": True}, 0, False),
     }
 
 
@@ -495,7 +521,7 @@ async def test_access_termListings_statementCount_oneVsFiveIncludingReservedEqua
     assert counts[0] == counts[1], counts
 
 
-async def test_getItemActions_pendingProposal_unavailableWithReservation(
+async def test_getItemActions_pendingProposal_availableWithCount(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     _, proposer_token, _, term_id, listed_id, offered_id = await _swap_listing(
@@ -503,7 +529,6 @@ async def test_getItemActions_pendingProposal_unavailableWithReservation(
     )
     await _propose_in_term(db_session, _principal(proposer_token), listed_id, offered_id, term_id)
     third_token, _ = await _register(client, "GUEST", "rb-actions.third@example.com")
-    proposer_name = await _display_name(client, proposer_token)
 
     views = {}
     for viewer, token in (
@@ -515,12 +540,18 @@ async def test_getItemActions_pendingProposal_unavailableWithReservation(
             f"/api/public/items/{listed_id}/actions", headers=_headers(token)
         )
         assert response.status_code == 200, response.text
-        views[viewer] = (response.json()["available"], response.json()["reservation"])
+        body = response.json()
+        views[viewer] = (
+            body["available"],
+            body["reservation"],
+            body["pending_proposals"],
+            body["my_proposal"] is not None,
+        )
 
     assert views == {
-        "anonymous": (False, {"by_name": None, "by_me": False}),
-        "third": (False, {"by_name": proposer_name, "by_me": False}),
-        "proposer": (False, {"by_name": proposer_name, "by_me": True}),
+        "anonymous": (True, None, 1, False),
+        "third": (True, None, 1, False),
+        "proposer": (True, None, 1, True),
     }
 
 

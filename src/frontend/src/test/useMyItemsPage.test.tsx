@@ -31,6 +31,7 @@ function myItem(id: string): MyInventoryItemResponse {
     points_value: null,
     balance_status: "AVAILABLE",
     reservation_id: null,
+    pending_proposals: 0,
   };
 }
 

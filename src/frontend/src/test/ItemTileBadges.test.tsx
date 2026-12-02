@@ -73,4 +73,29 @@ describe("ItemTileBadges", () => {
     expect(screen.getByText(expected)).toHaveClass("bg-teal-soft", "text-ink", "rounded-full");
     expect(gift.parentElement).toHaveTextContent(`Chcę oddać ${expected}`);
   });
+
+  it.each([
+    [1, "1 propozycja zamiany"],
+    [2, "2 propozycje zamiany"],
+    [5, "5 propozycji zamiany"],
+  ])("shows %i pending proposals as the teal „%s” pill after the mode", (count, text) => {
+    render(<ItemTileBadges modes={["SWAP"]} pendingProposals={count} />);
+
+    const pill = screen.getByText(text);
+    expect(pill).toHaveClass("bg-teal-soft", "text-ink", "rounded-full");
+    expect(pill.parentElement).toHaveTextContent(new RegExp(`^Chcę się zamienić ${text}$`));
+  });
+
+  it("puts „Twoja propozycja” before the count pill and shows no count pill at 0", () => {
+    const { unmount } = render(<ItemTileBadges modes={["SWAP"]} pendingProposals={2} proposedByMe />);
+
+    const mine = screen.getByText("Twoja propozycja");
+    expect(mine).toHaveClass("bg-primary-soft", "text-primary-fg", "rounded-full");
+    expect(mine.nextElementSibling).toBe(screen.getByText("2 propozycje zamiany"));
+    expect(mine.parentElement).toHaveTextContent(/^Chcę się zamienić Twoja propozycja 2 propozycje zamiany$/);
+    unmount();
+
+    render(<ItemTileBadges modes={["SWAP"]} pendingProposals={0} />);
+    expect(screen.queryByText(/propozycj/)).not.toBeInTheDocument();
+  });
 });

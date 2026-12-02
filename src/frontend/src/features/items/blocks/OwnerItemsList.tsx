@@ -55,6 +55,8 @@ export function OwnerItemsList() {
                   mode={item.mode}
                   pointsPrice={item.points_price}
                   reservation={item.reservation}
+                  pendingProposals={item.pending_proposals}
+                  proposedByMe={item.proposed_by_me}
                   featured={item.is_featured}
                 />
               </li>

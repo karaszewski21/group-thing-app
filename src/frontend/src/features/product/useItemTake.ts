@@ -28,9 +28,11 @@ function contextRef(target: TakeTarget): ReservationContextRef {
 }
 
 /** SWAP counter-offers may only use the viewer's own "zamienię"-tagged,
- * currently available items. */
+ * currently available items without pending proposals of their own. */
 async function fetchMySwapItems(): Promise<AvailableItem[]> {
-  const items = (await getMyInventoryItems()).filter((it) => it.listing_mode === "SWAP");
+  const items = (await getMyInventoryItems()).filter(
+    (it) => it.listing_mode === "SWAP" && it.pending_proposals === 0,
+  );
   const withStatus = await Promise.all(
     items.map(async (it) => ({ it, balance: await getInventoryItemBalance(it.id) })),
   );

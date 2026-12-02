@@ -16,6 +16,8 @@ export function SimilarCard({ similar, onOpen }: { similar: WantSimilarResponse;
         pointsPrice={similar.meta.points_price}
         reservation={null}
         reservedCaption={reservedCaption(similar)}
+        pendingProposals={similar.meta.pending_proposals}
+        proposedByMe={similar.proposed_by_me}
         onOpen={onOpen}
         dashed
       />

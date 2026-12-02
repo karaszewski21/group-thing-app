@@ -1,11 +1,14 @@
 """Anti-corruption layer over `app.organizations`: the ONLY `app.groups`
 module that imports the organizations vertical. Used by `slug_resolver`
 and `application/public_view` to resolve a Circle organizer's owned
-`Organization`, without a cross-boundary model or ORM relationship."""
+`Organization`, and by `application/swap_offers` for the item-path
+prefixes of many parties at once, without a cross-boundary model or ORM
+relationship."""
 
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,12 +20,19 @@ from ..schemas import PublicCircleOrganization
 __all__ = [
     "Organization",
     "get_own_organization",
+    "get_own_organizations_by_party_ids",
     "public_organization",
 ]
 
 
 async def get_own_organization(db: AsyncSession, party_id: uuid.UUID) -> Organization | None:
     return await organizations_service.get_own_organization(db, party_id)
+
+
+async def get_own_organizations_by_party_ids(
+    db: AsyncSession, party_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, Organization]:
+    return await organizations_service.get_own_organizations_by_party_ids(db, party_ids)
 
 
 def public_organization(organization: Organization | None) -> PublicCircleOrganization | None:

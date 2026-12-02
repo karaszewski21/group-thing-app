@@ -39,6 +39,9 @@ function actions(overrides: Partial<ItemActionsResponse> = {}): ItemActionsRespo
     location: null,
     contexts: [],
     personal_pickup_available: false,
+    pending_proposals: 0,
+    proposals: [],
+    my_proposal: null,
     is_featured: true,
     ...overrides,
   };
@@ -53,6 +56,7 @@ const CHOOSE: ItemActionsView = {
   eligibleContexts: [],
   personalPickup: false,
   pointsPrice: null,
+  pendingProposals: 0,
 };
 
 function renderHeader(view: ItemActionsView, data: ItemActionsResponse) {

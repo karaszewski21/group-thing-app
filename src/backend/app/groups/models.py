@@ -76,6 +76,7 @@ class SwapProposalStatus(enum.StrEnum):
     PROPOSED = "PROPOSED"
     ACCEPTED = "ACCEPTED"
     REJECTED = "REJECTED"
+    WITHDRAWN = "WITHDRAWN"
 
 
 class GroupVisibility(enum.StrEnum):
@@ -539,6 +540,14 @@ class SwapProposal(BaseEntity):
         ),
         # A viewer's own pending proposals (migration 0095).
         Index("ix_swap_proposals_proposer_party_id_status", "proposer_party_id", "status"),
+        # At most one pending proposal per proposer and listing (migration 0121).
+        Index(
+            "uq_swap_proposals_listing_item_id_proposer_party_id_proposed",
+            "listing_item_id",
+            "proposer_party_id",
+            unique=True,
+            postgresql_where=text("status = 'PROPOSED'"),
+        ),
     )
 
     proposer_party_id: Mapped[uuid.UUID] = mapped_column(

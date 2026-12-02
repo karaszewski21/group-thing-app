@@ -18,7 +18,6 @@ from sqlalchemy import (
     false,
     func,
     literal,
-    or_,
     select,
 )
 from sqlalchemy.dialects.postgresql import aggregate_order_by
@@ -219,23 +218,11 @@ def _cards_select(
     """The want's cards of `tier` without their photo and owner slug,
     unordered; `columns` are added to the card columns."""
     preference = groups_acl.ItemListingPreference
-    proposal = groups_acl.SwapProposal
-    listed = groups_acl.with_pending_proposer(
-        inventory_acl.listed_items_with_product_select()
+    listed = groups_acl.with_pending_proposals(
+        inventory_acl.listed_items_with_product_select(), caller.party_id
     ).subquery("listed")
-    reserved = or_(
-        listed.c.balance_status != inventory_acl.BalanceStatus.AVAILABLE,
-        listed.c.proposer_party_id.is_not(None),
-    ).label("reserved")
-    # `listed.c.proposer_party_id` is only the oldest pending proposer.
-    proposed_by_me = (
-        exists()
-        .where(
-            proposal.listing_item_id == WantMatch.item_id,
-            proposal.proposer_party_id == caller.party_id,
-            proposal.status == groups_acl.SwapProposalStatus.PROPOSED,
-        )
-        .label("proposed_by_me")
+    reserved = (listed.c.balance_status != inventory_acl.BalanceStatus.AVAILABLE).label(
+        "reserved"
     )
     return visible_matches(
         caller.party_id,
@@ -252,7 +239,8 @@ def _cards_select(
         func.coalesce(listed.c.reserved_by_user_id == caller.account_user_id, false()).label(
             "reserved_by_me"
         ),
-        proposed_by_me,
+        listed.c.pending_proposals,
+        listed.c.proposed_by_me,
         *columns,
     ).where(WantMatch.want_id == want_id, WantMatch.tier == tier)
 
@@ -340,6 +328,8 @@ async def _card_fields(
                     ),
                     reserved=row.reserved,
                     reserved_until=row.reserved_until if row.reserved else None,
+                    pending_proposals=row.pending_proposals,
+                    proposed_by_me=row.proposed_by_me,
                 ),
                 "reserved_by_me": row.reserved_by_me,
                 "proposed_by_me": row.proposed_by_me,

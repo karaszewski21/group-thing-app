@@ -8,17 +8,8 @@ const PRIMARY_ACTION = `${BTN_PRIMARY} ${BTN_LG} mt-2.5 block w-full text-center
 const GHOST_ACTION = `${BTN_GHOST} ${BTN_LG} mt-2.5 block w-full text-center text-ink`;
 const HINT = "mt-2 text-[13px] text-ink-soft";
 
-/** Ends a sentence with a full stop unless the name already brings one ("Bartek K."). */
-function sentenceEnd(text: string): string {
-  return text.endsWith(".") ? text : `${text}.`;
-}
-
 /** The hint for a party who has no button to press yet. */
-function waitingHint(party: ItemPartyReservationResponse, ownerName: string, receiverName: string): string | null {
-  if (party.proposal_id !== null && party.role === "RECEIVER" && !party.can_accept) {
-    return `Czekasz na odpowiedź ${sentenceEnd(ownerName)} Możesz napisać na czacie.`;
-  }
-  if (party.reservation_id === null || party.proposal_id !== null) return null;
+function waitingHint(party: ItemPartyReservationResponse, receiverName: string): string | null {
   if (!party.can_confirm && !party.can_cancel) return party.personal_pickup ? null : "Potwierdzicie po terminie.";
   if (party.reservation_type === "POINTS" && party.role === "GIVER") {
     return `Potwierdza tylko kupujący. Możesz anulować — punkty wrócą do ${receiverName}.`;
@@ -31,34 +22,33 @@ function waitingHint(party: ItemPartyReservationResponse, ownerName: string, rec
 
 interface PartyReservationActionsProps {
   party: ItemPartyReservationResponse;
-  ownerName: string;
   /** The other party's label from the item status, when the server sends one. */
   counterpartyName: string | null;
   refetch: () => Promise<void>;
 }
 
-/** Settling the caller's reservation or pending swap proposal on the item
- * page: confirm/cancel the hand-over, accept/reject a proposal. The buttons
- * follow the server's `can_*` flags; cancelling and rejecting ask first, and
+/** Settling the caller's reservation on the item page: confirm/cancel the
+ * hand-over (pending swap proposals have their own list and card). The
+ * buttons follow the server's `can_*` flags; cancelling asks first, and
  * that dialog closes only on success — a failure stays inline in it (the card
  * shows the same error once the dialog is closed). The seller of a POINTS
  * item sees who holds how many points and can only cancel; the buyer
  * confirms the pickup. The settlement hook reloads the caller's
  * points after a confirm or cancel. */
-export function PartyReservationActions({ party, ownerName, counterpartyName, refetch }: PartyReservationActionsProps) {
+export function PartyReservationActions({ party, counterpartyName, refetch }: PartyReservationActionsProps) {
   const settlement = useReservationSettlement(refetch);
-  const [confirming, setConfirming] = useState<"cancel" | "reject" | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const { busy, error, success } = settlement;
 
-  const { reservation_id: reservationId, proposal_id: proposalId } = party;
+  const reservationId = party.reservation_id;
   const isPoints = party.reservation_type === "POINTS";
   const buyerName = counterpartyName ?? (isPoints ? "kupującego" : "odbiorca");
-  const hint = waitingHint(party, ownerName, buyerName);
+  const hint = waitingHint(party, buyerName);
 
   async function settleInDialog(action: () => Promise<string | null>) {
     const failure = await action();
     if (failure !== null) throw new Error(failure);
-    setConfirming(null);
+    setConfirming(false);
   }
 
   return (
@@ -73,7 +63,7 @@ export function PartyReservationActions({ party, ownerName, counterpartyName, re
           </span>
         </p>
       )}
-      {party.can_confirm && reservationId !== null && (
+      {party.can_confirm && (
         <button
           type="button"
           disabled={busy}
@@ -83,23 +73,8 @@ export function PartyReservationActions({ party, ownerName, counterpartyName, re
           {isPoints ? "Potwierdź odbiór" : "Potwierdzam przekazanie"}
         </button>
       )}
-      {party.can_accept && proposalId !== null && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void settlement.accept(proposalId)}
-          className={PRIMARY_ACTION}
-        >
-          Przyjmij zamianę
-        </button>
-      )}
-      {party.can_reject && proposalId !== null && (
-        <button type="button" disabled={busy} onClick={() => setConfirming("reject")} className={GHOST_ACTION}>
-          Odrzuć
-        </button>
-      )}
-      {party.can_cancel && reservationId !== null && (
-        <button type="button" disabled={busy} onClick={() => setConfirming("cancel")} className={GHOST_ACTION}>
+      {party.can_cancel && (
+        <button type="button" disabled={busy} onClick={() => setConfirming(true)} className={GHOST_ACTION}>
           Anuluj rezerwację
         </button>
       )}
@@ -109,12 +84,12 @@ export function PartyReservationActions({ party, ownerName, counterpartyName, re
           {success}
         </p>
       )}
-      {error && confirming === null && (
+      {error && !confirming && (
         <p role="alert" className="mt-2 text-xs font-semibold text-danger">
           {error}
         </p>
       )}
-      {confirming === "cancel" && reservationId !== null && (
+      {confirming && (
         <ConfirmDeleteDialog
           title="Anulować rezerwację?"
           body={
@@ -126,18 +101,7 @@ export function PartyReservationActions({ party, ownerName, counterpartyName, re
           busyLabel="Anulowanie…"
           fallbackError="Nie udało się anulować rezerwacji"
           onConfirm={() => settleInDialog(() => settlement.cancel(reservationId))}
-          onClose={() => setConfirming(null)}
-        />
-      )}
-      {confirming === "reject" && proposalId !== null && (
-        <ConfirmDeleteDialog
-          title="Odrzucić propozycję zamiany?"
-          body="Osoba proponująca zamianę dostanie powiadomienie."
-          confirmLabel="Tak, odrzuć"
-          busyLabel="Odrzucanie…"
-          fallbackError="Nie udało się odrzucić propozycji"
-          onConfirm={() => settleInDialog(() => settlement.reject(proposalId))}
-          onClose={() => setConfirming(null)}
+          onClose={() => setConfirming(false)}
         />
       )}
     </div>

@@ -76,6 +76,7 @@ const ITEM: MyInventoryItemResponse = {
   points_value: 40,
   balance_status: "AVAILABLE",
   reservation_id: null,
+  pending_proposals: 0,
 };
 
 function renderAppData(url: string) {

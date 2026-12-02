@@ -8,7 +8,7 @@ layouts.
 
 Each read is a fixed number of statements, independent of the number of
 items or dates. The listed items are inventory's listed-items select (through
-`inventory_acl`) joined with groups' pending proposer; groups SQL, the
+`inventory_acl`) joined with groups' pending swap proposals; groups SQL, the
 upcoming-events reads and the reserver names come through `groups_acl`;
 organizations, users, media, product thumbnails and places through the other
 pages ACLs."""
@@ -54,10 +54,13 @@ from ..schemas import (
 )
 
 
-def listed_items() -> Select[Any]:
-    """Every listed item with its product and pending proposer, unexecuted,
-    for the owner-page reads to filter by owner and page or count."""
-    return groups_acl.with_pending_proposer(inventory_acl.listed_items_with_product_select())
+def listed_items(viewer_party_id: uuid.UUID | None = None) -> Select[Any]:
+    """Every listed item with its product and pending swap proposals (whether
+    `viewer_party_id` made one of them), unexecuted, for the owner-page reads
+    to filter by owner and page or count."""
+    return groups_acl.with_pending_proposals(
+        inventory_acl.listed_items_with_product_select(), viewer_party_id
+    )
 
 
 async def resolve_organization_owner(
@@ -87,7 +90,7 @@ async def _list_owner_items(
     viewer_party_id: uuid.UUID | None,
 ) -> list[OwnerItemCardResponse]:
     rows = await groups_acl.list_owner_listed_items_page(
-        db, party_id, listed_items(), mode, offset, limit
+        db, party_id, listed_items(viewer_party_id), mode, offset, limit
     )
     names = await groups_acl.load_reserved_by_names(db, rows, viewer_party_id)
     photos = (
@@ -111,6 +114,8 @@ async def _list_owner_items(
             thumb_url=thumb_url(row.product_id),
             added_at=row.created_at,
             reservation=names.row_reservation(row),
+            pending_proposals=row.pending_proposals,
+            proposed_by_me=row.proposed_by_me,
         )
         for row in rows
     ]

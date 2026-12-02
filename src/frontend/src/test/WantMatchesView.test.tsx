@@ -164,7 +164,7 @@ describe("WantMatchesView", () => {
       makeWantMatch({
         id: "item-2",
         title: "Moja rezerwacja",
-        meta: { mode: "GIFT", points_price: null, condition: "GOOD", thumb_url: null, reserved: true, reserved_until: null },
+        meta: { mode: "GIFT", points_price: null, condition: "GOOD", thumb_url: null, reserved: true, reserved_until: null, pending_proposals: 0, proposed_by_me: false },
         reserved_by_me: true,
         proposed_by_me: true,
       }),
@@ -172,7 +172,7 @@ describe("WantMatchesView", () => {
       makeWantMatch({
         id: "item-4",
         title: "Cudza rezerwacja",
-        meta: { mode: "SWAP", points_price: null, condition: "GOOD", thumb_url: null, reserved: true, reserved_until: null },
+        meta: { mode: "SWAP", points_price: null, condition: "GOOD", thumb_url: null, reserved: true, reserved_until: null, pending_proposals: 0, proposed_by_me: false },
       }),
     ]);
     vi.mocked(wantsApi.markWantMatchOpened).mockRejectedValue(apiError(404, "Nie ma takiej pary."));
@@ -334,6 +334,8 @@ describe("WantMatchesView", () => {
           thumb_url: "https://cdn.test/sanki/w400.webp",
           reserved: false,
           reserved_until: null,
+          pending_proposals: 0,
+          proposed_by_me: false,
         },
       }),
     ]);
@@ -567,7 +569,7 @@ describe("WantMatchesView", () => {
       makeWantSimilar({
         id: "item-13",
         title: "Autko na pedały",
-        meta: { mode: "SWAP", points_price: null, condition: "GOOD", thumb_url: null, reserved: true, reserved_until: null },
+        meta: { mode: "SWAP", points_price: null, condition: "GOOD", thumb_url: null, reserved: true, reserved_until: null, pending_proposals: 0, proposed_by_me: false },
       }),
     ]);
     renderView();

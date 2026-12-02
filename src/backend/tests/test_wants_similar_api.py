@@ -20,7 +20,16 @@ from tests.test_term_item_listings import _auth, _register
 from tests.test_wants_api import NOT_FOUND_MESSAGE, _create_want
 
 SIMILAR_KEYS = {"id", "title", "href", "meta", "reserved_by_me", "proposed_by_me"}
-META_KEYS = {"mode", "points_price", "condition", "thumb_url", "reserved", "reserved_until"}
+META_KEYS = {
+    "mode",
+    "points_price",
+    "condition",
+    "thumb_url",
+    "reserved",
+    "reserved_until",
+    "pending_proposals",
+    "proposed_by_me",
+}
 
 
 async def _similar(client: AsyncClient, token: str, want_id: str) -> list[dict[str, Any]]:
@@ -65,6 +74,8 @@ async def test_listSimilar_storedSimilarPair_returnsExactCardKeySetWithoutVector
             "thumb_url": None,
             "reserved": False,
             "reserved_until": None,
+            "pending_proposals": 0,
+            "proposed_by_me": False,
         },
         "reserved_by_me": False,
         "proposed_by_me": False,

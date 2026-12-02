@@ -137,6 +137,26 @@ async def delete_unread_notifications(
     return set(result.scalars().all())
 
 
+async def mark_swap_prompts_read(
+    db: AsyncSession, party_id: uuid.UUID, proposal_ids: Collection[uuid.UUID]
+) -> None:
+    """Marks `party_id`'s unread `SWAP_PROPOSED` bells of the given
+    proposals read in one statement, once those proposals have left
+    PROPOSED, so no prompt is left for them. No commit."""
+    if not proposal_ids:
+        return
+    await db.execute(
+        update(Notification)
+        .where(
+            Notification.party_id == party_id,
+            Notification.kind == NotificationKind.SWAP_PROPOSED,
+            Notification.proposal_id.in_(proposal_ids),
+            Notification.read_at.is_(None),
+        )
+        .values(read_at=datetime.utcnow())
+    )
+
+
 async def list_my_notifications(db: AsyncSession, party_id: uuid.UUID) -> list[Notification]:
     return await repository.list_for_party(db, party_id)
 

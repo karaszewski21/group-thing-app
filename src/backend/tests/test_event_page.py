@@ -60,6 +60,8 @@ ITEM_KEYS = {
     "thumb_url",
     "added_at",
     "reservation",
+    "pending_proposals",
+    "proposed_by_me",
 }
 
 
@@ -418,6 +420,8 @@ async def test_getEvent_participantItems_listedLiveItemsIncludingReserved(
             "is_featured": False,
             "thumb_url": None,
             "reservation": None,
+            "pending_proposals": 0,
+            "proposed_by_me": False,
         }
     ]
     assert [_without_added_at(item) for item in attendee_row["items"]] == [
@@ -429,6 +433,8 @@ async def test_getEvent_participantItems_listedLiveItemsIncludingReserved(
             "is_featured": False,
             "thumb_url": None,
             "reservation": None,
+            "pending_proposals": 0,
+            "proposed_by_me": False,
         },
         {
             "item_id": str(rower),
@@ -438,6 +444,8 @@ async def test_getEvent_participantItems_listedLiveItemsIncludingReserved(
             "is_featured": False,
             "thumb_url": None,
             "reservation": {"by_name": None, "by_me": False},
+            "pending_proposals": 0,
+            "proposed_by_me": False,
         },
         {
             "item_id": str(klocki),
@@ -447,6 +455,8 @@ async def test_getEvent_participantItems_listedLiveItemsIncludingReserved(
             "is_featured": False,
             "thumb_url": "https://cdn.test/pi-klocki/w400.webp",
             "reservation": None,
+            "pending_proposals": 0,
+            "proposed_by_me": False,
         },
     ]
     assert [item["added_at"] for item in attendee_row["items"]] == [

@@ -22,6 +22,9 @@ const ACTIONS: ItemActionsResponse = {
   location: null,
   contexts: [],
   personal_pickup_available: false,
+  pending_proposals: 0,
+  proposals: [],
+  my_proposal: null,
 };
 
 function mockViewer(username: string | null) {

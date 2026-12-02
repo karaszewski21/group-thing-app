@@ -34,6 +34,10 @@ class OwnerItemCardResponse(BaseModel):
     # The listing preference's `created_at`, naive UTC like every audit timestamp.
     added_at: datetime
     reservation: ReservedByResponse | None
+    # Still pending swap proposals for the item, and whether the viewer made
+    # one of them (false when anonymous).
+    pending_proposals: int
+    proposed_by_me: bool
 
 
 class OwnerNearestDateResponse(BaseModel):

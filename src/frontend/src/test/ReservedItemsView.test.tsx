@@ -1,13 +1,21 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import { getMyReservations, type MyReservationResponse } from "../api/reservations";
+import { withdrawSwapProposal } from "../api/termItemListings";
 import { ReservedItemsView } from "../features/items/ReservedItemsView";
 import { createQueryWrapper } from "./queryClient";
 import { renderWithRoute } from "./renderWithRoute";
 
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ token: "t", username: null, permissions: [] }) }));
-vi.mock("../api/reservations", () => ({ getMyReservations: vi.fn() }));
+vi.mock("../api/reservations", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/reservations")>()),
+  getMyReservations: vi.fn(),
+}));
+vi.mock("../api/termItemListings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/termItemListings")>()),
+  withdrawSwapProposal: vi.fn(),
+}));
 
 function reservation(overrides: Partial<MyReservationResponse> = {}): MyReservationResponse {
   return {
@@ -19,6 +27,7 @@ function reservation(overrides: Partial<MyReservationResponse> = {}): MyReservat
     mode: "GIFT",
     status: "PENDING",
     reservation_id: "res-1",
+    proposal_id: null,
     context_kind: "PERSONAL",
     context_name: null,
     occurs_at: null,
@@ -47,6 +56,7 @@ describe("ReservedItemsView", () => {
         mode: "SWAP",
         status: "PROPOSED",
         reservation_id: null,
+        proposal_id: "prop-2",
         context_kind: "EVENT",
         context_name: "Piknik wymiany",
         occurs_at: "2026-11-14T11:00:00",
@@ -62,6 +72,53 @@ describe("ReservedItemsView", () => {
     expect(sled).toHaveAttribute("href", "/klub/product/item-2");
     expect(sled).toHaveTextContent("Piknik wymiany · sob 14 lis, 11:00");
     expect(sled).toHaveTextContent("Propozycja zamiany czeka na odpowiedź");
+  });
+
+  it("withdraws a pending swap proposal after confirming and shows the success line", async () => {
+    const proposed = reservation({
+      item_id: "item-2",
+      product_name: "Sanki",
+      mode: "SWAP",
+      status: "PROPOSED",
+      reservation_id: null,
+      proposal_id: "prop-2",
+    });
+    vi.mocked(getMyReservations).mockResolvedValueOnce([reservation(), proposed]).mockResolvedValue([reservation()]);
+    vi.mocked(withdrawSwapProposal).mockResolvedValue(undefined as never);
+
+    renderView();
+
+    const withdraw = await screen.findByRole("button", { name: "Wycofaj propozycję zamiany za Sanki" });
+    expect(screen.getAllByRole("button", { name: /^Wycofaj/ })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /^Sanki/ })).not.toContainElement(withdraw);
+    fireEvent.click(withdraw);
+
+    const dialog = screen.getByRole("alertdialog", { name: "Wycofać propozycję zamiany?" });
+    expect(dialog).toHaveTextContent("Ola dostanie powiadomienie.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Wycofaj" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Wycofano propozycję zamiany za „Sanki”.");
+    expect(withdrawSwapProposal).toHaveBeenCalledWith("prop-2");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Sanki/ })).not.toBeInTheDocument();
+  });
+
+  it("keeps the dialog open with the server error when the withdraw fails", async () => {
+    vi.mocked(getMyReservations).mockResolvedValue([
+      reservation({ mode: "SWAP", status: "PROPOSED", reservation_id: null, proposal_id: "prop-1" }),
+    ]);
+    vi.mocked(withdrawSwapProposal).mockRejectedValue(
+      new ApiError(409, "Conflict", { message: "Propozycja została już rozstrzygnięta." }),
+    );
+
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Wycofaj propozycję zamiany za Rowerek biegowy" }));
+    const dialog = screen.getByRole("alertdialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Wycofaj" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Propozycja została już rozstrzygnięta.");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("shows a POINTS row with its held points", async () => {

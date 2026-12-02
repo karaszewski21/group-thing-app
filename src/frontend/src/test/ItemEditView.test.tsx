@@ -157,6 +157,9 @@ function actions(overrides: Partial<ItemActionsResponse> = {}): ItemActionsRespo
     location: null,
     contexts: [],
     personal_pickup_available: false,
+    pending_proposals: 0,
+    proposals: [],
+    my_proposal: null,
     ...overrides,
   };
 }
@@ -391,13 +394,10 @@ describe("ItemEditView — POINTS price", () => {
         party_reservation: {
           role: "GIVER",
           reservation_id: "res-1",
-          proposal_id: null,
           reservation_type: "POINTS",
           personal_pickup: true,
           can_confirm: false,
           can_cancel: true,
-          can_accept: false,
-          can_reject: false,
           held_points: 50,
         },
       }),

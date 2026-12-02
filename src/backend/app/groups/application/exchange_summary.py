@@ -177,7 +177,8 @@ async def _sharing_party_ids(
     """Which of `guardian_party_ids` currently have a takeable exchange-
     mechanism offer for `term`: eligible to list for this Term
     (`_list_eligible_lister_party_ids`) **and** their listed item can still
-    be taken (`_takeable_preferences`: AVAILABLE, no pending swap proposal) —
+    be taken (`_takeable_preferences`: AVAILABLE; pending swap proposals do
+    not count) —
     the same "active" definition `list_browsable_term_item_listings` uses.
     One batched `IN (...)` fetch of `ItemListingPreference` rows
     (`repository.list_item_listing_preferences_for_parties`), then a bounded

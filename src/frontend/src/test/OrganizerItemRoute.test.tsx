@@ -83,6 +83,9 @@ function itemActions(overrides: Partial<ItemActionsResponse> = {}): ItemActionsR
     location: null,
     contexts: [],
     personal_pickup_available: false,
+    pending_proposals: 0,
+    proposals: [],
+    my_proposal: null,
     ...overrides,
   };
 }

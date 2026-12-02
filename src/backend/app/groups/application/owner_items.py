@@ -1,6 +1,6 @@
 """The owner's listed items: the select of listed items (a listing
 preference on a live AVAILABLE, RESERVED or IN_TRANSIT item, with its pending
-proposer), the per-mode counts, which include reserved items so GIFT + SWAP
+swap proposal count), the per-mode counts, which include reserved items so GIFT + SWAP
 + POINTS is every listed item, and the owner's name. Used by the item page and,
 through `groups.service`, by `app.pages`."""
 
@@ -19,7 +19,7 @@ from ..schemas import OwnerItemCountsResponse, OwnerSummaryResponse
 
 
 def listed_items() -> Select[Any]:
-    return repository.with_pending_proposer(inventory_bridge.listed_items_with_product_select())
+    return repository.with_pending_proposals(inventory_bridge.listed_items_with_product_select())
 
 
 async def owner_item_counts(db: AsyncSession, party_id: uuid.UUID) -> OwnerItemCountsResponse:

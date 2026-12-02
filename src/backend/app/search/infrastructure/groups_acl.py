@@ -2,7 +2,7 @@
 imports the groups vertical. It exposes, through the groups facade, the
 visibility predicates (`items_visible_to`, `terms_visible_to`,
 `groups_visible_to`), the membership primitive `group_ids_for`, the
-pending-proposer join of the listed items, "the item owner shares a group
+pending-proposals join of the listed items, "the item owner shares a group
 with the viewer", the public-URL slug rules of a party and of a group, and
 the groups tables the search selects read, plus unexecuted builders on top
 of them: "a group the viewer is in", a group's current organizer and its
@@ -34,7 +34,7 @@ from app.groups.service import (
     items_visible_to,
     owner_shares_group_with,
     terms_visible_to,
-    with_pending_proposer,
+    with_pending_proposals,
 )
 
 __all__ = [
@@ -53,7 +53,7 @@ __all__ = [
     "next_term",
     "owner_shares_group_with",
     "terms_visible_to",
-    "with_pending_proposer",
+    "with_pending_proposals",
 ]
 
 

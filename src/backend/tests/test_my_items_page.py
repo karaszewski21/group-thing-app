@@ -4,9 +4,12 @@ per-mode counts over every item."""
 
 from __future__ import annotations
 
+import uuid
+
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.groups.models import SwapProposal, SwapProposalStatus
 from tests.conftest import count_queries
 from tests.test_item_listing_status import _inventory, _post_item
 from tests.test_term_item_listings import _auth, _register, _resolve_product
@@ -143,3 +146,34 @@ async def test_myItemsPage_queryCount_doesNotGrowWithItems(
         await _page(client, token)
 
     assert len(five) == len(one)
+
+
+async def test_myItemsPage_pendingProposals_countedPerItemOnly(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, _ = await _register(client, "GUEST", "mip.proposals@example.com")
+    _, first_party = await _register(client, "GUEST", "mip.proposals.a@example.com")
+    _, second_party = await _register(client, "GUEST", "mip.proposals.b@example.com")
+    swap_id, gift_id = await _seed(client, token, [("Latawiec MIP", "SWAP"), ("Bąk MIP", "GIFT")])
+    for proposer, status in (
+        (first_party, SwapProposalStatus.PROPOSED),
+        (second_party, SwapProposalStatus.PROPOSED),
+        (second_party, SwapProposalStatus.REJECTED),
+    ):
+        db_session.add(
+            SwapProposal(
+                proposer_party_id=proposer,
+                listing_item_id=uuid.UUID(swap_id),
+                offered_item_id=uuid.uuid4(),
+                proposer_reservation_id=uuid.uuid4(),
+                status=status,
+            )
+        )
+    await db_session.commit()
+
+    body = await _page(client, token)
+
+    assert {item["id"]: item["pending_proposals"] for item in body["items"]} == {
+        swap_id: 2,
+        gift_id: 0,
+    }

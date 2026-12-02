@@ -55,6 +55,8 @@ export interface MyReservationResponse {
   mode: "GIFT" | "SWAP" | "POINTS";
   status: "PROPOSED" | "PENDING" | "CONFIRMED";
   reservation_id: string | null;
+  /** The caller's swap proposal; set exactly on `PROPOSED` rows. */
+  proposal_id: string | null;
   context_kind: "TERM" | "EVENT" | "PERSONAL";
   context_name: string | null;
   occurs_at: string | null;

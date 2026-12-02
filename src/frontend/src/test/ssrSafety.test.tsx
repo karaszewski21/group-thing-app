@@ -140,6 +140,9 @@ const ITEM_ACTIONS: ItemActionsResponse = {
   location: makeItemLocation({ formatted_address: ITEM_ADDRESS }),
   contexts: [],
   personal_pickup_available: true,
+  pending_proposals: 0,
+  proposals: [],
+  my_proposal: null,
 };
 
 const PARTY_ID = "0b6f3c1e-9a7d-4c2e-8f1a-2d3e4f5a6b7c";
@@ -502,13 +505,10 @@ describe("SSR safety", () => {
       party_reservation: {
         role: "GIVER",
         reservation_id: "r-1",
-        proposal_id: null,
         reservation_type: "POINTS",
         personal_pickup: true,
         can_confirm: false,
         can_cancel: true,
-        can_accept: false,
-        can_reject: false,
         held_points: 50,
       },
     } satisfies ItemActionsResponse);

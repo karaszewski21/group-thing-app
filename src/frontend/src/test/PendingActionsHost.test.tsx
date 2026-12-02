@@ -140,29 +140,57 @@ afterEach(() => {
 
 describe("PendingActionsHost — swap proposal prompt", () => {
   // Accept/reject never happen from this one-at-a-time modal: it could only
-  // surface the first of possibly several competing offers. It links to
-  // "Moje rzeczy", where every offer against the item is listed together.
-  it("'Zobacz w Moje rzeczy' marks it read, navigates to /items and clears the prompt", async () => {
-    vi.mocked(notificationsApi.getMyNotifications).mockResolvedValue([pendingNotif()]);
+  // surface the first of possibly several competing offers. It links to the
+  // item page, where the owner sees every pending offer and picks one.
+  it("'Zobacz propozycje' marks it read, navigates to the item page and clears the prompt", async () => {
+    vi.mocked(notificationsApi.getMyNotifications).mockResolvedValue([
+      pendingNotif({ link_path: "/ania/product/item-7" }),
+    ]);
     renderHost();
 
     const dialog = await screen.findByRole("dialog", { name: "Propozycja zamiany" });
     expect(within(dialog).getByText(/proponuje zamianę/)).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Akceptuj" })).not.toBeInTheDocument();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Zobacz w Moje rzeczy" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zobacz propozycje" }));
 
     await waitFor(() => expect(notificationsApi.markNotificationRead).toHaveBeenCalledWith("1"));
-    expect(getTestLocation().pathname).toBe("/items");
+    expect(getTestLocation().pathname).toBe("/ania/product/item-7");
     expect(screen.queryByRole("dialog", { name: "Propozycja zamiany" })).not.toBeInTheDocument();
   });
 
-  it("a proposal_id on the notification changes nothing — still just info and the 'Moje rzeczy' link", async () => {
+  it("several proposals on one item make one prompt; opening it marks every one read", async () => {
+    vi.mocked(notificationsApi.getMyNotifications).mockResolvedValue([
+      pendingNotif({ id: "3", link_path: "/ania/product/item-7", created_at: "2026-03-01T12:00:00" }),
+      pendingNotif({ id: "1", link_path: "/ania/product/item-7", created_at: "2026-03-01T10:00:00" }),
+    ]);
+    renderHost();
+
+    const dialog = await screen.findByRole("dialog", { name: "Propozycja zamiany" });
+    expect(within(dialog).getByText("To najnowsza z 2 nowych propozycji za tę rzecz.")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zobacz propozycje" }));
+
+    await waitFor(() => expect(notificationsApi.markNotificationRead).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(notificationsApi.markNotificationRead).mock.calls.map(([id]) => id)).toEqual(["3", "1"]);
+    expect(screen.queryByRole("dialog", { name: "Propozycja zamiany" })).not.toBeInTheDocument();
+  });
+
+  it("falls back to /items when the notification carries no link", async () => {
+    vi.mocked(notificationsApi.getMyNotifications).mockResolvedValue([pendingNotif({ link_path: null })]);
+    renderHost();
+
+    const dialog = await screen.findByRole("dialog", { name: "Propozycja zamiany" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zobacz propozycje" }));
+
+    await waitFor(() => expect(getTestLocation().pathname).toBe("/items"));
+  });
+
+  it("a proposal_id on the notification changes nothing — still just info and the item-page link", async () => {
     vi.mocked(notificationsApi.getMyNotifications).mockResolvedValue([pendingNotif({ proposal_id: "42" })]);
     renderHost();
 
     const dialog = await screen.findByRole("dialog", { name: "Propozycja zamiany" });
-    expect(within(dialog).getByRole("button", { name: "Zobacz w Moje rzeczy" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Zobacz propozycje" })).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: "Odrzuć" })).not.toBeInTheDocument();
   });
 

@@ -76,16 +76,18 @@ export function PendingActionsHost() {
     setSnoozed(snooze(username, pendingActionKey(action)));
   }
 
-  /** Marks the underlying notification read (optimistic) — the item then
-   * drops out of `pendingActions` on the next render. */
+  /** Marks the underlying notification read (optimistic), for a swap prompt
+   * every unread bell of its item — the item then drops out of
+   * `pendingActions` on the next render. */
   function dismissPendingAction(action: PendingSwapAction | PendingConfirmAction) {
     forgetResolvedState(action);
-    markRead(action.notificationId);
+    const ids = action.kind === "SWAP_PROPOSED" ? action.notificationIds : [action.notificationId];
+    ids.forEach(markRead);
   }
 
-  function openSwapProposalsOnMyItems(action: PendingSwapAction) {
+  function openSwapProposals(action: PendingSwapAction) {
     dismissPendingAction(action);
-    navigate("/items");
+    navigate(action.linkPath ?? "/items");
   }
 
   async function confirmPendingAction(action: PendingConfirmAction) {
@@ -140,7 +142,7 @@ export function PendingActionsHost() {
           onSnooze={() => snoozeAction(action)}
           onDismiss={() => dismissPendingAction(action)}
           onConfirm={(confirmAction) => void confirmPendingAction(confirmAction)}
-          onOpenMyItems={(swapAction) => openSwapProposalsOnMyItems(swapAction)}
+          onOpenProposals={(swapAction) => openSwapProposals(swapAction)}
         />
       ) : null}
       <ToastPill message={toast} />
@@ -167,7 +169,7 @@ function NotificationActionSheet({
   onSnooze,
   onDismiss,
   onConfirm,
-  onOpenMyItems,
+  onOpenProposals,
 }: {
   action: PendingSwapAction | PendingConfirmAction;
   busy: boolean;
@@ -175,7 +177,7 @@ function NotificationActionSheet({
   onSnooze: () => void;
   onDismiss: () => void;
   onConfirm: (action: PendingConfirmAction) => void;
-  onOpenMyItems: (action: PendingSwapAction) => void;
+  onOpenProposals: (action: PendingSwapAction) => void;
 }) {
   const hintId = useId();
   const title = action.kind === "SWAP_PROPOSED" ? "Propozycja zamiany" : confirmActionTitle(action);
@@ -183,6 +185,11 @@ function NotificationActionSheet({
   return (
     <ModalSheet title={title} onClose={onSnooze} registerAsPageSheet={false}>
       <p className="text-sm text-ink">{action.message}</p>
+      {action.kind === "SWAP_PROPOSED" && action.notificationIds.length > 1 ? (
+        <p className="mt-1 text-sm text-ink-soft">
+          To najnowsza z {action.notificationIds.length} nowych propozycji za tę rzecz.
+        </p>
+      ) : null}
 
       {alreadyResolved ? (
         <>
@@ -203,10 +210,10 @@ function NotificationActionSheet({
             ) : (
               // Info only, no Accept/Reject here — this host can only ever
               // show the FIRST pending proposal, which would pre-empt the
-              // actual choice among competing offers. "Moje rzeczy" lists
+              // actual choice among competing offers. The item page lists
               // every pending offer against the item together.
-              <button type="button" className={PRIMARY_BUTTON} onClick={() => onOpenMyItems(action)}>
-                Zobacz w Moje rzeczy
+              <button type="button" className={PRIMARY_BUTTON} onClick={() => onOpenProposals(action)}>
+                Zobacz propozycje
               </button>
             )}
             <button type="button" className={GHOST_BUTTON} aria-describedby={hintId} onClick={onSnooze}>

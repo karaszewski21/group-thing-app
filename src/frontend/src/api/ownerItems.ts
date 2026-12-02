@@ -16,6 +16,10 @@ export interface OwnerItemCard {
   added_at: string;
   /** `null` while the item is available. */
   reservation: ReservedByResponse | null;
+  /** The listing's pending swap proposals (PROPOSED). */
+  pending_proposals: number;
+  /** The viewer has a pending swap proposal on it; `false` for anonymous. */
+  proposed_by_me: boolean;
   /** The owner featured it; the server lists featured items first. */
   is_featured: boolean;
 }

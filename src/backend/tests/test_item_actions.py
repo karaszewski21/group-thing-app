@@ -30,6 +30,9 @@ ACTIONS_KEYS = {
     "visibility",
     "available",
     "reservation",
+    "pending_proposals",
+    "proposals",
+    "my_proposal",
     "party_reservation",
     "owner",
     "viewer",
@@ -48,6 +51,18 @@ CONTEXT_KEYS = {
     "location_name",
     "eligible",
 }
+OFFER_KEYS = {
+    "id",
+    "proposer_party_id",
+    "proposer_display_name",
+    "offered_item_id",
+    "offered_product_name",
+    "offered_item_path",
+    "context_kind",
+    "context_name",
+    "occurs_at",
+    "created_at",
+}
 LOCATION_KEYS = {"locality", "formatted_address", "deleted_at"}
 LOCALITY_KEYS = {"id", "name", "kind", "gmina", "powiat", "voivodeship"}
 SECRET_ADDRESS = "ul. Sekretna 17, 00-950 Warszawa"
@@ -64,6 +79,9 @@ async def _actions(
     assert set(body) == ACTIONS_KEYS
     assert set(body["owner"]) == OWNER_KEYS
     assert all(set(context) == CONTEXT_KEYS for context in body["contexts"])
+    assert all(set(offer) == OFFER_KEYS for offer in body["proposals"])
+    if body["my_proposal"] is not None:
+        assert set(body["my_proposal"]) == OFFER_KEYS | {"can_withdraw"}
     if body["location"] is not None:
         assert set(body["location"]) == LOCATION_KEYS
         assert set(body["location"]["locality"]) == LOCALITY_KEYS
@@ -153,6 +171,10 @@ async def test_getItemActions_exactKeySet(client: AsyncClient) -> None:
     assert [b["visibility"] for b in (anonymous, own, other)] == [None, "PUBLIC", None]
     assert all(
         b["reservation"] is None and b["party_reservation"] is None for b in (anonymous, own, other)
+    )
+    assert all(
+        (b["pending_proposals"], b["proposals"], b["my_proposal"]) == (0, [], None)
+        for b in (anonymous, own, other)
     )
     assert anonymous["owner"]["party_id"] == str(owner_party)
     assert anonymous["owner"]["items_total"] == 1

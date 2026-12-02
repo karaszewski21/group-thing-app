@@ -2,7 +2,7 @@
 `/api/term-item-listings`, `/api/swap-proposals` and the
 `/api/reservations/{id}/confirm-transaction` routes — the exchange-mechanism HTTP layer over
 `application/term_item_listings.py`'s set/list/browse/take/propose/accept/
-reject/confirm use cases. Take/propose live in `item_reservations.py`."""
+reject/withdraw/confirm use cases. Take/propose live in `item_reservations.py`."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from app.core.auth_deps import Principal, require_any
 from app.core.pagination import Pagination
 from app.db import get_db
 from app.groups import service
+from app.groups.application import term_item_listings
 from app.groups.application.term_item_listings import (
     TermAlreadyResolvedException,
     set_item_featured,
@@ -52,7 +53,10 @@ EditPrincipal = Annotated[Principal, Depends(require_any("EDIT", "mcp:edit"))]
     response_model=ItemListingPreferenceResponse | None,
 )
 async def set_item_listing_preference(
-    item_id: uuid.UUID, body: SetItemListingPreferenceRequest, db: DbSession, principal: EditPrincipal
+    item_id: uuid.UUID,
+    body: SetItemListingPreferenceRequest,
+    db: DbSession,
+    principal: EditPrincipal,
 ) -> ItemListingPreferenceResponse | None:
     preference = await service.set_item_listing_preference(
         db, principal, item_id, body.mode, body.visibility, body.points_price
@@ -155,6 +159,14 @@ async def reject_swap_proposal(
     proposal_id: uuid.UUID, db: DbSession, principal: EditPrincipal
 ) -> SwapProposalResponse:
     proposal = await service.reject_swap_proposal(db, principal, proposal_id)
+    return SwapProposalResponse.model_validate(proposal)
+
+
+@router.post("/api/swap-proposals/{proposal_id}/withdraw", response_model=SwapProposalResponse)
+async def withdraw_swap_proposal(
+    proposal_id: uuid.UUID, db: DbSession, principal: EditPrincipal
+) -> SwapProposalResponse:
+    proposal = await term_item_listings.withdraw_swap_proposal(db, principal, proposal_id)
     return SwapProposalResponse.model_validate(proposal)
 
 

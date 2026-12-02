@@ -32,8 +32,12 @@ class ProductMeta(BaseModel):
     thumb_url: str | None
     reserved: bool
     # The Term's or Event's start of the newest open reservation; `None` for
-    # a personal pickup, a pending swap proposal or an available item.
+    # a personal pickup or an available item.
     reserved_until: datetime | None
+    # Still pending swap proposals for the item, and whether the viewer made
+    # one of them (false for a guest).
+    pending_proposals: int
+    proposed_by_me: bool
 
 
 class ProductResult(_Result):

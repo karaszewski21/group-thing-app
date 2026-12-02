@@ -35,6 +35,10 @@ interface ItemCardProps {
   reservation: ReservedByResponse | null;
   /** Marks the tile reserved with this text instead of the reserver's. */
   reservedCaption?: string;
+  /** The listing's pending swap proposals, a pill that does not dim the tile. */
+  pendingProposals?: number;
+  /** The viewer has a pending swap proposal on it: „Twoja propozycja”. */
+  proposedByMe?: boolean;
   /** A short marker in the photo's right corner, e.g. "nowe". */
   marker?: string;
   /** The owner featured it: „⭐ Wyróżnione” in the right corner instead of `marker`. */
@@ -50,7 +54,8 @@ interface ItemCardProps {
 /** The app's one item tile (search, home, owner and organization pages,
  * wants): the photo (or a placeholder in the offer's tone) with the Oddam /
  * Zamienię / „N pkt” badge in its corner (never the system's suggestion), the name and the condition; while reserved
- * the photo is dimmed and a reservation pill follows. The whole tile opens
+ * the photo is dimmed and a reservation pill follows; pending swap proposals
+ * add their pills without dimming it. The whole tile opens
  * the item page. Shows nothing about who listed it. */
 export function ItemCard({
   href,
@@ -61,6 +66,8 @@ export function ItemCard({
   pointsPrice = null,
   reservation,
   reservedCaption,
+  pendingProposals = 0,
+  proposedByMe = false,
   marker,
   featured = false,
   onOpen,
@@ -108,9 +115,15 @@ export function ItemCard({
         {name}
       </Link>
       <span className="mt-0.5 text-xs text-ink-soft md:text-[13px]">Stan: {conditionLabel}</span>
-      {reserved && (
+      {(reserved || pendingProposals > 0 || proposedByMe) && (
         <span className="mt-auto pt-2">
-          <ItemTileBadges modes={[]} reservation={reservation} reservedCaption={reservedCaption} />
+          <ItemTileBadges
+            modes={[]}
+            reservation={reservation}
+            reservedCaption={reservedCaption}
+            pendingProposals={pendingProposals}
+            proposedByMe={proposedByMe}
+          />
         </span>
       )}
       {footnote && <p className="mt-1.5 text-xs text-ink-soft">{footnote}</p>}

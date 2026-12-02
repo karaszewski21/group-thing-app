@@ -2,11 +2,11 @@
 that imports the groups vertical. It exposes the party slug rule, so an
 author's event URLs share the prefix of their term URLs, the unexecuted
 listing-preference select the event page joins with the listed items, the
-groups-side reserved state of those items (`with_pending_proposer` adds a
-pending swap proposal's proposer; `load_reserved_by_names` names the
-reservers for the viewer), and the open exchanges an event delete cancels
-(`cancel_open_event_reservations`, flush only) or counts for the author's
-delete dialog. It must not import `..schemas`."""
+groups-side reserved state of those items (`with_pending_proposals` adds the
+pending swap proposal count and whether the viewer proposed;
+`load_reserved_by_names` names the reservers for the viewer), and the open
+exchanges an event delete cancels (`cancel_open_event_reservations`, flush
+only) or counts for the author's delete dialog. It must not import `..schemas`."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from app.groups.service import (
     count_open_event_reservations,
     item_listing_preferences_select,
     load_reserved_by_names,
-    with_pending_proposer,
+    with_pending_proposals,
 )
 
 __all__ = [
@@ -29,5 +29,5 @@ __all__ = [
     "derive_party_slug",
     "item_listing_preferences_select",
     "load_reserved_by_names",
-    "with_pending_proposer",
+    "with_pending_proposals",
 ]

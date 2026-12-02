@@ -87,6 +87,21 @@ describe("NotificationBell", () => {
     expect(screen.getByRole("menuitem", { name: /rezerwacja „Rowerek” anulowana/ })).toBeInTheDocument();
   });
 
+  it("renders a SWAP_WITHDRAWN notification and follows it to the item page", async () => {
+    const message = "Propozycja zamiany od „Kasia” za „Rowerek” została wycofana";
+    vi.mocked(notificationsApi.getMyNotifications).mockResolvedValue([
+      notif({ id: "sw1", kind: "SWAP_WITHDRAWN", message, link_path: "/ania/product/item-1" }),
+    ]);
+    vi.mocked(notificationsApi.markNotificationRead).mockResolvedValue(undefined);
+    renderWithRoute(<NotificationBell />, { url: "/", wrapper: createQueryWrapper() });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Powiadomienia (1 nieprzeczytane)" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: message }));
+
+    await waitFor(() => expect(getTestLocation().pathname).toBe("/ania/product/item-1"));
+    expect(notificationsApi.markNotificationRead).toHaveBeenCalledWith("sw1");
+  });
+
   it("renders the three wants rows and follows each one's link", async () => {
     const rows = [
       notif({

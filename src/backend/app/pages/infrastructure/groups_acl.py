@@ -1,6 +1,6 @@
 """Anti-corruption layer over `app.groups`: the ONLY `app.pages` module that
 imports the groups vertical. It exposes, through the groups facade, the
-owner-page reads (the pending-proposer join and the paging and counting of the
+owner-page reads (the pending-proposals join and the paging and counting of the
 owner's listed items, the per-mode counts, public
 groups with their descriptions, upcoming public terms of a party or a group, the viewer's party and
 the reservers' names, organizer slugs) and the upcoming-events reads groups
@@ -30,7 +30,7 @@ from app.groups.service import (
     owner_item_counts,
     resolve_organizer_slugs,
     resolve_viewer_party_id,
-    with_pending_proposer,
+    with_pending_proposals,
 )
 
 __all__ = [
@@ -52,5 +52,5 @@ __all__ = [
     "owner_item_counts",
     "resolve_organizer_slugs",
     "resolve_viewer_party_id",
-    "with_pending_proposer",
+    "with_pending_proposals",
 ]

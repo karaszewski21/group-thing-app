@@ -12,6 +12,7 @@ from httpx import AsyncClient
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.groups.models import SwapProposal, SwapProposalStatus
 from app.search.application import search as search_service
 from tests.conftest import count_queries, pg_error
 from tests.test_event_item_reservations import _listed_items
@@ -22,7 +23,16 @@ from tests.test_term_item_listings import _auth, _register
 PAGE_KEYS = {"items", "total", "page", "size", "other_mode_count"}
 RESULT_KEYS = {"kind", "id", "title", "subtitle", "href", "meta"}
 META_KEYS = {
-    "product": {"mode", "points_price", "condition", "thumb_url", "reserved", "reserved_until"},
+    "product": {
+        "mode",
+        "points_price",
+        "condition",
+        "thumb_url",
+        "reserved",
+        "reserved_until",
+        "pending_proposals",
+        "proposed_by_me",
+    },
     "term": {"starts_at", "place", "in_my_groups", "attendance_points", "scene_avatar"},
     "event": {"starts_at", "place", "banner_thumb_url"},
     "group": {"description", "next_starts_at", "in_my_groups", "scene_avatar"},
@@ -66,7 +76,41 @@ async def test_search_itemsAsGuest_productShapeAndOtherModeCount(client: AsyncCl
         "thumb_url": None,
         "reserved": False,
         "reserved_until": None,
+        "pending_proposals": 0,
+        "proposed_by_me": False,
     }
+
+
+async def test_search_pendingProposal_notReserved_countForAll_proposedByMeOnlyForProposer(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner, _ = await _register(client, "GUEST", "s.prop.o@example.com")
+    proposer, proposer_party = await _register(client, "GUEST", "s.prop.p@example.com")
+    stranger, _ = await _register(client, "GUEST", "s.prop.x@example.com")
+    (item_id,) = await _listed_items(client, owner, ("Wiatrowskaz mosiężny", "SWAP"))
+    db_session.add(
+        SwapProposal(
+            proposer_party_id=proposer_party,
+            listing_item_id=item_id,
+            offered_item_id=uuid.uuid4(),
+            proposer_reservation_id=uuid.uuid4(),
+            status=SwapProposalStatus.PROPOSED,
+        )
+    )
+    await db_session.commit()
+
+    def flags(body: dict[str, Any]) -> tuple[bool, int, bool]:
+        (result,) = body["items"]
+        meta = result["meta"]
+        return meta["reserved"], meta["pending_proposals"], meta["proposed_by_me"]
+
+    anonymous = await _search(client, q="wiatrowskaz", mode="items")
+    as_proposer = await _search(client, proposer, q="wiatrowskaz", mode="items", scope="all")
+    as_stranger = await _search(client, stranger, q="wiatrowskaz", mode="items", scope="all")
+
+    assert flags(anonymous) == (False, 1, False)
+    assert flags(as_proposer) == (False, 1, True)
+    assert flags(as_stranger) == (False, 1, False)
 
 
 async def test_search_meetingsAsGuest_eachKindShapeAndHref(

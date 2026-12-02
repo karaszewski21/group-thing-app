@@ -26,6 +26,8 @@ function toPreviewItem(listing: PublicItemListingResponse): ParticipantPreviewIt
     addedAt: listing.added_at,
     reservation: listing.reservation,
     featured: listing.is_featured,
+    pendingProposals: listing.pending_proposals,
+    proposedByMe: listing.proposed_by_me,
   };
 }
 

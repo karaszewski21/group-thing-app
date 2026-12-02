@@ -85,4 +85,46 @@ describe("ItemCard", () => {
     expect(badge).toHaveClass("bg-orange", "text-ink");
     expect(screen.queryByText(/pkt/)).not.toBeInTheDocument();
   });
+
+  it("keeps a tile with only pending proposals undimmed and shows its pills", () => {
+    renderWithRoute(
+      <ItemCard
+        href="/ania/product/9"
+        name="Plecak trekkingowy"
+        condition="GOOD"
+        thumbUrl={null}
+        mode="SWAP"
+        reservation={null}
+        pendingProposals={2}
+        proposedByMe
+      />,
+      { url: "/search" },
+    );
+
+    const card = screen.getByRole("article");
+    expect(card.querySelector(".opacity-60")).toBeNull();
+    expect(screen.getByText("Twoja propozycja")).toHaveClass("bg-primary-soft");
+    expect(screen.getByText("2 propozycje zamiany")).toHaveClass("bg-teal-soft");
+    expect(card).not.toHaveTextContent("Zarezerwowana");
+  });
+
+  it("dims a reserved tile and keeps „Zarezerwowana · przez X”", () => {
+    renderWithRoute(
+      <ItemCard
+        href="/ania/product/10"
+        name="Wózek spacerowy"
+        condition="GOOD"
+        thumbUrl={null}
+        mode="GIFT"
+        reservation={{ by_name: "Ewa", by_me: false }}
+        pendingProposals={0}
+      />,
+      { url: "/search" },
+    );
+
+    const card = screen.getByRole("article");
+    expect(card.querySelector(".opacity-60")).not.toBeNull();
+    expect(screen.getByText("Zarezerwowana · przez Ewa")).toHaveClass("bg-teal-soft");
+    expect(card).not.toHaveTextContent(/propozycj/);
+  });
 });

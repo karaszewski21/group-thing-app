@@ -289,7 +289,7 @@ async def get_item(db: AsyncSession, item_id: uuid.UUID) -> InventoryItem:
 
 
 async def get_item_for_update(db: AsyncSession, item_id: uuid.UUID) -> InventoryItem:
-    """`get_item` under a FOR UPDATE item row lock — see
+    """`get_item` under a FOR NO KEY UPDATE item row lock — see
     `app.inventory.application.inventory_items.get_item_for_update`."""
     return await inventory_service.get_item_for_update(db, item_id)
 

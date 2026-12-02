@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Verification — multiple swap proposals per item</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.tile.crit b { color:var(--crit); } .tile.warn b { color:var(--warn); } .tile.inf b { color:var(--info); } .tile.ok b { color:var(--ok); }
+header .meta { color:var(--dim); font-size:12.5px; }
+.verdict { background:var(--warn-soft); border:1px solid var(--warn); border-left:6px solid var(--warn);
+  border-radius:var(--radius); padding:14px 18px; margin:14px 0; display:flex; flex-wrap:wrap; gap:10px 24px; align-items:center; }
+.verdict .v { font-size:19px; font-weight:700; color:var(--warn); }
+.verdict .sub { color:var(--dim); font-size:12.5px; }
+.verdict .counts { display:flex; gap:8px; flex-wrap:wrap; }
+.tldr ul { margin:6px 0; padding-left:20px; }
+.tldr h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); margin:14px 0 4px; }
+.toc { font-size:13px; color:var(--dim); margin:10px 0; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
+.grid2 .card { margin:0; }
+.check { list-style:none; padding-left:0; } .check li::before { content:"✓ "; color:var(--ok); font-weight:700; }
+.tablewrap { overflow-x:auto; }
+td.id { font-weight:700; white-space:nowrap; }
+.fixed { color:var(--ok); font-weight:600; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a>
+  <a href="../implementation/implementation-plan.html">Plan</a>
+  <span class="here">Verification</span>
+  <a href="implementation-verification.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Implementation Verification</span>
+  <h1>Implementation Verification: multiple swap proposals per item</h1>
+  <div class="meta">Task <code>2026-12-02-multiple-swap-proposals</code> · source: <a href="implementation-verification.md" target="_blank" rel="noopener">implementation-verification.md</a></div>
+</header>
+
+<div class="verdict">
+  <div>
+    <div class="v">⚠️ Passed with Issues (after fixes)</div>
+    <div class="sub">One fix cycle; fixed W1, W2, G1, D1–D3. No critical issues.</div>
+  </div>
+  <div class="counts">
+    <span class="sev critical">0 critical</span>
+    <span class="sev warning">7 warning</span>
+    <span class="sev info">13 info</span>
+  </div>
+</div>
+
+<div class="tiles">
+  <div class="tile ok"><b>75/75</b><span>plan steps</span></div>
+  <div class="tile crit"><b>0</b><span>critical</span></div>
+  <div class="tile warn"><b>7</b><span>warnings</span></div>
+  <div class="tile inf"><b>13</b><span>info</span></div>
+  <div class="tile ok"><b>6</b><span>fixed (W1 W2 G1 D1–D3)</span></div>
+  <div class="tile ok"><b>16/16</b><span>standards</span></div>
+</div>
+
+<section class="tldr card" id="tldr">
+  <h3>TL;DR</h3>
+  <ul>
+    <li><b>⚠️ Passed with issues — after one fix cycle.</b> Remaining: 0 critical, 7 warnings, 13 info. Fixed: W1, W2, G1, D1–D3.</li>
+    <li>Plan: 75/75 steps. Re-run after the fixes:
+      <ul>
+        <li>backend 2296 passed, 2 known stale failures;</li>
+        <li>matcher 125 passed;</li>
+        <li>mypy 15, ruff 31: unchanged;</li>
+        <li>vitest: only baseline failures, plus 8 from unrelated user edits.</li>
+      </ul>
+    </li>
+    <li>Code re-review: W1, W2 and G1 resolved, nothing new introduced.</li>
+    <li>Remaining items: deployment conditions (untracked files; the unrelated tsc error blocks <code>next build</code>); a stale dev backend; W3 (reject loop under locks); optional polish.</li>
+  </ul>
+  <h3>Open Questions / Risks</h3>
+  <ul>
+    <li><b>Dev stack:</b> the backend on :8080 runs old code and the database is not at 0121. Run <code>alembic upgrade head</code> and restart before trying it by hand or running E2E.</li>
+    <li><b>Pre-build:</b> the new feature files are untracked; the user's unrelated edits break the web build: SceneLibraryView (<code>viewPath</code>, the „‹ Konto” link), ScenePicker and SearchView. They cause 8 vitest failures, 1 tsc error and 2 eslint errors.</li>
+    <li><b>Accepted residual:</b> <code>delete_event</code> does not mark the owner's SWAP_PROPOSED bells read. The frontend groups them, so at most one prompt per item remains.</li>
+  </ul>
+</section>
+
+<nav class="toc">Contents:
+  <a href="#summary">Summary</a> ·
+  <a href="#checks">Checks</a> ·
+  <a href="#reviews">Optional reviews</a> ·
+  <a href="#fixes">Fix &amp; Re-Verification History</a> ·
+  <a href="#issues">Remaining issues</a> ·
+  <a href="#assessment">Overall assessment</a> ·
+  <a href="#recommendations">Recommendations</a> ·
+  <a href="#checklist">Checklist</a>
+</nav>
+
+<main>
+<h2 id="summary">Executive summary</h2>
+<div class="card">
+  Several accounts can now hold pending SWAP proposals for one item. The owner chooses on the item page, proposers can withdraw, and unlisting the item auto-rejects all pending proposals. Every write path shares one lock order and answers a race with a 409. No review found a critical defect. The warnings are a lock-mode refinement, UX polish, documentation, and deployment steps.
+</div>
+
+<h2 id="checks">Per-check status</h2>
+<div class="grid2">
+  <div class="card">
+    <span class="badge">Plan</span> <span class="pass">75/75</span>
+    <p>Source: <a href="completeness-report.md" target="_blank" rel="noopener">completeness-report.md</a>. All 75 steps are checked, and spot checks of every group found code behind them: migration 0121, the lock helpers, the write paths, withdraw with row 88, <code>swap_offers</code> batching, and the frontend components.</p>
+  </div>
+  <div class="card">
+    <span class="badge">Test suite</span> <span class="pass">ran in Group 10</span>
+    <p>Skipped in verification: the full suites ran in Group 10 (<a href="../implementation/work-log.md" target="_blank" rel="noopener">work-log.md</a>).</p>
+    <ul>
+      <li>Backend: 2291 passed, 2 failed — both known stale tests (owner_items <code>location_name</code>, migration 0053 round trip).</li>
+      <li>Matcher: 125 passed.</li>
+      <li>Vitest: 34 failed in 13 files — 28 baseline (<code>MyItemsViewCategory</code> now fixed), 6 from unrelated uncommitted edits in <code>ScenePicker.tsx</code> and <code>SearchView.tsx</code>.</li>
+      <li>Reality-check targeted re-runs: backend swap files 21 passed; frontend feature files 156 passed, 2 failed (both baseline).</li>
+      <li>The TDD red test is now green.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <span class="badge">Standards</span> <span class="pass">16/16</span>
+    <p>16 of 16 applicable standards are followed. The gap was documentation upkeep: D1–D3 (<span class="fixed">fixed</span>).</p>
+  </div>
+  <div class="card">
+    <span class="badge">Documentation</span>
+    <p>The work log is complete, and the 0121 runbook is present. <code>architecture.md</code> and <code>INDEX.md</code> were stale on SWAP_WITHDRAWN, the withdraw route and 0121 — addressed by D1–D3 in the fix cycle.</p>
+  </div>
+</div>
+
+<h2 id="reviews">Optional reviews</h2>
+<div class="card tablewrap">
+<table>
+  <thead><tr><th>Review</th><th>Verdict</th><th>Key points</th></tr></thead>
+  <tbody>
+    <tr><td>Code review</td><td><span class="sev warning">issues</span> 0 critical</td><td>W1 lock cycles; W2 stale success sheet; W3 unbounded reject loop under locks. Authorization, privacy and N+1 are all OK</td></tr>
+    <tr><td>Pragmatic</td><td><span class="pass">✅ appropriate</span></td><td>L1 <code>can_withdraw</code> is always true; L2 orphan fallback branch; L3 reject duplicates <code>_reject_pending_proposals</code></td></tr>
+    <tr><td>Production readiness</td><td><span class="pass">GO</span> with mitigations (88)</td><td>Untracked files; unrelated tsc error; lossy downgrade (documented); backend→web window; no rate limit</td></tr>
+    <tr><td>Reality check</td><td><span class="sev warning">⚠️ issues</span> functionally complete</td><td>G1 duplicate pending prompts; stale dev backend; G2 offered name; G4 nominative case of the owner's name</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="fixes">Fix &amp; Re-Verification History</h2>
+<div class="card tablewrap">
+<table>
+  <thead><tr><th>Issue</th><th>Fix applied</th><th>Re-check</th></tr></thead>
+  <tbody>
+    <tr><td class="id">W1 lock cycles</td><td><code>inventory/infrastructure/repository.py::get_item_for_update</code> → <code>FOR NO KEY UPDATE</code>; new test <code>test_getItemForUpdate_heldLock_reservationInsertDoesNotWait_secondLockDoes</code></td><td><span class="fixed">✓ resolved</span>: re-review confirms the PK is the only key and no caller updates a key or deletes the row; both cycles and the older take-vs-save cycle are gone</td></tr>
+    <tr><td class="id">W2 stale accept sheet</td><td><code>useReservationSettlement.accept</code> resets <code>accepted</code>; new hook test</td><td><span class="fixed">✓ resolved</span></td></tr>
+    <tr><td class="id">G1 one prompt per bell</td><td>Prompts grouped by item (<code>notificationIds</code>, count line); <code>notifications.mark_swap_prompts_read</code> called on accept, reject, withdraw and auto-reject; 4 backend and 6 frontend tests</td><td><span class="fixed">✓ resolved</span>, except <code>delete_event</code> (accepted residual)</td></tr>
+    <tr><td class="id">D1–D3 docs</td><td>architecture.md: 8 mailed kinds, withdraw row 88, lock mode, bells. INDEX.md: 0121 clause. spec.md: bells</td><td><span class="fixed">✓ resolved</span></td></tr>
+  </tbody>
+</table>
+</div>
+<div class="grid2">
+  <div class="card">
+    <b>Re-run</b> (<a href="test-suite-results.md" target="_blank" rel="noopener">test-suite-results.md</a>)
+    <ul>
+      <li>backend 2296 passed / 2 stale;</li>
+      <li>matcher 125 passed;</li>
+      <li>vitest 36 failed: 28 baseline, plus 8 from unrelated SceneLibraryView/ScenePicker/SearchView edits;</li>
+      <li>tsc 1 and eslint 40, unchanged and unrelated.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <b>Re-review</b> (<a href="code-review-reverify.md" target="_blank" rel="noopener">code-review-reverify.md</a>)
+    <p>Info I1–I4; I4 (spec text) is fixed.</p>
+  </div>
+</div>
+
+<h2 id="issues">Issues requiring attention (remaining)</h2>
+<div class="card tablewrap">
+<table>
+  <thead><tr><th>Severity</th><th>#</th><th>Source</th><th>Issue</th><th>Location</th><th>Fixable</th></tr></thead>
+  <tbody>
+    <tr><td><span class="sev warning">warning</span></td><td class="id">W3</td><td>code review</td><td><code>_reject_pending_proposals</code> runs 6–8 statements per proposal under the owner's locks</td><td><code>term_item_listings.py:1231</code></td><td>yes: batch profiles and the path</td></tr>
+    <tr><td><span class="sev warning">warning</span></td><td class="id">P1</td><td>production</td><td>8 new feature files are untracked</td><td>git working tree</td><td>user action (<code>git add</code> at commit time)</td></tr>
+    <tr><td><span class="sev warning">warning</span></td><td class="id">P2</td><td>production</td><td>Unrelated tsc error blocks <code>next build</code></td><td><code>features/scenes/SceneLibraryView.tsx:7</code></td><td>user's own edit</td></tr>
+    <tr><td><span class="sev warning">warning</span></td><td class="id">P3</td><td>production</td><td>Unguarded lossy downgrade</td><td>0121</td><td>no; documented, <code>pg_dump</code> mandatory</td></tr>
+    <tr><td><span class="sev warning">warning</span></td><td class="id">P4</td><td>production</td><td>Old web against the new backend shows proposal items as unreserved</td><td>deploy order</td><td>no; deploy web right after backend</td></tr>
+    <tr><td><span class="sev warning">warning</span></td><td class="id">P5</td><td>production</td><td>No rate limit on propose/withdraw cycles (bell spam)</td><td><code>/api/swap-proposals/*</code></td><td>optional</td></tr>
+    <tr><td><span class="sev warning">warning</span></td><td class="id">OPS</td><td>reality</td><td>Dev backend is stale and the database is not at 0121</td><td>local stack</td><td>user action: <code>alembic upgrade head</code> + restart</td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">L1</td><td>pragmatic</td><td><code>can_withdraw</code> is a constant</td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">L2</td><td>pragmatic</td><td>The orphan-row fallback in withdraw</td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">L3</td><td>pragmatic</td><td>Reject duplicates <code>_reject_pending_proposals</code></td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">N1/N2</td><td>—</td><td>Small frontend duplications</td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">G2</td><td>reality</td><td>The "Moje rezerwacje" dialog has no offered item name</td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">G3</td><td>reality</td><td>Mockup deviations: no owner chat button, no single „Zaproponuj zamianę” button, ghost-style withdraw button</td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">G4</td><td>reality</td><td>"odpowiedź Anna" uses the nominative instead of the genitive</td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">CR1</td><td>code review</td><td>The docstring omits withdraw</td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">CR2</td><td>code review</td><td>An unreachable 23505 would give a 500</td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">CR3</td><td>code review</td><td>A direct dict index in <code>build_swap_offers</code></td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">CR4</td><td>code review</td><td>The withdraw route bypasses the facade</td><td></td><td></td></tr>
+    <tr><td><span class="sev info">info</span></td><td class="id">CR5</td><td>code review</td><td>The reject message quote predates this feature</td><td></td><td></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="assessment">Overall assessment</h2>
+<div class="card tablewrap">
+<table>
+  <thead><tr><th>Area</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Plan</td><td class="pass">100%</td></tr>
+    <tr><td>Tests</td><td class="pass">passed, verified during implementation</td></tr>
+    <tr><td>Standards</td><td>compliant; docs gap</td></tr>
+    <tr><td>Critical issues</td><td class="pass">0</td></tr>
+    <tr><td>Verdict</td><td><span class="sev warning">⚠️ Passed with issues</span> after fixes; no critical</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="recommendations">Recommendations</h2>
+<div class="card">
+<ol>
+  <li><span class="fixed">Done:</span> W1, W2, G1 and D1–D3.</li>
+  <li>Optional: W3, L1–L3, G2/G4, and re-review info I1–I3.</li>
+  <li>Before trying it by hand: <code>alembic upgrade head</code>, restart the backend and web, then smoke-test with 3 accounts (also Phase 12 E2E).</li>
+</ol>
+</div>
+
+<h2 id="checklist">Verification checklist</h2>
+<div class="card">
+<ul class="check">
+  <li>Completeness checker</li>
+  <li>Test suite (skipped: ran in implementation)</li>
+  <li>Code review</li>
+  <li>Pragmatic review</li>
+  <li>Production readiness</li>
+  <li>Reality check</li>
+  <li>Reports on disk (5/5, plus test-suite-results.md and code-review-reverify.md)</li>
+  <li>Fix cycle 1 re-verified</li>
+</ul>
+</div>
+</main>
+</body>
+</html>

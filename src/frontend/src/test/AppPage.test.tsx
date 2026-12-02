@@ -19,7 +19,6 @@ import * as notificationsApi from "../api/notifications";
 import * as categoriesApi from "../api/categories";
 import * as reservationsApi from "../api/reservations";
 import * as itemListingPreferencesApi from "../api/itemListingPreferences";
-import * as termItemListingsApi from "../api/termItemListings";
 import * as localitiesApi from "../api/localities";
 import * as searchApi from "../api/search";
 import * as locationsApi from "../api/locations";
@@ -208,7 +207,6 @@ vi.mock("../api/termItemListings", async (importOriginal) => ({
   getMyTakenTermItemListings: vi.fn(),
   acceptSwapProposal: vi.fn(),
   rejectSwapProposal: vi.fn(),
-  getSwapProposalsForItem: vi.fn(),
 }));
 
 vi.mock("../api/reservations", async (importOriginal) => ({
@@ -722,6 +720,7 @@ describe("AppPage — home Zarezerwowane row", () => {
         mode: "GIFT",
         status: "PENDING",
         reservation_id: "res-9",
+        proposal_id: null,
         context_kind: "PERSONAL",
         context_name: null,
         occurs_at: null,
@@ -2002,6 +2001,7 @@ describe("AppPage — inventory item edit/delete", () => {
     reservation_id: null,
   };
 
+    pending_proposals: 0,
   function mockItems() {
     mockGuestDefaults();
     vi.mocked(inventoriesApi.getMyInventoryItems).mockResolvedValue([invItem]);
@@ -2071,6 +2071,7 @@ describe("AppPage — mode toggle errors and photo-moderation poll", () => {
     reservation_id: null,
   };
 
+    pending_proposals: 0,
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(inventoriesApi.getInventoryItemBalance).mockResolvedValue({
@@ -2584,6 +2585,7 @@ describe("AppPage — MyItemsView post-term-end fallback buttons (Bug #4c, full 
     reservation_id: null,
   };
 
+    pending_proposals: 0,
   it("the tile's own 'Odebrał' fallback confirms the transaction and silently refreshes the panel", async () => {
     mockGuestDefaults();
     vi.mocked(inventoriesApi.getMyInventoryItems).mockResolvedValue([
@@ -2627,7 +2629,7 @@ describe("AppPage — MyItemsView post-term-end fallback buttons (Bug #4c, full 
   });
 });
 
-describe("AppPage — MyItemsView swap accept success sheet", () => {
+describe("AppPage — MyItemsView \"Masz N propozycji\" tile pill", () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
@@ -2654,90 +2656,32 @@ describe("AppPage — MyItemsView swap accept success sheet", () => {
     reservation_id: null,
   };
 
-  const offer = (id: string, name: string): termItemListingsApi.SwapProposalOfferResponse => ({
-    id,
-    proposer_party_id: `p-${id}`,
-    proposer_display_name: `Osoba ${id}`,
-    offered_item_id: `i-${id}`,
-    offered_product_name: name,
-    created_at: "",
-  });
-
-  const accepted: termItemListingsApi.AcceptedSwapProposalResponse = {
-    id: "p1",
-    proposer_party_id: "p-p1",
-    listing_item_id: swapItem.id,
-    offered_item_id: "i-p1",
-    proposer_reservation_id: "r1",
-    status: "ACCEPTED",
-    created_at: "",
-    updated_at: "",
-    // 14.10.2026 is a Wednesday ("śr").
-    term_id: TERM_ID,
-    term_occurs_on: "2026-10-14T17:00:00",
-    group_id: GROUP_ID,
-    group_name: "Muzyczne Maluchy",
-  };
-
-  async function acceptFirstOffer(offers: termItemListingsApi.SwapProposalOfferResponse[]) {
+    pending_proposals: 0,
+  it.each([
+    [1, "Masz 1 propozycję", "masz 1 propozycję zamiany"],
+    [3, "Masz 3 propozycje", "masz 3 propozycje zamiany"],
+    [5, "Masz 5 propozycji", "masz 5 propozycji zamiany"],
+  ])("a tile with %i pending proposals shows the pill and names them in the tile link", async (n, pill, label) => {
     mockGuestDefaults();
-    vi.mocked(inventoriesApi.getMyInventoryItems).mockResolvedValue([swapItem]);
-    vi.mocked(termItemListingsApi.getSwapProposalsForItem).mockResolvedValue(offers);
+    vi.mocked(inventoriesApi.getMyInventoryItems).mockResolvedValue([{ ...swapItem, pending_proposals: n }]);
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: "Moje rzeczy" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Propozycje zamiany/ }));
-    fireEvent.click(screen.getAllByRole("button", { name: "Wybierz" })[0]);
-  }
 
-  it("opens 'Zamiana zaakceptowana' with the pair, date, group and the other-offers line", async () => {
-    vi.mocked(termItemListingsApi.acceptSwapProposal).mockResolvedValue(accepted);
-    await acceptFirstOffer([offer("p1", "Rowerek"), offer("p2", "Hulajnoga")]);
-
-    const dialog = await screen.findByRole("dialog", { name: "Zamiana zaakceptowana" });
-    expect(termItemListingsApi.acceptSwapProposal).toHaveBeenCalledWith("p1");
-    expect(dialog).toHaveTextContent("„Kask” ↔ „Rowerek”");
-    expect(dialog).toHaveTextContent("śr 14.10 o 17:00");
-    expect(dialog).toHaveTextContent("— Muzyczne Maluchy");
-    expect(dialog).toHaveTextContent("Przynieś „Kask” i odbierz „Rowerek” na tym terminie.");
-    expect(dialog).toHaveTextContent("Pozostałe propozycje zostały odrzucone.");
-    expect(within(dialog).getByRole("button", { name: /Dodaj do kalendarza/ })).toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Gotowe" }));
-    expect(screen.queryByRole("dialog", { name: "Zamiana zaakceptowana" })).not.toBeInTheDocument();
+    const tileLink = await screen.findByRole("link", { name: `Zobacz rzecz Kask, ${label}` });
+    const pillLink = screen.getByRole("link", { name: pill });
+    expect(pillLink).toHaveAttribute("href", tileLink.getAttribute("href"));
+    expect(tileLink.getAttribute("href")).toMatch(/\/product\/40$/);
+    expect(screen.queryByRole("button", { name: "Wybierz" })).not.toBeInTheDocument();
   });
 
-  it("a personal swap (no term or event) opens no sheet and points to the chat instead", async () => {
-    vi.mocked(termItemListingsApi.acceptSwapProposal).mockResolvedValue({
-      ...accepted,
-      term_id: null,
-      term_occurs_on: null,
-      group_id: null,
-      group_name: null,
-    });
-    await acceptFirstOffer([offer("p1", "Rowerek")]);
+  it("a tile without pending proposals shows no pill and the plain tile link", async () => {
+    mockGuestDefaults();
+    vi.mocked(inventoriesApi.getMyInventoryItems).mockResolvedValue([swapItem]);
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Moje rzeczy" }));
 
-    expect(
-      await screen.findByText("Zamiana przyjęta — odbiór osobisty, ustalcie szczegóły na czacie."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Zamiana zaakceptowana" })).not.toBeInTheDocument();
-  });
-
-  it("a failed accept keeps the inline error and opens no sheet", async () => {
-    vi.mocked(termItemListingsApi.acceptSwapProposal).mockRejectedValue(new Error("500"));
-    await acceptFirstOffer([offer("p1", "Rowerek")]);
-
-    expect(await screen.findByText("Nie udało się zaakceptować propozycji — spróbuj ponownie")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Zamiana zaakceptowana" })).not.toBeInTheDocument();
-  });
-
-  it("a 409 accept shows the server's message instead of the generic retry text", async () => {
-    vi.mocked(termItemListingsApi.acceptSwapProposal).mockRejectedValue(
-      new ApiError(409, "Conflict", { message: "Termin już się odbył" }),
-    );
-    await acceptFirstOffer([offer("p1", "Rowerek")]);
-
-    expect(await screen.findByText("Termin już się odbył")).toBeInTheDocument();
-    expect(screen.queryByText("Nie udało się zaakceptować propozycji — spróbuj ponownie")).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Zobacz rzecz Kask" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Masz \d/ })).not.toBeInTheDocument();
   });
 });
 
@@ -2967,7 +2911,8 @@ describe("AppPage — delete group (soft delete)", () => {
     const trash = await screen.findByRole("button", { name: "Usuń grupę Rytmika" });
     fireEvent.click(trash);
     const dialog = await screen.findByRole("alertdialog", { name: "Usunąć grupę „Rytmika”?" });
-    return { trash, dialog };
+    // The trash lives in the „⋯” sheet, which closes: the focus comes back to „⋯”.
+    return { trash: more, dialog };
   }
 
   it("trash opens the delete dialog", async () => {
@@ -3113,6 +3058,7 @@ describe("AppPage — redesigned navigation and pages", () => {
         held_points: null,
       },
     ]);
+        proposal_id: null,
     renderPanel("/account");
 
     expect(await screen.findByText("Nie masz jeszcze organizacji")).toBeInTheDocument();

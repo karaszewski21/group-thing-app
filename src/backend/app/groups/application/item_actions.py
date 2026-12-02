@@ -2,14 +2,16 @@
 the item's listing mode and availability, its reserved badge (as on the
 lists), its owner, how the viewer stands (ANONYMOUS/OWN/OTHER), the item's
 own location shaped for the viewer, the owner's upcoming contexts the viewer
-may see and, for the two parties of an open reservation or pending swap
-proposal, what they may do next. A PRIVATE item is a 404 for anyone who may
+may see, the pending swap proposals (a count for everyone, the list for the
+owner, their own for a proposer) and, for the two parties of an open
+reservation, what they may do next. A PRIVATE item is a 404 for anyone who may
 not see it (`item_visibility`), is offered only in PRIVATE circles' terms
 and is picked up personally only by a party sharing such a circle.
 
 The statement count does not grow with the number of contexts: one terms
 statement filtered for the viewer before its limit, one events statement,
-then batched eligibility, location and slug lookups. Take, propose and the
+then batched eligibility, location and slug lookups; nor with the number of
+proposals or proposers (`swap_offers.build_swap_offers`). Take, propose and the
 transaction actions re-validate all of this on write."""
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ from app.users.service import get_profile_by_account_user_id, get_profile_by_pri
 
 from ..infrastructure import events_acl, inventory_bridge, locations_acl, points_acl, repository
 from ..infrastructure.slug_resolver import resolve_organizer_slugs
-from ..models import ItemListingPreference, ItemVisibility, SwapProposal
+from ..models import ItemVisibility, SwapProposal
 from ..schemas import (
     ExchangeMode,
     ItemActionsOwnerResponse,
@@ -36,11 +38,14 @@ from ..schemas import (
     ItemActionsViewer,
     ItemContextOptionResponse,
     ItemLocationResponse,
+    ItemMyProposalResponse,
     ItemPartyReservationResponse,
+    SwapProposalOfferResponse,
 )
 from .item_visibility import require_item_visible
 from .owner_items import count_owner_items, owner_summary
 from .reserved_by import load_reserved_by_names
+from .swap_offers import build_swap_offers
 from .term_item_listings import is_listing_owner, transaction_action_flags
 
 MAX_CONTEXTS = 5
@@ -78,9 +83,7 @@ async def get_item_actions(
     ]
     leg = max(open_legs, key=lambda r: r.created_at) if open_legs else None
     proposals = await repository.list_pending_swap_proposals_for_listing_item(db, item_id)
-    available = (
-        listed and balance_status == inventory_bridge.BalanceStatus.AVAILABLE and not proposals
-    )
+    available = listed and balance_status == inventory_bridge.BalanceStatus.AVAILABLE
     inventory = await inventory_bridge.resolve_owning_inventory(db, item)
     owner = await _owner(db, inventory.owner_user_id)
     viewer = _viewer(viewer_party_id, owner.party_id)
@@ -91,11 +94,16 @@ async def get_item_actions(
     location = _viewer_location(item_location, viewer)
     live_location = item_location is not None and item_location.deleted_at is None
     reserved_by = leg.reserved_by_user_id if leg is not None else None
-    proposer = proposals[0].proposer_party_id if proposals else None
     names = await load_reserved_by_names(
         db,
-        [_ReservedState(balance_status, reserved_by, proposer)],
+        [_ReservedState(balance_status, reserved_by)],
         viewer_party_id,
+    )
+    owner_offers, my_proposal = await _proposal_views(
+        db,
+        proposals,
+        viewer_party_id,
+        owns=viewer_party_id is not None and is_listing_owner(preference, viewer_party_id),
     )
 
     return ItemActionsResponse(
@@ -104,9 +112,12 @@ async def get_item_actions(
         is_featured=preference is not None and preference.featured_at is not None,
         visibility=preference.visibility if viewer == "OWN" and preference is not None else None,
         available=available,
-        reservation=names.reservation(balance_status, reserved_by, proposer),
+        reservation=names.reservation(balance_status, reserved_by),
+        pending_proposals=len(proposals),
+        proposals=owner_offers,
+        my_proposal=my_proposal,
         party_reservation=(
-            await _party_reservation(db, leg, proposals, viewer_profile, preference, principal)
+            await _party_reservation(db, leg, viewer_profile, principal)
             if viewer_profile is not None and principal is not None
             else None
         ),
@@ -133,7 +144,6 @@ async def get_item_actions(
 class _ReservedState:
     balance_status: inventory_bridge.BalanceStatus
     reserved_by_user_id: uuid.UUID | None
-    proposer_party_id: uuid.UUID | None
 
 
 async def _owner(db: AsyncSession, owner_user_id: uuid.UUID) -> ItemActionsOwnerResponse:
@@ -255,53 +265,47 @@ def _viewer_location(
     return ItemLocationResponse(locality=locality, formatted_address=None, deleted_at=None)
 
 
+async def _proposal_views(
+    db: AsyncSession,
+    proposals: list[SwapProposal],
+    viewer_party_id: uuid.UUID | None,
+    *,
+    owns: bool,
+) -> tuple[list[SwapProposalOfferResponse], ItemMyProposalResponse | None]:
+    """Every pending proposal (oldest first) for the listing owner; the
+    viewer's own one for a proposer; neither for anyone else."""
+    if owns:
+        return await build_swap_offers(db, proposals), None
+    mine = next((p for p in proposals if p.proposer_party_id == viewer_party_id), None)
+    if mine is None:
+        return [], None
+    (offer,) = await build_swap_offers(db, [mine])
+    return [], ItemMyProposalResponse(**offer.model_dump(), can_withdraw=True)
+
+
 async def _party_reservation(
     db: AsyncSession,
     leg: inventory_bridge.Reservation | None,
-    proposals: list[SwapProposal],
     viewer: UserProfile,
-    preference: ItemListingPreference | None,
     principal: Principal,
 ) -> ItemPartyReservationResponse | None:
     """The viewer's part in the item's newest open reservation `leg` (GIVER
-    holds the item, RECEIVER gets it), else in one of its PROPOSED swap
-    `proposals` (the listing owner, oldest proposal first; or the proposer's
-    own); `None` for anyone else."""
+    holds the item, RECEIVER gets it); `None` for anyone else."""
     user_id = cast(uuid.UUID, viewer.account_user_id)
-    if leg is not None and user_id in (leg.reserved_by_user_id, leg.giver_user_id):
-        can_confirm, can_cancel = await transaction_action_flags(db, leg, user_id, principal)
-        held = (
-            await points_acl.hold_amounts(db, [cast(uuid.UUID, leg.id)])
-            if leg.reservation_type == inventory_bridge.ReservationType.POINTS
-            else {}
-        )
-        return ItemPartyReservationResponse(
-            role="GIVER" if user_id == leg.giver_user_id else "RECEIVER",
-            reservation_id=cast(uuid.UUID, leg.id),
-            proposal_id=None,
-            reservation_type=leg.reservation_type,
-            personal_pickup=leg.term_id is None and leg.event_id is None,
-            can_confirm=can_confirm,
-            can_cancel=can_cancel,
-            can_accept=False,
-            can_reject=False,
-            held_points=held.get(cast(uuid.UUID, leg.id)),
-        )
-
-    owns = is_listing_owner(preference, viewer.party_id)
-    proposal = next((p for p in proposals if owns or p.proposer_party_id == viewer.party_id), None)
-    if proposal is None:
+    if leg is None or user_id not in (leg.reserved_by_user_id, leg.giver_user_id):
         return None
-    proposer_leg = await inventory_bridge.get_reservation(db, proposal.proposer_reservation_id)
+    can_confirm, can_cancel = await transaction_action_flags(db, leg, user_id, principal)
+    held = (
+        await points_acl.hold_amounts(db, [cast(uuid.UUID, leg.id)])
+        if leg.reservation_type == inventory_bridge.ReservationType.POINTS
+        else {}
+    )
     return ItemPartyReservationResponse(
-        role="GIVER" if owns else "RECEIVER",
-        reservation_id=None,
-        proposal_id=cast(uuid.UUID, proposal.id),
-        reservation_type=inventory_bridge.ReservationType.SWAP,
-        personal_pickup=proposer_leg.term_id is None and proposer_leg.event_id is None,
-        can_confirm=False,
-        can_cancel=False,
-        can_accept=owns,
-        can_reject=owns,
-        held_points=None,
+        role="GIVER" if user_id == leg.giver_user_id else "RECEIVER",
+        reservation_id=cast(uuid.UUID, leg.id),
+        reservation_type=leg.reservation_type,
+        personal_pickup=leg.term_id is None and leg.event_id is None,
+        can_confirm=can_confirm,
+        can_cancel=can_cancel,
+        held_points=held.get(cast(uuid.UUID, leg.id)),
     )

@@ -16,11 +16,15 @@ import { getMyTakenTermItemListings, getMyTermItemListings } from "../../../api/
  * `SWAP_PROPOSED` carries no `proposalId`/accept-reject affordance here —
  * the host can only ever surface the FIRST pending action, which would
  * pre-empt the actual choice among possibly several competing offers. It
- * only links to "Moje rzeczy", where `MyItemsView` lists every pending offer
- * against the item together. */
+ * only links to the item page (`linkPath`), where the owner sees every
+ * pending offer against the item and picks one. So the unread proposals of
+ * one item (same `link_path`) make ONE prompt: the newest one's message,
+ * with `notificationIds` listing every unread bell behind it (newest first),
+ * all marked read once the prompt is opened or dismissed. */
 export interface PendingSwapAction {
   kind: "SWAP_PROPOSED";
   notificationId: string;
+  notificationIds: string[];
   message: string;
   linkPath: string | null;
 }
@@ -51,29 +55,53 @@ export function parseTermIdFromLinkPath(linkPath: string | null): string | null 
   return match ? match[1] : null;
 }
 
-/** Swap/confirm actions, derived from unread notifications. */
+/** Unread `SWAP_PROPOSED` bells grouped per item (`link_path`, else the
+ * bell itself), newest first. */
+function swapBellsByItem(unread: NotificationResponse[]): Map<string, NotificationResponse[]> {
+  const groups = new Map<string, NotificationResponse[]>();
+  for (const n of unread) {
+    if (n.kind !== "SWAP_PROPOSED") continue;
+    const key = n.link_path ?? `n:${n.id}`;
+    groups.set(key, [...(groups.get(key) ?? []), n]);
+  }
+  for (const bells of groups.values()) bells.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return groups;
+}
+
+/** Swap/confirm actions, derived from unread notifications; one swap
+ * action per item. */
 export function derivePendingActions(notifications: NotificationResponse[]): PendingAction[] {
-  return notifications
-    .filter((n) => n.read_at === null)
-    .flatMap((n): PendingAction[] => {
-      if (n.kind === "SWAP_PROPOSED") {
-        return [{ kind: "SWAP_PROPOSED", notificationId: n.id, message: n.message, linkPath: n.link_path }];
-      }
-      if (n.kind === "TERM_CONFIRMATION_NEEDED") {
-        return [
-          {
-            kind: "TERM_CONFIRMATION_NEEDED",
-            notificationId: n.id,
-            message: n.message,
-            linkPath: n.link_path,
-            termId: parseTermIdFromLinkPath(n.link_path),
-            reservationId: n.reservation_id ?? null,
-            proposalId: n.proposal_id ?? null,
-          },
-        ];
-      }
-      return [];
-    });
+  const unread = notifications.filter((n) => n.read_at === null);
+  const swapBells = swapBellsByItem(unread);
+  return unread.flatMap((n): PendingAction[] => {
+    if (n.kind === "SWAP_PROPOSED") {
+      const bells = swapBells.get(n.link_path ?? `n:${n.id}`) ?? [n];
+      if (bells[0].id !== n.id) return [];
+      return [
+        {
+          kind: "SWAP_PROPOSED",
+          notificationId: n.id,
+          notificationIds: bells.map((b) => b.id),
+          message: n.message,
+          linkPath: n.link_path,
+        },
+      ];
+    }
+    if (n.kind === "TERM_CONFIRMATION_NEEDED") {
+      return [
+        {
+          kind: "TERM_CONFIRMATION_NEEDED",
+          notificationId: n.id,
+          message: n.message,
+          linkPath: n.link_path,
+          termId: parseTermIdFromLinkPath(n.link_path),
+          reservationId: n.reservation_id ?? null,
+          proposalId: n.proposal_id ?? null,
+        },
+      ];
+    }
+    return [];
+  });
 }
 
 /** The snooze key of an action. */

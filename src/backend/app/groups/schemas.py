@@ -447,9 +447,8 @@ class PublicNeededItemResponse(BaseModel):
 
 class ReservedByResponse(BaseModel):
     """A listed item's reserved badge. `by_name` is the party who would
-    receive the item (the taker or swap counterparty, or the proposer of a
-    pending swap proposal), `None` for an anonymous viewer; `by_me` is true
-    when the viewer is that party."""
+    receive the item (the taker or swap counterparty), `None` for an
+    anonymous viewer; `by_me` is true when the viewer is that party."""
 
     by_name: str | None
     by_me: bool
@@ -475,6 +474,10 @@ class PublicItemListingResponse(BaseModel):
     added_at: datetime
     # `None` while the item is available.
     reservation: ReservedByResponse | None
+    # Still pending swap proposals for the item, and whether the viewer made
+    # one of them (false when anonymous).
+    pending_proposals: int
+    proposed_by_me: bool
 
 
 class PublicTermResponse(BaseModel):
@@ -574,8 +577,8 @@ ExchangeMode = Literal["GIFT", "SWAP", "POINTS"]
 class MyReservationResponse(BaseModel):
     """One row of `GET /api/reservations/mine`: an item the caller is about
     to receive. `PROPOSED` is the caller's swap offer still awaiting the
-    owner (`reservation_id` `None`); `PENDING`/`CONFIRMED` is their open
-    reservation."""
+    owner (`reservation_id` `None`, `proposal_id` set); `PENDING`/`CONFIRMED`
+    is their open reservation (`proposal_id` `None`)."""
 
     item_id: uuid.UUID
     product_name: str
@@ -585,6 +588,7 @@ class MyReservationResponse(BaseModel):
     mode: ExchangeMode
     status: Literal["PROPOSED", "PENDING", "CONFIRMED"]
     reservation_id: uuid.UUID | None
+    proposal_id: uuid.UUID | None
     context_kind: Literal["TERM", "EVENT", "PERSONAL"]
     # The term's circle name or the event's name; `None` for a personal pickup.
     context_name: str | None
@@ -871,6 +875,8 @@ class MyInventoryItemResponse(BaseModel):
     # As `GET /api/inventory-items/{id}/balance` reports them.
     balance_status: BalanceStatus
     reservation_id: uuid.UUID | None
+    # Still pending swap proposals for the item.
+    pending_proposals: int
 
 
 class MyInventoryItemCountsResponse(BaseModel):
@@ -1005,29 +1011,29 @@ class ItemLocationResponse(BaseModel):
 
 
 class ItemPartyReservationResponse(BaseModel):
-    """The caller's part in the item's open reservation or pending swap
-    proposal. `role` is GIVER for the item's holder, RECEIVER for the party
-    who would get it; the flags follow the write paths' own rules.
-    `held_points` is the HOLD amount of a POINTS reservation (both parties
-    see it), `None` otherwise."""
+    """The caller's part in the item's open reservation (pending swap
+    proposals are `ItemActionsResponse.proposals`/`my_proposal`). `role` is
+    GIVER for the item's holder, RECEIVER for the party who gets it; the
+    flags follow the write paths' own rules. `held_points` is the HOLD
+    amount of a POINTS reservation (both parties see it), `None` otherwise."""
 
     role: Literal["GIVER", "RECEIVER"]
-    reservation_id: uuid.UUID | None
-    proposal_id: uuid.UUID | None
+    reservation_id: uuid.UUID
     reservation_type: ReservationType
     personal_pickup: bool
     can_confirm: bool
     can_cancel: bool
-    can_accept: bool
-    can_reject: bool
     held_points: int | None
 
 
 class ItemActionsResponse(BaseModel):
     """The item page's action read model. `mode` is null without a listing
-    preference; `available` means listed (ACTIVE), AVAILABLE and without a
-    pending swap proposal; `reservation` is the reserved badge (null while
-    nobody reserves the item); `visibility` is the listing's visibility for
+    preference; `available` means listed (ACTIVE) and AVAILABLE, pending
+    swap proposals do not block it; `reservation` is the reserved badge of
+    a real reservation (null while nobody holds the item);
+    `pending_proposals` counts the PROPOSED swap proposals for every viewer,
+    `proposals` lists them oldest first for the owner (`[]` for anyone
+    else) and `my_proposal` is the viewer's own; `visibility` is the listing's visibility for
     its owner and null for anyone else or without a listing preference;
     `contexts` holds at most 5 upcoming contexts the viewer may see.
     `points_price` is the price of a POINTS listing, `None` otherwise."""
@@ -1038,6 +1044,9 @@ class ItemActionsResponse(BaseModel):
     visibility: ItemVisibility | None
     available: bool
     reservation: ReservedByResponse | None
+    pending_proposals: int
+    proposals: list[SwapProposalOfferResponse]
+    my_proposal: ItemMyProposalResponse | None
     party_reservation: ItemPartyReservationResponse | None
     owner: ItemActionsOwnerResponse
     viewer: ItemActionsViewer
@@ -1091,18 +1100,32 @@ class AcceptedSwapProposalResponse(SwapProposalResponse):
 
 
 class SwapProposalOfferResponse(BaseModel):
-    """One pending offer against one of the caller's own SWAP-listed items
-    (`GET /api/term-item-listings/{item_id}/swap-proposals`) — enough to
-    render "X oferuje Y" and let the owner `acceptSwapProposal` directly,
-    without a second round trip to resolve the proposer's name or their
-    offered item's product."""
+    """One pending offer against a SWAP-listed item (the owner's
+    `/actions.proposals`, the proposer's `/actions.my_proposal` and
+    `GET /api/term-item-listings/{item_id}/swap-proposals`) — enough to
+    render "X oferuje Y" with a link to the offered item and where the swap
+    would happen, without a second round trip. `context_name` is the term's
+    circle name or the event's name and `occurs_at` its naive Warsaw time,
+    both `None` for a personal pickup."""
 
     id: uuid.UUID
     proposer_party_id: uuid.UUID
     proposer_display_name: str
     offered_item_id: uuid.UUID
     offered_product_name: str
+    offered_item_path: str
+    context_kind: Literal["TERM", "EVENT", "PERSONAL"]
+    context_name: str | None
+    occurs_at: datetime | None
     created_at: datetime
+
+
+class ItemMyProposalResponse(SwapProposalOfferResponse):
+    """The viewer's own pending proposal on the item. `can_withdraw` is
+    constant `true` for now, since only PROPOSED proposals are shown; the
+    withdraw route re-checks."""
+
+    can_withdraw: bool
 
 
 # --- Group exchange summary (authenticated,

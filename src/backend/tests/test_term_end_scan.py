@@ -102,7 +102,9 @@ async def _resolve_product(client: AsyncClient, token: str, name: str) -> int:
     return r.json()["id"]
 
 
-async def _register_personal_item(client: AsyncClient, token: str, product_name: str) -> int:
+async def _register_personal_item(
+    client: AsyncClient, token: str, product_name: str
+) -> uuid.UUID:
     product_id = await _resolve_product(client, token, product_name)
     inv = await client.post(
         "/api/inventories",
@@ -121,7 +123,7 @@ async def _register_personal_item(client: AsyncClient, token: str, product_name:
         headers=_auth(token),
     )
     assert item.status_code == 201
-    return item.json()["id"]
+    return uuid.UUID(item.json()["id"])
 
 
 async def _push_term_into_past(db_session: AsyncSession, term_id: int) -> None:

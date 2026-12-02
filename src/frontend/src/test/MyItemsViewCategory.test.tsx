@@ -123,6 +123,7 @@ const item: MyInventoryItemResponse = {
   points_value: null,
   balance_status: "AVAILABLE",
   reservation_id: null,
+  pending_proposals: 0,
 };
 
 const pendingItem: MyInventoryItemResponse = { ...item, photos_moderation_pending: true };
@@ -525,7 +526,7 @@ describe("MyItemsView — photos in moderation do not block the mode toggles", (
 });
 
 describe("NotificationKind — frontend union matches backend enum", () => {
-  it("includes all 13 backend NotificationKind members", () => {
+  it("includes all 14 backend NotificationKind members", () => {
     const allKinds: NotificationKind[] = [
       "PLEDGE_CREATED",
       "PLEDGE_WITHDRAWN",
@@ -534,6 +535,7 @@ describe("NotificationKind — frontend union matches backend enum", () => {
       "SWAP_PROPOSED",
       "SWAP_ACCEPTED",
       "SWAP_REJECTED",
+      "SWAP_WITHDRAWN",
       "TERM_CONFIRMATION_NEEDED",
       "TERM_ALREADY_RESOLVED",
       "ITEM_RESERVED_FOR_PICKUP",
@@ -541,8 +543,8 @@ describe("NotificationKind — frontend union matches backend enum", () => {
       "WANT_MATCH_FOUND",
       "WANT_EXPIRING",
     ];
-    expect(allKinds).toHaveLength(13);
-    expect(new Set(allKinds).size).toBe(13);
+    expect(allKinds).toHaveLength(14);
+    expect(new Set(allKinds).size).toBe(14);
   });
 });
 

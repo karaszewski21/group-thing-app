@@ -22,7 +22,11 @@ import { ACCESS_DENIED_MESSAGE } from "../api/problem";
 import type { ItemDetailsResponse } from "../api/items";
 import type { Category } from "../api/categories";
 import type { InventoryBalanceResponse, InventoryItemResponse, MyInventoryItemResponse } from "../api/inventories";
-import type { AcceptedSwapProposalResponse, SwapProposalResponse } from "../api/termItemListings";
+import type {
+  AcceptedSwapProposalResponse,
+  SwapProposalOfferResponse,
+  SwapProposalResponse,
+} from "../api/termItemListings";
 import type { ProductResponse } from "../api/products";
 import { makeItemLocation, makeLocality, makeLocationResponse } from "./fixtures/locations";
 import { makeWant } from "./fixtures/wants";
@@ -59,6 +63,7 @@ vi.mock("../api/termItemListings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/termItemListings")>()),
   acceptSwapProposal: vi.fn(),
   rejectSwapProposal: vi.fn(),
+  withdrawSwapProposal: vi.fn(),
 }));
 
 vi.mock("../api/wants", () => ({
@@ -229,6 +234,9 @@ function itemActions(overrides: Partial<ItemActionsResponse> = {}): ItemActionsR
     visibility: null,
     available: true,
     reservation: null,
+    pending_proposals: 0,
+    proposals: [],
+    my_proposal: null,
     party_reservation: null,
     owner: OWNER,
     viewer: "OTHER",
@@ -243,13 +251,10 @@ function party(overrides: Partial<ItemPartyReservationResponse> = {}): ItemParty
   return {
     role: "RECEIVER",
     reservation_id: "r-1",
-    proposal_id: null,
     reservation_type: "GIFT",
     personal_pickup: true,
     can_confirm: false,
     can_cancel: false,
-    can_accept: false,
-    can_reject: false,
     held_points: null,
     ...overrides,
   };
@@ -582,6 +587,7 @@ describe("ItemDetailPage context actions", () => {
     photos_moderation_pending: false,
     balance_status: "AVAILABLE",
     reservation_id: null,
+    pending_proposals: 0,
   };
   const availableBalance: InventoryBalanceResponse = {
     id: "b1",
@@ -1199,52 +1205,210 @@ describe("ItemDetailPage context actions", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Termin już minął");
   });
 
-  it("party: the owner accepts or rejects a pending swap proposal", async () => {
+  const ANNA_OFFER: SwapProposalOfferResponse = {
+    id: "s1",
+    proposer_party_id: "p2",
+    proposer_display_name: "Anna K.",
+    offered_item_id: "m1",
+    offered_product_name: "Sweter wełniany",
+    offered_item_path: "/p2/product/m1",
+    context_kind: "TERM",
+    context_name: "Krąg Mokotów",
+    occurs_at: "2026-12-14T10:00:00",
+    created_at: "2026-12-01T10:00:00",
+  };
+  const TOMEK_OFFER: SwapProposalOfferResponse = {
+    ...ANNA_OFFER,
+    id: "s2",
+    proposer_party_id: "p3",
+    proposer_display_name: "Tomek W.",
+    offered_item_id: "m2",
+    offered_product_name: "Plecak trekkingowy",
+    offered_item_path: "/p3/product/m2",
+    context_kind: "PERSONAL",
+    context_name: null,
+    occurs_at: null,
+  };
+  const BARTEK_OFFER: SwapProposalOfferResponse = {
+    ...ANNA_OFFER,
+    id: "s3",
+    proposer_party_id: "p4",
+    proposer_display_name: "Bartek L.",
+    offered_item_id: "m3",
+    offered_product_name: "Gra planszowa",
+    offered_item_path: "/p4/product/m3",
+    context_kind: "EVENT",
+    context_name: "Jarmark sąsiedzki",
+  };
+  const FOOTNOTE = "Przyjmij jedną — pozostałe odrzucimy automatycznie i powiadomimy te osoby.";
+
+  function ownWithProposals(proposals: SwapProposalOfferResponse[]) {
     vi.mocked(itemsApi.getItemDetails).mockResolvedValue(details({ is_owner: true }));
     vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
-      itemActions({
-        viewer: "OWN",
-        party_reservation: party({
-          role: "GIVER",
-          reservation_id: null,
-          proposal_id: "s1",
-          reservation_type: "SWAP",
-          can_accept: true,
-          can_reject: true,
-        }),
-      }),
+      itemActions({ viewer: "OWN", mode: "SWAP", pending_proposals: proposals.length, proposals }),
     );
+  }
+
+  it("owner: every pending proposal links its offered item, says who and where, with the footnote", async () => {
+    ownWithProposals([ANNA_OFFER, TOMEK_OFFER, BARTEK_OFFER]);
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    const section = await screen.findByRole("region", { name: "Propozycje zamiany (3)" });
+    expect(screen.getByText("3 propozycje zamiany")).toBeInTheDocument();
+    const entries = within(section).getAllByRole("listitem");
+    expect(entries).toHaveLength(3);
+    expect(within(entries[0]).getByRole("link", { name: "Sweter wełniany" })).toHaveAttribute("href", "/p2/product/m1");
+    expect(entries[0]).toHaveTextContent("Anna K. · termin 14 grudnia, Krąg Mokotów");
+    expect(entries[1]).toHaveTextContent("Tomek W. · odbiór osobisty");
+    expect(entries[2]).toHaveTextContent("Bartek L. · wydarzenie 14 grudnia, Jarmark sąsiedzki");
+    const buttons = within(entries[0]).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual(["Przyjmij", "Odrzuć"]);
+    expect(section).toHaveTextContent(FOOTNOTE);
+  });
+
+  it("owner: accepting a term proposal opens the success sheet noting the rejected others", async () => {
+    ownWithProposals([ANNA_OFFER, TOMEK_OFFER]);
     const accepted: AcceptedSwapProposalResponse = {
       ...proposal,
+      status: "ACCEPTED",
+      term_id: "t-1",
+      term_occurs_on: "2026-12-14T10:00:00",
+      group_id: "g-1",
+      group_name: "Krąg Mokotów",
+    };
+    vi.mocked(termItemListingsApi.acceptSwapProposal).mockResolvedValue(accepted);
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    const section = await screen.findByRole("region", { name: "Propozycje zamiany (2)" });
+    fireEvent.click(within(within(section).getAllByRole("listitem")[0]).getByRole("button", { name: "Przyjmij" }));
+
+    const sheet = await screen.findByRole("dialog", { name: "Zamiana zaakceptowana" });
+    expect(termItemListingsApi.acceptSwapProposal).toHaveBeenCalledWith("s1");
+    expect(sheet).toHaveTextContent("„Wózek spacerowy Baby Jogger” ↔ „Sweter wełniany”");
+    expect(sheet).toHaveTextContent("Pozostałe propozycje zostały odrzucone.");
+  });
+
+  it("owner: a single personal proposal has no footnote and its accept shows the chat message", async () => {
+    ownWithProposals([TOMEK_OFFER]);
+    vi.mocked(termItemListingsApi.acceptSwapProposal).mockResolvedValue({
+      ...proposal,
+      id: "s2",
       status: "ACCEPTED",
       term_id: null,
       term_occurs_on: null,
       group_id: null,
       group_name: null,
-    };
-    vi.mocked(termItemListingsApi.acceptSwapProposal).mockResolvedValue(accepted);
-    vi.mocked(termItemListingsApi.rejectSwapProposal).mockResolvedValue({ ...proposal, status: "REJECTED" });
+    });
     await renderPage(`/bartek/product/${ITEM_ID}`);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Przyjmij zamianę" }));
+    const section = await screen.findByRole("region", { name: "Propozycje zamiany (1)" });
+    expect(section).not.toHaveTextContent(FOOTNOTE);
+    fireEvent.click(within(section).getByRole("button", { name: "Przyjmij" }));
+
     expect(
       await screen.findByText("Zamiana przyjęta — odbiór osobisty, ustalcie szczegóły na czacie."),
     ).toBeInTheDocument();
-    expect(termItemListingsApi.acceptSwapProposal).toHaveBeenCalledWith("s1");
+    expect(screen.queryByRole("dialog", { name: "Zamiana zaakceptowana" })).not.toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Odrzuć" }));
+  it("owner: reject asks first, then drops the entry and confirms who was rejected", async () => {
+    ownWithProposals([ANNA_OFFER, TOMEK_OFFER]);
+    vi.mocked(termItemListingsApi.rejectSwapProposal).mockResolvedValue({ ...proposal, status: "REJECTED" });
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    const section = await screen.findByRole("region", { name: "Propozycje zamiany (2)" });
+    const reject = within(within(section).getAllByRole("listitem")[0]).getByRole("button", { name: "Odrzuć" });
+    fireEvent.click(reject);
     const ask = await screen.findByRole("alertdialog", { name: "Odrzucić propozycję zamiany?" });
+    expect(ask).toHaveTextContent(
+      "Anna K. proponuje „Sweter wełniany”. Osoba proponująca zamianę dostanie powiadomienie, a jej rzecz się odblokuje.",
+    );
     fireEvent.click(within(ask).getByRole("button", { name: "Anuluj" }));
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(termItemListingsApi.rejectSwapProposal).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Odrzuć" }));
+    vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
+      itemActions({ viewer: "OWN", mode: "SWAP", pending_proposals: 1, proposals: [TOMEK_OFFER] }),
+    );
+    fireEvent.click(reject);
     fireEvent.click(
       within(await screen.findByRole("alertdialog", { name: "Odrzucić propozycję zamiany?" })).getByRole("button", {
-        name: "Tak, odrzuć",
+        name: "Odrzuć",
       }),
     );
     await waitFor(() => expect(termItemListingsApi.rejectSwapProposal).toHaveBeenCalledWith("s1"));
+    expect(await screen.findByText("Odrzucono propozycję od Anna K.")).toHaveAttribute("role", "status");
+    expect(await screen.findByRole("region", { name: "Propozycje zamiany (1)" })).not.toHaveTextContent(
+      "Sweter wełniany",
+    );
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("proposer: the card shows my offer and withdraws it after asking; the item is open again", async () => {
+    vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
+      itemActions({
+        mode: "SWAP",
+        location: LOCATION,
+        personal_pickup_available: true,
+        pending_proposals: 3,
+        my_proposal: { ...ANNA_OFFER, can_withdraw: true },
+      }),
+    );
+    vi.mocked(termItemListingsApi.withdrawSwapProposal).mockResolvedValue({ ...proposal, status: "WITHDRAWN" });
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    const card = await screen.findByRole("region", { name: "Twoja propozycja" });
+    expect(screen.getByText("3 propozycje zamiany")).toBeInTheDocument();
+    expect(screen.getAllByText("Twoja propozycja").some((pill) => pill.classList.contains("bg-primary-soft"))).toBe(true);
+    expect(card).toHaveTextContent("Oferujesz Sweter wełniany · termin 14 grudnia, Krąg Mokotów");
+    expect(within(card).getByRole("link", { name: "Sweter wełniany" })).toHaveAttribute("href", "/p2/product/m1");
+    expect(card).toHaveTextContent("Czekasz na odpowiedź Bartek K. Możesz napisać na czacie.");
+    expect(screen.queryByRole("button", { name: PERSONAL })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: CHAT })).toBeEnabled();
+
+    fireEvent.click(within(card).getByRole("button", { name: "Wycofaj propozycję" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Wycofać propozycję zamiany?" });
+    expect(ask).toHaveTextContent("Twoja rzecz „Sweter wełniany” znów będzie dostępna. Bartek K. dostanie powiadomienie.");
+    vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
+      itemActions({ mode: "SWAP", location: LOCATION, personal_pickup_available: true, pending_proposals: 2 }),
+    );
+    fireEvent.click(within(ask).getByRole("button", { name: "Wycofaj" }));
+
+    await waitFor(() => expect(termItemListingsApi.withdrawSwapProposal).toHaveBeenCalledWith("s1"));
+    expect(await screen.findByText("Wycofano propozycję zamiany.")).toHaveAttribute("role", "status");
+    expect(await screen.findByRole("button", { name: PERSONAL })).not.toHaveAttribute("aria-disabled");
+    expect(screen.queryByRole("region", { name: "Twoja propozycja" })).not.toBeInTheDocument();
+  });
+
+  it("other viewer: the count pill and the hint, with the actions still open", async () => {
+    vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
+      itemActions({
+        mode: "SWAP",
+        location: LOCATION,
+        contexts: [TERM_CONTEXT],
+        personal_pickup_available: true,
+        pending_proposals: 2,
+      }),
+    );
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    expect(await screen.findByText("2 propozycje zamiany")).toHaveClass("bg-teal-soft");
+    expect(
+      screen.getByText("Dostępna · inni też zaproponowali zamianę — właściciel wybierze jedną."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: PERSONAL })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("button", { name: CHOOSE })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("other viewer: no hint without pending proposals", async () => {
+    vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
+      itemActions({ mode: "SWAP", location: LOCATION, personal_pickup_available: true }),
+    );
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    expect(await screen.findByRole("button", { name: PERSONAL })).toBeInTheDocument();
+    expect(screen.queryByText(/inni też zaproponowali/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/propozycj/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -1252,11 +1416,6 @@ describe("ItemDetailPage context actions", () => {
       "the GIFT giver waits for the receiver",
       party({ role: "GIVER", can_cancel: true }),
       "Przekazanie potwierdza Anna Kowalska, gdy odbierze rzecz.",
-    ],
-    [
-      "the proposer waits for the owner",
-      party({ reservation_id: "r-2", proposal_id: "s1", reservation_type: "SWAP" }),
-      "Czekasz na odpowiedź Bartek K. Możesz napisać na czacie.",
     ],
     ["a term reservation before its end", party({ personal_pickup: false }), "Potwierdzicie po terminie."],
   ])("party hint: %s", async (_name, partyReservation, hint) => {
@@ -1317,7 +1476,7 @@ describe("ItemDetailPage context actions", () => {
     expect(await screen.findByText("Wątek rozmowy")).toBeInTheDocument();
   });
 
-  it("a pending proposal on an AVAILABLE balance suppresses Dostępna", async () => {
+  it("a reservation on a stale AVAILABLE status suppresses Dostępna", async () => {
     vi.mocked(itemsApi.getItemDetails).mockResolvedValue(
       details({
         is_owner: false,

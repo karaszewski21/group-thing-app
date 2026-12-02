@@ -158,6 +158,8 @@ ITEM_KEYS = {
     "thumb_url",
     "added_at",
     "reservation",
+    "pending_proposals",
+    "proposed_by_me",
 }
 
 

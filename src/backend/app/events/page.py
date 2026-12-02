@@ -64,14 +64,14 @@ async def _listed_items_by_party(
     """Each party's first 3 live listed items — AVAILABLE, RESERVED or
     IN_TRANSIT, carrying a listing preference; featured first (most recently
     featured first), then newest (preference `created_at` descending), then
-    item id — with their reserved badge for the viewer,
-    and how many such items they have in total: one statement, plus one for
+    item id — with their reserved badge and pending swap proposals for the
+    viewer, and how many such items they have in total: one statement, plus one for
     the thumbnails when storage is configured and at most two for the
     reserver names of a logged-in viewer."""
     preferences = groups_acl.item_listing_preferences_select(party_ids).subquery("preferences")
-    listed = groups_acl.with_pending_proposer(inventory_acl.listed_items_select()).subquery(
-        "listed_items"
-    )
+    listed = groups_acl.with_pending_proposals(
+        inventory_acl.listed_items_select(), viewer_party_id
+    ).subquery("listed_items")
     ranked = (
         select(
             preferences.c.owner_party_id,
@@ -84,7 +84,8 @@ async def _listed_items_by_party(
             listed.c.product_name,
             listed.c.balance_status,
             listed.c.reserved_by_user_id,
-            listed.c.proposer_party_id,
+            listed.c.pending_proposals,
+            listed.c.proposed_by_me,
             func.row_number()
             .over(
                 partition_by=preferences.c.owner_party_id,
@@ -133,6 +134,8 @@ async def _listed_items_by_party(
                     if reservation is None
                     else ReservedByResponse(by_name=reservation.by_name, by_me=reservation.by_me)
                 ),
+                pending_proposals=row.pending_proposals,
+                proposed_by_me=row.proposed_by_me,
             )
         )
     return items, totals

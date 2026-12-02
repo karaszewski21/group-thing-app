@@ -256,15 +256,17 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
     (_methods("GET"), r"^/api/term-item-listings(/.*)?$", ("READ", "mcp:read")),  # 57
     (_methods("GET"), r"^/api/item-listing-preferences(/.*)?$", ("READ", "mcp:read")),  # 59
     (_methods("PUT"), r"^/api/item-listing-preferences(/.*)?$", ("EDIT", "mcp:edit")),  # 60
-    # 62-64: the SWAP accept/reject flow and post-Term confirmation
+    # 62-64 and 88: the SWAP accept/reject flow, the proposer's withdraw
+    # (row 88, added later and kept beside reject) and post-Term confirmation
     # (implementation/spec.md's giveaway/exchange rework, Task Group 5), with
     # the same permission requirement as `POST /api/items/{id}/take|propose`.
-    # `/api/swap-proposals` (accept/reject) and
+    # `/api/swap-proposals` (accept/reject/withdraw) and
     # `/api/reservations/{id}/confirm-transaction`/`cancel-transaction` have
     # no blanket POST row (`/api/reservations` is otherwise read-only), so
     # those rows are load-bearing.
     (_methods("POST"), r"^/api/swap-proposals/[^/]+/accept$", ("EDIT", "mcp:edit")),  # 62
     (_methods("POST"), r"^/api/swap-proposals/[^/]+/reject$", ("EDIT", "mcp:edit")),  # 63
+    (_methods("POST"), r"^/api/swap-proposals/[^/]+/withdraw$", ("EDIT", "mcp:edit")),  # 88
     (
         _methods("POST"),
         r"^/api/reservations/[^/]+/(confirm|cancel)-transaction$",

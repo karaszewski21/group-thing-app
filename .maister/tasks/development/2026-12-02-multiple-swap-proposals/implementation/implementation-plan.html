@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Plan — Multiple swap proposals per listed item</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.step.todo::before  { content:"☐ "; color:var(--dim); }
+.step.done::before  { content:"☑ "; color:var(--ok); }
+.step.done          { color:var(--dim); }
+.group.todo .g-badge::after { content:"pending"; }
+.group.done .g-badge::after { content:"✓ completed"; color:var(--ok); }
+.ghead { display:flex; align-items:center; gap:10px; } .ghead h3 { margin:0; font-size:15px; flex:1; }
+.gnum { background:var(--accent); color:#fff; border-radius:99px; width:26px; height:26px; display:inline-flex;
+  align-items:center; justify-content:center; font-weight:700; font-size:13px; }
+.deps { color:var(--dim); font-size:12.5px; margin:4px 0 8px 36px; }
+ul.steps { list-style:none; padding-left:14px; } ul.steps li { margin:4px 0; }
+.chips code { display:inline-block; margin:2px 3px; }
+.dim { color:var(--dim); font-size:12.5px; }
+.acc ul { margin:4px 0; }
+.tldr ul { margin:6px 0; }
+.group { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px 18px; margin:14px 0; }
+
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">&larr; Dashboard</a>
+  <a href="spec.html">Spec</a> <span class="here">Plan</span>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="implementation-plan.md" target="_blank" rel="noopener" class="md">md twin &#8599;</a>
+</nav>
+<header><span class="badge">Implementation plan</span>
+<h1>Implementation Plan: Multiple swap proposals per listed item</h1>
+<div class="dim">Generated 2026-12-02 &middot; <a href="implementation-plan.md" target="_blank" rel="noopener">implementation-plan.md</a> &middot; <a href="visual-coverage.md" target="_blank" rel="noopener">visual-coverage.md</a></div>
+</header>
+<div class="tiles">
+  <div class="tile"><b>10</b><span>task groups</span></div>
+  <div class="tile"><b>75</b><span>total steps</span></div>
+  <div class="tile"><b>~60-75</b><span>focused tests</span></div>
+  <div class="tile"><b>9/9</b><span>design IDs covered</span></div>
+  <div class="tile"><b>BE &#8741; FE</b><span>two chains</span></div>
+</div>
+<section class="tldr card">
+<h2 style="margin-top:0">TL;DR</h2><p>10 task groups, 75 steps: 5 backend groups (schema/migration 0121 → proposal write paths and locks → withdraw → list read models → <code>/actions</code> and offer builder), 4 frontend groups (API types/hooks → shared tile pills and lists → item page → "Moje rzeczy"/"Moje rezerwacje"/PendingActionsHost), and a closing test review. The backend chain is serial (groups 2-5 share <code>term_item_listings.py</code>, <code>repository.py</code> and <code>groups/schemas.py</code>). The frontend chain starts from the spec's §3 contract with no backend dependency, so it can run alongside the backend. The RED test <code>tests/test_swap_proposal_unlist.py</code> turns green in Group 2 (auto-reject).</p>
+<h2>Key Decisions</h2><ul><li><b>Frontend Group 6 depends on nothing.</b> Spec §3/§8 fixes the wire contract field by field, and the frontend tests mock the API, so the frontend chain does not wait for the backend. Group 10 checks both stacks together.</li><li><b>Type removals live with the code that reads them.</b> <code>ItemPartyReservationResponse</code>'s <code>proposal_id</code>/<code>can_accept</code>/<code>can_reject</code> are removed in Group 8, which owns <code>PartyReservationActions.tsx</code>. <code>getSwapProposalsForItem</code> is removed in Group 9, which owns <code>MyItemsView.tsx</code>. Each group therefore leaves <code>tsc</code> green for the files it touches.</li><li><b>Withdraw is its own group (3)</b> after the shared lock helpers of Group 2. This keeps each backend group's test set focused.</li><li><b>Read models are split in two:</b> the list reads (Group 4: <code>with_pending_proposals</code> across groups/events/pages/search/wants) and <code>/actions</code> with the batched offer builder (Group 5). Group 5 depends on Group 4 because <code>ReservedByNames.reservation</code> loses its proposer argument in Group 4.</li><li><b>Test counts follow the spec's audited test list.</b> Some groups carry more than 8 changed or added tests, because the spec names each of them. Exact key-set updates in existing test files are counted as edits, not new tests.</li><li><b><code>architecture.md</code> is updated in Group 1</b>, including the 0121 runbook, the dev duplicate check and the dev matcher reset (§7) as operator notes. The matcher reset is not a code task.</li></ul>
+<h2>Open Questions / Risks</h2><ul><li><span class="sev warning">risk</span><code>src/frontend/src/test/AppPage.test.tsx</code> already holds uncommitted, unrelated changes (git status). Group 9 must edit it in place and keep those changes.</li><li><span class="sev warning">risk</span>Most backend groups touch <code>term_item_listings.py</code>. The executor serializes them on that file, so there is little backend parallelism.</li><li><span class="sev warning">risk</span>Some exact key-set assertions in files the spec lists only as a group (<code>test_points_*</code>, <code>test_organizer_page*.py</code>) may need edits that no step names one by one. Groups 4 and 5 sweep them with a grep for the changed fields.</li><li><span class="sev warning">risk</span>Accepted deadlock risk (SWAP → POINTS save vs <code>delete_event</code>) ends in a 409. No dedicated test, per spec.</li><li><span class="sev warning">risk</span>Group 10's full-suite run compares against the known baselines (49 vitest failures in 11 files, 2 stale backend tests, mypy 15, ruff 34, eslint 39). Failures within those baselines are not regressions.</li></ul>
+</section>
+<nav class="toc dim">Contents: <a href="#deps">Dependencies</a> &middot; <a href="#groups">Task groups</a> &middot; <a href="#coverage">Visual coverage</a> &middot; <a href="#standards">Standards</a></nav>
+<main>
+<h2 id="deps">Dependency overview</h2>
+<div class="card"><svg viewBox="0 0 860 180" width="100%" role="img" aria-label="Dependency graph"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4f46e5"/></marker></defs><text x="0" y="48" font-size="11" fill="#6b7280">Backend</text><text x="0" y="138" font-size="11" fill="#6b7280">Frontend</text><line x1="180" y1="44.0" x2="218" y2="44.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="340" y1="44.0" x2="378" y2="24.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="340" y1="44.0" x2="378" y2="66.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="500" y1="24.0" x2="538" y2="44.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="500" y1="66.0" x2="538" y2="44.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="660" y1="44.0" x2="718" y2="89.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="180" y1="134.0" x2="218" y2="119.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="180" y1="134.0" x2="378" y2="154.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="180" y1="134.0" x2="538" y2="119.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="340" y1="119.0" x2="538" y2="119.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="660" y1="119.0" x2="718" y2="89.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><line x1="500" y1="154.0" x2="718" y2="89.0" stroke="#4f46e5" stroke-width="1.3" marker-end="url(#a)"/><rect x="60" y="30" width="120" height="28" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="68" y="48" font-size="12" fill="currentColor">1 Schema 0121</text><rect x="220" y="30" width="120" height="28" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="228" y="48" font-size="12" fill="currentColor">2 Write paths</text><rect x="380" y="10" width="120" height="28" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="388" y="28" font-size="12" fill="currentColor">3 Withdraw</text><rect x="380" y="52" width="120" height="28" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="388" y="70" font-size="12" fill="currentColor">4 List reads</text><rect x="540" y="30" width="120" height="28" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="548" y="48" font-size="12" fill="currentColor">5 /actions</text><rect x="60" y="120" width="120" height="28" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="68" y="138" font-size="12" fill="currentColor">6 FE types</text><rect x="220" y="105" width="120" height="28" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="228" y="123" font-size="12" fill="currentColor">7 Tile pills</text><rect x="380" y="140" width="120" height="28" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="388" y="158" font-size="12" fill="currentColor">9 Moje rzeczy</text><rect x="540" y="105" width="120" height="28" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="548" y="123" font-size="12" fill="currentColor">8 Item page</text><rect x="720" y="75" width="120" height="28" rx="6" fill="var(--surface)" stroke="var(--border)"/><text x="728" y="93" font-size="12" fill="currentColor">10 Test review</text></svg>
+<table><tr><th>#</th><th>Group</th><th>Depends on</th></tr><tr><td>1</td><td><a href='#g1'>Schema, enums and migration 0121</a></td><td>None</td></tr><tr><td>2</td><td><a href='#g2'>Proposal write paths, lock order and auto-reject</a></td><td>1</td></tr><tr><td>3</td><td><a href='#g3'>Withdraw route and SWAP_WITHDRAWN notification</a></td><td>2</td></tr><tr><td>4</td><td><a href='#g4'>List read models (pending count and "proposed by me")</a></td><td>2</td></tr><tr><td>5</td><td><a href='#g5'><code>/actions</code>, swap offer builder and "Moje rezerwacje" read</a></td><td>3, 4</td></tr><tr><td>6</td><td><a href='#g6'>Frontend API types and hooks</a></td><td>None</td></tr><tr><td>7</td><td><a href='#g7'>Tile pills and list cards</a></td><td>6</td></tr><tr><td>8</td><td><a href='#g8'>Item page — owner list, proposer card, other-viewer hint</a></td><td>6, 7</td></tr><tr><td>9</td><td><a href='#g9'>"Moje rzeczy" tile, "Moje rezerwacje" withdraw, pending-actions link</a></td><td>6</td></tr><tr><td>10</td><td><a href='#g10'>Test Review &amp; Gap Analysis</a></td><td>1, 2, 3, 4, 5, 6, 7, 8, 9</td></tr></table></div>
+<h2 id="groups">Task groups</h2>
+<section data-group="1" class="group done" id="g1">
+<div class="ghead"><span class="gnum">1</span><h3>Schema, enums and migration 0121</h3><span class="badge g-badge"></span></div>
+<div class="deps">no dependencies &middot; 8 steps</div>
+<details><summary>Files to modify</summary><div class="chips"><code>src/backend/app/groups/models.py</code> <code>src/backend/app/notifications/models.py</code> <code>src/backend/app/email/rules.py</code> <code>src/backend/alembic/versions/0121_multiple_swap_proposals.py</code> <code>src/backend/tests/test_multiple_swap_proposals_migration.py</code> <code>src/backend/tests/test_email_rendering.py</code> <code>.maister/docs/project/architecture.md</code></div></details>
+
+<ul class="steps">
+<li data-step="1.1" class="step done"><b>1.1</b> Write focused tests (6)</li>
+<li data-step="1.2" class="step done"><b>1.2</b> Add <code>SwapProposalStatus.WITHDRAWN = "WITHDRAWN"</code> (no DDL, VARCHAR(20)) in <code>groups/models.py</code></li>
+<li data-step="1.3" class="step done"><b>1.3</b> Add <code>NotificationKind.SWAP_WITHDRAWN</code> and update the kind docstring in <code>notifications/models.py</code></li>
+<li data-step="1.4" class="step done"><b>1.4</b> Add the named unique partial index to <code>SwapProposal.__table_args__</code></li>
+<li data-step="1.5" class="step done"><b>1.5</b> Add the <code>KIND_RULES</code> entry in <code>email/rules.py</code></li>
+<li data-step="1.6" class="step done"><b>1.6</b> Write <code>0121_multiple_swap_proposals.py</code> (revision "0121", down "0120")</li>
+<li data-step="1.7" class="step done"><b>1.7</b> Update <code>.maister/docs/project/architecture.md</code></li>
+<li data-step="1.8" class="step done"><b>1.8</b> Ensure schema tests pass</li>
+</ul>
+<div class="acc"><b>Acceptance:</b><ul><li>The 6 tests pass; the parity test, both older migration tests and the matcher suite stay green.</li><li><code>alembic upgrade head</code> → <code>downgrade 0120</code> → <code>upgrade head</code> works on a fresh test DB.</li><li>The architecture runbook covers the four points from spec §6.</li></ul></div>
+</section>
+<section data-group="2" class="group done" id="g2">
+<div class="ghead"><span class="gnum">2</span><h3>Proposal write paths, lock order and auto-reject</h3><span class="badge g-badge"></span></div>
+<div class="deps">&larr; depends on 1 &middot; 9 steps</div>
+<details><summary>Files to modify</summary><div class="chips"><code>src/backend/app/groups/application/term_item_listings.py</code> <code>src/backend/app/groups/infrastructure/repository.py</code> <code>src/backend/tests/test_swap_proposal_unlist.py</code> <code>src/backend/tests/test_swap_proposal_concurrency.py</code> <code>src/backend/tests/test_reserved_listings.py</code> <code>src/backend/tests/test_term_item_listings.py</code></div></details>
+
+<ul class="steps">
+<li data-step="2.1" class="step done"><b>2.1</b> Write focused tests (10, spec-mandated)</li>
+<li data-step="2.2" class="step done"><b>2.2</b> Add repository lock and count helpers in <code>repository.py</code></li>
+<li data-step="2.3" class="step done"><b>2.3</b> Add <code>_reject_pending_proposals(db, proposals, product_name, reason)</code></li>
+<li data-step="2.4" class="step done"><b>2.4</b> Rewrite propose (<code>propose_item_swap</code> → <code>_propose</code>) under <code>mapped_transaction_conflicts</code></li>
+<li data-step="2.5" class="step done"><b>2.5</b> Simplify take: <code>_lock_takeable_preference</code> keeps the preference lock and AVAILABLE check and drops the proposal check and its message</li>
+<li data-step="2.6" class="step done"><b>2.6</b> Rewrite accept under <code>mapped_transaction_conflicts</code></li>
+<li data-step="2.7" class="step done"><b>2.7</b> Rewrite reject under <code>mapped_transaction_conflicts</code></li>
+<li data-step="2.8" class="step done"><b>2.8</b> Auto-reject in <code>set_item_listing_preference</code>, and the confirm docstring</li>
+<li data-step="2.9" class="step done"><b>2.9</b> Ensure proposal-path tests pass</li>
+</ul>
+<div class="acc"><b>Acceptance:</b><ul><li><code>test_swap_proposal_unlist.py</code> is green (FR6); the concurrency tests show one winner per race and no 500.</li><li>Every proposal path follows the proposal-family lock order from spec Key Decisions; propose, accept and reject run inside <code>mapped_transaction_conflicts</code>.</li><li>Take of a GIFT/POINTS item is unchanged.</li></ul></div>
+</section>
+<section data-group="3" class="group done" id="g3">
+<div class="ghead"><span class="gnum">3</span><h3>Withdraw route and SWAP_WITHDRAWN notification</h3><span class="badge g-badge"></span></div>
+<div class="deps">&larr; depends on 2 &middot; 6 steps</div>
+<details><summary>Files to modify</summary><div class="chips"><code>src/backend/app/groups/application/term_item_listings.py</code> <code>src/backend/app/groups/router/term_item_listings.py</code> <code>src/backend/app/core/authorization_matrix.py</code> <code>src/backend/tests/test_swap_proposal_withdraw.py</code> <code>src/backend/tests/test_authorization_matrix.py</code></div></details>
+
+<ul class="steps">
+<li data-step="3.1" class="step done"><b>3.1</b> Write focused tests (7)</li>
+<li data-step="3.2" class="step done"><b>3.2</b> Add <code>withdraw_swap_proposal(db, principal, proposal_id) -&gt; SwapProposal</code> under <code>mapped_transaction_conflicts</code></li>
+<li data-step="3.3" class="step done"><b>3.3</b> Notify the owner</li>
+<li data-step="3.4" class="step done"><b>3.4</b> Add the route <code>POST /api/swap-proposals/{proposal_id}/withdraw</code> (<code>response_model=SwapProposalResponse</code>, <code>EditPrincipal</code>) next to reject in <code>groups/router/term_item_listings.py</code></li>
+<li data-step="3.5" class="step done"><b>3.5</b> Add matrix row 88 in <code>authorization_matrix.py</code></li>
+<li data-step="3.6" class="step done"><b>3.6</b> Ensure withdraw tests pass</li>
+</ul>
+<div class="acc"><b>Acceptance:</b><ul><li>The 7 tests pass; withdraw releases the offered item and mails the owner through the outbox.</li><li>404 before 403; matrix order verified by test.</li></ul></div>
+</section>
+<section data-group="4" class="group done" id="g4">
+<div class="ghead"><span class="gnum">4</span><h3>List read models (pending count and "proposed by me")</h3><span class="badge g-badge"></span></div>
+<div class="deps">&larr; depends on 2 &middot; 9 steps</div>
+<details><summary>Files to modify</summary><div class="chips"><code>src/backend/app/groups/infrastructure/repository.py</code> <code>src/backend/app/groups/application/reserved_by.py</code> <code>src/backend/app/groups/service.py</code> <code>src/backend/app/groups/application/exchange_summary.py</code> <code>src/backend/app/groups/application/owner_items.py</code> <code>src/backend/app/groups/application/term_item_listings.py</code> <code>src/backend/app/groups/schemas.py</code> <code>src/backend/app/events/page.py</code> <code>src/backend/app/events/schemas.py</code> <code>src/backend/app/events/infrastructure/groups_acl.py</code> <code>src/backend/app/pages/application/owner_pages.py</code> <code>src/backend/app/pages/schemas.py</code> <code>src/backend/app/pages/infrastructure/groups_acl.py</code> <code>src/backend/app/search/application/search.py</code> <code>src/backend/app/search/schemas.py</code> <code>src/backend/app/search/infrastructure/groups_acl.py</code> <code>src/backend/app/wants/application/reads.py</code> <code>src/backend/app/wants/schemas.py</code> <code>src/backend/app/wants/infrastructure/groups_acl.py</code> <code>src/backend/tests/test_reserved_listings.py</code> <code>src/backend/tests/test_term_item_listings.py</code> <code>src/backend/tests/test_exchange_summary.py</code> <code>src/backend/tests/test_wants_matches_api.py</code> <code>src/backend/tests/test_public_term.py</code> <code>src/backend/tests/test_event_page.py</code> <code>src/backend/tests/test_owner_items_page.py</code> <code>src/backend/tests/test_organizer_page.py</code> <code>src/backend/tests/test_organizer_page_queries.py</code> <code>src/backend/tests/test_my_items_page.py</code> <code>src/backend/tests/test_search_api.py</code> <code>src/backend/tests/test_search_acceptance.py</code> <code>src/backend/tests/test_wants_similar_api.py</code></div></details>
+
+<ul class="steps">
+<li data-step="4.1" class="step done"><b>4.1</b> Write focused tests (5) and update exact key sets</li>
+<li data-step="4.2" class="step done"><b>4.2</b> Replace <code>repository.with_pending_proposer</code> with <code>with_pending_proposals(listed_items, viewer_party_id: UUID | None = None)</code></li>
+<li data-step="4.3" class="step done"><b>4.3</b> Simplify <code>reserved_by.py</code></li>
+<li data-step="4.4" class="step done"><b>4.4</b> Rename the re-exports in <code>groups/service.py</code> and in the <code>events</code>, <code>pages</code>, <code>search</code>, <code>wants</code> <code>infrastructure/groups_acl.py</code></li>
+<li data-step="4.5" class="step done"><b>4.5</b> Term and owner lists</li>
+<li data-step="4.6" class="step done"><b>4.6</b> Event page: <code>events/page.py::_listed_items_by_party</code> selects the new columns with <code>viewer_party_id</code>; <code>EventParticipantItemResponse</code> gains both fields</li>
+<li data-step="4.7" class="step done"><b>4.7</b> Search and wants</li>
+<li data-step="4.8" class="step done"><b>4.8</b> "Moje rzeczy": <code>_my_inventory_item_responses</code> uses one batched <code>count_pending_proposals_by_listing_item</code> for the page's item ids; <code>MyInventoryItemResponse</code> gains <code>pending_proposals: int</code></li>
+<li data-step="4.9" class="step done"><b>4.9</b> Ensure list-read tests pass</li>
+</ul>
+<div class="acc"><b>Acceptance:</b><ul><li>Pending proposals never make an item reserved or hidden in browse, exchange summary, search, wants, organizer counts or term/event/owner lists.</li><li>Every listed response carries <code>pending_proposals</code> and, where the viewer is known, <code>proposed_by_me</code>; statement counts unchanged (existing <code>count_queries</code> tests stay green).</li></ul></div>
+</section>
+<section data-group="5" class="group done" id="g5">
+<div class="ghead"><span class="gnum">5</span><h3><code>/actions</code>, swap offer builder and "Moje rezerwacje" read</h3><span class="badge g-badge"></span></div>
+<div class="deps">&larr; depends on 3, 4 &middot; 9 steps</div>
+<details><summary>Files to modify</summary><div class="chips"><code>src/backend/app/groups/application/swap_offers.py</code> <code>src/backend/app/groups/application/item_actions.py</code> <code>src/backend/app/groups/application/my_reservations.py</code> <code>src/backend/app/groups/application/term_item_listings.py</code> <code>src/backend/app/groups/infrastructure/organizations_acl.py</code> <code>src/backend/app/groups/schemas.py</code> <code>src/backend/tests/test_item_actions.py</code> <code>src/backend/tests/test_party_reservation_actions.py</code> <code>src/backend/tests/test_item_visibility.py</code> <code>src/backend/tests/test_my_reservations.py</code> <code>src/backend/tests/test_reserved_listings.py</code> <code>src/backend/tests/test_term_item_listings.py</code> <code>src/backend/tests/test_term_item_listings_router.py</code> <code>src/backend/tests/test_personal_pickup.py</code> <code>src/backend/tests/test_points_*.py</code></div></details>
+
+<ul class="steps">
+<li data-step="5.1" class="step done"><b>5.1</b> Write focused tests (7) and update exact key sets</li>
+<li data-step="5.2" class="step done"><b>5.2</b> Add the batched organization lookup</li>
+<li data-step="5.3" class="step done"><b>5.3</b> Extract the shared batched lookups from <code>my_reservations._build_responses</code></li>
+<li data-step="5.4" class="step done"><b>5.4</b> New <code>groups/application/swap_offers.py</code></li>
+<li data-step="5.5" class="step done"><b>5.5</b> Update response schemas in <code>groups/schemas.py</code></li>
+<li data-step="5.6" class="step done"><b>5.6</b> Rewrite <code>item_actions.py</code></li>
+<li data-step="5.7" class="step done"><b>5.7</b> Switch <code>GET /api/term-item-listings/{item_id}/swap-proposals</code> to <code>swap_offers</code> (route and matrix row 57 unchanged; removes its N+1)</li>
+<li data-step="5.8" class="step done"><b>5.8</b> Sweep the remaining <code>party_reservation</code> key-set assertions (grep <code>can_accept</code>, <code>can_reject</code>, <code>proposal_id</code> in <code>src/backend/tests</code>)</li>
+<li data-step="5.9" class="step done"><b>5.9</b> Ensure <code>/actions</code> tests pass</li>
+</ul>
+<div class="acc"><b>Acceptance:</b><ul><li>The owner's <code>/actions</code> lists every PROPOSED proposal oldest first with working item paths; a proposer sees <code>my_proposal</code>; everyone sees <code>pending_proposals</code>.</li><li><code>count_queries</code> is constant in N with distinct proposers for <code>/actions</code> and the swap-proposals endpoint; "Moje rezerwacje" no longer grows per distinct owner.</li></ul></div>
+</section>
+<section data-group="6" class="group done" id="g6">
+<div class="ghead"><span class="gnum">6</span><h3>Frontend API types and hooks</h3><span class="badge g-badge"></span></div>
+<div class="deps">no dependencies &middot; 7 steps</div>
+<details><summary>Files to modify</summary><div class="chips"><code>src/frontend/src/api/itemActions.ts</code> <code>src/frontend/src/api/termItemListings.ts</code> <code>src/frontend/src/api/groups.ts</code> <code>src/frontend/src/api/events.ts</code> <code>src/frontend/src/api/ownerItems.ts</code> <code>src/frontend/src/api/search.ts</code> <code>src/frontend/src/api/wants.ts</code> <code>src/frontend/src/api/reservations.ts</code> <code>src/frontend/src/api/inventories.ts</code> <code>src/frontend/src/api/notifications.ts</code> <code>src/frontend/src/hooks/useReservationSettlement.ts</code> <code>src/frontend/src/features/product/useItemTake.ts</code> <code>src/frontend/src/test/useReservationSettlement.test.tsx</code> <code>src/frontend/src/test/useItemTake.test.tsx</code> <code>src/frontend/src/test/MyItemsViewCategory.test.tsx</code> <code>src/frontend/src/test/myItemsPageMock.ts</code> <code>src/frontend/src/test/ItemEditView.test.tsx</code> <code>src/frontend/src/test/ssrSafety.test.tsx</code> <code>src/frontend/src/test/ParticipantItemsPreview.test.tsx</code> <code>src/frontend/src/test/OwnerItemsPage.test.tsx</code> <code>src/frontend/src/test/SearchView.test.tsx</code> <code>src/frontend/src/test/termViewModel.test.ts</code> <code>src/frontend/src/test/ItemStatusCard.test.tsx</code> <code>src/frontend/src/test/SwapAcceptSuccessSheet.test.tsx</code> <code>src/frontend/src/test/NotificationBell.test.tsx</code> <code>src/frontend/src/test/WantedListView.test.tsx</code></div></details>
+
+<ul class="steps">
+<li data-step="6.1" class="step done"><b>6.1</b> Write focused tests (4)</li>
+<li data-step="6.2" class="step done"><b>6.2</b> Mirror §3 in <code>api/itemActions.ts</code>: <code>pending_proposals</code>, <code>proposals: SwapProposalOfferResponse[]</code>, <code>my_proposal: ItemMyProposalResponse | null</code>; fix the <code>available</code> doc comment (the <code>ItemPartyReservationResponse</code> field removal is Group 8)</li>
+<li data-step="6.3" class="step done"><b>6.3</b> <code>api/termItemListings.ts</code>: extend <code>SwapProposalOfferResponse</code> (<code>offered_item_path</code>, <code>context_kind</code>, <code>context_name</code>, <code>occurs_at</code>); add <code>withdrawSwapProposal(id)</code> (<code>POST /swap-proposals/{id}/withdraw</code>); add WITHDRAWN to the status union (<code>getSwapProposalsForItem</code> removal is Group 9)</li>
+<li data-step="6.4" class="step done"><b>6.4</b> Other types</li>
+<li data-step="6.5" class="step done"><b>6.5</b> Hooks</li>
+<li data-step="6.6" class="step done"><b>6.6</b> Typed fixtures (no <code>as</code> casts) gain the new fields</li>
+<li data-step="6.7" class="step done"><b>6.7</b> Ensure data-layer tests pass</li>
+</ul>
+<div class="acc"><b>Acceptance:</b><ul><li>The 4 tests pass; every type mirrors spec §3; no <code>useEffect</code> fetching added.</li></ul></div>
+</section>
+<section data-group="7" class="group done" id="g7">
+<div class="ghead"><span class="gnum">7</span><h3>Tile pills and list cards</h3><span class="badge g-badge"></span></div>
+<div class="deps">&larr; depends on 6 &middot; 6 steps</div>
+<details><summary>Files to modify</summary><div class="chips"><code>src/frontend/src/components/shared/ItemTileBadges.tsx</code> <code>src/frontend/src/components/shared/ItemCard.tsx</code> <code>src/frontend/src/components/shared/ParticipantItemsPreview.tsx</code> <code>src/frontend/src/features/terms/termViewModel.ts</code> <code>src/frontend/src/features/events/eventViewModel.ts</code> <code>src/frontend/src/features/items/blocks/OwnerItemsList.tsx</code> <code>src/frontend/src/features/organization-public/blocks/RecentItemsBlock.tsx</code> <code>src/frontend/src/features/profile-public/blocks/ProfileItems.tsx</code> <code>src/frontend/src/features/search/SearchResultCard.tsx</code> <code>src/frontend/src/features/wanted/MatchCard.tsx</code> <code>src/frontend/src/features/wanted/SuggestionCard.tsx</code> <code>src/frontend/src/features/wanted/SimilarCard.tsx</code> <code>src/frontend/src/features/wanted/reservedCaption.ts</code> <code>src/frontend/src/test/ItemTileBadges.test.tsx</code> <code>src/frontend/src/test/ItemCard.test.tsx</code> <code>src/frontend/src/test/reservedCaption.test.ts</code> <code>src/frontend/src/test/ParticipantItemsPreview.test.tsx</code> <code>src/frontend/src/test/termViewModel.test.ts</code></div></details>
+<details><summary>Visual references (3)</summary><table><tr><th>Element</th><th>Mockup / locator</th><th>Acceptance</th></tr><tr><td><code>screen:list-badges</code></td><td><a href="../analysis/design-context/mockups/listy-etykieta-n-propozycji-zamiany.html">listy-etykieta-n-propozycji-zamiany.html</a><br><span class=dim><code>#mockup-content</code>, lines 228-231 (three <code>.it</code> rows)</span></td><td>count pill "3 propozycje zamiany" after the mode pill; "Twoja propozycja" pill before the count pill; a real reservation still reads "Zarezerwowana · przez X"; a tile with only proposals is not dimmed</td></tr><tr><td><code>component:proposals-count-pill</code></td><td><a href="../analysis/design-context/mockups/listy-etykieta-n-propozycji-zamiany.html">listy-etykieta-n-propozycji-zamiany.html</a><br><span class=dim><code>span.pill.props</code> on lines 229-230</span></td><td><code>bg-teal-soft text-ink</code>; text <code>${n} ${pluralPl(n,"propozycja zamiany","propozycje zamiany","propozycji zamiany")}</code> (1/2/5 forms); hidden when n = 0</td></tr><tr><td><code>component:proposed-by-me-pill</code></td><td><a href="../analysis/design-context/mockups/listy-etykieta-n-propozycji-zamiany.html">listy-etykieta-n-propozycji-zamiany.html</a><br><span class=dim><code>span.pill.mine</code> on line 230</span></td><td><code>bg-primary-soft text-primary-fg</code>, text "Twoja propozycja", rendered before the count pill, <code>{" "}</code> separators outside hidden spans</td></tr></table></details>
+<ul class="steps">
+<li data-step="7.1" class="step done"><b>7.1</b> Write focused tests (6)</li>
+<li data-step="7.2" class="step done"><b>7.2</b> <code>ItemTileBadges</code>: props <code>pendingProposals = 0</code>, <code>proposedByMe = false</code>, rendered after the reserved pill with <code>{" "}</code> separators</li>
+<li data-step="7.3" class="step done"><b>7.3</b> <code>ItemCard</code>: same props; dim only when reserved; render the badges row when reserved or when there are pills</li>
+<li data-step="7.4" class="step done"><b>7.4</b> Pass the props through <code>ParticipantItemsPreview.tsx</code> (+ <code>termViewModel.ts</code>, <code>eventViewModel.ts</code>), <code>OwnerItemsList.tsx</code>, <code>RecentItemsBlock.tsx</code>, <code>ProfileItems.tsx</code>, <code>SearchResultCard.tsx</code>, <code>MatchCard</code>/<code>SuggestionCard</code>/<code>SimilarCard</code></li>
+<li data-step="7.5" class="step done"><b>7.5</b> <code>reservedCaption.ts</code>: drop the "Twoja propozycja" branch (the pill covers it)</li>
+<li data-step="7.6" class="step done"><b>7.6</b> Ensure pill tests pass</li>
+</ul>
+<div class="acc"><b>Acceptance:</b><ul><li>The 6 tests pass.</li><li>Implementation matches each <code>acceptance</code> criterion declared above.</li></ul></div>
+</section>
+<section data-group="8" class="group done" id="g8">
+<div class="ghead"><span class="gnum">8</span><h3>Item page — owner list, proposer card, other-viewer hint</h3><span class="badge g-badge"></span></div>
+<div class="deps">&larr; depends on 6, 7 &middot; 9 steps</div>
+<details><summary>Files to modify</summary><div class="chips"><code>src/frontend/src/features/product/itemActionsViewState.ts</code> <code>src/frontend/src/features/product/blocks/ItemPickupActions.tsx</code> <code>src/frontend/src/features/product/blocks/ItemHeader.tsx</code> <code>src/frontend/src/features/product/SwapProposalList.tsx</code> <code>src/frontend/src/features/product/MyProposalCard.tsx</code> <code>src/frontend/src/features/product/PartyReservationActions.tsx</code> <code>src/frontend/src/api/itemActions.ts</code> <code>src/frontend/src/test/itemActionsViewState.test.ts</code> <code>src/frontend/src/test/ItemDetailPage.test.tsx</code> <code>src/frontend/src/test/ItemEditView.test.tsx</code> <code>src/frontend/src/test/ssrSafety.test.tsx</code></div></details>
+<details><summary>Visual references (6)</summary><table><tr><th>Element</th><th>Mockup / locator</th><th>Acceptance</th></tr><tr><td><code>screen:owner-proposal-list</code></td><td><a href="../analysis/design-context/mockups/strona-rzeczy-w-a-ciciel-lista-propozycji.html">strona-rzeczy-w-a-ciciel-lista-propozycji.html</a><br><span class=dim><code>.card.owner-list</code>, lines 230-239 (header pills, three <code>.row</code> entries, footnote, chat button)</span></td><td>heading "Propozycje zamiany (N)"; each entry = offered item name as facade <code>Link</code> to <code>offered_item_path</code>, then "{proposer} · {context}" with context "termin 14 grudnia, {circle}" / "wydarzenie 14 grudnia, {event}" / "odbiór osobisty"; buttons <b>Przyjmij</b> (primary) then <b>Odrzuć</b> (ghost); footnote "Przyjmij jedną — pozostałe odrzucimy automatycznie i powiadomimy te osoby." only when N &gt; 1; accept opens <code>SwapAcceptSuccessSheet</code> (<code>hadOtherOffers</code> = N &gt; 1) or shows <code>PERSONAL_SWAP_ACCEPTED_MESSAGE</code>; chat button stays</td></tr><tr><td><code>screen:reject-confirm</code></td><td><a href="../analysis/design-context/mockups/odrzucenie-propozycji-potwierdzenie.html">odrzucenie-propozycji-potwierdzenie.html</a><br><span class=dim><code>.dialog</code>, lines 228-230</span></td><td><code>ConfirmDeleteDialog</code> title "Odrzucić propozycję zamiany?"; body "{proposer} proponuje „{offered}”. Osoba proponująca zamianę dostanie powiadomienie, a jej rzecz się odblokuje."; Anuluj / <b>Odrzuć</b>, busy "Odrzucanie…", fallback error "Nie udało się odrzucić propozycji"; after success the entry disappears and a <code>role="status"</code> line "Odrzucono propozycję od {proposer}." shows</td></tr><tr><td><code>screen:proposer-withdraw</code></td><td><a href="../analysis/design-context/mockups/strona-rzeczy-osoba-proponuj-ca-wycofaj.html">strona-rzeczy-osoba-proponuj-ca-wycofaj.html</a><br><span class=dim>header pills line 230, <code>.card.mine-card</code> lines 231-235</span></td><td>header pills "Twoja propozycja" then "N propozycji zamiany"; card title "Twoja propozycja"; label "Oferujesz", offered item linked, " · {context}"; hint "Czekasz na odpowiedź {owner}. Możesz napisać na czacie."; button <b>Wycofaj propozycję</b>; chat button stays</td></tr><tr><td><code>screen:withdraw-confirm</code></td><td><a href="../analysis/design-context/mockups/wycofanie-propozycji-potwierdzenie.html">wycofanie-propozycji-potwierdzenie.html</a><br><span class=dim><code>.dialog</code>, lines 228-230</span></td><td><code>ConfirmDeleteDialog</code> title "Wycofać propozycję zamiany?"; body "Twoja rzecz „{offered}” znów będzie dostępna. {owner} dostanie powiadomienie."; Anuluj / <b>Wycofaj</b>, busy "Wycofywanie…", fallback "Nie udało się wycofać propozycji"; after success the view resolves to <code>choose</code> with a <code>role="status"</code> line "Wycofano propozycję zamiany." above it</td></tr><tr><td><code>screen:other-viewer-available</code></td><td><a href="../analysis/design-context/mockups/widok-innej-osoby-rzecz-dost-pna-z-propozycjami.html">widok-innej-osoby-rzecz-dost-pna-z-propozycjami.html</a><br><span class=dim>header pills line 230, actions lines 231-233</span></td><td>count pill "2 propozycje zamiany" in the header; hint "Dostępna · inni też zaproponowali zamianę — właściciel wybierze jedną." only when <code>pendingProposals &gt; 0</code>; "Zaproponuj zamianę" stays active</td></tr><tr><td><code>component:proposals-count-pill</code></td><td><a href="../analysis/design-context/mockups/listy-etykieta-n-propozycji-zamiany.html">listy-etykieta-n-propozycji-zamiany.html</a><br><span class=dim><code>span.pill.props</code> (reused in <code>ItemHeader</code>)</span></td><td>the header reuses <code>ItemTileBadges</code> with <code>pendingProposals</code> and <code>proposedByMe</code>, no second pill implementation</td></tr></table></details>
+<ul class="steps">
+<li data-step="8.1" class="step done"><b>8.1</b> Write focused tests (8)</li>
+<li data-step="8.2" class="step done"><b>8.2</b> <code>api/itemActions.ts</code>: remove <code>proposal_id</code>, <code>can_accept</code>, <code>can_reject</code> from <code>ItemPartyReservationResponse</code>, <code>reservation_id: string</code>; update the <code>party_reservation</code> fixtures in <code>ItemEditView.test.tsx</code> and <code>ssrSafety.test.tsx</code></li>
+<li data-step="8.3" class="step done"><b>8.3</b> <code>itemActionsViewState.ts</code></li>
+<li data-step="8.4" class="step done"><b>8.4</b> New <code>features/product/SwapProposalList.tsx</code> (component-only module)</li>
+<li data-step="8.5" class="step done"><b>8.5</b> New <code>features/product/MyProposalCard.tsx</code></li>
+<li data-step="8.6" class="step done"><b>8.6</b> <code>ItemPickupActions.tsx</code></li>
+<li data-step="8.7" class="step done"><b>8.7</b> <code>PartyReservationActions.tsx</code>: remove the accept/reject buttons, the reject dialog and the proposal branch of <code>waitingHint</code></li>
+<li data-step="8.8" class="step done"><b>8.8</b> <code>ItemHeader.tsx</code>: pass <code>pendingProposals</code> and <code>proposedByMe</code> to <code>ItemTileBadges</code></li>
+<li data-step="8.9" class="step done"><b>8.9</b> Ensure item-page tests pass</li>
+</ul>
+<div class="acc"><b>Acceptance:</b><ul><li>The 8 tests pass; the page only <code>switch</code>es over <code>view.kind</code>.</li><li>Implementation matches each <code>acceptance</code> criterion declared above.</li></ul></div>
+</section>
+<section data-group="9" class="group done" id="g9">
+<div class="ghead"><span class="gnum">9</span><h3>"Moje rzeczy" tile, "Moje rezerwacje" withdraw, pending-actions link</h3><span class="badge g-badge"></span></div>
+<div class="deps">&larr; depends on 6 &middot; 7 steps</div>
+<details><summary>Files to modify</summary><div class="chips"><code>src/frontend/src/features/items/MyItemsView.tsx</code> <code>src/frontend/src/features/items/ReservedItemsView.tsx</code> <code>src/frontend/src/components/layout/pending/pendingActions.ts</code> <code>src/frontend/src/components/layout/pending/PendingActionsHost.tsx</code> <code>src/frontend/src/api/termItemListings.ts</code> <code>src/frontend/src/test/MyItemsView.test.tsx</code> <code>src/frontend/src/test/AppPage.test.tsx</code> <code>src/frontend/src/test/ReservedItemsView.test.tsx</code> <code>src/frontend/src/test/PendingActionsHost.test.tsx</code> <code>src/frontend/src/test/pendingActions.test.ts</code></div></details>
+<details><summary>Visual references (2)</summary><table><tr><th>Element</th><th>Mockup / locator</th><th>Acceptance</th></tr><tr><td><code>screen:my-items-tile</code></td><td><a href="../analysis/design-context/mockups/moje-rzeczy-kafel-masz-n-propozycji.html">moje-rzeczy-kafel-masz-n-propozycji.html</a><br><span class=dim><code>.grid</code>, lines 228-232 (<code>.over</code> pill on tiles 1 and 3)</span></td><td>pill "Masz 1 propozycję / 3 propozycje / 5 propozycji" (<code>pluralPl</code>) on the tile photo only when <code>pending_proposals &gt; 0</code>; the tile's stretched link goes to the item page and its <code>aria-label</code> becomes <code>Zobacz rzecz ${product_name}, masz ${n} ${pluralPl(n,"propozycję zamiany","propozycje zamiany","propozycji zamiany")}</code>; no "Wybierz" list on the tile</td></tr><tr><td><code>screen:withdraw-confirm</code></td><td><a href="../analysis/design-context/mockups/wycofanie-propozycji-potwierdzenie.html">wycofanie-propozycji-potwierdzenie.html</a><br><span class=dim><code>.dialog</code>, lines 228-230 (same dialog, opened from "Moje rezerwacje")</span></td><td><b>Wycofaj</b> button outside the card <code>Link</code> on rows with <code>proposal_id</code>; same dialog copy and busy/fallback text as on the item page; after success the list refetches through hook invalidation and a <code>role="status"</code> line "Wycofano propozycję zamiany za „{listing product name}”." sits above the list</td></tr></table></details>
+<ul class="steps">
+<li data-step="9.1" class="step done"><b>9.1</b> Write focused tests (6)</li>
+<li data-step="9.2" class="step done"><b>9.2</b> <code>MyItemsView.tsx</code></li>
+<li data-step="9.3" class="step done"><b>9.3</b> Remove <code>getSwapProposalsForItem</code> from <code>api/termItemListings.ts</code> (no caller left)</li>
+<li data-step="9.4" class="step done"><b>9.4</b> <code>ReservedItemsView.tsx</code>: Wycofaj button outside the card <code>Link</code> for rows with <code>proposal_id</code>, <code>ConfirmDeleteDialog</code>, success line above the list</li>
+<li data-step="9.5" class="step done"><b>9.5</b> <code>pendingActions.ts</code>: rename <code>openSwapProposalsOnMyItems</code> → <code>openSwapProposals</code>, navigating to <code>action.linkPath ?? "/items"</code>; rewrite the <code>PendingSwapAction</code> doc comment (l.16-20)</li>
+<li data-step="9.6" class="step done"><b>9.6</b> <code>PendingActionsHost.tsx</code>: button "Zobacz propozycje"; <code>NotificationActionSheet</code> prop <code>onOpenMyItems</code> → <code>onOpenProposals</code> (l.143, 170, 178, 208)</li>
+<li data-step="9.7" class="step done"><b>9.7</b> Ensure these tests pass</li>
+</ul>
+<div class="acc"><b>Acceptance:</b><ul><li>The 6 tests pass; no per-item proposal fetch remains in "Moje rzeczy".</li><li>Implementation matches each <code>acceptance</code> criterion declared above.</li></ul></div>
+</section>
+<section data-group="10" class="group done" id="g10">
+<div class="ghead"><span class="gnum">10</span><h3>Test Review &amp; Gap Analysis</h3><span class="badge g-badge"></span></div>
+<div class="deps">&larr; depends on 1, 2, 3, 4, 5, 6, 7, 8, 9 &middot; 5 steps</div>
+<details><summary>Files to modify</summary><div class="chips"><code>src/backend/tests/test_swap_proposal_*.py</code> <code>src/backend/tests/test_term_item_listings.py</code> <code>src/frontend/src/test/*.test.ts</code> <code>src/frontend/src/test/*.test.tsx</code></div></details>
+
+<ul class="steps">
+<li data-step="10.1" class="step done"><b>10.1</b> Review the tests from Groups 1-9 against spec FR1-FR12 and the Success Criteria</li>
+<li data-step="10.2" class="step done"><b>10.2</b> Analyze gaps for this feature only (e.g. SWAP_WITHDRAWN rendering in the bell, reject after accept from a stale list, <code>proposed_by_me</code> false for anonymous on every list)</li>
+<li data-step="10.3" class="step done"><b>10.3</b> Write up to 10 additional strategic tests</li>
+<li data-step="10.4" class="step done"><b>10.4</b> Run the feature tests on both stacks</li>
+<li data-step="10.5" class="step done"><b>10.5</b> Run the full suites and static checks against the baselines</li>
+</ul>
+<div class="acc"><b>Acceptance:</b><ul><li>All feature tests pass; no more than 10 additional tests added.</li><li>Full suites and static checks show no regressions beyond the baselines.</li></ul></div>
+</section>
+<h2 id="coverage">Visual coverage</h2>
+<div class="card"><table><tr><th>Screen / component</th><th>Covered by</th><th>Status</th></tr><tr><td><code>screen:owner-proposal-list</code></td><td>Group 8 (Item page)</td><td class=pass>covered</td></tr><tr><td><code>screen:reject-confirm</code></td><td>Group 8 (Item page)</td><td class=pass>covered</td></tr><tr><td><code>screen:proposer-withdraw</code></td><td>Group 8 (Item page)</td><td class=pass>covered</td></tr><tr><td><code>screen:withdraw-confirm</code></td><td>Group 8 (Item page), Group 9 ("Moje rezerwacje" Wycofaj)</td><td class=pass>covered</td></tr><tr><td><code>screen:other-viewer-available</code></td><td>Group 8 (Item page)</td><td class=pass>covered</td></tr><tr><td><code>screen:my-items-tile</code></td><td>Group 9 ("Moje rzeczy" tile)</td><td class=pass>covered</td></tr><tr><td><code>screen:list-badges</code></td><td>Group 7 (Tile pills and list cards)</td><td class=pass>covered</td></tr><tr><td><code>component:proposals-count-pill</code></td><td>Group 7 (<code>ItemTileBadges</code>), Group 8 (reused in <code>ItemHeader</code>)</td><td class=pass>covered</td></tr><tr><td><code>component:proposed-by-me-pill</code></td><td>Group 7 (<code>ItemTileBadges</code>), Group 8 (reused in <code>ItemHeader</code>)</td><td class=pass>covered</td></tr></table><p class="dim">All screens covered.</p></div>
+<h2 id="standards">Standards</h2>
+<div class="card"><p>global/ — error-handling (<code>mapped_transaction_conflicts</code>, Polish 409s), minimal-implementation (delete <code>getSwapProposalsForItem</code>, the "Wybierz" UI and dead fields), commenting, coding-style.</p><p>backend/ — queries.md (lock order per path family, <code>FOR UPDATE ORDER BY id</code>, correlated count/EXISTS columns, batched <code>IN</code> lookups), models.md (string-backed enums, named partial unique index), migrations.md (<code>lock_timeout</code>, reversible downgrade with value mapping, downgrade-then-upgrade test, <code>uq_</code> naming), security.md (matrix row 88, 404 before 403), api.md.</p><p>frontend/ — components.md (view state in <code>resolveItemActionsView</code>, component-only modules, routing facade <code>Link</code>), accessibility.md (<code>ConfirmDeleteDialog</code>, buttons outside links, <code>sr-only</code> spacing), data-fetching.md (no <code>useEffect</code> fetching, awaited prefix invalidation, callbacks passed as props).</p><p>testing/ — backend-testing.md (exact key sets, flat files, monkeypatched lock races, <code>count_queries</code>, migration tests restoring head), frontend-testing.md (explicit vitest imports, typed fixtures without casts, <code>it.each</code> view-state tables).</p></div>
+</main>
+</body>
+</html>

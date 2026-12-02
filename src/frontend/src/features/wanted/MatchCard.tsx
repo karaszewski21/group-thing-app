@@ -26,6 +26,8 @@ export function MatchCard({
         pointsPrice={match.meta.points_price}
         reservation={null}
         reservedCaption={reservedCaption(match)}
+        pendingProposals={match.meta.pending_proposals}
+        proposedByMe={match.proposed_by_me}
         marker={isNew ? "nowe" : undefined}
         onOpen={onOpen}
       />

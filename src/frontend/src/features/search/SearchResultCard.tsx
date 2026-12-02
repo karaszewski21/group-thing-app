@@ -7,7 +7,7 @@ import { OrganizationSearchTile } from "./OrganizationSearchTile";
 import { TermSearchTile } from "./TermSearchTile";
 
 /** „Zarezerwowana do pt 21 lis” for a term's or event's reservation,
- * „Zarezerwowana” for a personal pickup or a pending proposal. */
+ * „Zarezerwowana” for a personal pickup. */
 function reservedCaption({ reserved, reserved_until }: ProductSearchResult["meta"]): string | undefined {
   if (!reserved) return undefined;
   return reserved_until ? `Zarezerwowana do ${dayjs(reserved_until).format("ddd D MMM")}` : "Zarezerwowana";
@@ -28,6 +28,8 @@ export function SearchResultCard({ result }: { result: SearchResult }) {
           pointsPrice={result.meta.points_price}
           reservation={null}
           reservedCaption={reservedCaption(result.meta)}
+          pendingProposals={result.meta.pending_proposals}
+          proposedByMe={result.meta.proposed_by_me}
         />
       );
     case "term":

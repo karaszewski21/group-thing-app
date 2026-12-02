@@ -15,6 +15,8 @@ function olaListing(itemId: string, addedAt: string, isFeatured: boolean): Publi
     thumb_url: null,
     added_at: addedAt,
     reservation: null,
+    pending_proposals: 0,
+    proposed_by_me: false,
     is_featured: isFeatured,
   };
 }
@@ -92,6 +94,14 @@ describe("termViewModel", () => {
       ["new", false],
     ]);
     expect(ola.itemsTotal).toBe(4);
+  });
+
+  it("buildAttendees_passesPendingProposalsAndProposedByMeToThePreview", () => {
+    const listing = { ...olaListing("p", "2026-11-01T09:00:00", false), pending_proposals: 2, proposed_by_me: true };
+
+    const [ola] = buildAttendees(circleWith([listing]));
+
+    expect(ola.items[0]).toMatchObject({ pendingProposals: 2, proposedByMe: true });
   });
 
   it("buildAttendees_cutsAFourthFeaturedItemAtTheSlice", () => {

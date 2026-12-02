@@ -401,7 +401,7 @@ async def test_getFamilyExchangeOffers_familyFromOtherGroup_raisesNotFound(
         )
 
 
-async def test_pendingSwapProposal_offerNoLongerTakeable_sharesItemFalseAndNoOffer(
+async def test_pendingSwapProposal_offerStillTakeable_sharesItemTrueAndOffered(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     org_token, _ = await _register(client, "ORGANIZER", "exs.org9@example.com")
@@ -436,8 +436,8 @@ async def test_pendingSwapProposal_offerNoLongerTakeable_sharesItemFalseAndNoOff
     )
 
     [family] = [f for f in summary.families if f.family_id == family_id]
-    assert family.shares_item is False
-    assert offers.offers == []
+    assert family.shares_item is True
+    assert [offer.item_id for offer in offers.offers] == [item_id]
 
 
 async def _add_co_guardian(

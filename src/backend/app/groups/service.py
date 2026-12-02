@@ -145,7 +145,7 @@ from app.groups.infrastructure.repository import (
     list_owner_listed_items_page,
     list_owner_public_groups,
     list_upcoming_public_terms_for_party,
-    with_pending_proposer,
+    with_pending_proposals,
 )
 from app.groups.infrastructure.slug_resolver import (
     resolve_organizer_slug,
@@ -267,7 +267,7 @@ __all__ = [
     "update_group",
     "update_needed_item",
     "update_term",
-    "with_pending_proposer",
+    "with_pending_proposals",
     "withdraw_attendance",
     "withdraw_pledge",
 ]

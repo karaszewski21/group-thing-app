@@ -119,8 +119,8 @@ async def get_item(db: AsyncSession, item_id: uuid.UUID) -> InventoryItem:
 
 
 async def get_item_for_update(db: AsyncSession, item_id: uuid.UUID) -> InventoryItem:
-    """`get_item` under a FOR UPDATE lock on the item row, for a caller that
-    changes its listing status."""
+    """`get_item` under a FOR NO KEY UPDATE lock on the item row, for a caller
+    that changes its listing status."""
     item = await repository.get_item_for_update(db, item_id)
     if item is None or item.deleted_at is not None:
         raise EntityNotFoundException("InventoryItem", item_id)

@@ -46,10 +46,15 @@ export interface ProductSearchResult extends SearchResultBase {
     points_price: number | null;
     condition: ItemCondition;
     thumb_url: string | null;
+    /** An open reservation holds it; pending swap proposals do not count. */
     reserved: boolean;
     /** The term's or event's start of the newest open reservation; `null`
-     * for a personal pickup, a pending swap proposal or an available item. */
+     * for a personal pickup or an available item. */
     reserved_until: string | null;
+    /** The listing's pending swap proposals (PROPOSED). */
+    pending_proposals: number;
+    /** The viewer has a pending swap proposal on it; `false` for anonymous. */
+    proposed_by_me: boolean;
   };
 }
 

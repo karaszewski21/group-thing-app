@@ -111,6 +111,8 @@ const circle: PublicCircleResponse = {
         thumb_url: null,
         added_at: "2026-10-20T09:00:00",
         reservation: null,
+        pending_proposals: 0,
+        proposed_by_me: false,
         is_featured: false,
       },
       {
@@ -124,6 +126,8 @@ const circle: PublicCircleResponse = {
         thumb_url: null,
         added_at: "2026-10-21T09:00:00",
         reservation: null,
+        pending_proposals: 0,
+        proposed_by_me: false,
         is_featured: false,
       },
     ],
@@ -345,6 +349,8 @@ describe("TermPage — header and content", () => {
       thumb_url: null,
       added_at: addedAt,
       reservation: null,
+      pending_proposals: 0,
+      proposed_by_me: false,
       is_featured: false,
     });
     vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(

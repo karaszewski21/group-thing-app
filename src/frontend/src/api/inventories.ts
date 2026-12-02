@@ -62,6 +62,8 @@ export interface MyInventoryItemResponse extends InventoryItemResponse {
    * balance and, while it is RESERVED or IN_TRANSIT, its active reservation. */
   balance_status: BalanceStatus;
   reservation_id: string | null;
+  /** Pending swap proposals on the item's listing (PROPOSED). */
+  pending_proposals: number;
 }
 
 export interface CreateInventoryItemRequest {

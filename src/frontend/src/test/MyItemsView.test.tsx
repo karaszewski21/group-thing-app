@@ -8,8 +8,6 @@ import * as authContext from "../auth/AuthContext";
 import type { MyInventoryItemResponse } from "../api/inventories";
 import * as reservationsApi from "../api/reservations";
 import type { ReservationDetailResponse, ReservationType } from "../api/reservations";
-import * as termItemListingsApi from "../api/termItemListings";
-import type { AcceptedSwapProposalResponse, SwapProposalOfferResponse } from "../api/termItemListings";
 import { api } from "../api/client";
 import { setItemListingPreference } from "../api/itemListingPreferences";
 import { POINTS_KEY } from "../hooks/usePointsConfig";
@@ -37,11 +35,6 @@ vi.mock("../api/reservations", async (importOriginal) => {
   return { ...actual, getReservation: vi.fn(), confirmTransaction: vi.fn(), cancelTransaction: vi.fn() };
 });
 
-vi.mock("../api/termItemListings", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../api/termItemListings")>();
-  return { ...actual, getSwapProposalsForItem: vi.fn(), acceptSwapProposal: vi.fn() };
-});
-
 const item: MyInventoryItemResponse = {
   id: "item-1",
   inventory_id: "inv-1",
@@ -62,6 +55,7 @@ const item: MyInventoryItemResponse = {
   points_value: null,
   balance_status: "AVAILABLE",
   reservation_id: null,
+  pending_proposals: 0,
 };
 
 /** A future-dated term reservation would hide the buttons; `personal_pickup`
@@ -118,7 +112,6 @@ function setup({
     load: vi.fn().mockResolvedValue(undefined),
   } as unknown as AppDataContextValue);
   if (reservation) vi.mocked(reservationsApi.getReservation).mockResolvedValue(reservation);
-  vi.mocked(termItemListingsApi.getSwapProposalsForItem).mockResolvedValue([]);
 }
 
 function renderWithProviders(client = createTestQueryClient()) {
@@ -245,85 +238,25 @@ describe("MyItemsView — POINTS listings", () => {
   });
 });
 
-describe("MyItemsView — accepting a personal swap", () => {
+describe("MyItemsView — pending swap proposals", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    resetMyItemsPageMock();
   });
 
-  it("shows the personal-pickup copy when the accept has no term date or group", async () => {
-    setup({ itemModes: { [item.id]: "zamienię" } });
-    const proposal: SwapProposalOfferResponse = {
-      id: "prop-1",
-      proposer_party_id: "party-2",
-      proposer_display_name: "Ola",
-      offered_item_id: "item-2",
-      offered_product_name: "Hulajnoga",
-      created_at: "2026-10-30T10:00:00Z",
-    };
-    const accepted: AcceptedSwapProposalResponse = {
-      id: "prop-1",
-      proposer_party_id: "party-2",
-      listing_item_id: item.id,
-      offered_item_id: "item-2",
-      proposer_reservation_id: "res-9",
-      status: "ACCEPTED",
-      created_at: "2026-10-30T10:00:00Z",
-      updated_at: "2026-10-30T11:00:00Z",
-      term_id: null,
-      term_occurs_on: null,
-      group_id: null,
-      group_name: null,
-      event_id: null,
-      event_slug: null,
-    };
-    vi.mocked(termItemListingsApi.getSwapProposalsForItem).mockResolvedValue([proposal]);
-    vi.mocked(termItemListingsApi.acceptSwapProposal).mockResolvedValue(accepted);
+  it("links the „Masz N propozycji” pill to the item page and leaves the choice there", async () => {
+    setup({ itemModes: { [item.id]: "zamienię" }, items: [{ ...item, listing_mode: "SWAP", pending_proposals: 3 }] });
     renderWithProviders();
 
-    fireEvent.click(await screen.findByRole("button", { name: /^Propozycje zamiany/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Wybierz" }));
+    const tileLink = await screen.findByRole("link", { name: "Zobacz rzecz Rowerek, masz 3 propozycje zamiany" });
+    expect(screen.getByRole("link", { name: "Masz 3 propozycje" })).toHaveAttribute(
+      "href",
+      tileLink.getAttribute("href"),
+    );
 
-    expect(
-      await screen.findByText("Zamiana przyjęta — odbiór osobisty, ustalcie szczegóły na czacie."),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/na tym terminie/)).not.toBeInTheDocument();
-  });
-
-  it("an event swap (no term or group id, but the event start and name) opens the success sheet, not the personal copy", async () => {
-    setup({ itemModes: { [item.id]: "zamienię" } });
-    vi.mocked(termItemListingsApi.getSwapProposalsForItem).mockResolvedValue([
-      {
-        id: "prop-1",
-        proposer_party_id: "party-2",
-        proposer_display_name: "Ola",
-        offered_item_id: "item-2",
-        offered_product_name: "Hulajnoga",
-        created_at: "2026-10-30T10:00:00Z",
-      },
-    ]);
-    vi.mocked(termItemListingsApi.acceptSwapProposal).mockResolvedValue({
-      id: "prop-1",
-      proposer_party_id: "party-2",
-      listing_item_id: item.id,
-      offered_item_id: "item-2",
-      proposer_reservation_id: "res-9",
-      status: "ACCEPTED",
-      created_at: "2026-10-30T10:00:00Z",
-      updated_at: "2026-10-30T11:00:00Z",
-      term_id: null,
-      term_occurs_on: "2026-11-07T10:00:00",
-      group_id: null,
-      group_name: "Kiermasz zimowy",
-      event_id: "ev-1",
-      event_slug: "ania",
-    });
-    renderWithProviders();
-
-    fireEvent.click(await screen.findByRole("button", { name: /^Propozycje zamiany/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Wybierz" }));
-
-    expect(await screen.findByRole("dialog", { name: "Zamiana zaakceptowana" })).toHaveTextContent("Kiermasz zimowy");
-    expect(screen.queryByText("Zamiana przyjęta — odbiór osobisty, ustalcie szczegóły na czacie.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ustawienia rzeczy Rowerek" }));
+    expect(screen.queryByRole("region", { name: "Propozycje zamiany" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Wybierz" })).not.toBeInTheDocument();
   });
 });
 

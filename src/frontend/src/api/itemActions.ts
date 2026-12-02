@@ -3,6 +3,7 @@ import type { ExchangeMode, ReservedByResponse } from "./groups";
 import type { ItemVisibility } from "./itemListingPreferences";
 import type { Locality } from "./locations";
 import type { ReservationType } from "./reservations";
+import type { SwapProposalOfferResponse } from "./termItemListings";
 
 /** The term or event an item is reserved in. `name` is the circle's name for
  * a term; `starts_at` is naive Warsaw wall clock; `path` is the context's page. */
@@ -32,21 +33,25 @@ export interface ItemLocationResponse {
   deleted_at: string | null;
 }
 
-/** The caller's part in the item's open reservation or pending swap
- * proposal. `role` is GIVER for the item's holder, RECEIVER for the party who
- * would get it; the flags follow the server's write rules. */
+/** The caller's part in the item's open reservation (pending swap proposals
+ * are `proposals`/`my_proposal`). `role` is GIVER for the item's holder,
+ * RECEIVER for the party who gets it; the flags follow the server's write
+ * rules. */
 export interface ItemPartyReservationResponse {
   role: "GIVER" | "RECEIVER";
-  reservation_id: string | null;
-  proposal_id: string | null;
+  reservation_id: string;
   reservation_type: ReservationType;
   personal_pickup: boolean;
   can_confirm: boolean;
   can_cancel: boolean;
-  can_accept: boolean;
-  can_reject: boolean;
   /** The points held for a POINTS reservation; `null` otherwise. */
   held_points: number | null;
+}
+
+/** The viewer's own pending swap proposal. `can_withdraw` is constant
+ * `true` for now (the withdraw route re-checks). */
+export interface ItemMyProposalResponse extends SwapProposalOfferResponse {
+  can_withdraw: boolean;
 }
 
 /** Who is looking, decided server-side. */
@@ -60,10 +65,16 @@ export interface ItemActionsResponse {
   points_price: number | null;
   /** Set only for the owner (`viewer === "OWN"`) of a listed item. */
   visibility: ItemVisibility | null;
-  /** ACTIVE, AVAILABLE and without a pending swap proposal. */
+  /** Listed and AVAILABLE; pending swap proposals do not block it. */
   available: boolean;
-  /** The reserved badge; `null` while nobody reserves the item. */
+  /** The reserved badge of a real reservation; `null` while nobody holds the item. */
   reservation: ReservedByResponse | null;
+  /** The listing's pending swap proposals (PROPOSED), for every viewer. */
+  pending_proposals: number;
+  /** Every pending proposal, oldest first, for the owner; `[]` for anyone else. */
+  proposals: SwapProposalOfferResponse[];
+  /** The viewer's own pending proposal on the item, or `null`. */
+  my_proposal: ItemMyProposalResponse | null;
   party_reservation: ItemPartyReservationResponse | null;
   owner: {
     party_id: string;

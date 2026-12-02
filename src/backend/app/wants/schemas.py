@@ -77,10 +77,12 @@ class WantResponse(BaseModel):
 
 
 class WantMatchMeta(BaseModel):
-    """`reserved` is true while the item is not available or has a pending
-    swap proposal. `reserved_until` is the start of the Term or Event of the
-    newest open reservation; `None` for a personal pickup, a pending swap
-    proposal or an available item."""
+    """`reserved` is true while the item is not available; pending swap
+    proposals do not reserve it. `reserved_until` is the start of the Term
+    or Event of the newest open reservation; `None` for a personal pickup or
+    an available item. `pending_proposals` counts the still pending swap
+    proposals for the item, `proposed_by_me` is true when the caller made
+    one of them."""
 
     mode: str
     # The price of a POINTS offer, `None` for any other mode.
@@ -89,6 +91,8 @@ class WantMatchMeta(BaseModel):
     thumb_url: str | None
     reserved: bool
     reserved_until: datetime | None
+    pending_proposals: int
+    proposed_by_me: bool
 
 
 class WantMatchResponse(BaseModel):

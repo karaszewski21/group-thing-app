@@ -29,6 +29,7 @@ ROW_KEYS = {
     "mode",
     "status",
     "reservation_id",
+    "proposal_id",
     "context_kind",
     "context_name",
     "occurs_at",
@@ -62,6 +63,7 @@ async def test_listMyReservations_personalGift_returnsItemWithOwnerAndPath(
     assert (row["mode"], row["status"], row["context_kind"]) == ("GIFT", "PENDING", "PERSONAL")
     assert (row["context_name"], row["occurs_at"]) == (None, None)
     assert row["reservation_id"] is not None
+    assert row["proposal_id"] is None
     assert await _mine(client, owner) == []
 
 
@@ -77,7 +79,9 @@ async def test_listMyReservations_pendingSwapOffer_listedForProposerOnly(
     (row,) = await _mine(client, proposer)
 
     assert (row["item_id"], row["mode"], row["status"]) == (str(listed), "SWAP", "PROPOSED")
+    assert set(row) == ROW_KEYS
     assert row["reservation_id"] is None
+    assert row["proposal_id"] == proposal["id"]
     assert row["item_path"] == await _item_link(client, owner, listed)
     assert await _mine(client, owner) == []
 
@@ -141,7 +145,7 @@ async def test_listMyReservations_queryCountDoesNotGrowWithRows(
     await _reserve("mr5b")
     await _reserve("mr5c")
 
-    assert await _count() == one + 2  # one organization lookup per distinct owner
+    assert await _count() == one
 
 
 async def test_listMyReservations_anonymous_returns401(client: AsyncClient) -> None:

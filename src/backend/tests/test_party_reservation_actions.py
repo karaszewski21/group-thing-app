@@ -1,6 +1,6 @@
-"""`/actions.party_reservation`: the confirm/cancel/accept/reject flags the
-product page shows the two parties of an item's open reservation or pending
-swap proposal, computed with the write paths' own rules."""
+"""`/actions.party_reservation`: the confirm/cancel flags the product page
+shows the two parties of an item's open reservation, computed with the write
+paths' own rules. Pending swap proposals are `proposals`/`my_proposal`."""
 
 from __future__ import annotations
 
@@ -20,16 +20,13 @@ from tests.test_term_item_listings import _auth, _create_circle_and_term, _regis
 PARTY_KEYS = {
     "role",
     "reservation_id",
-    "proposal_id",
     "reservation_type",
     "personal_pickup",
     "can_confirm",
     "can_cancel",
-    "can_accept",
-    "can_reject",
     "held_points",
 }
-FLAGS = ("can_confirm", "can_cancel", "can_accept", "can_reject")
+FLAGS = ("can_confirm", "can_cancel")
 
 
 async def _party(client: AsyncClient, item_id: uuid.UUID, token: str | None) -> Any:
@@ -75,11 +72,10 @@ async def test_partyReservation_personalGift_receiverCanConfirm_giverCanCancelOn
     for block, role in ((receiver, "RECEIVER"), (giver, "GIVER")):
         assert block["role"] == role
         assert block["reservation_id"] == str(reservation.id)
-        assert block["proposal_id"] is None
         assert block["reservation_type"] == "GIFT"
         assert block["personal_pickup"] is True
-    assert _flags(receiver) == (True, True, False, False)
-    assert _flags(giver) == (False, True, False, False)
+    assert _flags(receiver) == (True, True)
+    assert _flags(giver) == (False, True)
 
 
 async def test_partyReservation_pairedSwap_bothCanConfirmAndCancel(
@@ -100,10 +96,9 @@ async def test_partyReservation_pairedSwap_bothCanConfirmAndCancel(
     assert (giver["role"], receiver["role"]) == ("GIVER", "RECEIVER")
     for block in (giver, receiver):
         assert block["reservation_id"] == str(owner_leg.id)
-        assert block["proposal_id"] is None
         assert block["reservation_type"] == "SWAP"
         assert block["personal_pickup"] is True
-        assert _flags(block) == (True, True, False, False)
+        assert _flags(block) == (True, True)
 
 
 async def test_partyReservation_unpairedSwapLeg_allFalse(
@@ -123,10 +118,10 @@ async def test_partyReservation_unpairedSwapLeg_allFalse(
     for block in (holder, gainer):
         assert block["reservation_id"] == str(leg.id)
         assert block["reservation_type"] == "SWAP"
-        assert _flags(block) == (False, False, False, False)
+        assert _flags(block) == (False, False)
 
 
-async def test_partyReservation_pendingProposal_ownerCanAcceptReject_proposerNone(
+async def test_partyReservation_pendingProposal_nullForBoth_ownerProposals_proposerMyProposal(
     client: AsyncClient,
 ) -> None:
     owner, listed = await _owner(client, "pr5", "SWAP")
@@ -136,19 +131,26 @@ async def test_partyReservation_pendingProposal_ownerCanAcceptReject_proposerNon
     status, proposal = await _propose(client, listed, offered, proposer)
     assert status == 200, proposal
 
-    as_owner = await _party(client, listed, owner)
-    as_proposer = await _party(client, listed, proposer)
+    async def actions(token: str) -> Any:
+        response = await client.get(f"/api/public/items/{listed}/actions", headers=_auth(token))
+        assert response.status_code == 200, response.text
+        return response.json()
 
-    assert as_owner["role"] == "GIVER"
-    assert as_owner["reservation_id"] is None
-    assert as_owner["proposal_id"] == proposal["id"]
-    assert as_owner["reservation_type"] == "SWAP"
-    assert as_owner["personal_pickup"] is True
-    assert _flags(as_owner) == (False, False, True, True)
-    assert as_proposer["role"] == "RECEIVER"
-    assert as_proposer["proposal_id"] == proposal["id"]
-    assert _flags(as_proposer) == (False, False, False, False)
-    assert await _party(client, listed, stranger) is None
+    as_owner = await actions(owner)
+    as_proposer = await actions(proposer)
+    as_stranger = await actions(stranger)
+
+    for body in (as_owner, as_proposer, as_stranger):
+        assert body["party_reservation"] is None
+        assert body["pending_proposals"] == 1
+        assert body["available"] is True
+    assert [offer["id"] for offer in as_owner["proposals"]] == [proposal["id"]]
+    assert as_owner["my_proposal"] is None
+    assert as_proposer["proposals"] == []
+    assert as_proposer["my_proposal"]["id"] == proposal["id"]
+    assert as_proposer["my_proposal"]["can_withdraw"] is True
+    assert as_proposer["my_proposal"]["context_kind"] == "PERSONAL"
+    assert (as_stranger["proposals"], as_stranger["my_proposal"]) == ([], None)
 
 
 async def test_partyReservation_termNotEnded_confirmCancelFalse(
@@ -171,8 +173,8 @@ async def test_partyReservation_termNotEnded_confirmCancelFalse(
     after = await _party(client, item_id, attendee)
 
     assert before["personal_pickup"] is False
-    assert _flags(before) == (False, False, False, False)
-    assert _flags(after) == (True, True, False, False)
+    assert _flags(before) == (False, False)
+    assert _flags(after) == (True, True)
 
 
 async def test_partyReservation_personalGiftCancelled_bothNull_itemAvailableAgain(

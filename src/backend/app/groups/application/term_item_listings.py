@@ -17,7 +17,15 @@ Take/propose/accept/reject call inventory with `commit=False` and commit
 once at the end: an event's `FOR SHARE` lock and a proposal's `FOR UPDATE`
 lock then hold for the whole use case, so a concurrent `delete_event` waits
 instead of cancelling a half-written exchange, and a failure leaves nothing
-behind."""
+behind.
+
+Proposal paths (propose, accept, reject, withdraw) lock in one order: event
+`FOR SHARE` -> listing preferences `FOR UPDATE` (several in `item_id`
+order) -> the listing's `PROPOSED` proposals in id order -> the legs'
+reservation and balance rows. `set_item_listing_preference` takes item ->
+preference -> proposals, so its auto-reject never reverses that order. The
+item lock is `FOR NO KEY UPDATE`, so a leg's reservation insert (its FK
+check takes `FOR KEY SHARE` on the item) never waits for it."""
 
 from __future__ import annotations
 
@@ -90,12 +98,14 @@ from .reservation_context import (
     require_placeable,
 )
 from .reserved_by import load_reserved_by_names
+from .swap_offers import build_swap_offers
 from .terms import get_term, get_term_any
 
 _ACTIVE_RESERVATION_STATUSES = (
     inventory_bridge.ReservationStatus.PENDING,
     inventory_bridge.ReservationStatus.CONFIRMED,
 )
+
 
 class TermAlreadyResolvedException(BusinessConflictException):
     """Raised by `confirm_transaction` when the *other* party to a
@@ -123,9 +133,7 @@ async def _require_own_available_personal_item(
         raise AccessDeniedException
     balance = await inventory_bridge.get_item_balance(db, cast(uuid.UUID, item.id))
     if balance.status != inventory_bridge.BalanceStatus.AVAILABLE:
-        raise BusinessConflictException(
-            "Nie można użyć tej rzeczy — jest zarezerwowana"
-        )
+        raise BusinessConflictException("Nie można użyć tej rzeczy — jest zarezerwowana")
     return item
 
 
@@ -150,6 +158,9 @@ async def list_registered_item(
 
 _POINTS = inventory_bridge.ReservationType.POINTS
 OFFER_CHANGED_MESSAGE = "Oferta zmieniła się w międzyczasie — odśwież."
+NOT_LISTED_FOR_SWAP_MESSAGE = "Ta rzecz nie jest już wystawiona do zamiany"
+PROPOSAL_RESOLVED_MESSAGE = "Ta propozycja została już rozstrzygnięta"
+_SWAP = inventory_bridge.ReservationType.SWAP
 
 
 def _is_points(preference: ItemListingPreference | None) -> TypeGuard[ItemListingPreference]:
@@ -232,10 +243,12 @@ async def set_item_listing_preference(
     item's live location; changing an existing listing never does, so a
     deleted place leaves listings as they are.
 
-    Lock order owner account -> item -> preference: an item becoming POINTS
-    first locks the owner's PARTY account (the offer-cap mutex), decided on an
-    unlocked read and re-checked under the item lock (409 when the answer
-    changed). GIFT and SWAP drop the POINTS price."""
+    Lock order owner account -> item -> preference -> the listing's pending
+    proposals -> their proposer legs: an item becoming POINTS first locks
+    the owner's PARTY account (the offer-cap mutex), decided on an unlocked
+    read and re-checked under the item lock (409 when the answer changed).
+    GIFT and SWAP drop the POINTS price. Leaving SWAP (cleared, GIFT or
+    POINTS) rejects every pending proposal in the same commit."""
     profile = await get_profile_by_principal(db, principal)
     async with mapped_transaction_conflicts(db):
         becomes_points = False
@@ -258,6 +271,7 @@ async def set_item_listing_preference(
             raise BusinessConflictException(OFFER_CHANGED_MESSAGE)
         if mode is None:
             if existing is not None:
+                await _reject_proposals_on_leaving_swap(db, item, existing, mode)
                 await db.delete(existing)
                 await inventory_bridge.set_item_listing_status(
                     db, item_id, inventory_bridge.ItemListingStatus.DRAFT
@@ -284,6 +298,7 @@ async def set_item_listing_preference(
             else None
         )
         if existing is not None:
+            await _reject_proposals_on_leaving_swap(db, item, existing, mode)
             existing.mode = mode.value
             existing.points_price = price
             existing.owner_party_id = profile.party_id
@@ -305,6 +320,31 @@ async def set_item_listing_preference(
         await db.commit()
     await db.refresh(preference)
     return preference
+
+
+async def _reject_proposals_on_leaving_swap(
+    db: AsyncSession,
+    item: inventory_bridge.InventoryItem,
+    existing: ItemListingPreference,
+    mode: inventory_bridge.ReservationType | None,
+) -> None:
+    """A SWAP listing that is cleared or changed to another mode can no
+    longer be swapped, so its pending proposals are rejected under the
+    locks already held (item, preference). SWAP -> SWAP keeps them."""
+    if existing.mode != _SWAP.value or mode == _SWAP:
+        return
+    pending = await repository.lock_pending_swap_proposals_for_listing_item(
+        db, cast(uuid.UUID, item.id)
+    )
+    if pending:
+        product = await product_bridge.get_product(db, item.product_id)
+        await _reject_pending_proposals(
+            db,
+            pending,
+            product.name,
+            "właściciel nie wymienia już tej rzeczy",
+            owner_party_id=existing.owner_party_id,
+        )
 
 
 def _featured_cap_message(limit: int) -> str:
@@ -401,8 +441,12 @@ async def _my_inventory_item_responses(
     """Items whose product has a photo in moderation are flagged (one
     batched query, informational only — it does not block listing). With
     `storage`, each item carries its product's first approved photo as
-    `thumb_url` (one more batched query)."""
+    `thumb_url` (one more batched query). `pending_proposals` counts the
+    still pending swap proposals per item (one more batched query)."""
     product_ids = {row.product_id for row in rows}
+    proposals = await repository.count_pending_proposals_by_listing_item(
+        db, [row.id for row in rows]
+    )
     pending = await product_bridge.product_ids_with_unmoderated_photos(db, product_ids)
     photos = (
         await product_bridge.first_approved_photo_by_product(db, product_ids)
@@ -435,6 +479,7 @@ async def _my_inventory_item_responses(
             ),
             balance_status=row.balance_status or inventory_bridge.BalanceStatus.AVAILABLE,
             reservation_id=row.reservation_id,
+            pending_proposals=proposals.get(row.id, 0),
         )
         for row in rows
     ]
@@ -484,14 +529,12 @@ async def list_my_inventory_items_page(
 async def _takeable_preferences(
     db: AsyncSession, preferences: list[ItemListingPreference]
 ) -> list[ItemListingPreference]:
-    """The preferences whose item can still be taken: live, AVAILABLE and
-    not the target of a `PROPOSED` swap proposal (two batched reads)."""
-    item_ids = [pref.item_id for pref in preferences]
-    proposed = await repository.list_listing_item_ids_with_pending_proposal(db, item_ids)
-    available = await inventory_bridge.list_available_items_with_product(db, item_ids)
-    return [
-        pref for pref in preferences if pref.item_id not in proposed and pref.item_id in available
-    ]
+    """The preferences whose item can still be taken: live and AVAILABLE
+    (one batched read). Pending swap proposals do not hide an item."""
+    available = await inventory_bridge.list_available_items_with_product(
+        db, [pref.item_id for pref in preferences]
+    )
+    return [pref for pref in preferences if pref.item_id in available]
 
 
 async def _resolve_listing_status(
@@ -551,7 +594,9 @@ async def _resolve_item_display_info(
     return info
 
 
-async def _resolve_lister_display_names(db: AsyncSession, party_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+async def _resolve_lister_display_names(
+    db: AsyncSession, party_ids: set[uuid.UUID]
+) -> dict[uuid.UUID, str]:
     """`party_id -> display_name`, resolved once per DISTINCT lister in a
     result set — same bounded-loop precedent as `_resolve_item_display_info`."""
     names: dict[uuid.UUID, str] = {}
@@ -732,16 +777,18 @@ async def list_public_term_item_listings(
     `require_open` check.
 
     One statement for the listings (preferences joined to the listed items
-    and their pending proposal), then one profile lookup by party id
-    (listers and proposers) and one by account user id (reservers),
-    however many listings there are."""
+    with their pending swap proposal count and whether the viewer made one),
+    then one profile lookup by party id (listers) and one by account user id
+    (reservers), however many listings there are."""
     term = await get_term(db, term_id)
 
     eligible_party_ids = await _list_eligible_lister_party_ids(db, term)
     rows = await repository.list_listed_items_for_parties(
         db,
         eligible_party_ids,
-        repository.with_pending_proposer(inventory_bridge.listed_items_with_product_select()),
+        repository.with_pending_proposals(
+            inventory_bridge.listed_items_with_product_select(), viewer_party_id
+        ),
         private_circle_id=term.circle_group_id if include_private else None,
     )
     names = await load_reserved_by_names(
@@ -760,6 +807,8 @@ async def list_public_term_item_listings(
                 is_featured=row.featured_at is not None,
                 added_at=row.created_at,
                 reservation=names.row_reservation(row),
+                pending_proposals=row.pending_proposals,
+                proposed_by_me=row.proposed_by_me,
             ),
             product_id=row.product_id,
         )
@@ -768,21 +817,22 @@ async def list_public_term_item_listings(
     ]
 
 
-async def _lock_takeable_preference(
-    db: AsyncSession, item_id: uuid.UUID
-) -> ItemListingPreference:
+async def _lock_takeable_preference(db: AsyncSession, item_id: uuid.UUID) -> ItemListingPreference:
     """The item's listing preference under `FOR UPDATE`, checked after the
-    lock so a concurrent take or proposal that committed first is seen: the
-    item must still be AVAILABLE and free of a `PROPOSED` swap proposal."""
+    lock so a concurrent take that committed first is seen: the item must
+    still be AVAILABLE. Only SWAP listings carry pending proposals, and a
+    SWAP is never taken, so they need no check here."""
     preference = await repository.lock_item_listing_preference(db, item_id)
     if preference is None:
         raise EntityNotFoundException("ItemListingPreference", item_id)
+    await _require_available(db, item_id)
+    return preference
+
+
+async def _require_available(db: AsyncSession, item_id: uuid.UUID) -> None:
     balance = await inventory_bridge.get_item_balance(db, item_id)
     if balance.status != inventory_bridge.BalanceStatus.AVAILABLE:
         raise BusinessConflictException("Ta rzecz jest już zajęta")
-    if item_id in await repository.list_listing_item_ids_with_pending_proposal(db, [item_id]):
-        raise BusinessConflictException("Ktoś już zaproponował zamianę za tę rzecz")
-    return preference
 
 
 def _take_messages(
@@ -941,38 +991,25 @@ async def propose_item_swap(
     proposer_profile = await get_profile_by_principal(db, principal)
     await require_item_visible(db, item_id, proposer_profile.party_id)
     context = await load_requested_context(db, data.context, item_id)
-    return await _propose(db, proposer_profile, item_id, data.offered_item_id, context)
+    async with mapped_transaction_conflicts(db):
+        return await _propose(db, proposer_profile, item_id, data.offered_item_id, context)
 
 
 async def list_swap_proposals_for_my_item(
     db: AsyncSession, principal: Principal, item_id: uuid.UUID
 ) -> list[SwapProposalOfferResponse]:
-    """Every pending offer against `item_id`, for the item's own owner —
-    lets the owner see every competing proposal at once on the `Moje
-    rzeczy` tile and `acceptSwapProposal` whichever they prefer (the rest
-    auto-reject, see `accept_swap_proposal`)."""
+    """Every pending offer against `item_id`, oldest first, for the item's
+    own owner. The item page reads the same list from `/actions.proposals`;
+    this route stays for MCP/OAuth clients (matrix row 57). Built by
+    `swap_offers.build_swap_offers`, so its statement count does not grow
+    with the number of offers."""
     owner_profile = await get_profile_by_principal(db, principal)
     preference = await repository.get_item_listing_preference(db, item_id)
     if preference is None or preference.owner_party_id != owner_profile.party_id:
         raise AccessDeniedException
 
     proposals = await repository.list_pending_swap_proposals_for_listing_item(db, item_id)
-    offers = []
-    for proposal in proposals:
-        proposer_profile = await get_profile_by_party(db, proposal.proposer_party_id)
-        offered_item = await inventory_bridge.get_item(db, proposal.offered_item_id)
-        product = await product_bridge.get_product(db, offered_item.product_id)
-        offers.append(
-            SwapProposalOfferResponse(
-                id=cast(uuid.UUID, proposal.id),
-                proposer_party_id=proposal.proposer_party_id,
-                proposer_display_name=proposer_profile.display_name,
-                offered_item_id=proposal.offered_item_id,
-                offered_product_name=product.name,
-                created_at=proposal.created_at,
-            )
-        )
-    return offers
+    return await build_swap_offers(db, proposals)
 
 
 async def _propose(
@@ -986,8 +1023,14 @@ async def _propose(
     proposer's own offered item (auto-confirmed on their own behalf, same
     their own consent already exists) and leaves the
     target listing item `AVAILABLE` until the owner explicitly
-    `accept_swap_proposal`s or `reject_swap_proposal`s it; meanwhile the
-    pending proposal blocks every other take or proposal on it."""
+    `accept_swap_proposal`s or `reject_swap_proposal`s it. Other accounts
+    may propose meanwhile; each account holds at most one pending proposal
+    per listing, and an item with pending proposals of its own cannot be
+    offered.
+
+    Both preferences are locked together in `item_id` order, and every
+    check that a concurrent proposal, take or decision could change is
+    made after that lock."""
     context.require_open()
     await context.require_eligibility(db, proposer_profile.party_id)
 
@@ -1000,22 +1043,32 @@ async def _propose(
     await require_placeable(db, context, preference, proposer_profile.party_id)
 
     listed_item = await inventory_bridge.get_item(db, listing_item_id)
-    preference = await _lock_takeable_preference(db, listing_item_id)
+    locked = await repository.lock_item_listing_preferences(db, [listing_item_id, offered_item_id])
+    locked_preference = locked.get(listing_item_id)
+    if locked_preference is None:
+        raise EntityNotFoundException("ItemListingPreference", listing_item_id)
+    preference = locked_preference
     await require_placeable(db, context, preference, proposer_profile.party_id)
-    if preference.mode != inventory_bridge.ReservationType.SWAP.value:
+    if preference.mode != _SWAP.value:
         raise BusinessConflictException("Ten sposób wzięcia rzeczy nie został zaoferowany")
+    await _require_available(db, listing_item_id)
+    if await repository.has_pending_proposal_by(db, listing_item_id, proposer_profile.party_id):
+        raise BusinessConflictException(
+            "Masz już propozycję zamiany za tę rzecz — wycofaj ją, aby zaproponować inną."
+        )
 
     await _require_own_available_personal_item(
         db, proposer_profile.account_user_id, offered_item_id
     )
 
-    offered_preference = await repository.get_item_listing_preference(db, offered_item_id)
-    if (
-        offered_preference is None
-        or offered_preference.mode != inventory_bridge.ReservationType.SWAP.value
-    ):
+    offered_preference = locked.get(offered_item_id)
+    if offered_preference is None or offered_preference.mode != _SWAP.value:
         raise BusinessConflictException(
             "Możesz zaproponować w zamian tylko rzecz oznaczoną jako do zamiany"
+        )
+    if await repository.count_pending_proposals_by_listing_item(db, [offered_item_id]):
+        raise BusinessConflictException(
+            "Rzecz, którą oferujesz, ma propozycje zamiany — najpierw je rozstrzygnij."
         )
 
     proposer_account_user_id = cast(uuid.UUID, proposer_profile.account_user_id)
@@ -1136,8 +1189,87 @@ async def _lock_pending_proposal(db: AsyncSession, proposal_id: uuid.UUID) -> Sw
     if proposal is None:
         raise EntityNotFoundException("SwapProposal", proposal_id)
     if proposal.status != SwapProposalStatus.PROPOSED:
-        raise BusinessConflictException("Ta propozycja została już rozstrzygnięta")
+        raise BusinessConflictException(PROPOSAL_RESOLVED_MESSAGE)
     return proposal
+
+
+async def _proposal_for_owner_decision(
+    db: AsyncSession, owner_profile: UserProfile, proposal_id: uuid.UUID
+) -> SwapProposal:
+    """The unlocked checks of accept and reject: 404 for an unknown
+    proposal, 403 unless the caller owns the listing item, then 409 once
+    the item is no longer listed for SWAP or the proposal is resolved.
+    Without a preference the owner is read from the item's owning
+    inventory, so an owner acting on a stale list after unlisting gets the
+    409, not a 403."""
+    proposal = await repository.get_swap_proposal(db, proposal_id)
+    if proposal is None:
+        raise EntityNotFoundException("SwapProposal", proposal_id)
+    preference = await repository.get_item_listing_preference(db, proposal.listing_item_id)
+    if preference is None:
+        item = await inventory_bridge.get_item(db, proposal.listing_item_id)
+        inventory = await inventory_bridge.resolve_owning_inventory(db, item)
+        if inventory.owner_user_id != owner_profile.account_user_id:
+            raise AccessDeniedException
+        raise BusinessConflictException(NOT_LISTED_FOR_SWAP_MESSAGE)
+    if not is_listing_owner(preference, owner_profile.party_id):
+        raise AccessDeniedException
+    if preference.mode != _SWAP.value:
+        raise BusinessConflictException(NOT_LISTED_FOR_SWAP_MESSAGE)
+    if proposal.status != SwapProposalStatus.PROPOSED:
+        raise BusinessConflictException(PROPOSAL_RESOLVED_MESSAGE)
+    return proposal
+
+
+async def _lock_swap_listing(
+    db: AsyncSession, owner_profile: UserProfile, listing_item_id: uuid.UUID
+) -> None:
+    """The listing preference `FOR UPDATE`, re-checked: still SWAP (an
+    unlist or mode change that committed first is a 409) and still the
+    caller's."""
+    preference = await repository.lock_item_listing_preference(db, listing_item_id)
+    if preference is None or preference.mode != _SWAP.value:
+        raise BusinessConflictException(NOT_LISTED_FOR_SWAP_MESSAGE)
+    if not is_listing_owner(preference, owner_profile.party_id):
+        raise AccessDeniedException
+
+
+async def _reject_pending_proposals(
+    db: AsyncSession,
+    proposals: list[SwapProposal],
+    product_name: str,
+    reason: str,
+    *,
+    owner_party_id: uuid.UUID,
+) -> None:
+    """Rejects locked `PROPOSED` proposals in id order: releases each
+    proposer's offered item on the proposer's own behalf (the party the
+    leg was confirmed for), tells them why and marks the listing owner's
+    prompts for them read."""
+    message = clock.fit_notification_message(
+        f"Twoja propozycja zamiany za „{product_name}” została odrzucona — {reason}"
+    )
+    for proposal in sorted(proposals, key=lambda p: cast(uuid.UUID, p.id)):
+        proposer_profile = await get_profile_by_party(db, proposal.proposer_party_id)
+        await inventory_bridge.cancel_reservation(
+            db,
+            proposal.proposer_reservation_id,
+            acting_user_id=cast(uuid.UUID, proposer_profile.account_user_id),
+            commit=False,
+        )
+        proposal.status = SwapProposalStatus.REJECTED
+        await notifications_bridge.create_notification(
+            db,
+            party_id=proposal.proposer_party_id,
+            kind=NotificationKind.SWAP_REJECTED,
+            message=message,
+            link_path=await item_path(db, proposal.listing_item_id),
+        )
+    await notifications_bridge.mark_swap_prompts_read(
+        db,
+        owner_party_id=owner_party_id,
+        proposal_ids=[cast(uuid.UUID, p.id) for p in proposals],
+    )
 
 
 async def accept_swap_proposal(
@@ -1148,98 +1280,87 @@ async def accept_swap_proposal(
     with the proposer's already-locked leg by directly wiring
     `paired_reservation_id` on both ORM objects already in hand — inventory
     has no use case that pairs an existing leg with a new one, so the
-    linkage is wired here directly."""
+    linkage is wired here directly.
+
+    Proposal-path lock order: the event `FOR SHARE`, the listing preference,
+    then every pending proposal of the listing in id order; the chosen one
+    must still be among them, and the rest are rejected in the same commit
+    ("rzecz trafiła do kogoś innego"). A concurrent accept, reject or unlist
+    that committed first makes this one a 409."""
     owner_profile = await get_profile_by_principal(db, principal)
-    proposal = await repository.get_swap_proposal(db, proposal_id)
-    if proposal is None:
-        raise EntityNotFoundException("SwapProposal", proposal_id)
-    preference = await repository.get_item_listing_preference(db, proposal.listing_item_id)
-    if not is_listing_owner(preference, owner_profile.party_id):
-        raise AccessDeniedException
-    if proposal.status != SwapProposalStatus.PROPOSED:
-        raise BusinessConflictException("Ta propozycja została już rozstrzygnięta")
-
-    listing_balance = await inventory_bridge.get_item_balance(db, proposal.listing_item_id)
-    if listing_balance.status != inventory_bridge.BalanceStatus.AVAILABLE:
-        raise BusinessConflictException("Ta rzecz jest już zajęta")
-
+    proposal = await _proposal_for_owner_decision(db, owner_profile, proposal_id)
+    listing_item_id = proposal.listing_item_id
     owner_account_user_id = cast(uuid.UUID, owner_profile.account_user_id)
     # Same fix as `_propose`: `reserved_by_user_id` is the GAINING
     # party — here, the proposer, who will receive the listing owner's item
     # once fulfilled — not the listing owner themself.
     proposer_profile_for_reservation = await get_profile_by_party(db, proposal.proposer_party_id)
-    # Fetched ahead of the owner's own leg to reuse its context — both legs
-    # of one swap always share the same term or event — and to reject a late
-    # accept before any reservation is written. An event is locked FOR SHARE
-    # so a concurrent delete cannot orphan the new leg.
-    proposer_reservation = await inventory_bridge.get_reservation(
-        db, proposal.proposer_reservation_id
-    )
-    context = await load_for_reservation(db, proposer_reservation, for_write=True)
-    if context is None:
-        raise BusinessConflictException("Wydarzenie tej zamiany zostało usunięte")
-    # Locked after the event, the order `delete_event` takes them in, then
-    # re-checked: a delete or another decision may have resolved it since.
-    proposal = await _lock_pending_proposal(db, proposal_id)
-    context.require_open()
-    owner_reservation = await inventory_bridge.create_reservation(
-        db,
-        item_id=proposal.listing_item_id,
-        reservation_type=inventory_bridge.ReservationType.SWAP,
-        reserved_by_user_id=cast(uuid.UUID, proposer_profile_for_reservation.account_user_id),
-        commit=False,
-        **context.reservation_kwargs(),
-    )
-    # Confirming is keyed on the item's actual current physical holder
-    # (still the owner at this point) — independent of `reserved_by_user_id`.
-    await inventory_bridge.confirm_reservation(
-        db,
-        cast(uuid.UUID, owner_reservation.id),
-        acting_user_id=owner_account_user_id,
-        commit=False,
-    )
-
-    proposer_reservation.paired_reservation_id = owner_reservation.id
-    owner_reservation.paired_reservation_id = proposer_reservation.id
-
-    proposal.status = SwapProposalStatus.ACCEPTED
-
-    listed_item = await inventory_bridge.get_item(db, proposal.listing_item_id)
-    product = await product_bridge.get_product(db, listed_item.product_id)
-    await notifications_bridge.create_notification(
-        db,
-        party_id=proposal.proposer_party_id,
-        kind=NotificationKind.SWAP_ACCEPTED,
-        message=clock.fit_notification_message(_swap_accepted_message(context, product.name)),
-        link_path=await item_path(db, proposal.listing_item_id),
-    )
-
-    # The listing item now has an owner — every other still-`PROPOSED`
-    # offer against it (only possible from before proposals blocked the
-    # item) is moot. Auto-reject them (release each losing
-    # proposer's locked offered item and let them know) instead of leaving
-    # them stuck forever with a reserved item and no answer.
-    other_pending = await repository.list_other_pending_swap_proposals_for_listing_item(
-        db, proposal.listing_item_id, exclude_proposal_id=cast(uuid.UUID, proposal.id)
-    )
-    for other in other_pending:
-        other_proposer_profile = await get_profile_by_party(db, other.proposer_party_id)
-        await inventory_bridge.cancel_reservation(
+    async with mapped_transaction_conflicts(db):
+        # Read ahead of the owner's own leg to reuse its context — both legs
+        # of one swap always share the same term or event — and to reject a
+        # late accept before any reservation is written. An event is locked
+        # FOR SHARE so a concurrent delete cannot orphan the new leg.
+        proposer_reservation = await inventory_bridge.get_reservation(
+            db, proposal.proposer_reservation_id
+        )
+        context = await load_for_reservation(db, proposer_reservation, for_write=True)
+        if context is None:
+            raise BusinessConflictException("Wydarzenie tej zamiany zostało usunięte")
+        await _lock_swap_listing(db, owner_profile, listing_item_id)
+        pending = await repository.lock_pending_swap_proposals_for_listing_item(db, listing_item_id)
+        locked = next((p for p in pending if p.id == proposal_id), None)
+        if locked is None:
+            raise BusinessConflictException(PROPOSAL_RESOLVED_MESSAGE)
+        proposal = locked
+        await _require_available(db, listing_item_id)
+        context.require_open()
+        owner_reservation = await inventory_bridge.create_reservation(
             db,
-            other.proposer_reservation_id,
-            acting_user_id=cast(uuid.UUID, other_proposer_profile.account_user_id),
+            item_id=listing_item_id,
+            reservation_type=_SWAP,
+            reserved_by_user_id=cast(uuid.UUID, proposer_profile_for_reservation.account_user_id),
+            commit=False,
+            **context.reservation_kwargs(),
+        )
+        # Confirming is keyed on the item's actual current physical holder
+        # (still the owner at this point) — independent of `reserved_by_user_id`.
+        await inventory_bridge.confirm_reservation(
+            db,
+            cast(uuid.UUID, owner_reservation.id),
+            acting_user_id=owner_account_user_id,
             commit=False,
         )
-        other.status = SwapProposalStatus.REJECTED
+
+        proposer_reservation.paired_reservation_id = owner_reservation.id
+        owner_reservation.paired_reservation_id = proposer_reservation.id
+
+        proposal.status = SwapProposalStatus.ACCEPTED
+
+        listed_item = await inventory_bridge.get_item(db, listing_item_id)
+        product = await product_bridge.get_product(db, listed_item.product_id)
         await notifications_bridge.create_notification(
             db,
-            party_id=other.proposer_party_id,
-            kind=NotificationKind.SWAP_REJECTED,
-            message=f'Twoja propozycja zamiany za „{product.name}" została odrzucona — rzecz trafiła do kogoś innego',
-            link_path=await item_path(db, other.listing_item_id),
+            party_id=proposal.proposer_party_id,
+            kind=NotificationKind.SWAP_ACCEPTED,
+            message=clock.fit_notification_message(_swap_accepted_message(context, product.name)),
+            link_path=await item_path(db, listing_item_id),
+        )
+        await notifications_bridge.mark_swap_prompts_read(
+            db, owner_party_id=owner_profile.party_id, proposal_ids=[proposal_id]
         )
 
-    await db.commit()
+        # The listing item is now promised to this proposer, so every other
+        # offer still pending for it is moot: reject each one (releasing its
+        # proposer's offered item) instead of leaving it waiting forever.
+        await _reject_pending_proposals(
+            db,
+            [p for p in pending if p.id != proposal_id],
+            product.name,
+            "rzecz trafiła do kogoś innego",
+            owner_party_id=owner_profile.party_id,
+        )
+
+        await db.commit()
     await db.refresh(proposal)
     return AcceptedSwapProposalResponse(
         **SwapProposalResponse.model_validate(proposal).model_dump(),
@@ -1250,42 +1371,100 @@ async def accept_swap_proposal(
 async def reject_swap_proposal(
     db: AsyncSession, principal: Principal, proposal_id: uuid.UUID
 ) -> SwapProposal:
+    """Rejects one pending proposal under the listing preference lock (the
+    proposal-path order `accept_swap_proposal` takes); an unlist that
+    committed first makes it a 409."""
     owner_profile = await get_profile_by_principal(db, principal)
+    proposal = await _proposal_for_owner_decision(db, owner_profile, proposal_id)
+    async with mapped_transaction_conflicts(db):
+        await _lock_swap_listing(db, owner_profile, proposal.listing_item_id)
+        proposal = await _lock_pending_proposal(db, proposal_id)
+
+        # Cancelled on the proposer's own behalf — the same self-reservation
+        # convention `_propose` used to lock it (`reserved_by_user_id` ==
+        # the item's own holder for this self-lock leg), so releasing it back
+        # to `AVAILABLE` requires exactly that party per
+        # `reservation_rules._require_party_to_reservation`.
+        proposer_profile = await get_profile_by_party(db, proposal.proposer_party_id)
+        await inventory_bridge.cancel_reservation(
+            db,
+            proposal.proposer_reservation_id,
+            acting_user_id=cast(uuid.UUID, proposer_profile.account_user_id),
+            commit=False,
+        )
+
+        proposal.status = SwapProposalStatus.REJECTED
+
+        listed_item = await inventory_bridge.get_item(db, proposal.listing_item_id)
+        product = await product_bridge.get_product(db, listed_item.product_id)
+        await notifications_bridge.create_notification(
+            db,
+            party_id=proposal.proposer_party_id,
+            kind=NotificationKind.SWAP_REJECTED,
+            message=f'Twoja propozycja zamiany za „{product.name}" została odrzucona',
+            link_path=await item_path(db, proposal.listing_item_id),
+        )
+        await notifications_bridge.mark_swap_prompts_read(
+            db, owner_party_id=owner_profile.party_id, proposal_ids=[proposal_id]
+        )
+        await db.commit()
+    await db.refresh(proposal)
+    return proposal
+
+
+async def withdraw_swap_proposal(
+    db: AsyncSession, principal: Principal, proposal_id: uuid.UUID
+) -> SwapProposal:
+    """The proposer takes back a pending proposal: their offered item is
+    released and the listing owner is told. Same proposal-path lock order
+    as accept and reject; the preference may already be gone (an unlist
+    rejected the proposal, so the lock on the proposal then answers 409)."""
+    proposer_profile = await get_profile_by_principal(db, principal)
     proposal = await repository.get_swap_proposal(db, proposal_id)
     if proposal is None:
         raise EntityNotFoundException("SwapProposal", proposal_id)
-    preference = await repository.get_item_listing_preference(db, proposal.listing_item_id)
-    if not is_listing_owner(preference, owner_profile.party_id):
+    if proposal.proposer_party_id != proposer_profile.party_id:
         raise AccessDeniedException
-    if proposal.status != SwapProposalStatus.PROPOSED:
-        raise BusinessConflictException("Ta propozycja została już rozstrzygnięta")
-    proposal = await _lock_pending_proposal(db, proposal_id)
+    listing_item_id = proposal.listing_item_id
+    async with mapped_transaction_conflicts(db):
+        proposer_reservation = await inventory_bridge.get_reservation(
+            db, proposal.proposer_reservation_id
+        )
+        if proposer_reservation.event_id is not None:
+            await load_for_reservation(db, proposer_reservation, for_write=True)
+        preference = await repository.lock_item_listing_preference(db, listing_item_id)
+        proposal = await _lock_pending_proposal(db, proposal_id)
 
-    # Cancelled on the proposer's own behalf — the same self-reservation
-    # convention `_propose` used to lock it (`reserved_by_user_id` ==
-    # the item's own holder for this self-lock leg), so releasing it back
-    # to `AVAILABLE` requires exactly that party per
-    # `reservation_rules._require_party_to_reservation`.
-    proposer_profile = await get_profile_by_party(db, proposal.proposer_party_id)
-    await inventory_bridge.cancel_reservation(
-        db,
-        proposal.proposer_reservation_id,
-        acting_user_id=cast(uuid.UUID, proposer_profile.account_user_id),
-        commit=False,
-    )
+        await inventory_bridge.cancel_reservation(
+            db,
+            proposal.proposer_reservation_id,
+            acting_user_id=cast(uuid.UUID, proposer_profile.account_user_id),
+            commit=False,
+        )
+        proposal.status = SwapProposalStatus.WITHDRAWN
 
-    proposal.status = SwapProposalStatus.REJECTED
-
-    listed_item = await inventory_bridge.get_item(db, proposal.listing_item_id)
-    product = await product_bridge.get_product(db, listed_item.product_id)
-    await notifications_bridge.create_notification(
-        db,
-        party_id=proposal.proposer_party_id,
-        kind=NotificationKind.SWAP_REJECTED,
-        message=f'Twoja propozycja zamiany za „{product.name}" została odrzucona',
-        link_path=await item_path(db, proposal.listing_item_id),
-    )
-    await db.commit()
+        listed_item = await inventory_bridge.get_item(db, listing_item_id)
+        if preference is not None:
+            owner_party_id = preference.owner_party_id
+        else:
+            inventory = await inventory_bridge.resolve_owning_inventory(db, listed_item)
+            owner_profile = await get_profile_by_account_user_id(db, inventory.owner_user_id)
+            owner_party_id = owner_profile.party_id
+        product = await product_bridge.get_product(db, listed_item.product_id)
+        await notifications_bridge.create_notification(
+            db,
+            party_id=owner_party_id,
+            kind=NotificationKind.SWAP_WITHDRAWN,
+            message=clock.fit_notification_message(
+                f"Propozycja zamiany od „{proposer_profile.display_name}” "
+                f"za „{product.name}” została wycofana"
+            ),
+            link_path=await item_path(db, listing_item_id),
+        )
+        await notifications_bridge.mark_swap_prompts_read(
+            db, owner_party_id=owner_party_id, proposal_ids=[proposal_id]
+        )
+        await db.commit()
     await db.refresh(proposal)
     return proposal
 
@@ -1376,7 +1555,13 @@ async def confirm_transaction(
     as a no-op via `TermAlreadyResolvedException` rather than a raw,
     unexplained conflict. A GIFT or POINTS is confirmed by its recipient
     only (403 for the giver, who can still cancel), a POINTS one only with a
-    login token; either SWAP party may confirm."""
+    login token; either SWAP party may confirm.
+
+    Deleting the legs' listing preferences leaves no pending proposal
+    behind: accept rejects the rest under the preference lock, an
+    IN_TRANSIT listing refuses new proposals, an item with pending
+    proposals cannot be offered, and a listing leaving SWAP rejects its
+    own."""
     acting_user_id, reservations = await _resolve_transaction_reservations_for_action(
         db, principal, reservation_id
     )

@@ -19,12 +19,12 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.config import settings
 from app.core import clock
@@ -35,7 +35,7 @@ from app.groups import service
 from app.groups.application import term_item_listings
 from app.groups.application.term_item_listings import TermAlreadyResolvedException
 from app.groups.infrastructure import inventory_bridge, repository
-from app.groups.models import SwapProposal, Term
+from app.groups.models import SwapProposal, SwapProposalStatus, Term
 from app.groups.schemas import (
     BrowseTermItemListingResponse,
     ItemProposeRequest,
@@ -56,7 +56,7 @@ from app.inventory.models import (
     ReservationStatus,
     ReservationType,
 )
-from tests.conftest import create_location, leaf_category_ids
+from tests.conftest import count_queries, create_location, leaf_category_ids
 from tests.ledger_assertions import assert_ledger_matches_projection, movements_for_item
 
 
@@ -2282,7 +2282,7 @@ async def test_proposeSwap_owner_notificationLinksToListingItem(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     """The owner accepts or rejects on the listing item's page, where
-    `/actions.party_reservation` carries the proposal."""
+    `/actions.proposals` lists every pending proposal."""
     lister_token, taker_token, _, term_id, listed_item_id, offered_item_id = await _swap_listing(
         client, db_session, "tillink2"
     )
@@ -2295,11 +2295,12 @@ async def test_proposeSwap_owner_notificationLinksToListingItem(
     assert proposed["link_path"] == await _item_link(client, lister_token, listed_item_id)
 
 
-async def test_proposeSwap_competingProposal_raisesConflict_preDeployRivalAutoRejectedOnAccept(
-    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A pending proposal blocks a second one; a rival left over from before
-    that guard is still auto-rejected when the owner accepts."""
+async def _two_proposals(
+    client: AsyncClient, db_session: AsyncSession, prefix: str
+) -> tuple[str, str, str, uuid.UUID, uuid.UUID, SwapProposal, SwapProposal]:
+    """A SWAP listing with two pending proposals from two accounts. Returns
+    `(lister_token, taker_token, rival_token, listed_item_id, term_id,
+    taker_proposal, rival_proposal)`."""
     (
         lister_token,
         taker_token,
@@ -2307,40 +2308,74 @@ async def test_proposeSwap_competingProposal_raisesConflict_preDeployRivalAutoRe
         term_id,
         listed_item_id,
         offered_item_id,
-    ) = await _swap_listing(client, db_session, "tillink3")
-    rival_token, _ = await _register(client, "GUEST", "tillink3.rival@example.com")
+    ) = await _swap_listing(client, db_session, prefix)
+    rival_token, _ = await _register(client, "GUEST", f"{prefix}.rival@example.com")
     await _rsvp(client, rival_token, group_id, term_id)
-    rival_item_id = await _register_personal_item(client, rival_token, "Rywal tillink3")
+    rival_item_id = await _register_personal_item(client, rival_token, f"Rywal {prefix}")
     await service.set_item_listing_preference(
         db_session, _principal(rival_token), rival_item_id, ReservationType.SWAP
     )
-
     proposal = await _propose_in_term(
         db_session, _principal(taker_token), listed_item_id, offered_item_id, term_id
     )
-    with pytest.raises(
-        BusinessConflictException, match="Ktoś już zaproponował zamianę za tę rzecz"
-    ):
-        await _propose_in_term(
-            db_session, _principal(rival_token), listed_item_id, rival_item_id, term_id
-        )
+    rival = await _propose_in_term(
+        db_session, _principal(rival_token), listed_item_id, rival_item_id, term_id
+    )
+    return lister_token, taker_token, rival_token, listed_item_id, term_id, proposal, rival
 
-    async def no_pending_proposal(_db: AsyncSession, _item_ids: object) -> set[uuid.UUID]:
-        return set()
 
-    with monkeypatch.context() as patch:
-        patch.setattr(
-            repository, "list_listing_item_ids_with_pending_proposal", no_pending_proposal
-        )
-        await _propose_in_term(
-            db_session, _principal(rival_token), listed_item_id, rival_item_id, term_id
-        )
+async def test_proposeSwap_twoProposers_acceptAutoRejectsOther(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """A pending proposal no longer blocks another account's; accepting one
+    rejects the other, releases its offered item and tells its proposer."""
+    (
+        lister_token,
+        taker_token,
+        rival_token,
+        listed_item_id,
+        _,
+        proposal,
+        rival,
+    ) = await _two_proposals(client, db_session, "tillink3")
+
     await service.accept_swap_proposal(db_session, _principal(lister_token), proposal.id)
 
     [accepted] = await _notifications(client, taker_token, "SWAP_ACCEPTED")
     assert accepted["link_path"] == await _item_link(client, lister_token, listed_item_id)
     [auto_rejected] = await _notifications(client, rival_token, "SWAP_REJECTED")
     assert auto_rejected["link_path"] == await _item_link(client, lister_token, listed_item_id)
+    assert auto_rejected["message"] == (
+        "Twoja propozycja zamiany za „Lista tillink3” została odrzucona"
+        " — rzecz trafiła do kogoś innego"
+    )
+    assert rival.status == SwapProposalStatus.REJECTED
+    rival_balance = await get_item_balance(db_session, rival.offered_item_id)
+    assert rival_balance.status == BalanceStatus.AVAILABLE
+
+
+async def test_confirmTransaction_afterAcceptAmongProposals_leavesNoPendingProposal(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """The invariant `confirm_transaction` relies on: once a swap with
+    rivals is accepted and confirmed, neither exchanged item is the target
+    of a `PROPOSED` proposal."""
+    lister_token, taker_token, _, listed_item_id, term_id, proposal, _ = await _two_proposals(
+        client, db_session, "tilconfirm"
+    )
+    await service.accept_swap_proposal(db_session, _principal(lister_token), proposal.id)
+    term = (await db_session.execute(select(Term).where(Term.id == term_id))).scalar_one()
+    term.occurs_on = clock.local_now() - timedelta(days=1)
+    await db_session.commit()
+
+    await service.confirm_transaction(
+        db_session, _principal(taker_token), proposal.proposer_reservation_id
+    )
+
+    pending = await repository.count_pending_proposals_by_listing_item(
+        db_session, [listed_item_id, proposal.offered_item_id]
+    )
+    assert pending == {}
 
 
 async def test_rejectSwapProposal_proposer_notificationLinksToListingItem(
@@ -2393,7 +2428,7 @@ async def test_resolveTransactionReservations_alreadyResolved_notificationLinksT
     assert resolved["link_path"] == await _item_link(client, taker_token, item_id)
 
 
-async def test_browseListing_pendingProposal_hiddenAndOwnViewExposesNoProposer(
+async def test_browseListing_pendingProposal_staysListed(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     (
@@ -2417,6 +2452,160 @@ async def test_browseListing_pendingProposal_hiddenAndOwnViewExposesNoProposer(
     browse = await service.list_browsable_term_item_listings(db_session, term_id, viewer_party_id)
     mine = await service.list_my_term_item_listings(db_session, term_id, uuid.UUID(lister_party_id))
 
-    assert listed_item_id not in {view.item_id for view in browse}
+    assert listed_item_id in {view.item_id for view in browse}
     [own] = [view for view in mine if view.item_id == listed_item_id]
     assert (own.resolved_reservation_id, own.taken_by_party_id) == (None, None)
+
+
+async def test_swapOffers_oneVsThreeDistinctProposers_constantStatementsWithOfferFields(
+    client: AsyncClient, db_session: AsyncSession, engine: AsyncEngine
+) -> None:
+    """The owner's `/actions.proposals` and the swap-proposals endpoint list
+    every pending offer oldest first, each with its proposer, offered item
+    path and context, in a statement count that does not grow with N even
+    with distinct proposers, one of them an Organization owner."""
+    org_token, _ = await _register(client, "ORGANIZER", "tilcq.org@example.com")
+    group_id, term_id = await _create_circle_and_term(client, org_token, "tilcq")
+    lister_token, _ = await _register(client, "GUEST", "tilcq.lister@example.com")
+    await _rsvp(client, lister_token, group_id, term_id)
+    inventory = await client.post(
+        "/api/inventories",
+        json={"inventory_type": "PERSONAL", "location": None},
+        headers=_auth(lister_token),
+    )
+    assert inventory.status_code == 201, inventory.text
+    listed: list[uuid.UUID] = []
+    for name in ("Lista tilcq 1", "Lista tilcq 3"):
+        item = await client.post(
+            "/api/inventory-items",
+            json={
+                "inventory_id": inventory.json()["id"],
+                "product_id": await _resolve_product(client, lister_token, name),
+                "condition": "GOOD",
+                "location_id": await create_location(client, _auth(lister_token)),
+            },
+            headers=_auth(lister_token),
+        )
+        assert item.status_code == 201, item.text
+        item_id = uuid.UUID(item.json()["id"])
+        await service.set_item_listing_preference(
+            db_session, _principal(lister_token), item_id, ReservationType.SWAP
+        )
+        listed.append(item_id)
+    listed_one, listed_three = listed
+
+    proposers: list[str] = []
+    for index, role in enumerate(("ORGANIZER", "GUEST", "GUEST")):
+        token, _ = await _register(client, role, f"tilcq.p{index}@example.com")
+        await _rsvp(client, token, group_id, term_id)
+        proposers.append(token)
+    founded = await client.post(
+        "/api/organizations/mine", json={"name": "Fundacja tilcq"}, headers=_auth(proposers[0])
+    )
+    assert founded.status_code == 201, founded.text
+
+    async def offer(
+        token: str, listing_item_id: uuid.UUID, name: str
+    ) -> tuple[SwapProposal, uuid.UUID]:
+        item_id = await _register_personal_item(client, token, name)
+        await service.set_item_listing_preference(
+            db_session, _principal(token), item_id, ReservationType.SWAP
+        )
+        proposal = await _propose_in_term(
+            db_session, _principal(token), listing_item_id, item_id, term_id
+        )
+        return proposal, item_id
+
+    three = [
+        await offer(token, listed_three, f"Oferta tilcq {index}")
+        for index, token in enumerate(proposers)
+    ]
+    single, _ = await _register(client, "GUEST", "tilcq.single@example.com")
+    await _rsvp(client, single, group_id, term_id)
+    await offer(single, listed_one, "Oferta tilcq single")
+
+    async def read(path: str) -> tuple[Any, int]:
+        with count_queries(engine) as statements:
+            response = await client.get(path, headers=_auth(lister_token))
+        assert response.status_code == 200, response.text
+        return response.json(), len(statements)
+
+    actions_one, actions_one_count = await read(f"/api/public/items/{listed_one}/actions")
+    actions_three, actions_three_count = await read(f"/api/public/items/{listed_three}/actions")
+    offers_one, offers_one_count = await read(
+        f"/api/term-item-listings/{listed_one}/swap-proposals"
+    )
+    offers_three, offers_three_count = await read(
+        f"/api/term-item-listings/{listed_three}/swap-proposals"
+    )
+
+    assert actions_one_count == actions_three_count
+    assert offers_one_count == offers_three_count
+    assert (actions_one["pending_proposals"], actions_three["pending_proposals"]) == (1, 3)
+    assert len(offers_one) == 1
+    assert actions_three["proposals"] == offers_three
+    assert [offer["id"] for offer in offers_three] == [str(p.id) for p, _ in three]
+    expected_paths = [
+        f"/{founded.json()['slug']}/product/{three[0][1]}",
+        await _item_link(client, proposers[1], three[1][1]),
+        await _item_link(client, proposers[2], three[2][1]),
+    ]
+    assert [offer["offered_item_path"] for offer in offers_three] == expected_paths
+    assert [offer["offered_product_name"] for offer in offers_three] == [
+        "Oferta tilcq 0",
+        "Oferta tilcq 1",
+        "Oferta tilcq 2",
+    ]
+    assert {(offer["context_kind"], offer["context_name"]) for offer in offers_three} == {
+        ("TERM", "Krąg tilcq")
+    }
+    assert all(offer["occurs_at"] is not None for offer in offers_three)
+    assert actions_three["my_proposal"] is None
+
+
+async def test_publicReads_anonymousWithPendingProposal_countOnlyNoProposerData(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """A guest sees how many proposals are pending but never whose: no
+    owner list, no own proposal and `proposed_by_me` false, while the
+    proposer's own view of the same lists says true."""
+    (
+        lister_token,
+        taker_token,
+        group_id,
+        term_id,
+        listed_item_id,
+        offered_item_id,
+    ) = await _swap_listing(client, db_session, "tilanon")
+    await _propose_in_term(
+        db_session, _principal(taker_token), listed_item_id, offered_item_id, term_id
+    )
+    lister_party_id = (await client.get("/api/people/me", headers=_auth(lister_token))).json()[
+        "party_id"
+    ]
+
+    async def flags(headers: dict[str, str]) -> tuple[Any, ...]:
+        actions = await client.get(f"/api/public/items/{listed_item_id}/actions", headers=headers)
+        owner_items = await client.get(
+            f"/api/public/parties/{lister_party_id}/items", headers=headers
+        )
+        access = await client.get(
+            f"/api/public/groups/{group_id}/access?term_id={term_id}", headers=headers
+        )
+        for response in (actions, owner_items, access):
+            assert response.status_code == 200, response.text
+        [owned] = [i for i in owner_items.json()["items"] if i["item_id"] == str(listed_item_id)]
+        [listed] = [
+            i
+            for i in access.json()["group"]["term"]["item_listings"]
+            if i["item_id"] == str(listed_item_id)
+        ]
+        body = actions.json()
+        return (
+            (body["pending_proposals"], body["proposals"], body["my_proposal"] is not None),
+            (owned["pending_proposals"], owned["proposed_by_me"], owned["reservation"]),
+            (listed["pending_proposals"], listed["proposed_by_me"], listed["reservation"]),
+        )
+
+    assert await flags({}) == ((1, [], False), (1, False, None), (1, False, None))
+    assert await flags(_auth(taker_token)) == ((1, [], True), (1, True, None), (1, True, None))

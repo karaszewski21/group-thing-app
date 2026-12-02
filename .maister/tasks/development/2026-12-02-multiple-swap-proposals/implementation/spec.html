@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specification — Multiple swap proposals per listed item</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:760px){ .grid2 { grid-template-columns:1fr; } }
+.lock { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0; }
+.lock span.step { background:var(--accent-soft); color:var(--accent); border-radius:99px; padding:3px 10px; font-size:12.5px; font-weight:600; }
+.lock span.arr { color:var(--dim); }
+.story { border-left:3px solid var(--accent); }
+ul.tight li { margin:2px 0; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Spec</span>
+  <a href="implementation-plan.html">Plan</a>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">specification</span>
+  <h1>Multiple swap proposals per listed item</h1>
+  <div style="color:var(--dim);font-size:12.5px">Generated 2026-12-02 · replaces rule R9 · <a href="spec.md" target="_blank" rel="noopener">spec.md</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>12</b><span>core requirements</span></div>
+  <div class="tile"><b>7</b><span>binding mockups</span></div>
+  <div class="tile"><b>~14</b><span>reused components</span></div>
+  <div class="tile"><b>6</b><span>new components</span></div>
+  <div class="tile"><b style="color:var(--warn)">med-high</b><span>risk</span></div>
+</div>
+
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <p>Several accounts can each hold one pending SWAP proposal for the same listed item, and the owner picks one on the item page (replaces R9). A pending proposal no longer means "reserved": everyone sees the item as available with "N propozycji zamiany".</p>
+  <ul class="tight">
+    <li>Proposers can withdraw (WITHDRAWN, bell + mail <code>SWAP_WITHDRAWN</code>). Unlisting or leaving SWAP auto-rejects every pending proposal (fixes the orphan bug, <code>test_swap_proposal_unlist.py</code>).</li>
+    <li>Proposal writes follow a lock order per path family, and every race ends in a 409. The offer builder batches all lookups, so <code>/actions</code> stays constant in N.</li>
+    <li>Migration 0121 recreates <code>matchable_listings</code> and adds a unique partial index; its downgrade maps WITHDRAWN → REJECTED and deletes SWAP_WITHDRAWN bells and unsent mail.</li>
+  </ul>
+  <h2>Key Decisions</h2>
+  <ul class="tight">
+    <li><b>Lock order per path family</b> (no reversal within a family):
+      <div class="lock"><b>Proposal paths</b>&nbsp;<span class="step">event FOR SHARE</span><span class="arr">→</span><span class="step">preferences FOR UPDATE (item_id order)</span><span class="arr">→</span><span class="step">proposals ORDER BY id</span><span class="arr">→</span><span class="step">leg reservations / balances</span></div>
+      <div class="lock"><b>Listing mode</b>&nbsp;<span class="step">owner PARTY account (→POINTS only)</span><span class="arr">→</span><span class="step">item FOR UPDATE</span><span class="arr">→</span><span class="step">preference</span><span class="arr">→</span><span class="step">proposals</span><span class="arr">→</span><span class="step">proposer legs</span></div>
+      <div class="lock"><b>Settling</b>&nbsp;<span class="step">reservations</span><span class="arr">→</span><span class="step">point accounts</span><span class="arr">→</span><span class="step">items</span><span class="arr">→</span><span class="step">preferences</span></div>
+      Accepted cycle: SWAP → POINTS save vs <code>delete_event</code> where the owner is a POINTS buyer in that event → 40P01 → 409 via <code>mapped_transaction_conflicts</code>. Rare; no code change.</li>
+    <li><b>Offer builder constant in N:</b> batched <code>organizations_acl.get_own_organizations_by_party_ids</code> (wraps the existing <code>organizations/service.py:113</code>); <code>my_reservations</code> uses it too.</li>
+    <li><b>Accept/reject after unlist:</b> fall back to the item's owning inventory; the owner gets 409 "Ta rzecz nie jest już wystawiona do zamiany", others 403.</li>
+    <li><b>0121 downgrade maps back:</b> WITHDRAWN → REJECTED; SWAP_WITHDRAWN bells and unsent mail deleted (precedent 0099).</li>
+    <li><b>One PROPOSED per (item, proposer):</b> an app check under the lock, backed by <code>uq_swap_proposals_listing_item_id_proposer_party_id_proposed</code> (0121).</li>
+    <li><b>Owner list in <code>/actions</code>:</b> new <code>pending_proposals</code>, <code>proposals</code> (owner) and <code>my_proposal</code> (proposer, <code>can_withdraw</code>). <code>party_reservation</code> loses <code>proposal_id</code>/<code>can_accept</code>/<code>can_reject</code>.</li>
+    <li><b>The GET swap-proposals endpoint stays</b> and shares the batched read, so its N+1 is gone. The frontend no longer calls it; it stays as the <code>mcp:read</code> surface (row 57) for MCP/OAuth clients.</li>
+    <li><b>List reads:</b> <code>with_pending_proposer</code> becomes <code>with_pending_proposals(listed, viewer)</code>, which adds a count and an EXISTS. The number of statements stays the same.</li>
+    <li><b>Confirm is unchanged.</b> No PROPOSED proposals can remain at that point (invariant); a regression test pins it.</li>
+    <li><b>Take guard</b> drops its proposal check. Propose gets its own guard.</li>
+    <li><b>Matcher:</b> 0121 drops the PROPOSED filter and the swap term in <code>changed_at</code>. Nothing is backfilled; in dev, re-flag the wants.</li>
+  </ul>
+  <h2>Open Questions / Risks</h2>
+  <ul class="tight">
+    <li><span class="sev warning">warning</span>Public response shapes change. Deploy the backend before web.</li>
+    <li><span class="sev info">info</span>Proposal expiry is out of scope; offered items stay IN_TRANSIT until the proposal is decided.</li>
+    <li><span class="sev info">info</span>Old <code>SWAP_PROPOSED</code> bells stay unread after a withdraw or auto-reject. They link to the item page, so this is harmless.</li>
+    <li><span class="sev info">info</span>No warning before a mode change auto-rejects proposals (possible follow-up).</li>
+    <li><span class="sev info">info</span>The 0099 <code>ix_swap_proposals_listing_item_id</code> index is no longer read by the view. It stays.</li>
+    <li><span class="sev warning">warning</span>Accepted deadlock: SWAP → POINTS save vs <code>delete_event</code>; ends in a 409, never a 500.</li>
+    <li><span class="sev info">info</span>Existing, accepted: the proposer may unlist or re-mode the <i>offered</i> item while it is pending. It stays IN_TRANSIT and confirm tolerates a missing preference, so nothing breaks.</li>
+    <li><span class="sev info">info</span>Dev data: run the one-line duplicate check before upgrading; wipe the dev DB if it returns rows. Orphan counts on GIFT/POINTS listings accepted.</li>
+    <li><span class="sev info">info</span>The withdraw dialog body is reworded so the grammar works for any product name ("Twoja rzecz „X” znów będzie dostępna").</li>
+  </ul>
+</section>
+
+<nav class="toc">Contents: <a href="#scope">Scope</a> · <a href="#stories">User Stories</a> · <a href="#requirements">Requirements</a> · <a href="#visual">Visual Design</a> · <a href="#reuse">Reuse vs New</a> · <a href="#technical">Technical Approach</a> · <a href="#testing">Testing</a> · <a href="#success">Success Criteria</a> · <a href="#audit">Audit resolution</a></nav>
+
+<main>
+<h2 id="scope">Scope</h2>
+<div class="grid2">
+  <div class="card"><b class="pass">In scope</b>
+    <ul class="tight">
+      <li>Several pending proposals; one per proposer (guard + index)</li>
+      <li>Owner list on the item page; accept auto-rejects the rest</li>
+      <li>Withdraw route, WITHDRAWN status, SWAP_WITHDRAWN bell + mail</li>
+      <li>Auto-reject on unlist or mode change (the TDD red test goes green)</li>
+      <li>"Available + N propozycji" read model everywhere, incl. <code>matchable_listings</code> (0121)</li>
+      <li>Shared lock order + <code>mapped_transaction_conflicts</code></li>
+      <li>Tile pills, the "Masz N propozycji" tile, Wycofaj in "Moje rezerwacje", PendingActionsHost link</li>
+      <li>Updating the tests that encode R9</li>
+    </ul></div>
+  <div class="card"><b class="fail">Out of scope</b>
+    <ul class="tight">
+      <li>Proposal expiry</li><li>E-mail digest / coalescing</li>
+      <li>Several items in one proposal (version 2)</li>
+      <li>Legacy-data scripts; matcher backfill (a dev reset instead)</li>
+      <li>Warning before a mode change; marking stale SWAP_PROPOSED bells read</li>
+      <li>Dropping the 0099 index; <code>BrowseTermItemListingResponse</code> fields</li>
+      <li>Blocking mode changes of an item offered in a pending proposal (accepted)</li>
+      <li>Fixing the SWAP → POINTS vs <code>delete_event</code> cycle (accepted, 409)</li>
+      <li>Removing the GET swap-proposals endpoint (kept for <code>mcp:read</code>)</li>
+    </ul></div>
+</div>
+
+<h2 id="stories">User Stories</h2>
+<div class="grid2">
+  <div class="card story"><b>Swapper</b><br>Propose a swap even when others already have, to keep a chance of getting the item.</div>
+  <div class="card story"><b>Owner</b><br>See every offer on the item page, open each offered item, then accept one or reject any.</div>
+  <div class="card story"><b>Proposer</b><br>Withdraw a pending offer from the item page or "Moje rezerwacje", so the offered item is free again.</div>
+  <div class="card story"><b>Owner</b><br>Have pending offers auto-rejected, and the proposers told, when unlisting the item or changing its mode.</div>
+  <div class="card story"><b>Any viewer</b><br>See "N propozycji zamiany" and "Twoja propozycja", and know the item is still open.</div>
+</div>
+
+<h2 id="requirements">Requirements</h2>
+<div class="card">
+<table>
+<tr><th>#</th><th>Requirement</th><th>Priority</th></tr>
+<tr><td>1</td><td><b>Propose (FR1)</b> while others are pending. 409 when: not SWAP-listed / balance not AVAILABLE / the caller already has a PROPOSED proposal ("Masz już propozycję zamiany za tę rzecz — wycofaj ją, aby zaproponować inną.") / the offered item has its own proposals ("Rzecz, którą oferujesz, ma propozycje zamiany — najpierw je rozstrzygnij.")</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>2</td><td><b>Take (FR2)</b>: GIFT/POINTS unchanged; a SWAP take is still refused</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>3</td><td><b>Accept (FR3)</b>: auto-rejects the others ("— rzecz trafiła do kogoś innego"). One winner, the others get a 409. After an unlist the owner gets 409, not 403</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>4</td><td><b>Reject (FR4)</b>: unchanged behaviour, now under the shared lock and the conflict mapping; 409 for the owner after an unlist</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>5</td><td><b>Withdraw (FR5)</b>: <code>POST /api/swap-proposals/{id}/withdraw</code>, row 88, proposer only (403/404/409). Status WITHDRAWN, offered item released, owner gets SWAP_WITHDRAWN</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>6</td><td><b>Auto-reject on unlist or mode change (FR6)</b> in the same transaction ("— właściciel nie wymienia już tej rzeczy"). SWAP→SWAP keeps the proposals</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>7</td><td><b>Read model (FR7)</b>: pending proposals never make an item reserved or hidden; new fields <code>pending_proposals</code> / <code>proposed_by_me</code></td><td><span class="sev critical">must</span></td></tr>
+<tr><td>8</td><td><b><code>/actions</code> (FR8)</b>: owner list (oldest first), the proposer's <code>my_proposal</code> with <code>can_withdraw</code>, and the count for everyone</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>9</td><td><b>UI (FR9)</b>: owner list, proposer card, other-viewer hint, pills, "Masz N propozycji" tile, Wycofaj in "Moje rezerwacje", PendingActionsHost link</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>10</td><td><b>Notifications (FR10)</b>: SWAP_WITHDRAWN (bell + RESERVATIONS mail), frontend kind parity</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>11</td><td><b>Schema 0121</b>: unique partial index + recreated view, downgrade, migration test</td><td><span class="sev critical">must</span></td></tr>
+<tr><td>12</td><td><b>Swap-proposals endpoint</b> kept, batched (no N+1), with the new fields</td><td><span class="sev warning">should</span></td></tr>
+</table>
+</div>
+
+<h2 id="visual">Visual Design</h2>
+<p>The mockups in <code>analysis/design-context/</code> are binding inputs. The implementation planner attaches <code>Visual References</code> to the UI task groups.</p>
+<div class="card">
+<table>
+<tr><th>Screen ID</th><th>Mockup</th><th>Components</th><th>Key elements</th></tr>
+<tr><td><code>screen:owner-proposal-list</code></td><td><a href="../analysis/design-context/mockups/strona-rzeczy-w-a-ciciel-lista-propozycji.html">open</a></td><td>new <code>SwapProposalList.tsx</code>, <code>ItemPickupActions</code>, <code>itemActionsViewState</code></td><td>"Propozycje zamiany (N)"; each entry has the offered item name linked, "{proposer} · {context}", Przyjmij / Odrzuć; footnote for N&gt;1; accept opens <code>SwapAcceptSuccessSheet</code></td></tr>
+<tr><td><code>screen:reject-confirm</code></td><td><a href="../analysis/design-context/mockups/odrzucenie-propozycji-potwierdzenie.html">open</a></td><td><code>ConfirmDeleteDialog</code></td><td>"Odrzucić propozycję zamiany?" · Anuluj / Odrzuć</td></tr>
+<tr><td><code>screen:proposer-withdraw</code></td><td><a href="../analysis/design-context/mockups/strona-rzeczy-osoba-proponuj-ca-wycofaj.html">open</a></td><td>new <code>MyProposalCard.tsx</code>, <code>ItemHeader</code></td><td>"Twoja propozycja", "Oferujesz {linked item} · {context}", the waiting hint, "Wycofaj propozycję"</td></tr>
+<tr><td><code>screen:withdraw-confirm</code></td><td><a href="../analysis/design-context/mockups/wycofanie-propozycji-potwierdzenie.html">open</a></td><td><code>ConfirmDeleteDialog</code> (item page + <code>ReservedItemsView</code>)</td><td>"Wycofać propozycję zamiany?" · Anuluj / Wycofaj</td></tr>
+<tr><td><code>screen:other-viewer-available</code></td><td><a href="../analysis/design-context/mockups/widok-innej-osoby-rzecz-dost-pna-z-propozycjami.html">open</a></td><td><code>ChooseActions</code>, <code>ItemHeader</code></td><td>Count pill; "Dostępna · inni też zaproponowali zamianę — właściciel wybierze jedną."</td></tr>
+<tr><td><code>screen:my-items-tile</code></td><td><a href="../analysis/design-context/mockups/moje-rzeczy-kafel-masz-n-propozycji.html">open</a></td><td><code>MyItemsView</code></td><td>"Masz 1 propozycję / 3 propozycje / 5 propozycji"; the tile links to the item page; "Wybierz" removed</td></tr>
+<tr><td><code>screen:list-badges</code></td><td><a href="../analysis/design-context/mockups/listy-etykieta-n-propozycji-zamiany.html">open</a></td><td><code>ItemTileBadges</code>, <code>ItemCard</code>, previews, search and wants cards</td><td>"N propozycji zamiany" + "Twoja propozycja"; a real reservation stays "Zarezerwowana · przez X"; not dimmed</td></tr>
+<tr><td><code>component:proposals-count-pill</code></td><td>same</td><td><code>ItemTileBadges</code></td><td><code>bg-teal-soft text-ink</code>, <code>pluralPl</code></td></tr>
+<tr><td><code>component:proposed-by-me-pill</code></td><td>same</td><td><code>ItemTileBadges</code></td><td><code>bg-primary-soft text-primary-fg</code>, before the count</td></tr>
+</table>
+</div>
+
+<h2 id="reuse">Reuse vs New</h2>
+<div class="grid2">
+  <div class="card"><b>Existing code to leverage</b>
+    <ul class="tight">
+      <li><code>accept_swap_proposal</code>'s other-proposal loop → <code>_reject_pending_proposals</code></li>
+      <li><code>reject_swap_proposal</code> → the template for withdraw</li>
+      <li><code>lock_item_listing_preference</code>, <code>list_pending_swap_proposals_for_listing_item</code></li>
+      <li><code>list_listing_item_ids_with_pending_proposal</code> → <code>count_pending_proposals_by_listing_item</code></li>
+      <li><code>mapped_transaction_conflicts</code></li>
+      <li><code>event_reservations</code> lock pattern (unchanged)</li>
+      <li><code>my_reservations._build_responses</code> batched lookups (extracted); its per-party organization loop replaced by the batched lookup</li>
+      <li><code>organizations/service.py::get_own_organizations_by_party_ids</code> (one <code>IN</code> statement; already used by the events and messaging ACLs)</li>
+      <li><code>wants/reads.py</code> <code>proposed_by_me</code> EXISTS pattern</li>
+      <li><code>KIND_RULES</code> + generic mail templates; matrix rows 62/63; the 0101 view text</li>
+      <li><code>ConfirmDeleteDialog</code>, <code>SwapAcceptSuccessSheet</code>, <code>useReservationSettlement</code>, <code>ItemTileBadges</code>/<code>ItemCard</code>, <code>pluralPl</code>, <code>resolveItemActionsView</code></li>
+    </ul></div>
+  <div class="card"><b>New components (why)</b>
+    <ul class="tight">
+      <li><code>groups/application/swap_offers.py</code>: one batched builder for <code>/actions</code> and the GET endpoint (removes the N+1), constant in N even with distinct proposers</li>
+      <li><code>withdraw_swap_proposal</code> + route: no proposer release exists today</li>
+      <li><code>lock_pending_swap_proposals_for_listing_item</code>, <code>lock_item_listing_preferences</code>: batched lock steps 4-5</li>
+      <li><code>0121_multiple_swap_proposals.py</code></li>
+      <li><code>SwapProposalList.tsx</code>, <code>MyProposalCard.tsx</code>: new mockup surfaces</li>
+      <li><code>withdrawSwapProposal()</code> API client</li>
+    </ul></div>
+</div>
+
+<h2 id="technical">Technical Approach</h2>
+<details class="card"><summary>1. Write paths under the lock order</summary>
+<ul class="tight">
+<li><b>propose</b>: event FOR SHARE → both preferences (listing + offered) FOR UPDATE in item_id order → checks (SWAP, AVAILABLE, no own PROPOSED, offered own/AVAILABLE/SWAP/without proposals) → leg + proposal + SWAP_PROPOSED.</li>
+<li><b>take</b>: <code>_lock_takeable_preference</code> keeps the preference lock and the AVAILABLE check, and drops the proposal check.</li>
+<li><b>accept</b>: unlocked 404; 403 unless the caller owns the preference, or (preference gone) the item via its owning inventory, then 409 → event FOR SHARE → preference FOR UPDATE (409 "Ta rzecz nie jest już wystawiona do zamiany" if it is gone or not SWAP) → all PROPOSED of the item ORDER BY id (409 if the target is missing) → AVAILABLE → owner leg + pairing → reject the others.</li>
+<li><b>reject</b>: unlocked 404, 403/409 with the same fallback → preference (gone: 409) → its proposal → release + SWAP_REJECTED.</li>
+<li><b>withdraw</b>: 404 / 403 (not the proposer) → preference (if present) → proposal (409 if resolved) → release on the proposer's behalf → WITHDRAWN → SWAP_WITHDRAWN to the owner ("Propozycja zamiany od „{proposer}” za „{product}” została wycofana").</li>
+<li><b>set_item_listing_preference</b>: when SWAP becomes none, GIFT or POINTS, lock the proposals and auto-reject them before the delete or rewrite. Order: owner account (POINTS only) → item → preference → proposals → proposer legs.</li>
+<li><b>delete_event</b> and <b>confirm_transaction</b>: no code change. <code>delete_event</code> (event → proposals → reservations → buyers' accounts) is compatible with the proposal paths; the one cycle with a SWAP → POINTS save is accepted (409).</li>
+</ul></details>
+<details class="card"><summary>2. Models, enums, notification rules</summary>
+<ul class="tight"><li><code>SwapProposalStatus.WITHDRAWN</code>; <code>NotificationKind.SWAP_WITHDRAWN</code>; the unique partial index declared in <code>__table_args__</code>.</li>
+<li><code>KIND_RULES["SWAP_WITHDRAWN"]</code> = RESERVATIONS, "Propozycja wymiany została wycofana", "Zobacz rzecz".</li></ul></details>
+<details class="card"><summary>3. Response shapes</summary>
+<table>
+<tr><th>Response</th><th>Change</th></tr>
+<tr><td><code>ItemActionsResponse</code></td><td><code>available</code> without the proposal term; <code>reservation</code> real only; +<code>pending_proposals</code>, +<code>proposals</code> (owner), +<code>my_proposal</code></td></tr>
+<tr><td><code>ItemMyProposalResponse</code></td><td>offer fields + <code>can_withdraw</code> (always true today; kept for FR8, documented as constant)</td></tr>
+<tr><td><code>SwapProposalOfferResponse</code></td><td>+<code>offered_item_path</code>, <code>context_kind</code>, <code>context_name</code>, <code>occurs_at</code></td></tr>
+<tr><td><code>ItemPartyReservationResponse</code></td><td>− <code>proposal_id</code>, <code>can_accept</code>, <code>can_reject</code>; <code>reservation_id</code> non-nullable on both stacks</td></tr>
+<tr><td>Term / event / owner item cards</td><td>+<code>pending_proposals</code>, <code>proposed_by_me</code></td></tr>
+<tr><td>Search <code>ProductMeta</code>, wants <code>WantMatchMeta</code></td><td>+<code>pending_proposals</code>, <code>proposed_by_me</code>; <code>reserved</code> = balance only</td></tr>
+<tr><td><code>MyInventoryItemResponse</code></td><td>+<code>pending_proposals</code></td></tr>
+<tr><td><code>MyReservationResponse</code></td><td>+<code>proposal_id</code> (PROPOSED rows)</td></tr>
+<tr><td><code>SwapProposalResponse.status</code></td><td>+WITHDRAWN</td></tr>
+</table></details>
+<details class="card"><summary>4. Read paths</summary>
+<ul class="tight"><li><code>with_pending_proposals(listed, viewer)</code> replaces <code>with_pending_proposer</code>; the ACL re-exports in groups/service, events, pages, search and wants are renamed.</li>
+<li><code>_is_reserved</code> = balance only; <code>_takeable_preferences</code> = AVAILABLE only; organizer counts and search ordering follow.</li>
+<li><code>reserved_by.py</code> loses the proposer branch; <code>item_actions.py</code> builds <code>proposals</code>/<code>my_proposal</code> via <code>swap_offers</code>.</li>
+<li>"Moje rzeczy": one batched count; <code>my_reservations</code>: <code>proposal_id</code>.</li>
+<li>Owner pages: <code>_list_owner_items</code> passes its <code>viewer_party_id</code> to <code>listed_items(...)</code>; only <code>organization_page.py:68</code> (counts) passes none.</li></ul></details>
+<details class="card"><summary>5. Router and authorization</summary>
+<p><code>POST /api/swap-proposals/{proposal_id}/withdraw</code> (EditPrincipal) → matrix row <b>88</b> <code>("EDIT","mcp:edit")</code>, placed right after row 63.</p></details>
+<details class="card"><summary>6. Migration 0121</summary>
+<ul class="tight"><li><b>Upgrade:</b> <code>lock_timeout 5s</code>; <code>CREATE OR REPLACE VIEW matchable_listings</code> without the PROPOSED filter and without the swap term in <code>changed_at</code>; transactional unique partial index <code>uq_swap_proposals_listing_item_id_proposer_party_id_proposed</code>.</li>
+<li><b>Dev pre-check (one line):</b> <code>SELECT listing_item_id, proposer_party_id, count(*) FROM swap_proposals WHERE status = 'PROPOSED' GROUP BY 1, 2 HAVING count(*) &gt; 1;</code> — rows → wipe the dev data; no repair script.</li>
+<li><b>Downgrade:</b> <code>lock_timeout</code> → WITHDRAWN → REJECTED → delete PENDING/SENDING <code>email_messages</code> of kind SWAP_WITHDRAWN → delete SWAP_WITHDRAWN notifications → drop the index → restore the verbatim 0101 view. Needed because both columns are non-native enums and old code raises <code>LookupError</code>/<code>KeyError</code> on the new values.</li>
+<li><b>Test:</b> round trip, the index only at head, IntegrityError on a duplicate, view membership head vs 0120, and a seeded WITHDRAWN row + bell + PENDING mail mapped/removed by the downgrade. Plus the matcher suite and the wants parity test.</li>
+<li>Update <code>architecture.md</code> + a short runbook (backend before web, the dev check, the mapping downgrade).</li></ul></details>
+<details class="card"><summary>7. Dev matcher reset (dev only)</summary>
+<ol class="tight"><li><code>docker compose stop matcher</code></li>
+<li><code>UPDATE wants SET match_requested_at = now(), similar_requested_at = now() WHERE status = 'ACTIVE';</code></li>
+<li><code>docker compose up -d matcher</code>, then check the <code>window run:</code> log line</li></ol>
+<p>Run only presence checks on configuration and never print env values.</p></details>
+<details class="card"><summary>8. Frontend</summary>
+<ul class="tight">
+<li>API types mirror the shapes above; add <code>withdrawSwapProposal</code>; remove <code>getSwapProposalsForItem</code>; add <code>SWAP_WITHDRAWN</code> to the kind union.</li>
+<li><code>resolveItemActionsView</code>: <code>own</code> gains <code>proposals</code>; new <code>proposed</code> kind; <code>choose</code>/<code>anonymous</code> gain <code>pendingProposals</code>.</li>
+<li><code>ItemPickupActions</code> renders <code>SwapProposalList</code>, <code>MyProposalCard</code> and the hint. <code>PartyReservationActions</code> loses accept/reject.</li>
+<li><code>useReservationSettlement</code>: <code>withdraw</code>; accept exposes its response for the success sheet; <code>MY_RESERVATIONS_KEY</code> and <code>MY_ITEMS_PAGE_KEY</code> join the invalidation keys.</li>
+<li><code>ItemTileBadges</code>/<code>ItemCard</code> pills are threaded through every list surface; <code>reservedCaption</code> drops "Twoja propozycja".</li>
+<li><code>MyItemsView</code>: remove the per-item fetch and the "Wybierz" list; add the tile pill. <code>useItemTake</code> filters the offered items.</li>
+<li><code>ReservedItemsView</code>: a Wycofaj button outside the link. PendingActionsHost: "Zobacz propozycje" → <code>link_path</code>; <code>openSwapProposalsOnMyItems</code> → <code>openSwapProposals</code>, prop <code>onOpenMyItems</code> → <code>onOpenProposals</code>; <code>pendingActions.ts:16-20</code> comment rewritten.</li>
+<li>Success lines (<code>role="status"</code>): "Wycofano propozycję zamiany." (item page), "Wycofano propozycję zamiany za „{name}”." ("Moje rezerwacje"), "Odrzucono propozycję od {proposer}." (item page).</li>
+<li>Tile <code>aria-label</code>: "Zobacz rzecz {name}, masz 1 propozycję zamiany / 3 propozycje zamiany / 5 propozycji zamiany".</li></ul></details>
+
+<h2 id="testing">Testing</h2>
+<div class="card">
+<p>2-8 focused tests per step group. Verification runs only the new and changed tests, plus the matcher suite and the wants parity test after 0121.</p>
+<details><summary>Backend: change</summary>
+<ul class="tight">
+<li><code>test_reserved_listings.py</code>: 4 tests rewritten; <code>_PENDING_PROPOSAL_MESSAGE</code> dropped</li>
+<li><code>test_term_item_listings.py</code> l.2298, l.2396; <code>test_party_reservation_actions.py</code> <code>FLAGS</code>/<code>_flags</code> 4-tuple → 2-tuple (9 asserts) + l.129; <code>test_item_visibility.py</code> l.426-427 (<code>my_proposal</code>, reservation null); <code>test_my_reservations.py</code> count <code>one + 2</code> → <code>one</code>; <code>test_exchange_summary.py</code> l.404; <code>test_wants_matches_api.py</code> l.207</li>
+<li><code>test_email_rendering.py</code> (8 kinds); <code>test_authorization_matrix.py</code> (row 88)</li>
+<li>Exact key sets: item_actions, item_visibility, event_page, public_term, owner_items_page, organizer_page*, my_items_page, my_reservations, search_api/acceptance, wants_similar_api, personal_pickup, points_*, term_item_listings_router</li>
+<li><code>test_swap_proposal_unlist.py</code> goes green</li>
+<li>Regression runs: <code>test_event_reservation_delete.py</code>, <code>test_swap_proposals_listing_index_migration.py</code>, <code>test_wants_migration.py</code>, <code>test_handover_copy_api.py</code></li></ul></details>
+<details><summary>Backend: add</summary>
+<ul class="tight">
+<li><code>test_swap_proposal_withdraw.py</code>: happy path + mail row, 403/404/409, withdraw vs accept</li>
+<li><code>test_swap_proposal_concurrency.py</code>: accept vs accept, accept vs unlist (race and sequential 409; stranger 403), offered item with proposals, duplicate index</li>
+<li>Unlist test extended: SWAP→SWAP keeps, POINTS rejects</li>
+<li>Endpoint and owner <code>/actions</code> <code>count_queries</code> constant for 1 vs 3 proposals from 3 distinct proposers (one with an Organization); confirm after accept leaves 0 PROPOSED</li>
+<li><code>test_multiple_swap_proposals_migration.py</code> incl. the downgrade mapping</li></ul></details>
+<details><summary>Frontend: change</summary>
+<ul class="tight">
+<li><code>itemActionsViewState.test.ts</code> (<code>it.each</code> rows), <code>ItemDetailPage.test.tsx</code>, <code>ItemTileBadges.test.tsx</code>, <code>ItemCard.test.tsx</code></li>
+<li><code>MyItemsView.test.tsx</code> (drop <code>getSwapProposalsForItem</code> mocks at 42/121/279/294 and the accept tests), <code>AppPage.test.tsx</code> (mock line 211, tests ~2622-2720), <code>myItemsPageMock.ts</code>, <code>ReservedItemsView.test.tsx</code> (+ success line)</li>
+<li>Typed fixtures for <code>tsc</code>: <code>ItemEditView.test.tsx</code> ~399, <code>ssrSafety.test.tsx</code> ~510</li>
+<li><code>MyItemsViewCategory.test.tsx</code> 527-545: NotificationKind parity 13 → 14 with <code>SWAP_WITHDRAWN</code></li>
+<li><code>PendingActionsHost.test.tsx</code> 144-165 (button "Zobacz propozycje", <code>link_path</code>), <code>useReservationSettlement.test.tsx</code>, <code>useItemTake.test.tsx</code></li>
+<li>Fixtures: ParticipantItemsPreview, OwnerItemsPage, SearchView, reservedCaption, termViewModel, ItemStatusCard, MyItemsViewCategory, SwapAcceptSuccessSheet, NotificationBell</li></ul></details>
+</div>
+
+<h2>Standards Compliance</h2>
+<div class="card"><ul class="tight">
+<li><b>backend/queries.md</b>: lock order per path family, ORDER BY id, correlated columns, batched <code>IN</code> lookups, <code>count_queries</code> with distinct proposers</li>
+<li><b>global/error-handling.md</b>: <code>mapped_transaction_conflicts</code>, Polish 409s</li>
+<li><b>backend/models.md</b>, <b>migrations.md</b>: string enums, named partial unique index, lock_timeout, reversible downgrade + test</li>
+<li><b>backend/security.md</b>: matrix row 88 + tests, 404 before 403</li>
+<li><b>frontend/components.md</b>, <b>accessibility.md</b>, <b>data-fetching.md</b>: view state, ConfirmDeleteDialog, no useEffect fetching</li>
+<li><b>testing/*</b>: exact key sets, deterministic races, typed fixtures</li>
+<li><b>global/minimal-implementation.md</b>: delete the dead client, the "Wybierz" UI and dead fields</li>
+</ul></div>
+
+<h2 id="success">Success Criteria</h2>
+<div class="card"><ul class="tight">
+<li>Two accounts propose; the owner sees both with working links; accepting one rejects and notifies the other</li>
+<li>A duplicate from the same proposer gets a 409; a direct duplicate insert is blocked by the index</li>
+<li>The unlist TDD test and the new withdraw, concurrency and migration tests pass; no race returns a 500</li>
+<li>Every list response carries <code>pending_proposals</code>/<code>proposed_by_me</code>; items with pending proposals are not reserved and are matchable</li>
+<li>Statement counts do not grow with N, also with distinct proposers; "Moje rezerwacje" no longer grows per owner</li>
+<li>After an unlist the owner's accept/reject answers 409, not 403</li>
+<li>Downgrading 0121 leaves no WITHDRAWN status, SWAP_WITHDRAWN bell or unsent SWAP_WITHDRAWN mail</li>
+<li>The UI matches the 7 mockups; the lint, type and test baselines do not grow</li>
+</ul></div>
+<h2 id="audit">Audit resolution</h2>
+<div class="card"><p>Resolves <a href="../verification/spec-audit.md" target="_blank" rel="noopener">spec-audit.md</a>.</p>
+<table>
+<tr><th>ID</th><th>Change</th></tr>
+<tr><td><span class="sev warning">H1</span></td><td>Batched <code>get_own_organizations_by_party_ids</code> in <code>organizations_acl</code>, used by <code>swap_offers</code> and <code>my_reservations</code>; <code>count_queries</code> with distinct proposers</td></tr>
+<tr><td><span class="sev warning">H2</span></td><td>0121 downgrade: WITHDRAWN → REJECTED, delete SWAP_WITHDRAWN bells and unsent mail; migration test</td></tr>
+<tr><td><span class="sev info">M1</span></td><td>Lock order per path family; accounts-vs-reservations contradiction removed; SWAP → POINTS vs <code>delete_event</code> accepted (409)</td></tr>
+<tr><td><span class="sev info">M2</span></td><td>Accept/reject fall back to the item owner when the preference is gone → 409; sequential test</td></tr>
+<tr><td><span class="sev info">M3</span></td><td>Missing backend/frontend test and typed-fixture updates added, incl. NotificationKind parity 13 → 14</td></tr>
+<tr><td><span class="sev info">L1</span></td><td>One-line dev duplicate check, dev wipe if needed; no runbook</td></tr>
+<tr><td><span class="sev info">L2</span></td><td><code>_list_owner_items</code> passes the viewer; only <code>organization_page.py:68</code> passes none</td></tr>
+<tr><td><span class="sev info">L3</span></td><td>Offered-item mode change kept as existing, accepted behaviour, with the reason</td></tr>
+<tr><td><span class="sev info">L4</span></td><td><code>reservation_id</code> non-nullable; <code>can_withdraw</code> kept, documented as constant true</td></tr>
+<tr><td><span class="sev info">L5</span></td><td>Endpoint kept as the row-57 <code>mcp:read</code> surface</td></tr>
+<tr><td><span class="sev info">L6</span></td><td>Success lines for withdraw/reject; exact tile <code>aria-label</code> with plurals</td></tr>
+<tr><td><span class="sev info">L7</span></td><td><code>onOpenMyItems</code> → <code>onOpenProposals</code>; <code>pendingActions.ts</code> comment rewritten</td></tr>
+</table></div>
+</main>
+</body>
+</html>

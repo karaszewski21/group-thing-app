@@ -36,6 +36,8 @@ ITEM_KEYS = {
     "thumb_url",
     "added_at",
     "reservation",
+    "pending_proposals",
+    "proposed_by_me",
 }
 NEAREST_KEYS = {"kind", "id", "name", "starts_at", "location_name", "attendee_count", "path"}
 ADDED = datetime(2026, 10, 1, 12, 0)
@@ -142,6 +144,8 @@ async def test_getOwnerItems_organizationSlug_exactShapeNewestFirstModeFilterAnd
         "thumb_url": None,
         "added_at": ADDED.isoformat(),
         "reservation": None,
+        "pending_proposals": 0,
+        "proposed_by_me": False,
     }
 
     gifts = await _items_page(client, f"{base}?mode=GIFT")

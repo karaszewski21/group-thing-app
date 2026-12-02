@@ -6,6 +6,7 @@ import type {
   ItemPartyReservationResponse,
 } from "../api/itemActions";
 import type { ReservedByResponse } from "../api/groups";
+import type { SwapProposalOfferResponse } from "../api/termItemListings";
 import { resolveItemActionsView, type ItemActionsView } from "../features/product/itemActionsViewState";
 import { makeItemLocation } from "./fixtures/locations";
 
@@ -45,15 +46,40 @@ const OTHER_EVENT: ItemContextOptionResponse = {
 const PARTY: ItemPartyReservationResponse = {
   role: "RECEIVER",
   reservation_id: "r-1",
-  proposal_id: null,
   reservation_type: "GIFT",
   personal_pickup: true,
   can_confirm: true,
   can_cancel: true,
-  can_accept: false,
-  can_reject: false,
   held_points: null,
 };
+
+const OFFER: SwapProposalOfferResponse = {
+  id: "sp-1",
+  proposer_party_id: "party-2",
+  proposer_display_name: "Anna K.",
+  offered_item_id: "item-9",
+  offered_product_name: "Sweter wełniany",
+  offered_item_path: "/party-2/product/item-9",
+  context_kind: "TERM",
+  context_name: "Krąg Mokotów",
+  occurs_at: "2026-12-14T10:00:00",
+  created_at: "2026-12-01T09:00:00",
+};
+
+const LATER_OFFER: SwapProposalOfferResponse = {
+  ...OFFER,
+  id: "sp-2",
+  proposer_party_id: "party-3",
+  proposer_display_name: "Tomek W.",
+  offered_item_id: "item-8",
+  offered_product_name: "Plecak trekkingowy",
+  offered_item_path: "/party-3/product/item-8",
+  context_kind: "PERSONAL",
+  context_name: null,
+  occurs_at: null,
+};
+
+const MY_PROPOSAL: ItemActionsResponse["my_proposal"] = { ...OFFER, can_withdraw: true };
 
 const BY_ANNA: ReservedByResponse = { by_name: "Anna", by_me: false };
 
@@ -65,6 +91,9 @@ function actions(overrides: Partial<ItemActionsResponse> = {}): ItemActionsRespo
     visibility: null,
     available: true,
     reservation: null,
+    pending_proposals: 0,
+    proposals: [],
+    my_proposal: null,
     party_reservation: null,
     owner: OWNER,
     viewer: "OTHER",
@@ -96,9 +125,10 @@ const CHOOSE: ItemActionsView = {
   eligibleContexts: [ELIGIBLE_TERM],
   personalPickup: true,
   pointsPrice: null,
+  pendingProposals: 0,
 };
 
-const NO_POINTS_OWN = { pointsPrice: null, heldPoints: null };
+const NO_POINTS_OWN = { pointsPrice: null, heldPoints: null, proposals: [] };
 
 const POINTS_BUYER: ItemPartyReservationResponse = {
   ...PARTY,
@@ -133,6 +163,7 @@ describe("resolveItemActionsView", () => {
         partyReservation: { ...PARTY, role: "GIVER" },
         pointsPrice: null,
         heldPoints: null,
+        proposals: [],
       },
     ],
     [
@@ -158,12 +189,12 @@ describe("resolveItemActionsView", () => {
     [
       "anonymous: owner, mode and contexts",
       { isLoggedIn: false, actions: actions({ viewer: "ANONYMOUS", mode: "SWAP", location: null }) },
-      { kind: "anonymous", owner: OWNER, mode: "SWAP", location: null, contexts: [ELIGIBLE_TERM, OTHER_EVENT], pointsPrice: null },
+      { kind: "anonymous", owner: OWNER, mode: "SWAP", location: null, contexts: [ELIGIBLE_TERM, OTHER_EVENT], pointsPrice: null, pendingProposals: 0 },
     ],
     [
       "anonymous: the locality-only place for the location card",
       { isLoggedIn: false, actions: actions({ viewer: "ANONYMOUS" }) },
-      { kind: "anonymous", owner: OWNER, mode: "GIFT", location: LOCATION, contexts: [ELIGIBLE_TERM, OTHER_EVENT], pointsPrice: null },
+      { kind: "anonymous", owner: OWNER, mode: "GIFT", location: LOCATION, contexts: [ELIGIBLE_TERM, OTHER_EVENT], pointsPrice: null, pendingProposals: 0 },
     ],
     [
       "reserved: a party of the reservation",
@@ -176,9 +207,52 @@ describe("resolveItemActionsView", () => {
       { kind: "reserved", owner: OWNER, reservation: BY_ANNA, partyReservation: null, location: LOCATION, heldPoints: null },
     ],
     [
-      "reserved: a pending swap proposal on an AVAILABLE balance, even if `available` were still true",
-      { actions: actions({ mode: "SWAP", available: true, reservation: BY_ANNA }) },
+      "own: the owner's pending proposals, oldest first",
+      { actions: actions({ viewer: "OWN", mode: "SWAP", pending_proposals: 2, proposals: [OFFER, LATER_OFFER] }) },
+      {
+        kind: "own",
+        mode: "SWAP",
+        location: LOCATION,
+        contexts: [ELIGIBLE_TERM, OTHER_EVENT],
+        visibility: null,
+        partyReservation: null,
+        pointsPrice: null,
+        heldPoints: null,
+        proposals: [OFFER, LATER_OFFER],
+      },
+    ],
+    [
+      "proposed: the viewer's own pending proposal, with the listing's count",
+      { actions: actions({ mode: "SWAP", pending_proposals: 3, my_proposal: MY_PROPOSAL }) },
+      { kind: "proposed", owner: OWNER, myProposal: MY_PROPOSAL, pendingProposals: 3, location: LOCATION },
+    ],
+    [
+      "reserved: a real reservation wins over the viewer's stale proposal",
+      { actions: actions({ mode: "SWAP", available: false, reservation: BY_ANNA, pending_proposals: 1, my_proposal: MY_PROPOSAL }) },
       { kind: "reserved", owner: OWNER, reservation: BY_ANNA, partyReservation: null, location: LOCATION, heldPoints: null },
+    ],
+    [
+      "choose: pending proposals from others keep the item available, with their count",
+      { actions: actions({ mode: "SWAP", pending_proposals: 2 }) },
+      { ...CHOOSE, mode: "SWAP", pendingProposals: 2 },
+    ],
+    [
+      "anonymous: a guest sees the pending proposals count",
+      { isLoggedIn: false, actions: actions({ viewer: "ANONYMOUS", mode: "SWAP", pending_proposals: 2 }) },
+      {
+        kind: "anonymous",
+        owner: OWNER,
+        mode: "SWAP",
+        location: LOCATION,
+        contexts: [ELIGIBLE_TERM, OTHER_EVENT],
+        pointsPrice: null,
+        pendingProposals: 2,
+      },
+    ],
+    [
+      "choose: a refresh error with cached proposals keeps the last view",
+      { actionsError: "Błąd serwera", actions: actions({ mode: "SWAP", pending_proposals: 1 }) },
+      { ...CHOOSE, mode: "SWAP", pendingProposals: 1 },
     ],
     [
       "reserved: an anonymous viewer of a reserved item (no name)",
@@ -224,7 +298,7 @@ describe("resolveItemActionsView", () => {
     [
       "anonymous: a finished refetch for another session is shown as it is",
       { actions: actions({ viewer: "ANONYMOUS" }), actionsFetching: false },
-      { kind: "anonymous", owner: OWNER, mode: "GIFT", location: LOCATION, contexts: [ELIGIBLE_TERM, OTHER_EVENT], pointsPrice: null },
+      { kind: "anonymous", owner: OWNER, mode: "GIFT", location: LOCATION, contexts: [ELIGIBLE_TERM, OTHER_EVENT], pointsPrice: null, pendingProposals: 0 },
     ],
     [
       "choose (POINTS): a buyer gets the owner's price",
@@ -252,6 +326,7 @@ describe("resolveItemActionsView", () => {
         partyReservation: { ...POINTS_BUYER, role: "GIVER", can_confirm: false },
         pointsPrice: 60,
         heldPoints: 50,
+        proposals: [],
       },
     ],
     [
@@ -269,6 +344,7 @@ describe("resolveItemActionsView", () => {
         location: LOCATION,
         contexts: [ELIGIBLE_TERM, OTHER_EVENT],
         pointsPrice: 60,
+        pendingProposals: 0,
       },
     ],
   ])("%s", (_name, overrides, expected) => {

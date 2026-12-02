@@ -12,6 +12,8 @@ function toPreviewItem(item: EventParticipantItem): ParticipantPreviewItem {
     addedAt: item.added_at,
     reservation: item.reservation,
     featured: item.is_featured,
+    pendingProposals: item.pending_proposals,
+    proposedByMe: item.proposed_by_me,
   };
 }
 

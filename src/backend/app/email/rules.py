@@ -38,6 +38,9 @@ KIND_RULES: dict[str, KindRule] = {
     "SWAP_REJECTED": KindRule(
         EmailCategory.RESERVATIONS, "Twoja propozycja wymiany została odrzucona", "Zobacz szczegóły"
     ),
+    "SWAP_WITHDRAWN": KindRule(
+        EmailCategory.RESERVATIONS, "Propozycja wymiany została wycofana", "Zobacz rzecz"
+    ),
     TERM_CONFIRMATION_KIND: KindRule(
         EmailCategory.RESERVATIONS, "Potwierdź, czy przekazanie się odbyło", "Potwierdź"
     ),

@@ -163,13 +163,14 @@ async def get_item(db: AsyncSession, item_id: uuid.UUID) -> InventoryItem | None
 
 
 async def get_item_for_update(db: AsyncSession, item_id: uuid.UUID) -> InventoryItem | None:
-    """The item under a FOR UPDATE row lock, re-read from the database even
-    when already in the session, so its listing status changes one writer at
-    a time."""
+    """The item under a FOR NO KEY UPDATE row lock, re-read from the database
+    even when already in the session, so its listing status changes one writer
+    at a time. Not FOR UPDATE: a reservation insert's FK check takes FOR KEY
+    SHARE on the item, and the writers never change its key."""
     result = await db.execute(
         select(InventoryItem)
         .where(InventoryItem.id == item_id)
-        .with_for_update()
+        .with_for_update(key_share=True)
         .execution_options(populate_existing=True)
     )
     return result.scalar_one_or_none()

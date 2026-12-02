@@ -20,7 +20,7 @@ function item(
   mode: ListingMode = "GIFT",
   reservation: ReservedByResponse | null = null,
 ): ParticipantPreviewItem {
-  return { itemId, name, modes: [mode], thumbUrl: null, addedAt, reservation, featured: false };
+  return { itemId, name, modes: [mode], thumbUrl: null, addedAt, reservation, featured: false, pendingProposals: 0, proposedByMe: false };
 }
 
 /** Bartek's three newest, as the event payload sends them (newest first). */
@@ -96,6 +96,21 @@ describe("ParticipantItemsPreview", () => {
     expect(within(reserved).getByText("Chcę oddać")).toBeInTheDocument();
     expect(within(reserved).getByText("Zarezerwowana · przez Anna")).toHaveClass("bg-teal-soft");
     expect(screen.getByRole("link", { name: /Rower/ })).not.toHaveTextContent("Zarezerwowana");
+  });
+
+  it("shows a row's proposal pills without dimming its photo", () => {
+    renderWithProviders(
+      <ParticipantItemsPreview
+        items={[{ ...item("it-8", "Plecak", "2026-10-30T09:00:00", "SWAP"), pendingProposals: 3, proposedByMe: true }]}
+        total={1}
+        partyId="p-bartek"
+      />,
+    );
+
+    const row = screen.getByRole("link", { name: /Plecak/ });
+    expect(within(row).getByText("Twoja propozycja")).toHaveClass("bg-primary-soft");
+    expect(within(row).getByText("3 propozycje zamiany")).toHaveClass("bg-teal-soft");
+    expect(row.querySelector(".opacity-60")).toBeNull();
   });
 
   it("renders nothing for a participant without items", () => {

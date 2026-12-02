@@ -52,6 +52,8 @@ function card(id: string, mode: OwnerItemCard["mode"], overrides: Partial<OwnerI
     thumb_url: null,
     added_at: "2026-10-30T09:00:00",
     reservation: null,
+    pending_proposals: 0,
+    proposed_by_me: false,
     ...overrides,
   };
 }

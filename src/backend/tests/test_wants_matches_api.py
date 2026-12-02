@@ -47,7 +47,16 @@ SUGGESTION_KEYS = {
     "reserved_by_me",
     "proposed_by_me",
 }
-META_KEYS = {"mode", "points_price", "condition", "thumb_url", "reserved", "reserved_until"}
+META_KEYS = {
+    "mode",
+    "points_price",
+    "condition",
+    "thumb_url",
+    "reserved",
+    "reserved_until",
+    "pending_proposals",
+    "proposed_by_me",
+}
 MATCH_NOT_FOUND_MESSAGE = "Nie znaleziono dopasowania."
 
 
@@ -147,6 +156,8 @@ async def test_listMatches_storedMatch_returnsExactCardKeySet_foreignOrWithdrawn
             "thumb_url": None,
             "reserved": False,
             "reserved_until": None,
+            "pending_proposals": 0,
+            "proposed_by_me": False,
         },
         "is_new": False,
         "reserved_by_me": False,
@@ -204,7 +215,7 @@ async def test_listMatches_order_availableFirstThenReserved_newFirstThenScore(
     assert await _counters(client, token, want["id"]) == (5, 3)
 
 
-async def test_listMatches_reservationFlags_ownReservationAndOwnProposalThatIsNotTheOldest(
+async def test_listMatches_reservationFlags_ownReservation_proposalsNotReservedWithCountAndProposedByMe(  # noqa: E501
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     owner = await _Owner.create(client, "wx.flags.o@example.com")
@@ -230,16 +241,23 @@ async def test_listMatches_reservationFlags_ownReservationAndOwnProposalThatIsNo
 
     cards = {card["id"]: card for card in await _matches(client, token, want["id"])}
 
-    def flags(item_id: uuid.UUID) -> tuple[bool, bool, bool]:
+    def flags(item_id: uuid.UUID) -> tuple[bool, bool, bool, int, bool]:
         card = cards[str(item_id)]
-        return card["meta"]["reserved"], card["reserved_by_me"], card["proposed_by_me"]
+        meta = card["meta"]
+        return (
+            meta["reserved"],
+            card["reserved_by_me"],
+            card["proposed_by_me"],
+            meta["pending_proposals"],
+            meta["proposed_by_me"],
+        )
 
     assert len(cards) == 5
-    assert flags(free) == (False, False, False)
-    assert flags(mine) == (True, True, False)
-    assert flags(theirs) == (True, False, False)
-    assert flags(proposed_by_other) == (True, False, False)
-    assert flags(proposed_by_both) == (True, False, True)
+    assert flags(free) == (False, False, False, 0, False)
+    assert flags(mine) == (True, True, False, 0, False)
+    assert flags(theirs) == (True, False, False, 0, False)
+    assert flags(proposed_by_other) == (False, False, False, 1, False)
+    assert flags(proposed_by_both) == (False, False, True, 2, True)
     assert all(card["meta"]["reserved_until"] is None for card in cards.values())
     assert cards[str(proposed_by_both)]["meta"]["mode"] == "SWAP"
     assert await _counters(client, token, want["id"]) == (5, 0)
@@ -530,6 +548,8 @@ async def test_listSuggestions_suggestionPairs_exactKeySetBestTenAndApartFromMat
             "thumb_url": None,
             "reserved": False,
             "reserved_until": None,
+            "pending_proposals": 0,
+            "proposed_by_me": False,
         },
         "missing_words": ["dziecięcy"],
         "reserved_by_me": False,

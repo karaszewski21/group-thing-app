@@ -42,9 +42,10 @@ export function getMyTakenTermItemListings(
   return api.get(`/term-item-listings/mine-as-taker?term_id=${termId}`);
 }
 
-/** `PROPOSED` (awaiting the listing owner's decision), `ACCEPTED` or
- * `REJECTED` — mirrors the backend's `SwapProposalStatus` StrEnum. */
-export type SwapProposalStatus = "PROPOSED" | "ACCEPTED" | "REJECTED";
+/** `PROPOSED` (awaiting the listing owner's decision), `ACCEPTED`,
+ * `REJECTED` or `WITHDRAWN` (by the proposer) — mirrors the backend's
+ * `SwapProposalStatus` StrEnum. */
+export type SwapProposalStatus = "PROPOSED" | "ACCEPTED" | "REJECTED" | "WITHDRAWN";
 
 export interface SwapProposalResponse {
   id: string;
@@ -90,20 +91,24 @@ export function rejectSwapProposal(proposalId: string): Promise<SwapProposalResp
   return api.post(`/swap-proposals/${proposalId}/reject`, undefined);
 }
 
-/** One pending offer against one of the caller's own SWAP-listed items —
- * enough to render "X oferuje Y" on the `Moje rzeczy` tile and
- * `acceptSwapProposal` directly. */
+/** The proposer takes back their own pending proposal. */
+export function withdrawSwapProposal(proposalId: string): Promise<SwapProposalResponse> {
+  return api.post(`/swap-proposals/${proposalId}/withdraw`, undefined);
+}
+
+/** One pending swap offer: enough to render "X oferuje Y" with a link to
+ * the offered item and where the swap would happen. `occurs_at` is the
+ * term's or event's naive Warsaw time, `null` (with `context_name`) for a
+ * personal pickup. */
 export interface SwapProposalOfferResponse {
   id: string;
   proposer_party_id: string;
   proposer_display_name: string;
   offered_item_id: string;
   offered_product_name: string;
+  offered_item_path: string;
+  context_kind: "TERM" | "EVENT" | "PERSONAL";
+  context_name: string | null;
+  occurs_at: string | null;
   created_at: string;
-}
-
-/** Every pending `SwapProposal` against `itemId`, for the item's own
- * owner — 403s for anyone else (see `service.list_swap_proposals_for_my_item`). */
-export function getSwapProposalsForItem(itemId: string): Promise<SwapProposalOfferResponse[]> {
-  return api.get(`/term-item-listings/${itemId}/swap-proposals`);
 }

@@ -65,6 +65,7 @@ const mySwapItem: MyInventoryItemResponse = {
   photos_moderation_pending: false,
   balance_status: "AVAILABLE",
   reservation_id: null,
+  pending_proposals: 0,
 };
 
 const available: InventoryBalanceResponse = {
@@ -152,6 +153,20 @@ describe("useItemTake", () => {
     await waitFor(() => expect(deps.showToast).toHaveBeenCalledWith("Zaproponowano zamianę! Szczegóły w Twoim panelu"));
     expect(result.current.swap.itemId).toBeNull();
     expect(itemReservationsApi.takeItem).not.toHaveBeenCalled();
+  });
+
+  it("the swap picker leaves out own items that already have pending proposals", async () => {
+    vi.mocked(inventoriesApi.getMyInventoryItems).mockResolvedValue([
+      { ...mySwapItem, id: "m2", product_name: "Toster", pending_proposals: 2 },
+      mySwapItem,
+    ]);
+    const { result } = renderTake();
+
+    act(() => result.current.take("i1", "SWAP", TERM));
+
+    await waitFor(() => expect(result.current.swap.itemId).toBe("i1"));
+    expect(result.current.swap.availableItems).toEqual([{ id: "m1", productName: "Blender", condition: "GOOD" }]);
+    expect(result.current.swap.offeredItemId).toBe("m1");
   });
 
   it.each([

@@ -1,7 +1,7 @@
 """Anti-corruption layer over `app.inventory`: the ONLY `app.pages` module
 that imports the inventory vertical. It exposes the select of listed items
 (live AVAILABLE, RESERVED or IN_TRANSIT items with their product) that the
-owner pages join with groups' pending proposer. It must not import
+owner pages join with groups' pending swap proposals. It must not import
 `..schemas`."""
 
 from __future__ import annotations

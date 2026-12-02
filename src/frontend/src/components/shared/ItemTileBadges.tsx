@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import type { ExchangeMode, ReservedByResponse } from "../../api/groups";
 import { EXCHANGE_MODE_TONE, INTENT_LABELS } from "../../features/terms/components/termLabels";
+import { pluralPl } from "../../utils/plural";
 
 const PILL_SIZE = {
   sm: "px-2 py-0.5 text-[11px]",
@@ -39,7 +40,9 @@ export function FeaturedLabel() {
  * then the owner's intent per offered mode ("Chcę oddać" / "Chcę się
  * zamienić" / "Za punkty", or the `pointsPrice` as „N pkt” when the server
  * sends one) in its exchange-mode tone, then, while reserved, a
- * teal "Zarezerwowana" pill naming the reserver when the server sends one.
+ * teal "Zarezerwowana" pill naming the reserver when the server sends one,
+ * then „Twoja propozycja” when the viewer proposed a swap and a teal
+ * „N propozycji zamiany” while `pendingProposals` > 0.
  * A `reservedCaption` marks the item reserved and replaces that text.
  * `md` is the product page header size. */
 export function ItemTileBadges({
@@ -48,6 +51,8 @@ export function ItemTileBadges({
   reservation = null,
   reservedCaption,
   pointsPrice = null,
+  pendingProposals = 0,
+  proposedByMe = false,
   size = "sm",
 }: {
   featured?: boolean;
@@ -56,10 +61,19 @@ export function ItemTileBadges({
   /** A POINTS listing's price; `null` (term listings) shows „Za punkty”. */
   pointsPrice?: number | null;
   reservedCaption?: string;
+  /** The listing's pending swap proposals; none shows no pill. */
+  pendingProposals?: number;
+  /** The viewer has a pending swap proposal on it. */
+  proposedByMe?: boolean;
   size?: keyof typeof PILL_SIZE;
 }) {
   const reservedText = reservedCaption ?? (reservation ? reservedLabel(reservation) : null);
-  if (!featured && modes.length === 0 && reservedText === null) return null;
+  const proposalsText =
+    pendingProposals > 0
+      ? `${pendingProposals} ${pluralPl(pendingProposals, "propozycja zamiany", "propozycje zamiany", "propozycji zamiany")}`
+      : null;
+  if (!featured && modes.length === 0 && reservedText === null && !proposedByMe && proposalsText === null) return null;
+  const leading = featured || modes.length > 0 || reservedText !== null;
   const pill = `rounded-full font-extrabold ${PILL_SIZE[size]}`;
   return (
     <span className="flex flex-wrap gap-1">
@@ -80,6 +94,18 @@ export function ItemTileBadges({
         <>
           {(modes.length > 0 || featured) && " "}
           <span className={`${pill} bg-teal-soft text-ink`}>{reservedText}</span>
+        </>
+      )}
+      {proposedByMe && (
+        <>
+          {leading && " "}
+          <span className={`${pill} bg-primary-soft text-primary-fg`}>Twoja propozycja</span>
+        </>
+      )}
+      {proposalsText !== null && (
+        <>
+          {(leading || proposedByMe) && " "}
+          <span className={`${pill} bg-teal-soft text-ink`}>{proposalsText}</span>
         </>
       )}
     </span>

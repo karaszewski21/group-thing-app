@@ -167,6 +167,7 @@ function myItem(id: string, location_id: string | null, created_at: string): MyI
     points_value: null,
     balance_status: "AVAILABLE",
     reservation_id: null,
+    pending_proposals: 0,
   };
 }
 

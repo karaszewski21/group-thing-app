@@ -285,6 +285,7 @@ async def test_listMyInventoryItems_returnsOnlyCallersOwnWithModeAndReflectsClea
                 "thumb_url",
                 "balance_status",
                 "reservation_id",
+                "pending_proposals",
             }
         )
     }

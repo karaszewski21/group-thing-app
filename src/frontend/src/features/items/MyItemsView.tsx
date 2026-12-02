@@ -10,15 +10,7 @@ import {
 import { useLoadMoreOnScroll } from "../../hooks/useLoadMoreOnScroll";
 import { useMyItemsPage } from "../../hooks/useMyItemsPage";
 import { POINTS_KEY } from "../../hooks/usePointsConfig";
-import { serverMessageOr } from "../../api/problem";
 import { cancelTransaction, confirmTransaction, getReservation } from "../../api/reservations";
-import {
-  acceptSwapProposal,
-  getSwapProposalsForItem,
-  isPersonalSwapAccept,
-  PERSONAL_SWAP_ACCEPTED_MESSAGE,
-  type SwapProposalOfferResponse,
-} from "../../api/termItemListings";
 import { CONDITION_LABELS } from "../../utils/productCategory";
 import { BoxIcon, CloseIcon, SearchIcon } from "../../components/shared/appIcons";
 import { FeaturedLabel, PointsPriceLabel } from "../../components/shared/ItemTileBadges";
@@ -29,11 +21,11 @@ import {
   RESERVATION_TYPE_TO_ITEM_MODE,
   type ItemMode,
 } from "../../utils/appHelpers";
+import { pluralPl } from "../../utils/plural";
 import { useAppData } from "../panel/appDataStore";
 import { SafeImage } from "../product/ItemGallery";
 import { itemEditPath, itemPagePath } from "../product/useItemRoutes";
 import { ItemSettingsSheet } from "./ItemSettingsSheet";
-import { SwapAcceptSuccessSheet, type AcceptedSwap } from "./SwapAcceptSuccessSheet";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
@@ -54,16 +46,6 @@ const MODE_BADGE: Record<ItemMode, string> = {
 /** Photo tiles like the home feed's: two columns on a phone, up to four as
  * the panel widens. */
 const TILE_GRID = "grid grid-cols-2 items-start gap-x-3 gap-y-5 @2xl:grid-cols-3 @4xl:grid-cols-4 @4xl:gap-x-4";
-
-/** „Marta W.” → „MW”, for the proposer's avatar. */
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 /** Passive "moje rzeczy" status badge label for an item's current
  * `BalanceStatus` — `null` means no badge (the item is free). Only the two
@@ -178,70 +160,7 @@ export function MyItemsView() {
   const [actionBusyItemId, setActionBusyItemId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  // Pending swap offers against each of the caller's own "zamienię"-tagged
-  // items — fetched only for those (not every item), so a listing owner
-  // sees every competing proposal on the tile itself and can pick one
-  // (the rest auto-reject server-side, see `accept_swap_proposal`).
-  const [swapProposals, setSwapProposals] = useState<Record<string, SwapProposalOfferResponse[]>>({});
-  const [acceptBusyProposalId, setAcceptBusyProposalId] = useState<string | null>(null);
-  const [acceptedSwap, setAcceptedSwap] = useState<AcceptedSwap | null>(null);
-  const [personalSwapAccepted, setPersonalSwapAccepted] = useState(false);
   const [settingsItemId, setSettingsItemId] = useState<string | null>(null);
-  const swapItemIds = items.filter((it) => modeOf(it) === "zamienię").map((it) => it.id);
-  const swapItemIdsKey = swapItemIds.join(",");
-
-  useEffect(() => {
-    if (swapItemIds.length === 0) {
-      setSwapProposals({});
-      return;
-    }
-    let cancelled = false;
-    void Promise.all(swapItemIds.map((id) => getSwapProposalsForItem(id))).then((results) => {
-      if (cancelled) return;
-      const next: Record<string, SwapProposalOfferResponse[]> = {};
-      swapItemIds.forEach((id, i) => {
-        next[id] = results[i];
-      });
-      setSwapProposals(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [swapItemIdsKey]);
-
-  async function handleAcceptSwapProposal(itemId: string, proposal: SwapProposalOfferResponse) {
-    setActionError(null);
-    setPersonalSwapAccepted(false);
-    setSettingsItemId(null);
-    setAcceptBusyProposalId(proposal.id);
-    try {
-      const accepted = await acceptSwapProposal(proposal.id);
-      // A personal swap has no date or place to show: the parties arrange it in the chat.
-      if (isPersonalSwapAccept(accepted)) {
-        setPersonalSwapAccepted(true);
-      } else {
-        setAcceptedSwap({
-          myItemName: items.find((it) => it.id === itemId)?.product_name ?? "",
-          offeredName: proposal.offered_product_name,
-          occursOn: accepted.term_occurs_on,
-          groupName: accepted.group_name,
-          groupId: accepted.group_id,
-          termId: accepted.term_id,
-          eventId: accepted.event_id ?? null,
-          eventSlug: accepted.event_slug ?? null,
-          itemId,
-          hadOtherOffers: (swapProposals[itemId]?.length ?? 0) > 1,
-        });
-      }
-      setSwapProposals((s) => ({ ...s, [itemId]: [] }));
-      await load({ silent: true });
-    } catch (err) {
-      setActionError(serverMessageOr(err, "Nie udało się zaakceptować propozycji — spróbuj ponownie"));
-    } finally {
-      setAcceptBusyProposalId(null);
-    }
-  }
 
   /** Confirm/cancel are open once the term has passed (personal: at once),
    * never on an unpaired SWAP leg. */
@@ -338,37 +257,7 @@ export function MyItemsView() {
         </section>
       );
     }
-    const proposals = swapProposals[it.id] ?? [];
-    if (proposals.length === 0) return null;
-    return (
-      <section aria-label="Propozycje zamiany" className="rounded-2xl border border-orange/40 bg-orange/10 p-3.5">
-        <h3 className="text-sm font-extrabold text-ink">Propozycje zamiany ({proposals.length})</h3>
-        <div className="mt-2.5 flex flex-col gap-2">
-          {proposals.map((p) => (
-            <div key={p.id} className="flex items-center gap-2.5 rounded-2xl bg-paper py-2 pr-2 pl-2.5">
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-primary text-xs font-extrabold text-on-primary"
-              >
-                {initials(p.proposer_display_name)}
-              </span>
-              <span className="min-w-0 flex-1 text-sm leading-snug text-ink">
-                <strong>{p.proposer_display_name}</strong> oferuje <strong>{p.offered_product_name}</strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => void handleAcceptSwapProposal(it.id, p)}
-                disabled={acceptBusyProposalId !== null}
-                className={`min-h-10 flex-none rounded-full bg-primary px-4 text-sm font-extrabold text-on-primary disabled:opacity-60 ${FOCUS}`}
-              >
-                Wybierz
-              </button>
-            </div>
-          ))}
-        </div>
-        <p className="mt-2 text-xs text-ink-soft">Wybierz jedną — pozostałe odrzucimy automatycznie.</p>
-      </section>
-    );
+    return null;
   }
 
   const hasAnyItem = counts.ALL > 0;
@@ -377,12 +266,6 @@ export function MyItemsView() {
 
   return (
     <div className="@container">
-      {personalSwapAccepted && (
-        <p role="status" className="mb-3 rounded-2xl bg-primary-soft px-3.5 py-2.5 text-[13px] font-bold text-primary-fg">
-          {PERSONAL_SWAP_ACCEPTED_MESSAGE}
-        </p>
-      )}
-
       {paged.error && (
         <p role="alert" className="mb-3 text-center text-[13px] font-semibold text-danger">
           Nie udało się wczytać rzeczy — {paged.error}
@@ -484,7 +367,8 @@ export function MyItemsView() {
               const badgeLabel = lockBadgeLabel(it.balance_status);
               // Informational only: pending photos dim the photo; the mode stays selectable.
               const photosPending = it.photos_moderation_pending === true;
-              const proposals = swapProposals[it.id] ?? [];
+              const proposals = it.pending_proposals;
+              const pagePath = itemPagePath(ownSlug, it.id);
               const isPrivate = mode !== null && it.listing_visibility === "PRIVATE";
               const featured = mode !== null && it.is_featured;
               return (
@@ -495,8 +379,12 @@ export function MyItemsView() {
                       its own layer (`z-[1]`/`z-[2]`, kept inside the tile by `isolate`, so
                       nothing rides over the sticky header) and keeps working. */}
                   <Link
-                    to={itemPagePath(ownSlug, it.id)}
-                    aria-label={`Zobacz rzecz ${it.product_name}`}
+                    to={pagePath}
+                    aria-label={
+                      proposals > 0
+                        ? `Zobacz rzecz ${it.product_name}, masz ${proposals} ${pluralPl(proposals, "propozycję zamiany", "propozycje zamiany", "propozycji zamiany")}`
+                        : `Zobacz rzecz ${it.product_name}`
+                    }
                     className={`flex aspect-square w-full items-center justify-center overflow-hidden rounded-[22px] after:absolute after:inset-0 after:rounded-[22px] ${FOCUS} ${mode ? MODE_TONE[mode] : "bg-stage text-ink-soft"} ${photosPending || !mode ? "opacity-60" : ""}`}
                   >
                     {it.thumb_url ? (
@@ -547,8 +435,9 @@ export function MyItemsView() {
                       keeps one height and the grid rows stay even: the star and
                       the private lock, then one status pill — the reservation,
                       photos in moderation, a draft to list, the swap offers.
-                      Their decisions open in the sheet. */}
-                  {(featured || isPrivate || badgeLabel || photosPending || !mode || proposals.length > 0) && (
+                      Their decisions open in the sheet; the offers are chosen
+                      on the item page. */}
+                  {(featured || isPrivate || badgeLabel || photosPending || !mode || proposals > 0) && (
                     <div className="absolute inset-x-1.5 top-[calc(100cqw-0.375rem)] z-[1] flex -translate-y-full flex-col items-start gap-1 @[13rem]:inset-x-2 @[13rem]:top-[calc(100cqw-0.5rem)] @[13rem]:gap-1.5">
                       {(featured || isPrivate) && (
                         <div className="pointer-events-none flex items-center gap-1">
@@ -604,18 +493,14 @@ export function MyItemsView() {
                         </button>
                       )}
 
-                      {proposals.length > 0 && (
-                        <button
-                          type="button"
-                          aria-haspopup="dialog"
-                          onClick={() => setSettingsItemId(it.id)}
+                      {proposals > 0 && (
+                        <Link
+                          to={pagePath}
                           className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold shadow-[0_6px_14px_-8px_rgba(19,38,29,0.6)] @[13rem]:min-h-9 @[13rem]:text-[13px] bg-orange text-ink ${FOCUS}`}
                         >
-                          <span>
-                            Propozycje <span className="sr-only @[13rem]:not-sr-only">zamiany </span>({proposals.length})
-                          </span>
+                          Masz {proposals} {pluralPl(proposals, "propozycję", "propozycje", "propozycji")}
                           <span aria-hidden="true">›</span>
-                        </button>
+                        </Link>
                       )}
                     </div>
                   )}
@@ -667,7 +552,6 @@ export function MyItemsView() {
           decision={decisionFor(settingsItem)}
         />
       )}
-      {acceptedSwap && <SwapAcceptSuccessSheet swap={acceptedSwap} onClose={() => setAcceptedSwap(null)} />}
     </div>
   );
 }

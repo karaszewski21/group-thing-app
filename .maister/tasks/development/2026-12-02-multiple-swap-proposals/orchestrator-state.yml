@@ -1,0 +1,202 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases: [phase-1, phase-2, phase-3, phase-4, phase-5, phase-6, phase-7, phase-8, phase-9, phase-10, phase-11, phase-12, phase-13, phase-14]
+  tdd_red_passed: true
+  tdd_green_passed: true
+  failed_phases: []
+  auto_fix_attempts: {}
+  options:
+    sequential: null
+    html_output: true
+    mockup_format: html
+    spec_audit_enabled: true
+    skip_test_suite: false
+    e2e_enabled: true
+    user_docs_enabled: true
+    code_review_enabled: true
+    pragmatic_review_enabled: true
+    reality_check_enabled: true
+    production_check_enabled: true
+  created: "2026-12-02T11:08:22Z"
+  updated: "2026-12-02T18:20:03Z"
+  task_path: .maister/tasks/development/2026-12-02-multiple-swap-proposals
+  task_ids: {}
+
+task:
+  title: Multiple swap proposals per item, owner chooses
+  description: >-
+    Several accounts may send a SWAP proposal for the same item at the same time and the
+    owner picks one. Today a pending proposal blocks further proposals
+    (term_item_listings.py:783, rule R9 of task 2026-10-31-product-page-reservations-visibility-location).
+    Change: further swap proposals from other accounts are allowed despite a pending one
+    (whether take/POINTS stay blocked by a pending proposal is to be confirmed); tiles and the
+    item page show the proposal count instead of "Zarezerwowana przez X"; the owner sees the
+    list of proposals and accepts one (the rest are auto-rejected, mechanism already in
+    accept_swap_proposal); consider letting the proposer withdraw; update tests.
+  status: completed
+  tags: [swap, proposals, groups, frontend]
+  priority: null
+
+task_context:
+  risk_level: medium-high
+  clarifications_resolved: true
+  scope_expanded: true
+  architecture_decision: null
+  task_characteristics:
+    has_reproducible_defect: true
+    modifies_existing_code: true
+    creates_new_entities: true
+    involves_data_operations: true
+    ui_heavy: true
+  research_reference:
+    path: null
+    research_question: null
+    research_type: null
+    confidence_level: null
+  design_reference:
+    source: phase-4-mockup-studio
+    product_design_path: null
+    mockup_count: 7
+    has_brief: false
+    index_path: analysis/design-context/INDEX.md
+  design_resources:
+    ran: true
+    standards:
+      - {path: .maister/docs/standards/frontend/components.md, topic: components}
+      - {path: .maister/docs/standards/frontend/accessibility.md, topic: a11y}
+      - {path: .maister/docs/standards/frontend/responsive.md, topic: responsive}
+      - {path: .maister/docs/standards/frontend/css.md, topic: css}
+    design_system:
+      - {kind: tailwind, path: src/frontend/src/app/globals.css, note: "Tailwind 4 theme color tokens"}
+      - {kind: component-lib, path: src/frontend/src/components/shared/, note: "ItemTileBadges, ConfirmDeleteDialog, ModalSheet"}
+    skill_hints: []
+    found_any: true
+  project_context:
+    project_doc_paths:
+      - .maister/docs/project/tech-stack.md
+      - .maister/docs/project/architecture.md
+  phase_summaries:
+    codebase_analysis:
+      summary: "R9 is one guard (_lock_takeable_preference, term_item_listings.py:771-785); no DB uniqueness. Work lies in the derived reserved/hidden state, owner seeing only the oldest proposal, missing locks in accept/reject/propose and orphaned proposals on unlist/mode change."
+      key_files:
+        - src/backend/app/groups/application/term_item_listings.py
+        - src/backend/app/groups/infrastructure/repository.py
+        - src/backend/app/groups/application/item_actions.py
+        - src/backend/app/groups/application/reserved_by.py
+        - src/frontend/src/features/product/itemActionsViewState.ts
+        - src/frontend/src/features/product/PartyReservationActions.tsx
+        - src/frontend/src/features/items/MyItemsView.tsx
+      primary_language: python/typescript
+      decisions: []
+      risks:
+        - "Concurrent accepts can deadlock (500) or double-reserve without a preference lock"
+        - "Existing bug: clearing the mode strands pending proposals and offered items"
+      artifacts:
+        - {path: analysis/codebase-analysis.md, label: Codebase analysis, html: null}
+    clarifications:
+      summary: "Items with proposals stay visible as N propozycji; proposer can withdraw; unlist/mode change auto-rejects; owner chooses on the item page from a list linking to offered items; Moje rzeczy tile links to the item page."
+      decisions:
+        - {decision: "Item with pending proposals stays visible/offerable, labelled N propozycji (matcher view migration)", rationale: user answer}
+        - {decision: "Proposer can withdraw (Wycofaj)", rationale: user answer}
+        - {decision: "Unlist or mode change auto-rejects pending proposals", rationale: user answer}
+        - {decision: "Owner chooses on the item page; list links to offered items; Moje rzeczy tile Masz N propozycji links to the item page", rationale: user answer}
+      risks:
+        - "Assumed accept/reject buttons on each item-page list entry; confirm in Phase 5"
+      artifacts:
+        - {path: analysis/clarifications.md, label: Clarifications, html: null}
+    gap_analysis:
+      summary: "Flipping 'pending proposal = reserved' to 'available, N propozycji' touches ~8 backend reads, the matcher view (new 0121) and ~15 UI surfaces; plus a single lock order, withdraw (WITHDRAWN, matrix row 88) and auto-reject on unlist/mode change. Latent orphan bug is the reproducible defect."
+      integration_points: [term_item_listings.py, item_actions.py, reserved_by.py, repository.py with_pending_proposer, search.py, wants/reads.py, matchable_listings view, itemActionsViewState.ts, MyItemsView.tsx]
+      decisions: []
+      risks:
+        - "Concurrent accepts can double-reserve or deadlock once N proposals are live"
+        - "Latent orphan bug: unlisting or a mode change leaves PROPOSED rows and IN_TRANSIT offered items"
+        - "Items already with pending proposals won't reach the matcher unless 0121 bumps their changed_at"
+      artifacts:
+        - {path: analysis/gap-analysis.md, label: Gap analysis, html: null}
+    scope_clarifications:
+      scope_expanded: true
+      summary: "One proposal per proposer (guard + unique index in 0121), single lock order with 409s, dev app so no legacy handling and matcher reset, count-only public label, WITHDRAWN + SWAP_WITHDRAWN (bell+mail), refuse offering an item with its own proposals, pending_proposals/proposed_by_me fields, item-page owner list = linked name + Przyjmij/Odrzuć, remove Wybierz list."
+      decisions:
+        - {decision: "One PROPOSED per (listing, proposer): guard + unique partial index", rationale: user}
+        - {decision: "Single lock order event->item->preference->proposals, re-check, mapped_transaction_conflicts", rationale: user}
+        - {decision: "No legacy orphan handling (dev app, wipe allowed)", rationale: user}
+        - {decision: "Count only publicly; names owner-only", rationale: user}
+        - {decision: "WITHDRAWN status; SWAP_WITHDRAWN bell + e-mail", rationale: user}
+        - {decision: "Offering an item with its own pending proposals -> 409", rationale: user}
+        - {decision: "Expiry out of scope", rationale: user}
+        - {decision: "0121 recreates matchable_listings; matcher reset instead of backfill", rationale: user}
+        - {decision: "pending_proposals in Moje rzeczy list response; remove Wybierz list", rationale: user}
+        - {decision: "Owner item-page entry = offered item name linked + Przyjmij/Odrzuc", rationale: user}
+        - {decision: "New fields pending_proposals + proposed_by_me", rationale: user}
+      risks: []
+      artifacts:
+        - {path: analysis/scope-clarifications.md, label: Scope clarifications, html: null}
+    tdd_red:
+      summary: "tests/test_swap_proposal_unlist.py fails (PROPOSED != REJECTED) for unlist and SWAP->GIFT."
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: implementation/tdd-red-gate.md, label: TDD red gate, html: null}
+    ui_mockups:
+      summary: "7 HTML screens: owner proposal list + reject confirm, proposer Wycofaj + confirm, other viewer still proposing, Moje rzeczy Masz N propozycji tile, list pills."
+      components_designed: [owner-proposal-list, proposer-withdraw, proposals-count-pill, proposed-by-me-pill, my-items-tile]
+      format_used: html
+      gallery_url: http://localhost:3847
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: analysis/design-context/INDEX.md, label: Design context index, html: null}
+        - {path: analysis/design-context/design-resources.md, label: Design resources, html: null}
+    design:
+      summary: "Mockups in analysis/design-context/mockups bind the item-page owner list, proposer withdraw, count pills and the Moje rzeczy tile."
+      screen_count: 7
+      component_count: 2
+      index_path: analysis/design-context/INDEX.md
+      decisions: []
+      risks: []
+      artifacts: []
+    specification:
+      summary: "12 requirements; single lock order (event -> owner accounts -> item -> preferences by item_id -> proposals by id -> reservations); /actions gains pending_proposals, proposals (owner), my_proposal (can_withdraw); withdraw row 88; 0121 view + unique partial index; dev matcher reset."
+      decisions:
+        - {decision: "/actions carries the owner list; swap-proposals endpoint kept with batched builder", rationale: "FR8 + Q20 both satisfied"}
+        - {decision: "party_reservation covers real reservations only (drops proposal_id/can_accept/can_reject)", rationale: "proposals move to proposals/my_proposal"}
+        - {decision: "Accept on an unlisted/changed listing -> 409 (was 403)", rationale: "shared lock re-check"}
+      risks:
+        - "Public response shapes change; deploy backend before web"
+        - "Owner gets no warning before a mode change auto-rejects proposals"
+      artifacts:
+        - {path: analysis/requirements.md, label: Requirements, html: null}
+        - {path: implementation/spec.md, label: Specification, html: implementation/spec.html}
+    spec_audit:
+      summary: "pass-with-concerns: 0 critical, 2 high (offer builder org-prefix N+1; 0121 downgrade must map WITHDRAWN/SWAP_WITHDRAWN), 3 medium (POINTS mode change vs delete_event deadlock cycle -> 409, accept/reject after unlist 403 vs 409, incomplete test list), 7 low."
+      decisions: []
+      risks:
+        - "H1 offer builder not constant in N (organization prefix per proposer)"
+        - "H2 0121 downgrade leaves WITHDRAWN/SWAP_WITHDRAWN rows that crash old code"
+        - "M1 deadlock cycle SWAP->POINTS mode change vs delete_event (409, accepted risk)"
+        - "resolved: all audit findings H1, H2, M1-M3, L1-L7 applied to spec.md (Audit resolution section)"
+      artifacts:
+        - {path: verification/spec-audit.md, label: Spec audit, html: null}
+    implementation_plan:
+      summary: "10 groups, 75 steps; waves W1 {1,6} W2 {2,7,9} W3 {3,8} W4 {4} W5 {5} W6 {10}; backend chain sequential on shared files; frontend runs from the spec contract."
+      decisions:
+        - {decision: "Frontend groups depend only on the spec contract, not on backend groups", rationale: "tests mock the API"}
+        - {decision: "Type fields removed in the group that owns their readers", rationale: "keep tsc green per group"}
+      risks:
+        - "AppPage.test.tsx has unrelated uncommitted edits; group 9 must keep them"
+        - "Key-set assertions in test_points_* / test_organizer_page* found by grep sweep"
+      artifacts:
+        - {path: implementation/implementation-plan.md, label: Implementation plan, html: implementation/implementation-plan.html}
+        - {path: implementation/visual-coverage.md, label: Visual coverage, html: null}
+
+verification_context:
+  last_status: passed_with_issues
+  issues_found: [W1, W2, W3, G1, D1, D2, D3, P1, P2, P3, P4, P5, OPS]
+  fixes_applied:
+    - {issue: W1, fix: "inventory item lock FOR NO KEY UPDATE (repository.get_item_for_update) + test"}
+    - {issue: W2, fix: "useReservationSettlement.accept resets accepted + test"}
+    - {issue: G1, fix: "pending prompts grouped per item; owner SWAP_PROPOSED bells marked read on resolution + tests"}
+    - {issue: D1-D3, fix: "architecture.md (8 mailed kinds, withdraw row 88, lock mode, bells) + INDEX.md 0121 clause"}
+  decisions_made: []
+  reverify_count: 1

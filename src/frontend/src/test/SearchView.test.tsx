@@ -54,7 +54,7 @@ function product(id: string, title: string, reserved = false, reservedUntil: str
     title,
     subtitle: null,
     href: `/zielony-krag/product/${id}`,
-    meta: { mode: "GIFT", points_price: null, condition: "GOOD", thumb_url: null, reserved, reserved_until: reservedUntil },
+    meta: { mode: "GIFT", points_price: null, condition: "GOOD", thumb_url: null, reserved, reserved_until: reservedUntil, pending_proposals: 0, proposed_by_me: false },
   };
 }
 
@@ -362,7 +362,7 @@ describe("SearchView", () => {
       title: "Rower 16″",
       subtitle: null,
       href: "/zielony-krag/product/b",
-      meta: { mode: "POINTS", points_price: 60, condition: "GOOD", thumb_url: null, reserved: false, reserved_until: null },
+      meta: { mode: "POINTS", points_price: 60, condition: "GOOD", thumb_url: null, reserved: false, reserved_until: null, pending_proposals: 0, proposed_by_me: false },
     };
     vi.mocked(searchApi.searchPublic).mockResolvedValue(page([bike]));
     renderSearch("/search?q=rower");

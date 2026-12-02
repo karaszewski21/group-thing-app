@@ -49,7 +49,7 @@ def email_settings(monkeypatch: pytest.MonkeyPatch) -> None:
         ),
         (lambda: rules.KIND_RULES["SWAP_PROPOSED"].category, EmailCategory.RESERVATIONS),
         (lambda: rules.KIND_RULES["WANT_MATCH_FOUND"].category, EmailCategory.WANTS),
-        (lambda: len(rules.KIND_RULES), 7),
+        (lambda: len(rules.KIND_RULES), 8),
     ],
 )
 def test_rules_helpers_matchSpecifiedBoundaries(check: Callable[[], Any], expected: Any) -> None:

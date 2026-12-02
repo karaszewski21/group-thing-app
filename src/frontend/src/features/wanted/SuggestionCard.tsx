@@ -18,6 +18,8 @@ export function SuggestionCard({ suggestion, onOpen }: { suggestion: WantSuggest
         pointsPrice={suggestion.meta.points_price}
         reservation={null}
         reservedCaption={reservedCaption(suggestion)}
+        pendingProposals={suggestion.meta.pending_proposals}
+        proposedByMe={suggestion.proposed_by_me}
         onOpen={onOpen}
         dashed
         footnote={

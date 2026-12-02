@@ -666,6 +666,20 @@ def test_matrix_removedReservationRows_absent() -> None:
     assert resolve_requirement("POST", f"/api/events/{uuid.uuid4()}/attendances") == EDIT
 
 
+def test_matrix_swapProposalWithdrawRow88_followsRow63AsEdit() -> None:
+    """Row 88 (the proposer's withdraw) sits right after row 63 (reject):
+    POST only, EDIT or `mcp:edit` like accept/reject."""
+    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
+    row_63 = patterns.index(r"^/api/swap-proposals/[^/]+/reject$")
+    row_88 = AUTHORIZATION_MATRIX[row_63 + 1]
+
+    assert row_88.pattern.pattern == r"^/api/swap-proposals/[^/]+/withdraw$"
+    assert row_88.methods == frozenset({"POST"})
+    assert row_88.requirement == EDIT
+    assert resolve_requirement("POST", "/api/swap-proposals/x/withdraw") == EDIT
+    assert resolve_requirement("GET", "/api/swap-proposals/x/withdraw") == "AUTHENTICATED"
+
+
 def test_resolveRequirement_withoutPublicPrefixRow_publicReadsNeedLogin() -> None:
     """Guards placement: the single `/api/public/` row is what keeps these
     reads anonymous; without it they fall to the catch-all."""

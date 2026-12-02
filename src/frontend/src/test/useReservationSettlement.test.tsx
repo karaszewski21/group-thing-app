@@ -8,6 +8,8 @@ import { isPersonalSwapAccept, type AcceptedSwapProposalResponse } from "../api/
 import { EVENT_KEY } from "../hooks/useEvent";
 import { ITEM_ACTIONS_KEY } from "../hooks/useItemActions";
 import { ITEM_DETAILS_KEY } from "../hooks/useItemDetail";
+import { MY_ITEMS_PAGE_KEY } from "../hooks/useMyItemsPage";
+import { MY_RESERVATIONS_KEY } from "../hooks/useMyReservations";
 import { ORGANIZATION_LAYOUT_KEY } from "../hooks/useOrganizationLayout";
 import { OWNER_ITEMS_KEY } from "../hooks/useOwnerItems";
 import { POINTS_KEY } from "../hooks/usePointsConfig";
@@ -25,6 +27,7 @@ vi.mock("../api/termItemListings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/termItemListings")>()),
   acceptSwapProposal: vi.fn(),
   rejectSwapProposal: vi.fn(),
+  withdrawSwapProposal: vi.fn(),
 }));
 
 function accepted(overrides: Partial<AcceptedSwapProposalResponse> = {}): AcceptedSwapProposalResponse {
@@ -152,6 +155,62 @@ describe("useReservationSettlement", () => {
     expect(failure).toBe("Propozycja wygasła");
     expect(result.current.error).toBe("Propozycja wygasła");
     expect(refetch).not.toHaveBeenCalled();
+  });
+
+  it("withdraw calls the API and awaits invalidation of the reservation keys incl. the caller's lists", async () => {
+    vi.mocked(termItemListingsApi.withdrawSwapProposal).mockResolvedValue({ ...accepted(), status: "WITHDRAWN" });
+    const client = createTestQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result, refetch } = renderSettlement(client);
+
+    let failure: string | null = "unset";
+    await act(async () => {
+      failure = await result.current.withdraw("s1");
+    });
+
+    expect(failure).toBeNull();
+    expect(termItemListingsApi.withdrawSwapProposal).toHaveBeenCalledWith("s1");
+    const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(keys).toEqual(
+      expect.arrayContaining([[ITEM_ACTIONS_KEY], [OWNER_ITEMS_KEY], [MY_RESERVATIONS_KEY], [MY_ITEMS_PAGE_KEY]]),
+    );
+    expect(keys).not.toContainEqual([POINTS_KEY]);
+    expect(Math.max(...invalidate.mock.invocationCallOrder)).toBeLessThan(refetch.mock.invocationCallOrder[0]);
+  });
+
+  it("accept exposes the last accepted proposal", async () => {
+    const response = accepted({ id: "s7", offered_item_id: "m7" });
+    vi.mocked(termItemListingsApi.acceptSwapProposal).mockResolvedValue(response);
+    const { result } = renderSettlement();
+    expect(result.current.accepted).toBeNull();
+
+    await act(() => result.current.accept("s7"));
+
+    expect(result.current.accepted).toEqual(response);
+  });
+
+  it("a second accept clears the previous accepted proposal before its response arrives", async () => {
+    const first = accepted({ id: "s7" });
+    const second = accepted({ id: "s8" });
+    let resolveSecond: (value: AcceptedSwapProposalResponse) => void = () => {};
+    vi.mocked(termItemListingsApi.acceptSwapProposal)
+      .mockResolvedValueOnce(first)
+      .mockReturnValueOnce(new Promise((resolve) => (resolveSecond = resolve)));
+    const { result } = renderSettlement();
+    await act(() => result.current.accept("s7"));
+    expect(result.current.accepted).toEqual(first);
+
+    let pending: Promise<string | null> = Promise.resolve(null);
+    act(() => {
+      pending = result.current.accept("s8");
+    });
+
+    expect(result.current.accepted).toBeNull();
+    await act(async () => {
+      resolveSecond(second);
+      await pending;
+    });
+    expect(result.current.accepted).toEqual(second);
   });
 
   it.each([

@@ -23,6 +23,10 @@ export interface ParticipantPreviewItem {
   reservation: ReservedByResponse | null;
   /** The owner featured it: the „⭐ Wyróżnione” pill leads its pills. */
   featured: boolean;
+  /** The listing's pending swap proposals, a pill that does not dim the row. */
+  pendingProposals: number;
+  /** The viewer has a pending swap proposal on it: „Twoja propozycja”. */
+  proposedByMe: boolean;
 }
 
 
@@ -46,7 +50,14 @@ function ItemRow({ item, partyId }: { item: ParticipantPreviewItem; partyId: str
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="block text-[15px] leading-snug wrap-break-word">{item.name}</span>{" "}
-          <ItemTileBadges featured={item.featured} modes={item.modes} pointsPrice={item.pointsPrice} reservation={item.reservation} />{" "}
+          <ItemTileBadges
+            featured={item.featured}
+            modes={item.modes}
+            pointsPrice={item.pointsPrice}
+            reservation={item.reservation}
+            pendingProposals={item.pendingProposals}
+            proposedByMe={item.proposedByMe}
+          />{" "}
         </span>
         <span aria-hidden="true" className="shrink-0 text-ink-soft">
           ›

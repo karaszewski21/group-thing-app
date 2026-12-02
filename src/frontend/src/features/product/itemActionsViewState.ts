@@ -3,8 +3,10 @@ import type {
   ItemActionsResponse,
   ItemContextOptionResponse,
   ItemLocationResponse,
+  ItemMyProposalResponse,
   ItemPartyReservationResponse,
 } from "../../api/itemActions";
+import type { SwapProposalOfferResponse } from "../../api/termItemListings";
 
 type Owner = ItemActionsResponse["owner"];
 
@@ -26,6 +28,8 @@ export type ItemActionsView =
       pointsPrice: number | null;
       /** The points the buyer's hold blocks; `null` outside a POINTS reservation. */
       heldPoints: number | null;
+      /** Every pending swap proposal, oldest first. */
+      proposals: SwapProposalOfferResponse[];
     }
   | {
       kind: "anonymous";
@@ -34,6 +38,7 @@ export type ItemActionsView =
       location: ItemLocationResponse | null;
       contexts: ItemContextOptionResponse[];
       pointsPrice: number | null;
+      pendingProposals: number;
     }
   | {
       kind: "reserved";
@@ -44,6 +49,14 @@ export type ItemActionsView =
       location: ItemLocationResponse | null;
       /** The hold's amount, which may differ from a later price. */
       heldPoints: number | null;
+    }
+  | {
+      /** The viewer's own pending swap proposal on an item nobody holds. */
+      kind: "proposed";
+      owner: Owner;
+      myProposal: ItemMyProposalResponse;
+      pendingProposals: number;
+      location: ItemLocationResponse | null;
     }
   | { kind: "unavailable"; owner: Owner; location: ItemLocationResponse | null }
   | {
@@ -56,6 +69,8 @@ export type ItemActionsView =
       personalPickup: boolean;
       /** Set exactly for a POINTS listing. */
       pointsPrice: number | null;
+      /** Other viewers' pending swap proposals; they do not block a proposal. */
+      pendingProposals: number;
     };
 
 interface ItemActionsState {
@@ -72,8 +87,9 @@ interface ItemActionsState {
 /** First match wins. Cached actions read for the other side of a
  * login/logout count as loading while they refetch; a failed refresh with
  * cached data keeps the last view. Every non-owner viewer of a reserved item
- * (or one with a pending swap proposal) sees `reserved`, a party with its
- * `partyReservation`. */
+ * sees `reserved`, a party with its `partyReservation`; pending swap
+ * proposals never reserve the item: their proposer sees `proposed`, anyone
+ * else can still propose. */
 export function resolveItemActionsView({
   item,
   detailsLoading,
@@ -91,7 +107,7 @@ export function resolveItemActionsView({
   if (actions === null) {
     return actionsError ? { kind: "error", message: actionsError } : { kind: "loading" };
   }
-  const { owner, mode, location, contexts, points_price: pointsPrice } = actions;
+  const { owner, mode, location, contexts, points_price: pointsPrice, pending_proposals: pendingProposals } = actions;
   const heldPoints = actions.party_reservation?.held_points ?? null;
   if (actions.viewer === "OWN" || item.isOwner) {
     return {
@@ -103,6 +119,7 @@ export function resolveItemActionsView({
       partyReservation: actions.party_reservation,
       pointsPrice,
       heldPoints,
+      proposals: actions.proposals,
     };
   }
   if (actions.party_reservation !== null || actions.reservation !== null) {
@@ -115,8 +132,13 @@ export function resolveItemActionsView({
       heldPoints,
     };
   }
+  if (actions.my_proposal !== null) {
+    return { kind: "proposed", owner, myProposal: actions.my_proposal, pendingProposals, location };
+  }
   if (!actions.available || mode === null) return { kind: "unavailable", owner, location };
-  if (actions.viewer === "ANONYMOUS") return { kind: "anonymous", owner, mode, location, contexts, pointsPrice };
+  if (actions.viewer === "ANONYMOUS") {
+    return { kind: "anonymous", owner, mode, location, contexts, pointsPrice, pendingProposals };
+  }
   return {
     kind: "choose",
     owner,
@@ -126,5 +148,6 @@ export function resolveItemActionsView({
     eligibleContexts: contexts.filter((context) => context.eligible && !context.has_started),
     personalPickup: actions.personal_pickup_available,
     pointsPrice,
+    pendingProposals,
   };
 }

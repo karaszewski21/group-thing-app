@@ -289,8 +289,8 @@ def _items_select(
     preference = groups_acl.ItemListingPreference
     product = product_acl.Product
     category = category_acl.Category
-    listed = groups_acl.with_pending_proposer(
-        inventory_acl.listed_items_with_product_select()
+    listed = groups_acl.with_pending_proposals(
+        inventory_acl.listed_items_with_product_select(), viewer
     ).subquery("listed")
     select_query = (
         select(preference.item_id)
@@ -327,11 +327,11 @@ def _items_select(
         if viewer is not None
         else false()
     ).label("in_my_groups")
-    # Reserved while the balance is not AVAILABLE or a swap proposal is pending.
-    reserved = or_(
-        listed.c.balance_status != inventory_acl.BalanceStatus.AVAILABLE,
-        listed.c.proposer_party_id.is_not(None),
-    ).label("reserved")
+    # Reserved while the balance is not AVAILABLE; pending swap proposals do
+    # not reserve an item.
+    reserved = (listed.c.balance_status != inventory_acl.BalanceStatus.AVAILABLE).label(
+        "reserved"
+    )
     rank = rank.label("rank")
     return select_query.add_columns(
         preference.owner_party_id,
@@ -342,6 +342,8 @@ def _items_select(
         listed.c.condition,
         reserved,
         inventory_acl.newest_open_reservation_starts_at(listed.c.item_id).label("reserved_until"),
+        listed.c.pending_proposals,
+        listed.c.proposed_by_me,
         in_my_groups,
         rank,
     ).order_by(
@@ -394,6 +396,8 @@ async def _product_results(
                     ),
                     reserved=row.reserved,
                     reserved_until=row.reserved_until if row.reserved and not guest else None,
+                    pending_proposals=row.pending_proposals,
+                    proposed_by_me=row.proposed_by_me,
                 ),
             )
         )

@@ -22,6 +22,7 @@ from sqlalchemy import (
     Subquery,
     and_,
     exists,
+    false,
     func,
     literal,
     or_,
@@ -803,6 +804,22 @@ async def lock_item_listing_preference(
     return result.scalar_one_or_none()
 
 
+async def lock_item_listing_preferences(
+    db: AsyncSession, item_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, ItemListingPreference]:
+    """Several items' listing preferences `FOR UPDATE` in `item_id` order,
+    keyed by item id (absent items left out), so a proposal locking its
+    listing and its offered item never deadlocks another doing the same."""
+    result = await db.execute(
+        select(ItemListingPreference)
+        .where(ItemListingPreference.item_id.in_(set(item_ids)))
+        .order_by(ItemListingPreference.item_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return {preference.item_id: preference for preference in result.scalars().all()}
+
+
 async def lock_owner_party(db: AsyncSession, party_id: uuid.UUID) -> None:
     """Serialises one owner's featuring until the caller commits."""
     # FOR NO KEY UPDATE, not media's plain FOR UPDATE: it must not conflict
@@ -999,32 +1016,46 @@ async def list_my_items(
     return list((await db.execute(query)).all()), total
 
 
-def with_pending_proposer(listed_items: Select[Any]) -> Select[Any]:
+def with_pending_proposals(
+    listed_items: Select[Any], viewer_party_id: uuid.UUID | None = None
+) -> Select[Any]:
     """`listed_items` (inventory's listed-items select, reserved items
-    included) plus `proposer_party_id`: the proposer of the oldest still
-    `PROPOSED` `SwapProposal` targeting the item, `None` without one.
+    included) plus `pending_proposals`, the number of still `PROPOSED`
+    `SwapProposal`s targeting the item, and `proposed_by_me`, whether
+    `viewer_party_id` holds one of them (false without a viewer). Both are
+    correlated subqueries, so a list read keeps its statement count.
     Unexecuted, for a list read to join."""
     listed = listed_items.subquery("listed")
-    proposer = (
-        select(SwapProposal.proposer_party_id)
+    pending = (
+        select(func.count())
         .where(
             SwapProposal.listing_item_id == listed.c.item_id,
             SwapProposal.status == SwapProposalStatus.PROPOSED,
         )
-        .order_by(SwapProposal.created_at, SwapProposal.id)
-        .limit(1)
         .correlate(listed)
         .scalar_subquery()
     )
-    return select(listed, proposer.label("proposer_party_id"))
+    proposed_by_me: ColumnElement[bool] = (
+        exists()
+        .where(
+            SwapProposal.listing_item_id == listed.c.item_id,
+            SwapProposal.proposer_party_id == viewer_party_id,
+            SwapProposal.status == SwapProposalStatus.PROPOSED,
+        )
+        .correlate(listed)
+        if viewer_party_id is not None
+        else false()
+    )
+    return select(
+        listed, pending.label("pending_proposals"), proposed_by_me.label("proposed_by_me")
+    )
 
 
 def _is_reserved(items: Subquery) -> ColumnElement[bool]:
-    """A `with_pending_proposer` row is reserved while its balance is not
-    AVAILABLE (RESERVED or IN_TRANSIT) or a swap proposal is pending."""
-    return or_(
-        items.c.balance_status != BalanceStatus.AVAILABLE, items.c.proposer_party_id.is_not(None)
-    )
+    """A `with_pending_proposals` row is reserved while its balance is not
+    AVAILABLE (RESERVED or IN_TRANSIT); pending swap proposals do not
+    reserve it."""
+    return items.c.balance_status != BalanceStatus.AVAILABLE
 
 
 async def list_listed_items_for_parties(
@@ -1037,10 +1068,10 @@ async def list_listed_items_for_parties(
 ) -> list[Row[Any]]:
     """`(item_id, owner_party_id, mode, created_at, featured_at, product_id,
     product_name, condition, balance_status, reserved_by_user_id,
-    proposer_party_id)` of every item `party_ids` list (PUBLIC ones only
+    pending_proposals, proposed_by_me)` of every item `party_ids` list (PUBLIC ones only
     unless `include_private` or `private_circle_id`, `_visible_preferences`),
     in one statement: their listing preferences joined to `listed_items` (a
-    `with_pending_proposer` select). Featured first (most recently featured
+    `with_pending_proposals` select). Featured first (most recently featured
     first), then oldest preference first, then item id."""
     if not party_ids:
         return []
@@ -1060,7 +1091,8 @@ async def list_listed_items_for_parties(
             listed.c.condition,
             listed.c.balance_status,
             listed.c.reserved_by_user_id,
-            listed.c.proposer_party_id,
+            listed.c.pending_proposals,
+            listed.c.proposed_by_me,
         )
         .join(listed, listed.c.item_id == preferences.c.item_id)
         .order_by(
@@ -1085,23 +1117,42 @@ async def lock_swap_proposal(db: AsyncSession, proposal_id: uuid.UUID) -> SwapPr
     return await db.get(SwapProposal, proposal_id, with_for_update=True, populate_existing=True)
 
 
-async def list_listing_item_ids_with_pending_proposal(
+async def count_pending_proposals_by_listing_item(
     db: AsyncSession, listing_item_ids: Collection[uuid.UUID]
-) -> set[uuid.UUID]:
-    """Which of `listing_item_ids` a still-`PROPOSED` `SwapProposal`
-    targets, in one query: such an item can no longer be taken or proposed
-    for."""
+) -> dict[uuid.UUID, int]:
+    """How many still-`PROPOSED` `SwapProposal`s target each of
+    `listing_item_ids`, in one query; items without one are left out."""
     if not listing_item_ids:
-        return set()
+        return {}
     result = await db.execute(
-        select(SwapProposal.listing_item_id)
+        select(SwapProposal.listing_item_id, func.count())
         .where(
             SwapProposal.listing_item_id.in_(set(listing_item_ids)),
             SwapProposal.status == SwapProposalStatus.PROPOSED,
         )
-        .distinct()
+        .group_by(SwapProposal.listing_item_id)
     )
-    return set(result.scalars().all())
+    return {item_id: count for item_id, count in result.tuples().all()}
+
+
+async def has_pending_proposal_by(
+    db: AsyncSession, listing_item_id: uuid.UUID, proposer_party_id: uuid.UUID
+) -> bool:
+    """Whether `proposer_party_id` already holds a `PROPOSED` proposal for
+    the listing item (one per pair, backed by a unique partial index)."""
+    return bool(
+        (
+            await db.execute(
+                select(
+                    exists().where(
+                        SwapProposal.listing_item_id == listing_item_id,
+                        SwapProposal.proposer_party_id == proposer_party_id,
+                        SwapProposal.status == SwapProposalStatus.PROPOSED,
+                    )
+                )
+            )
+        ).scalar_one()
+    )
 
 
 async def list_pending_swap_proposals_for_listing_item(
@@ -1137,16 +1188,23 @@ async def list_pending_swap_proposals_by_proposer(
     return list(result.all())
 
 
-async def list_other_pending_swap_proposals_for_listing_item(
-    db: AsyncSession, listing_item_id: uuid.UUID, exclude_proposal_id: uuid.UUID
+async def lock_pending_swap_proposals_for_listing_item(
+    db: AsyncSession, listing_item_id: uuid.UUID
 ) -> list[SwapProposal]:
-    """Every still-`PROPOSED` `SwapProposal` targeting this listing item
-    other than `exclude_proposal_id` — used by `accept_swap_proposal` to
-    auto-reject every other pending offer once the owner picks one, instead
-    of leaving them (and the losing proposers' locked offered items)
-    hanging forever."""
-    proposals = await list_pending_swap_proposals_for_listing_item(db, listing_item_id)
-    return [p for p in proposals if p.id != exclude_proposal_id]
+    """Every still-`PROPOSED` `SwapProposal` targeting this listing item,
+    re-read `FOR UPDATE` in id order (the order `delete_event` locks them
+    in) until the caller commits."""
+    result = await db.execute(
+        select(SwapProposal)
+        .where(
+            SwapProposal.listing_item_id == listing_item_id,
+            SwapProposal.status == SwapProposalStatus.PROPOSED,
+        )
+        .order_by(SwapProposal.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    return list(result.scalars().all())
 
 
 # --- Public organization layouts and terms ------------------------------------
@@ -1270,7 +1328,8 @@ async def count_owner_public_terms(
 def _owner_listed_items(owner_party_id: uuid.UUID, listed_items: Select[Any]) -> Subquery:
     """`(item_id, mode, points_price, created_at, featured_at, product_id,
     product_name, condition, balance_status, reserved_by_user_id,
-    proposer_party_id)`, from a `with_pending_proposer` select."""
+    pending_proposals, proposed_by_me)`, from a `with_pending_proposals`
+    select."""
     preferences = item_listing_preferences_select([owner_party_id]).subquery("preferences")
     listed = listed_items.subquery("listed_items")
     return (
@@ -1285,7 +1344,8 @@ def _owner_listed_items(owner_party_id: uuid.UUID, listed_items: Select[Any]) ->
             listed.c.condition,
             listed.c.balance_status,
             listed.c.reserved_by_user_id,
-            listed.c.proposer_party_id,
+            listed.c.pending_proposals,
+            listed.c.proposed_by_me,
         )
         .join(listed, listed.c.item_id == preferences.c.item_id)
         .subquery("owner_listed_items")

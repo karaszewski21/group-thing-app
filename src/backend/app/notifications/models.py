@@ -41,6 +41,8 @@ class NotificationKind(enum.StrEnum):
     taken by another attendee, `ITEM_RESERVED_FOR_PICKUP` goes to the taker
     of a term listing at take time, `SWAP_PROPOSED` goes to the target listing's
     owner, `SWAP_ACCEPTED`/`SWAP_REJECTED` go back to the swap's proposer,
+    `SWAP_WITHDRAWN` goes to the target listing's owner when the proposer
+    withdraws a pending proposal,
     `TERM_CONFIRMATION_NEEDED` goes to both parties of an `ACCEPTED` swap
     or of a still-open GIFT reservation once its Term ends, and
     `TERM_ALREADY_RESOLVED` goes to the other party in a swap/giveaway when
@@ -58,6 +60,7 @@ class NotificationKind(enum.StrEnum):
     SWAP_PROPOSED = "SWAP_PROPOSED"
     SWAP_ACCEPTED = "SWAP_ACCEPTED"
     SWAP_REJECTED = "SWAP_REJECTED"
+    SWAP_WITHDRAWN = "SWAP_WITHDRAWN"
     TERM_CONFIRMATION_NEEDED = "TERM_CONFIRMATION_NEEDED"
     TERM_ALREADY_RESOLVED = "TERM_ALREADY_RESOLVED"
     RESERVATION_CANCELLED = "RESERVATION_CANCELLED"

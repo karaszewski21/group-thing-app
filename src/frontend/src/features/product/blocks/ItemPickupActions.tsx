@@ -4,17 +4,26 @@ import { useId, useState } from "react";
 import { ToastPill } from "../../../components/shared/ToastPill";
 import { BTN_GHOST, BTN_LG, BTN_PRIMARY } from "../../../components/shared/uiStyles";
 import { useToast } from "../../../components/shared/useToast";
+import {
+  isPersonalSwapAccept,
+  PERSONAL_SWAP_ACCEPTED_MESSAGE,
+  type SwapProposalOfferResponse,
+} from "../../../api/termItemListings";
+import { useReservationSettlement, type UseReservationSettlementResult } from "../../../hooks/useReservationSettlement";
 import { useWantsMatchingItem } from "../../../hooks/useWantsMatchingItem";
 import { AuthSheet } from "../../auth/AuthSheet";
 import { useAccountGate } from "../../auth/useAccountGate";
+import { SwapAcceptSuccessSheet } from "../../items/SwapAcceptSuccessSheet";
 import { CloseWantSheet } from "../../wanted/CloseWantSheet";
 import { ChooseContextSheet } from "../ChooseContextSheet";
 import type { ItemActionsView } from "../itemActionsViewState";
 import { useItemPage } from "../ItemPageContext";
 import { CARD_HINT, FIELD_LABEL, ITEM_ACCOUNT_MESSAGE, ITEM_SECTION } from "../itemPageShared";
+import { MyProposalCard } from "../MyProposalCard";
 import { PartyReservationActions } from "../PartyReservationActions";
 import { PersonalPickupSheet } from "../PersonalPickupSheet";
 import { POINTS_ACTION, PointsReservationSheet } from "../PointsReservationSheet";
+import { SwapProposalList } from "../SwapProposalList";
 import { SwapProposeDialog } from "../SwapProposeDialog";
 import { TakeSuccessSheet } from "../TakeSuccessSheet";
 import { useItemTake } from "../useItemTake";
@@ -34,7 +43,36 @@ function buyLabel(pointsPrice: number | null): string {
   return pointsPrice === null ? "Biorę za punkty" : `Biorę za ${pointsPrice} pkt`;
 }
 
-const TITLES: Partial<Record<ItemActionsView["kind"], string>> = { own: "Rezerwacja", reserved: "Rezerwacja" };
+const TITLES: Partial<Record<ItemActionsView["kind"], string>> = {
+  own: "Rezerwacja",
+  reserved: "Rezerwacja",
+  proposed: "Twoja propozycja",
+};
+
+/** Ends a sentence with a full stop unless the name already brings one ("Anna K."). */
+function sentenceEnd(text: string): string {
+  return text.endsWith(".") ? text : `${text}.`;
+}
+
+function sectionTitle(view: ItemActionsView): string {
+  if (view.kind === "own" && view.proposals.length > 0) return `Propozycje zamiany (${view.proposals.length})`;
+  return TITLES[view.kind] ?? "Jak chcesz odebrać?";
+}
+
+/** The offer being accepted, kept until the accept fails or its sheet closes. */
+interface AcceptingOffer {
+  offeredName: string;
+  hadOtherOffers: boolean;
+}
+
+/** Settling pending swap proposals on the page: the owner's accept and
+ * reject, the proposer's withdraw. */
+interface ProposalSettlement {
+  settlement: UseReservationSettlementResult;
+  accept: (offer: SwapProposalOfferResponse, total: number) => void;
+  reject: (offer: SwapProposalOfferResponse) => Promise<string | null>;
+  withdraw: (proposalId: string) => Promise<string | null>;
+}
 
 /** "Jak chcesz odebrać?": one body per actions view. The reservation flow
  * (`useItemTake`) lives here, not in the "choose" body, because its swap
@@ -61,22 +99,78 @@ export function ItemPickupActions() {
   const matchedWants = useWantsMatchingItem(promptDismissed ? null : takenItemId).data;
   const showClosePrompt = !promptDismissed && matchedWants.length > 0 && !take.takeSuccess;
   const pointsPrice = actions.data?.points_price ?? null;
+  const settlement = useReservationSettlement(actions.refetch);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [accepting, setAccepting] = useState<AcceptingOffer | null>(null);
+  const accepted = accepting !== null ? settlement.accepted : null;
+  const personalAccepted = accepted !== null && isPersonalSwapAccept(accepted);
 
-  if (view.kind === "hidden" || view.kind === "unavailable") return null;
-  if (view.kind === "own" && !view.partyReservation) return null;
+  const proposals: ProposalSettlement = {
+    settlement,
+    accept: (offer, total) => {
+      setNotice(null);
+      setAccepting({ offeredName: offer.offered_product_name, hadOtherOffers: total > 1 });
+      void settlement.accept(offer.id).then((failure) => {
+        if (failure !== null) setAccepting(null);
+      });
+    },
+    reject: async (offer) => {
+      setNotice(null);
+      const failure = await settlement.reject(offer.id);
+      if (failure === null) setNotice(`Odrzucono propozycję od ${sentenceEnd(offer.proposer_display_name)}`);
+      return failure;
+    },
+    withdraw: async (proposalId) => {
+      setNotice(null);
+      const failure = await settlement.withdraw(proposalId);
+      if (failure === null) setNotice("Wycofano propozycję zamiany.");
+      return failure;
+    },
+  };
+
+  const showSection =
+    view.kind !== "hidden" &&
+    view.kind !== "unavailable" &&
+    !(view.kind === "own" && !view.partyReservation && view.proposals.length === 0);
+  const statusLine = personalAccepted ? PERSONAL_SWAP_ACCEPTED_MESSAGE : notice;
 
   return (
     <>
-      <section
-        className={ITEM_SECTION}
-        aria-labelledby="item-pickup-heading"
-        aria-busy={view.kind === "loading" ? true : undefined}
-      >
-        <h3 id="item-pickup-heading" className={FIELD_LABEL}>
-          {TITLES[view.kind] ?? "Jak chcesz odebrać?"}
-        </h3>
-        <PickupBody view={view} take={take} />
-      </section>
+      {/* A settled proposal leaves its list or card, so its feedback sits above the section. */}
+      {statusLine && (
+        <p role="status" className="mt-4 rounded-2xl bg-primary-soft px-3.5 py-2.5 text-[13px] font-bold text-primary-fg">
+          {statusLine}
+        </p>
+      )}
+      {showSection && (
+        <section
+          className={ITEM_SECTION}
+          aria-labelledby="item-pickup-heading"
+          aria-busy={view.kind === "loading" ? true : undefined}
+        >
+          <h3 id="item-pickup-heading" className={FIELD_LABEL}>
+            {sectionTitle(view)}
+          </h3>
+          <PickupBody view={view} take={take} proposals={proposals} />
+        </section>
+      )}
+      {accepted !== null && accepting !== null && !personalAccepted && (
+        <SwapAcceptSuccessSheet
+          swap={{
+            myItemName: item.name,
+            offeredName: accepting.offeredName,
+            occursOn: accepted.term_occurs_on,
+            groupName: accepted.group_name,
+            groupId: accepted.group_id,
+            termId: accepted.term_id,
+            eventId: accepted.event_id ?? null,
+            eventSlug: accepted.event_slug ?? null,
+            itemId: item.id,
+            hadOtherOffers: accepting.hadOtherOffers,
+          }}
+          onClose={() => setAccepting(null)}
+        />
+      )}
       {take.swap.itemId !== null && (
         <SwapProposeDialog
           availableItems={take.swap.availableItems}
@@ -116,7 +210,7 @@ export function ItemPickupActions() {
   );
 }
 
-function PickupBody({ view, take }: { view: ItemActionsView; take: ItemTake }) {
+function PickupBody({ view, take, proposals }: { view: ItemActionsView; take: ItemTake; proposals: ProposalSettlement }) {
   const { item, actions } = useItemPage();
   const counterpartyName = item.status.counterparty_label;
   switch (view.kind) {
@@ -139,20 +233,39 @@ function PickupBody({ view, take }: { view: ItemActionsView; take: ItemTake }) {
       );
     case "own":
       return (
-        view.partyReservation && (
-          <PartyReservationActions
-            party={view.partyReservation}
-            ownerName="Ty"
-            counterpartyName={counterpartyName}
-            refetch={actions.refetch}
-          />
-        )
+        <>
+          {view.proposals.length > 0 && (
+            <SwapProposalList
+              proposals={view.proposals}
+              busy={proposals.settlement.busy}
+              error={proposals.settlement.error}
+              onAccept={(offer) => proposals.accept(offer, view.proposals.length)}
+              onReject={proposals.reject}
+            />
+          )}
+          {view.partyReservation && (
+            <PartyReservationActions
+              party={view.partyReservation}
+              counterpartyName={counterpartyName}
+              refetch={actions.refetch}
+            />
+          )}
+        </>
+      );
+    case "proposed":
+      return (
+        <MyProposalCard
+          proposal={view.myProposal}
+          ownerName={view.owner.display_name}
+          busy={proposals.settlement.busy}
+          error={proposals.settlement.error}
+          onWithdraw={() => proposals.withdraw(view.myProposal.id)}
+        />
       );
     case "reserved":
       return view.partyReservation ? (
         <PartyReservationActions
           party={view.partyReservation}
-          ownerName={view.owner.display_name}
           counterpartyName={counterpartyName}
           refetch={actions.refetch}
         />
@@ -281,6 +394,9 @@ function ChooseActions({ view, take }: { view: ChooseView; take: ItemTake }) {
   const contextBlocked = view.eligibleContexts.length === 0;
   return (
     <>
+      {view.pendingProposals > 0 && (
+        <p className={CARD_HINT}>Dostępna · inni też zaproponowali zamianę — właściciel wybierze jedną.</p>
+      )}
       <button
         type="button"
         disabled={busy}

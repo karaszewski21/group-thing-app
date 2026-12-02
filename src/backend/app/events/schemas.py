@@ -68,7 +68,9 @@ class ReservedByResponse(BaseModel):
 
 class EventParticipantItemResponse(BaseModel):
     """`added_at` is the listing preference's `created_at` (naive UTC);
-    `reservation` is `None` while the item is available."""
+    `reservation` is `None` while the item is available. `pending_proposals`
+    counts the still pending swap proposals for the item, `proposed_by_me`
+    is true when the viewer made one of them (false when anonymous)."""
 
     item_id: uuid.UUID
     product_name: str
@@ -79,6 +81,8 @@ class EventParticipantItemResponse(BaseModel):
     thumb_url: str | None
     added_at: datetime
     reservation: ReservedByResponse | None
+    pending_proposals: int
+    proposed_by_me: bool
 
 
 class EventParticipantResponse(BaseModel):
