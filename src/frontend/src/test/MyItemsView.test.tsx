@@ -150,7 +150,7 @@ describe("MyItemsView — points value", () => {
     setup({ items: [item, valued] });
     renderWithProviders();
 
-    expect(await screen.findByText("60 pkt")).toBeInTheDocument();
+    expect(await screen.findByText("· 60 pkt")).toBeInTheDocument();
     expect(screen.getAllByText(/pkt$/)).toHaveLength(1);
   });
 });
@@ -164,6 +164,7 @@ describe("MyItemsView — personal reservations confirm/cancel immediately", () 
     setup({ itemModes: { [item.id]: "oddam" }, reservation: personalReservation("GIFT") });
     renderWithProviders();
 
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
     expect(await screen.findByRole("button", { name: "Anuluj wymianę" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Odebrał" })).not.toBeInTheDocument();
   });
@@ -172,6 +173,7 @@ describe("MyItemsView — personal reservations confirm/cancel immediately", () 
     setup({ reservation: personalReservation("SWAP") });
     renderWithProviders();
 
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
     expect(await screen.findByRole("button", { name: "Odebrał" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Anuluj wymianę" })).toBeInTheDocument();
   });
@@ -182,6 +184,7 @@ describe("MyItemsView — personal reservations confirm/cancel immediately", () 
 
     await waitFor(() => expect(reservationsApi.getReservation).toHaveBeenCalledWith("res-1"));
     expect(await screen.findByRole("status")).toHaveTextContent("czeka na potwierdzenie");
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
     expect(screen.queryByRole("button", { name: "Odebrał" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Anuluj wymianę" })).not.toBeInTheDocument();
   });
@@ -199,6 +202,7 @@ describe("MyItemsView — POINTS listings", () => {
     setup({ items: [bike], itemModes: { [item.id]: "za punkty" }, reservation: personalReservation("POINTS") });
     renderWithProviders();
 
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
     expect(await screen.findByRole("button", { name: "Anuluj wymianę" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Odebrał" })).not.toBeInTheDocument();
   });
@@ -229,7 +233,8 @@ describe("MyItemsView — POINTS listings", () => {
     setup();
     renderWithProviders();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Za punkty" }));
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
+    fireEvent.click(screen.getByRole("button", { name: "Za punkty" }));
     const { setItemMode } = vi.mocked(appDataStore.useAppData)();
     expect(setItemMode).toHaveBeenCalledWith(item.id, "za punkty");
 
@@ -275,7 +280,8 @@ describe("MyItemsView — accepting a personal swap", () => {
     vi.mocked(termItemListingsApi.acceptSwapProposal).mockResolvedValue(accepted);
     renderWithProviders();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Wybierz" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Propozycje zamiany/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Wybierz" }));
 
     expect(
       await screen.findByText("Zamiana przyjęta — odbiór osobisty, ustalcie szczegóły na czacie."),
@@ -313,7 +319,8 @@ describe("MyItemsView — accepting a personal swap", () => {
     });
     renderWithProviders();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Wybierz" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Propozycje zamiany/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Wybierz" }));
 
     expect(await screen.findByRole("dialog", { name: "Zamiana zaakceptowana" })).toHaveTextContent("Kiermasz zimowy");
     expect(screen.queryByText("Zamiana przyjęta — odbiór osobisty, ustalcie szczegóły na czacie.")).not.toBeInTheDocument();
@@ -335,7 +342,8 @@ describe("MyItemsView — item visibility", () => {
     });
     renderWithProviders();
 
-    const priv = await screen.findByRole("radio", { name: `Prywatna: ${item.product_name}` });
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
+    const priv = screen.getByRole("radio", { name: `Prywatna: ${item.product_name}` });
     expect(priv).toHaveAttribute("aria-checked", "false");
     fireEvent.click(priv);
 
@@ -351,7 +359,8 @@ describe("MyItemsView — item visibility", () => {
     });
     renderWithProviders();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Oddam" }));
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
+    fireEvent.click(screen.getByRole("button", { name: "Oddam" }));
 
     const { setItemVisibility, setItemMode } = vi.mocked(appDataStore.useAppData)();
     expect(setItemMode).toHaveBeenCalledWith(item.id, "oddam");
@@ -362,7 +371,8 @@ describe("MyItemsView — item visibility", () => {
     setup();
     renderWithProviders();
 
-    expect(await screen.findByText(NO_MODE_HINT)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
+    expect(screen.getByText(NO_MODE_HINT)).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: `Prywatna: ${item.product_name}` })).not.toBeInTheDocument();
   });
 
@@ -373,7 +383,8 @@ describe("MyItemsView — item visibility", () => {
     });
     renderWithProviders();
 
-    expect(await screen.findByText(PRIVATE_HINT)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
+    expect(screen.getByText(PRIVATE_HINT)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: `Prywatna: ${item.product_name}` })).toHaveAttribute("aria-checked", "true");
     expect(screen.queryByText(NO_MODE_HINT)).not.toBeInTheDocument();
   });
@@ -406,7 +417,8 @@ describe("MyItemsView — featuring an item", () => {
     });
     renderWithProviders();
 
-    const toggle = await screen.findByRole("button", { name: `Wyróżnij: ${item.product_name}` });
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
+    const toggle = screen.getByRole("button", { name: `Wyróżnij: ${item.product_name}` });
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("button", { name: "Wyróżnij: Kurtka" })).not.toBeInTheDocument();
 
@@ -422,7 +434,8 @@ describe("MyItemsView — featuring an item", () => {
     });
     renderWithProviders();
 
-    const toggle = await screen.findByRole("button", { name: `Wyróżnij: ${item.product_name}` });
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
+    const toggle = screen.getByRole("button", { name: `Wyróżnij: ${item.product_name}` });
     expect(toggle).toHaveAttribute("aria-pressed", "true");
     const chip = screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === "⭐ Wyróżnione");
     expect(chip.parentElement?.firstElementChild).toBe(chip);
@@ -443,6 +456,7 @@ describe("MyItemsView — cancelling a personal reservation", () => {
     });
     renderWithProviders();
 
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
     fireEvent.click(await screen.findByRole("button", { name: "Anuluj wymianę" }));
 
     await waitFor(() => expect(reservationsApi.cancelTransaction).toHaveBeenCalledWith("res-1"));
@@ -461,6 +475,7 @@ describe("MyItemsView — cancelling a personal reservation", () => {
     const invalidate = vi.spyOn(client, "invalidateQueries");
     renderWithProviders(client);
 
+    fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${item.product_name}` }));
     fireEvent.click(await screen.findByRole("button", { name: "Anuluj wymianę" }));
 
     await waitFor(() => expect(reservationsApi.cancelTransaction).toHaveBeenCalledWith("res-1"));

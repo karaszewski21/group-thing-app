@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "../../routing/navigation";
 import {
@@ -32,13 +32,10 @@ import {
 import { useAppData } from "../panel/appDataStore";
 import { SafeImage } from "../product/ItemGallery";
 import { itemEditPath, itemPagePath } from "../product/useItemRoutes";
-import { ItemActionsMenu } from "./ItemActionsMenu";
+import { ItemSettingsSheet } from "./ItemSettingsSheet";
 import { SwapAcceptSuccessSheet, type AcceptedSwap } from "./SwapAcceptSuccessSheet";
-import { FeaturedToggle } from "./FeaturedToggle";
-import { VisibilityToggle } from "./VisibilityToggle";
 
-const PRIVATE_HINT = "Widzą ją tylko osoby z Twoich prywatnych grup.";
-const NO_MODE_HINT = "Wybierz, czy oddajesz, czy zamieniasz — wtedy inni zobaczą rzecz.";
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
 /** Soft tile + readable text per item mode, matching the exchange tones. */
 const MODE_TONE: Record<ItemMode, string> = {
@@ -47,23 +44,16 @@ const MODE_TONE: Record<ItemMode, string> = {
   "za punkty": "bg-orange text-ink",
 };
 
-/** The offer badge on the photo and the picked mode button: solid tones. */
+/** The offer badge on the photo: solid tones. */
 const MODE_BADGE: Record<ItemMode, string> = {
   "oddam": "bg-primary text-on-primary",
   "zamienię": "bg-accent text-ink",
   "za punkty": "bg-orange text-ink",
 };
-const MODE_BUTTON_ON: Record<ItemMode, string> = {
-  "oddam": "border-[1.5px] border-primary bg-primary text-on-primary",
-  "zamienię": "border-[1.5px] border-accent bg-accent text-ink",
-  "za punkty": "border-[1.5px] border-orange bg-orange text-ink",
-};
 
-/** One column on a phone, two and three as the panel widens, so a tile keeps
- * its proportions on a desktop. */
-const TILE_GRID = "grid grid-cols-1 items-start gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3 @5xl:gap-4";
-
-const PUBLIC_HINT = "Widzą ją wszyscy w wyszukiwaniu i w grupach.";
+/** Photo tiles like the home feed's: two columns on a phone, up to four as
+ * the panel widens. */
+const TILE_GRID = "grid grid-cols-2 items-start gap-x-3 gap-y-5 @2xl:grid-cols-3 @4xl:grid-cols-4 @4xl:gap-x-4";
 
 /** „Marta W.” → „MW”, for the proposer's avatar. */
 function initials(name: string): string {
@@ -95,21 +85,6 @@ function lockBadgeLabel(status: BalanceStatus | undefined): string | null {
   if (status === "RESERVED") return "czeka na potwierdzenie";
   if (status === "IN_TRANSIT") return "zablokowane";
   return null;
-}
-
-/** Passive status pill next to the mode toggles. Text-carried label, not
- * color-only, per `standards/frontend/accessibility.md` — the dot is
- * `aria-hidden` decoration, never the sole signal. */
-function StatusPill({ label }: { label: string }) {
-  return (
-    <span
-      role="status"
-      className="inline-flex items-center gap-1.5 rounded-full bg-paper px-3 py-1 text-xs font-extrabold text-ink-soft"
-    >
-      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-ink-soft" />
-      {label}
-    </span>
-  );
 }
 
 export function MyItemsView() {
@@ -211,6 +186,7 @@ export function MyItemsView() {
   const [acceptBusyProposalId, setAcceptBusyProposalId] = useState<string | null>(null);
   const [acceptedSwap, setAcceptedSwap] = useState<AcceptedSwap | null>(null);
   const [personalSwapAccepted, setPersonalSwapAccepted] = useState(false);
+  const [settingsItemId, setSettingsItemId] = useState<string | null>(null);
   const swapItemIds = items.filter((it) => modeOf(it) === "zamienię").map((it) => it.id);
   const swapItemIdsKey = swapItemIds.join(",");
 
@@ -237,6 +213,7 @@ export function MyItemsView() {
   async function handleAcceptSwapProposal(itemId: string, proposal: SwapProposalOfferResponse) {
     setActionError(null);
     setPersonalSwapAccepted(false);
+    setSettingsItemId(null);
     setAcceptBusyProposalId(proposal.id);
     try {
       const accepted = await acceptSwapProposal(proposal.id);
@@ -288,6 +265,7 @@ export function MyItemsView() {
     setActionBusyItemId(itemId);
     try {
       await confirmTransaction(reservationId);
+      setSettingsItemId(null);
       await Promise.all([load({ silent: true }), queryClient.invalidateQueries({ queryKey: [POINTS_KEY] })]);
     } catch {
       setActionError("Nie udało się potwierdzić odbioru — spróbuj ponownie");
@@ -303,6 +281,7 @@ export function MyItemsView() {
     setActionBusyItemId(itemId);
     try {
       await cancelTransaction(reservationId);
+      setSettingsItemId(null);
       await Promise.all([load({ silent: true }), queryClient.invalidateQueries({ queryKey: [POINTS_KEY] })]);
     } catch {
       setActionError("Nie udało się anulować wymiany — spróbuj ponownie");
@@ -311,7 +290,90 @@ export function MyItemsView() {
     }
   }
 
+  /** What waits for the owner's decision, shown on top of the item's sheet. */
+  function decisionFor(it: MyInventoryItemResponse): ReactNode {
+    const lockLabel = lockBadgeLabel(it.balance_status);
+    if (lockLabel) {
+      const settle = canSettle(it.id);
+      const recipient = recipientConfirms(it.id);
+      const info = it.reservation_id === null ? undefined : reservationTermInfo[it.reservation_id];
+      const hint = settle
+        ? recipient
+          ? "Odbiór potwierdza druga osoba. Jeśli do wymiany nie dojdzie, anuluj ją — rzecz wróci do Ciebie."
+          : "Potwierdź, gdy rzecz zmieniła właściciela. Anulowanie zwalnia rzecz."
+        : info?.isUnpairedSwap
+          ? "Czekamy, aż druga osoba przyjmie Twoją propozycję zamiany."
+          : "Potwierdzisz albo anulujesz po terminie odbioru.";
+      return (
+        <section aria-label="Rezerwacja" className="rounded-2xl border border-orange/40 bg-orange/10 p-3.5">
+          <h3 className="text-sm font-extrabold text-ink first-letter:uppercase">{lockLabel}</h3>
+          <p className="mt-1 text-[13px] leading-snug text-ink-soft">{hint}</p>
+          {settle && (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {!recipient && (
+                <button
+                  type="button"
+                  onClick={() => void handleConfirmReceipt(it.id)}
+                  disabled={actionBusyItemId === it.id}
+                  className={`min-h-12 rounded-full bg-primary px-3 text-[15px] font-extrabold text-on-primary disabled:opacity-60 ${FOCUS}`}
+                >
+                  Odebrał
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void handleCancelTransaction(it.id)}
+                disabled={actionBusyItemId === it.id}
+                className={`min-h-12 rounded-full border-[1.5px] border-danger/30 bg-paper px-3 text-[15px] font-extrabold text-danger transition-colors hover:bg-danger-soft disabled:opacity-60 ${recipient ? "col-span-2" : ""} ${FOCUS}`}
+              >
+                Anuluj wymianę
+              </button>
+            </div>
+          )}
+          {actionError && (
+            <p role="alert" className="mt-2 text-[13px] font-semibold text-danger">
+              {actionError}
+            </p>
+          )}
+        </section>
+      );
+    }
+    const proposals = swapProposals[it.id] ?? [];
+    if (proposals.length === 0) return null;
+    return (
+      <section aria-label="Propozycje zamiany" className="rounded-2xl border border-orange/40 bg-orange/10 p-3.5">
+        <h3 className="text-sm font-extrabold text-ink">Propozycje zamiany ({proposals.length})</h3>
+        <div className="mt-2.5 flex flex-col gap-2">
+          {proposals.map((p) => (
+            <div key={p.id} className="flex items-center gap-2.5 rounded-2xl bg-paper py-2 pr-2 pl-2.5">
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-primary text-xs font-extrabold text-on-primary"
+              >
+                {initials(p.proposer_display_name)}
+              </span>
+              <span className="min-w-0 flex-1 text-sm leading-snug text-ink">
+                <strong>{p.proposer_display_name}</strong> oferuje <strong>{p.offered_product_name}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleAcceptSwapProposal(it.id, p)}
+                disabled={acceptBusyProposalId !== null}
+                className={`min-h-10 flex-none rounded-full bg-primary px-4 text-sm font-extrabold text-on-primary disabled:opacity-60 ${FOCUS}`}
+              >
+                Wybierz
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-ink-soft">Wybierz jedną — pozostałe odrzucimy automatycznie.</p>
+      </section>
+    );
+  }
+
   const hasAnyItem = counts.ALL > 0;
+  const settingsItem = settingsItemId === null ? undefined : itemsById.get(settingsItemId);
+  const settingsMode = settingsItem ? modeOf(settingsItem) : null;
 
   return (
     <div className="@container">
@@ -419,210 +481,145 @@ export function MyItemsView() {
           <div className={TILE_GRID}>
             {items.map((it) => {
               const mode = modeOf(it);
-              const locked = ACTIVE_LOCK_BALANCE_STATUSES.includes(it.balance_status);
               const badgeLabel = lockBadgeLabel(it.balance_status);
-              const settle = locked && canSettle(it.id);
-              // Informational only: pending photos dash the card border; the mode stays selectable.
+              // Informational only: pending photos dim the photo; the mode stays selectable.
               const photosPending = it.photos_moderation_pending === true;
               const proposals = swapProposals[it.id] ?? [];
+              const isPrivate = mode !== null && it.listing_visibility === "PRIVATE";
+              const featured = mode !== null && it.is_featured;
               return (
-                <div
-                  key={it.id}
-                  className={`relative flex flex-col rounded-[22px] border bg-paper p-3 transition-shadow hover:shadow-md ${photosPending ? "border-[1.5px] border-dashed border-line-strong" : "border-line"}`}
-                >
-                  <div className="flex items-start gap-3">
-                    {/* Stretched link: the photo is the link and its ::after covers
-                        the whole card (the card is its containing block, so the
-                        photo must stay unpositioned); every control sits on
-                        `relative z-10`/`z-20` above that layer and keeps working. */}
-                    <Link
-                      to={itemPagePath(ownSlug, it.id)}
-                      aria-label={`Zobacz rzecz ${it.product_name}`}
-                      className={`flex h-24 w-24 flex-none items-center justify-center overflow-hidden rounded-2xl after:absolute after:inset-0 after:rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${mode ? MODE_TONE[mode] : "bg-stage text-ink-soft"} ${photosPending ? "opacity-60" : ""}`}
-                    >
-                      {it.thumb_url ? (
-                        <SafeImage src={it.thumb_url} alt="" className="size-full" placeholderSize={22} />
-                      ) : (
-                        <BoxIcon c="currentColor" />
-                      )}
-                    </Link>
-                    {mode && (
-                      <span
-                        aria-hidden="true"
-                        className={`pointer-events-none absolute top-4.5 left-4.5 rounded-full px-2 py-0.5 text-[10.5px] font-extrabold shadow-[0_2px_8px_-2px_rgba(19,38,29,0.35)] ${MODE_BADGE[mode]}`}
-                      >
-                        {capitalize(mode)}
-                      </span>
+                <article key={it.id} className="@container relative isolate flex min-w-0 flex-col">
+                  {/* Stretched link: the photo is the link and its ::after covers
+                      the whole tile (the tile is its containing block, so the
+                      photo must stay unpositioned); every control sits on
+                      its own layer (`z-[1]`/`z-[2]`, kept inside the tile by `isolate`, so
+                      nothing rides over the sticky header) and keeps working. */}
+                  <Link
+                    to={itemPagePath(ownSlug, it.id)}
+                    aria-label={`Zobacz rzecz ${it.product_name}`}
+                    className={`flex aspect-square w-full items-center justify-center overflow-hidden rounded-[22px] after:absolute after:inset-0 after:rounded-[22px] ${FOCUS} ${mode ? MODE_TONE[mode] : "bg-stage text-ink-soft"} ${photosPending || !mode ? "opacity-60" : ""}`}
+                  >
+                    {it.thumb_url ? (
+                      <SafeImage src={it.thumb_url} alt="" className="size-full" placeholderSize={28} />
+                    ) : (
+                      <BoxIcon c="currentColor" />
                     )}
-                    <div className="min-w-0 flex-1 pt-0.5">
-                      <h3 title={it.product_name} className="line-clamp-2 text-base leading-snug font-extrabold wrap-break-word text-ink">
-                        {it.product_name}
-                      </h3>
-                      <small className="mt-0.5 block text-[13px] text-ink-soft">Stan: {CONDITION_LABELS[it.condition]}</small>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {mode && it.is_featured && (
-                          <span className="inline-flex items-center rounded-full bg-ink px-2.5 py-0.5 text-xs font-extrabold text-on-ink">
-                            <FeaturedLabel />
-                          </span>
-                        )}
-                        {it.points_value !== null && (
-                          <span
-                            title="Wycena systemu — widzisz ją tylko Ty"
-                            className="inline-flex items-center gap-1 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-extrabold text-accent-fg"
-                          >
-                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3">
-                              <path d="M12 2l2.9 6.6 7.1.7-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.3l7.1-.7z" />
-                            </svg>
-                            {it.points_value} pkt
-                          </span>
-                        )}
-                        {mode === "za punkty" && it.points_price !== null && (
-                          <span className="inline-flex items-center rounded-full bg-orange px-2.5 py-0.5 text-xs font-extrabold text-ink">
-                            <PointsPriceLabel price={it.points_price} />
-                          </span>
-                        )}
-                        {mode && (
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
-                              it.listing_visibility === "PRIVATE" ? "bg-stage text-ink-soft" : "bg-primary-soft text-primary-fg"
-                            }`}
-                          >
-                            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
-                            {it.listing_visibility === "PRIVATE" ? "Prywatna" : "Publiczna"}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="relative z-20">
-                      <ItemActionsMenu
-                        itemName={it.product_name}
-                        editPath={itemEditPath(it.id)}
-                        onDelete={() => void handleDeleteItem(it.id)}
-                      />
-                    </div>
+                  </Link>
+                  <span
+                    className={`pointer-events-none absolute top-2.5 left-2.5 rounded-full px-2.5 py-1 text-xs font-extrabold shadow-[0_2px_8px_-2px_rgba(19,38,29,0.35)] ${mode ? MODE_BADGE[mode] : "bg-paper text-ink-soft"}`}
+                  >
+                    {mode === "za punkty" && it.points_price !== null ? (
+                      <PointsPriceLabel price={it.points_price} />
+                    ) : mode ? (
+                      capitalize(mode)
+                    ) : (
+                      "Szkic"
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Ustawienia rzeczy ${it.product_name}`}
+                    aria-haspopup="dialog"
+                    onClick={() => setSettingsItemId(it.id)}
+                    className={`absolute top-1.5 right-1.5 z-[2] flex h-8 w-8 items-center justify-center rounded-full bg-paper/95 text-ink shadow-[0_2px_8px_-2px_rgba(19,38,29,0.35)] hover:bg-paper @[13rem]:top-2 @[13rem]:right-2 @[13rem]:h-10 @[13rem]:w-10 ${FOCUS}`}
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4 @[13rem]:h-4.5 @[13rem]:w-4.5">
+                      <circle cx="5" cy="12" r="2" />
+                      <circle cx="12" cy="12" r="2" />
+                      <circle cx="19" cy="12" r="2" />
+                    </svg>
+                  </button>
+
+                  <div className="px-0.5 pt-2.5">
+                    <h3 title={it.product_name} className="line-clamp-2 text-[15px] leading-snug font-extrabold wrap-break-word text-ink">
+                      {it.product_name}
+                    </h3>
+                    <small className="mt-0.5 block text-[12.5px] text-ink-soft">
+                      Stan: {CONDITION_LABELS[it.condition]}
+                      {it.points_value !== null && (
+                        <span title="Wycena systemu — widzisz ją tylko Ty"> · {it.points_value} pkt</span>
+                      )}
+                    </small>
                   </div>
 
-                  {/* Lock pill and its actions first (an in-flight transaction the
-                      user may have to act on), the moderation notice second. */}
-                  {(badgeLabel || settle) && (
-                    <div
-                      className={`relative z-10 mt-3 flex flex-wrap items-center gap-1.5 rounded-2xl px-3 py-2.5 ${
-                        it.balance_status === "RESERVED" ? "border border-accent/40 bg-accent-soft" : "bg-stage"
-                      }`}
-                    >
-                      {badgeLabel && <StatusPill label={badgeLabel} />}
-                      {settle && (
-                        <>
-                          {!recipientConfirms(it.id) && (
-                            <button
-                              type="button"
-                              onClick={() => void handleConfirmReceipt(it.id)}
-                              disabled={actionBusyItemId === it.id}
-                              className="min-h-10 rounded-full bg-primary px-4 text-[13px] font-extrabold text-on-primary disabled:opacity-60"
-                            >
-                              Odebrał
-                            </button>
+                  {/* What the owner has to act on rides up over the photo's bottom
+                      edge (100cqw is the square photo's height), so every tile
+                      keeps one height and the grid rows stay even: the star and
+                      the private lock, then one status pill — the reservation,
+                      photos in moderation, a draft to list, the swap offers.
+                      Their decisions open in the sheet. */}
+                  {(featured || isPrivate || badgeLabel || photosPending || !mode || proposals.length > 0) && (
+                    <div className="absolute inset-x-1.5 top-[calc(100cqw-0.375rem)] z-[1] flex -translate-y-full flex-col items-start gap-1 @[13rem]:inset-x-2 @[13rem]:top-[calc(100cqw-0.5rem)] @[13rem]:gap-1.5">
+                      {(featured || isPrivate) && (
+                        <div className="pointer-events-none flex items-center gap-1">
+                          {featured && (
+                            <span className="inline-flex items-center rounded-full bg-ink px-2 py-0.5 text-[11px] font-extrabold text-on-ink shadow-[0_2px_8px_-2px_rgba(19,38,29,0.4)]">
+                              <FeaturedLabel />
+                            </span>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => void handleCancelTransaction(it.id)}
-                            disabled={actionBusyItemId === it.id}
-                            className="min-h-10 rounded-full border-[1.5px] border-danger/30 bg-paper px-4 text-[13px] font-extrabold text-danger transition-colors hover:bg-danger-soft disabled:opacity-60"
-                          >
-                            Anuluj wymianę
-                          </button>
-                        </>
+                          {isPrivate && (
+                            <span
+                              role="img"
+                              aria-label="Prywatna"
+                              title="Prywatna — widzą ją tylko osoby z Twoich prywatnych grup"
+                              className="flex h-6 w-6 items-center justify-center rounded-full bg-ink/80 text-on-ink shadow-[0_2px_8px_-2px_rgba(19,38,29,0.4)]"
+                            >
+                              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" className="h-3.5 w-3.5">
+                                <rect x="5" y="11" width="14" height="10" rx="2" />
+                                <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                              </svg>
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {badgeLabel && (
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          onClick={() => setSettingsItemId(it.id)}
+                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold shadow-[0_6px_14px_-8px_rgba(19,38,29,0.6)] @[13rem]:min-h-9 @[13rem]:text-[13px] ${it.balance_status === "RESERVED" ? "bg-orange text-ink" : "bg-ink/85 text-on-ink"} ${FOCUS}`}
+                        >
+                          <span role="status" className="inline-block first-letter:uppercase">
+                            {badgeLabel}
+                          </span>
+                          <span aria-hidden="true">›</span>
+                        </button>
+                      )}
+
+                      {photosPending && (
+                        <Link to={itemEditPath(it.id)} className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold shadow-[0_6px_14px_-8px_rgba(19,38,29,0.6)] @[13rem]:min-h-9 @[13rem]:text-[13px] bg-ink/85 text-on-ink ${FOCUS}`}>
+                          <span role="status">Zdjęcia w moderacji</span>
+                          <span aria-hidden="true">›</span>
+                        </Link>
+                      )}
+
+                      {!mode && (
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          onClick={() => setSettingsItemId(it.id)}
+                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold shadow-[0_6px_14px_-8px_rgba(19,38,29,0.6)] @[13rem]:min-h-9 @[13rem]:text-[13px] bg-primary text-on-primary ${FOCUS}`}
+                        >
+                          Wystaw rzecz <span aria-hidden="true">›</span>
+                        </button>
+                      )}
+
+                      {proposals.length > 0 && (
+                        <button
+                          type="button"
+                          aria-haspopup="dialog"
+                          onClick={() => setSettingsItemId(it.id)}
+                          className={`inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-extrabold shadow-[0_6px_14px_-8px_rgba(19,38,29,0.6)] @[13rem]:min-h-9 @[13rem]:text-[13px] bg-orange text-ink ${FOCUS}`}
+                        >
+                          <span>
+                            Propozycje <span className="sr-only @[13rem]:not-sr-only">zamiany </span>({proposals.length})
+                          </span>
+                          <span aria-hidden="true">›</span>
+                        </button>
                       )}
                     </div>
                   )}
-
-                  {photosPending ? (
-                    <div className="relative z-10 mt-3 rounded-2xl border-[1.5px] border-dashed border-line-strong bg-cream px-3.5 py-2.5 text-[13px] leading-snug text-ink">
-                      <StatusPill label="Zdjęcia w moderacji" />
-                      <p className="mt-1.5 text-ink-soft">Sprawdzamy je — do tego czasu inni widzą rzecz bez zdjęć.</p>
-                      <p className="mt-1">
-                        <Link to={itemEditPath(it.id)} className="font-extrabold text-primary-fg underline">
-                          Zobacz zdjęcia →
-                        </Link>
-                      </p>
-                    </div>
-                  ) : null}
-
-                  {!mode && (
-                    <div className="relative z-10 mt-3 rounded-2xl bg-primary-soft px-3.5 py-2.5 text-primary-fg">
-                      <p className="text-sm font-extrabold">To jeszcze szkic</p>
-                      <p className="mt-0.5 text-[13px] leading-snug">{NO_MODE_HINT}</p>
-                    </div>
-                  )}
-
-                  <div className="relative z-10 mt-3 grid grid-cols-3 gap-1.5">
-                    {ITEM_MODES.map((m) => {
-                      const on = mode === m;
-                      return (
-                        <button
-                          key={m}
-                          onClick={() => void setItemMode(it.id, m)}
-                          aria-pressed={on}
-                          disabled={locked}
-                          aria-disabled={locked}
-                          className={`min-h-11 rounded-full px-2 text-sm font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${
-                            on ? MODE_BUTTON_ON[m] : "border-[1.5px] border-dashed border-line-strong text-ink-soft hover:text-ink"
-                          }`}
-                        >
-                          {on && <span aria-hidden="true">✓ </span>}
-                          {capitalize(m)}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {mode && (
-                    <div className="relative z-10 mt-2 flex flex-wrap items-center gap-2.5">
-                      <VisibilityToggle
-                        value={it.listing_visibility ?? "PUBLIC"}
-                        onChange={(v) => void setItemVisibility(it.id, mode, v)}
-                        itemName={it.product_name}
-                      />
-                      <FeaturedToggle
-                        featured={it.is_featured}
-                        onToggle={(next) => setItemFeatured(it.id, next)}
-                        itemName={it.product_name}
-                      />
-                      <p className="min-w-40 flex-1 text-xs leading-snug text-ink-soft">
-                        {it.listing_visibility === "PRIVATE" ? PRIVATE_HINT : PUBLIC_HINT}
-                      </p>
-                    </div>
-                  )}
-
-                  {proposals.length > 0 && (
-                    <div className="relative z-10 mt-3 flex flex-col gap-1.5 border-t border-line pt-2.5">
-                      <small className="text-xs font-extrabold tracking-wide text-ink-soft uppercase">
-                        Propozycje zamiany ({proposals.length})
-                      </small>
-                      {proposals.map((p) => (
-                        <div key={p.id} className="flex items-center gap-2.5 rounded-2xl bg-accent-soft py-2 pr-2 pl-2.5">
-                          <span
-                            aria-hidden="true"
-                            className="flex h-8 w-8 flex-none items-center justify-center rounded-full bg-primary text-xs font-extrabold text-on-primary"
-                          >
-                            {initials(p.proposer_display_name)}
-                          </span>
-                          <span className="min-w-0 flex-1 text-[13px] text-ink">
-                            <strong>{p.proposer_display_name}</strong> oferuje <strong>{p.offered_product_name}</strong>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => void handleAcceptSwapProposal(it.id, p)}
-                            disabled={acceptBusyProposalId !== null}
-                            className="min-h-10 flex-none rounded-full bg-primary px-3.5 text-[13px] font-extrabold text-on-primary disabled:opacity-60"
-                          >
-                            Wybierz
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                </article>
               );
             })}
           </div>
@@ -651,6 +648,25 @@ export function MyItemsView() {
         {itemError && <p className="mt-2 text-[13px] font-semibold text-danger">{itemError}</p>}
       </div>
 
+      {settingsItem && (
+        <ItemSettingsSheet
+          itemName={settingsItem.product_name}
+          subtitle={`Stan: ${CONDITION_LABELS[settingsItem.condition]}`}
+          mode={settingsMode}
+          visibility={settingsItem.listing_visibility ?? "PUBLIC"}
+          featured={settingsItem.is_featured}
+          locked={ACTIVE_LOCK_BALANCE_STATUSES.includes(settingsItem.balance_status)}
+          editPath={itemEditPath(settingsItem.id)}
+          onMode={(m) => void setItemMode(settingsItem.id, m)}
+          onVisibility={(v) => {
+            if (settingsMode) void setItemVisibility(settingsItem.id, settingsMode, v);
+          }}
+          onFeatured={(next) => setItemFeatured(settingsItem.id, next)}
+          onDelete={() => void handleDeleteItem(settingsItem.id)}
+          onClose={() => setSettingsItemId(null)}
+          decision={decisionFor(settingsItem)}
+        />
+      )}
       {acceptedSwap && <SwapAcceptSuccessSheet swap={acceptedSwap} onClose={() => setAcceptedSwap(null)} />}
     </div>
   );

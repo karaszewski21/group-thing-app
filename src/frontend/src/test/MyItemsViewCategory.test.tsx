@@ -9,6 +9,7 @@ import type { ReservationDetailResponse } from "../api/reservations";
 import type { NotificationKind } from "../api/notifications";
 import { api, ApiError } from "../api/client";
 import * as reservationsApi from "../api/reservations";
+import { createQueryWrapper } from "./queryClient";
 
 // `confirmTransaction`/`cancelTransaction` (Bug #4c's "Odebrał"/"Anuluj
 // wymianę" actions) go through `api.post`, which the `api/client` mock
@@ -143,7 +144,17 @@ function makeContextValue(
 }
 
 function renderView() {
-  return renderWithRoute(<MyItemsView />, { url: "/" });
+  return renderWithRoute(<MyItemsView />, { url: "/", wrapper: createQueryWrapper() });
+}
+
+/** Opens the „⋯” settings sheet of `name`, where the mode, visibility, Edytuj and Usuń live. */
+function openSettings(name = item.product_name) {
+  fireEvent.click(screen.getByRole("button", { name: `Ustawienia rzeczy ${name}` }));
+}
+
+/** Opens the sheet once the tile is there; the reservation and its actions sit on top. */
+async function openSettingsAsync(name = item.product_name) {
+  fireEvent.click(await screen.findByRole("button", { name: `Ustawienia rzeczy ${name}` }));
 }
 
 describe("MyItemsView — item card links to the item page", () => {
@@ -169,8 +180,9 @@ describe("MyItemsView — item card links to the item page", () => {
       "href",
       `/ania/product/${item.id}`,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Więcej działań: Rowerek" }));
-    expect(screen.getByRole("menuitem", { name: "Edytuj rzecz Rowerek" })).toHaveAttribute(
+    expect(screen.getByText("Stan: Dobry")).toBeInTheDocument();
+    openSettings();
+    expect(screen.getByRole("link", { name: "Edytuj" })).toHaveAttribute(
       "href",
       `/items/${item.id}/edit`,
     );
@@ -178,7 +190,6 @@ describe("MyItemsView — item card links to the item page", () => {
     expect(screen.queryByRole("button", { name: "Edytuj rzecz Rowerek" })).toBeNull();
     expect(screen.queryByLabelText("Typ rzeczy")).toBeNull();
     expect(screen.queryByLabelText("Stan rzeczy")).toBeNull();
-    expect(screen.getByText("Stan: Dobry")).toBeInTheDocument();
   });
 });
 
@@ -241,6 +252,7 @@ describe("MyItemsView — mode toggle buttons locked while a reservation is acti
   });
 
   function modeToggleButtons(): HTMLElement[] {
+    if (!screen.queryByRole("dialog")) openSettings();
     return ["Oddam", "Zamienię"].map((name) => screen.getByRole("button", { name }));
   }
 
@@ -293,7 +305,7 @@ describe("MyItemsView — post-term-end fallback buttons (Bug #4c)", () => {
     vi.mocked(reservationsApi.cancelTransaction).mockReset();
   });
 
-  it("renders 'Odebrał' and 'Anuluj wymianę', full-word-labeled, immediately after the badge, when locked AND the term has ended", async () => {
+  it("renders 'Odebrał' and 'Anuluj wymianę', full-word-labeled, in the sheet's reservation section, when locked AND the term has ended", async () => {
     mockApiGetRouter({
       reservations: { "55": mockReservation("55", ENDED_TERM_ID, "2020-01-01T10:00:00") }, // long past
     });
@@ -303,9 +315,10 @@ describe("MyItemsView — post-term-end fallback buttons (Bug #4c)", () => {
 
     renderView();
 
-    const badge = await screen.findByRole("status");
+    expect(await screen.findByRole("status")).toHaveTextContent("zablokowane");
+    openSettings();
     const odebral = await screen.findByRole("button", { name: "Odebrał" });
-    const anuluj = await screen.findByRole("button", { name: "Anuluj wymianę" });
+    const anuluj = screen.getByRole("button", { name: "Anuluj wymianę" });
 
     // Full-word labels, no icon-only buttons.
     expect(odebral).toHaveTextContent("Odebrał");
@@ -316,15 +329,10 @@ describe("MyItemsView — post-term-end fallback buttons (Bug #4c)", () => {
     // (border border-line text-ink-soft) used by the edit-cancel buttons.
     expect(anuluj.className).toContain("text-danger");
     expect(anuluj.className).not.toContain("border-line");
-    // Tab/DOM order: badge, then Odebrał, then Anuluj wymianę.
-    const row = badge.parentElement as HTMLElement;
-    const order = Array.from(row.children).map((el) => el.textContent);
-    expect(order.indexOf(badge.textContent)).toBeLessThan(
-      order.findIndex((t) => t === "Odebrał"),
-    );
-    expect(order.findIndex((t) => t === "Odebrał")).toBeLessThan(
-      order.findIndex((t) => t === "Anuluj wymianę"),
-    );
+    // Both in the reservation section, Odebrał first.
+    const section = screen.getByRole("region", { name: "Rezerwacja" });
+    expect(section).toContainElement(odebral);
+    expect(odebral.compareDocumentPosition(anuluj) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("does not render the new buttons when locked but the term has NOT yet ended (Mockup 3)", async () => {
@@ -339,6 +347,7 @@ describe("MyItemsView — post-term-end fallback buttons (Bug #4c)", () => {
 
     await screen.findByRole("status");
     await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining("/reservations/56")));
+    await openSettingsAsync();
     expect(screen.queryByRole("button", { name: "Odebrał" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Anuluj wymianę" })).not.toBeInTheDocument();
   });
@@ -367,8 +376,14 @@ describe("MyItemsView — post-term-end fallback buttons (Bug #4c)", () => {
 
     renderView();
 
-    await waitFor(() => expect(screen.getAllByRole("button", { name: "Odebrał" })).toHaveLength(2));
-    expect(screen.getAllByRole("button", { name: "Anuluj wymianę" })).toHaveLength(2);
+    for (const name of [item.product_name, deletedGroupItem.product_name]) {
+      await openSettingsAsync(name);
+      expect(await screen.findByRole("button", { name: "Odebrał" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Anuluj wymianę" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Gotowe" }));
+    }
+    await openSettingsAsync(failingItem.product_name);
+    expect(screen.queryByRole("button", { name: "Odebrał" })).not.toBeInTheDocument();
     expect(api.get).not.toHaveBeenCalledWith(expect.stringContaining("/terms/"));
   });
 
@@ -382,6 +397,7 @@ describe("MyItemsView — post-term-end fallback buttons (Bug #4c)", () => {
 
     renderView();
 
+    await openSettingsAsync();
     expect(await screen.findByRole("button", { name: "Anuluj wymianę" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Odebrał" })).not.toBeInTheDocument();
   });
@@ -393,6 +409,7 @@ describe("MyItemsView — post-term-end fallback buttons (Bug #4c)", () => {
 
     renderView();
 
+    await openSettingsAsync();
     expect(screen.queryByRole("button", { name: "Odebrał" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Anuluj wymianę" })).not.toBeInTheDocument();
   });
@@ -413,6 +430,7 @@ describe("MyItemsView — post-term-end fallback buttons (Bug #4c)", () => {
 
     renderView();
 
+    await openSettingsAsync();
     const odebral = await screen.findByRole("button", { name: "Odebrał" });
     fireEvent.click(odebral);
 
@@ -438,6 +456,7 @@ describe("MyItemsView — post-term-end fallback buttons (Bug #4c)", () => {
 
     renderView();
 
+    await openSettingsAsync();
     const anuluj = await screen.findByRole("button", { name: "Anuluj wymianę" });
     fireEvent.click(anuluj);
 
@@ -454,6 +473,7 @@ describe("MyItemsView — photos in moderation do not block the mode toggles", (
   });
 
   function modeToggleButtons(): HTMLElement[] {
+    if (!screen.queryByRole("dialog")) openSettings();
     return ["Oddam", "Zamienię"].map((name) => screen.getByRole("button", { name }));
   }
 
@@ -465,16 +485,13 @@ describe("MyItemsView — photos in moderation do not block the mode toggles", (
 
     renderView();
 
-    for (const button of modeToggleButtons()) {
-      expect(button).toBeEnabled();
-      expect(button).not.toHaveAttribute("aria-describedby");
-    }
-    expect(screen.queryByText(/Tryb włączysz po zatwierdzeniu zdjęć/)).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Zdjęcia w moderacji");
-    expect(screen.getByRole("link", { name: "Zobacz zdjęcia →" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Zdjęcia w moderacji" })).toHaveAttribute(
       "href",
       `/items/${item.id}/edit`,
     );
+    for (const button of modeToggleButtons()) expect(button).toBeEnabled();
+    expect(screen.queryByText(/Tryb włączysz po zatwierdzeniu zdjęć/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Oddam" }));
     expect(setItemMode).toHaveBeenCalledWith(item.id, "oddam");
   });
@@ -489,13 +506,11 @@ describe("MyItemsView — photos in moderation do not block the mode toggles", (
 
     renderView();
 
+    await openSettingsAsync();
     expect(await screen.findByRole("button", { name: "Odebrał" })).toBeInTheDocument();
     const pills = screen.getAllByRole("status").map((el) => el.textContent);
     expect(pills).toEqual(["zablokowane", "Zdjęcia w moderacji"]);
-    for (const button of modeToggleButtons()) {
-      expect(button).toBeDisabled();
-      expect(button).not.toHaveAttribute("aria-describedby");
-    }
+    for (const button of modeToggleButtons()) expect(button).toBeDisabled();
   });
 
   it("not pending → toggles enabled, no pill", async () => {
@@ -505,7 +520,7 @@ describe("MyItemsView — photos in moderation do not block the mode toggles", (
 
     for (const button of modeToggleButtons()) expect(button).toBeEnabled();
     expect(screen.queryByText("Zdjęcia w moderacji")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Zobacz zdjęcia →" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Zdjęcia w moderacji" })).not.toBeInTheDocument();
   });
 });
 
@@ -545,8 +560,10 @@ describe("MyItemsView — no gift limit", () => {
     renderView();
 
     expect(screen.queryByText(/Do oddania/)).not.toBeInTheDocument();
-    for (const button of screen.getAllByRole("button", { name: "Oddam" })) {
-      expect(button).toBeEnabled();
+    for (const it of items) {
+      openSettings(it.product_name);
+      expect(screen.getByRole("button", { name: "Oddam" })).toBeEnabled();
+      fireEvent.click(screen.getByRole("button", { name: "Gotowe" }));
     }
   });
 });

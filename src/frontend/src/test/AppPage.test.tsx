@@ -2012,8 +2012,9 @@ describe("AppPage — inventory item edit/delete", () => {
     renderPanel();
 
     fireEvent.click(await screen.findByRole("button", { name: "Moje rzeczy" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ustawienia rzeczy Rowerek" }));
 
-    expect(await screen.findByRole("button", { name: "Oddam" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Oddam" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -2032,8 +2033,8 @@ describe("AppPage — inventory item edit/delete", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Moje rzeczy" }));
     expect(await screen.findByText("Rowerek")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Więcej działań: Rowerek" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Usuń rzecz Rowerek" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ustawienia rzeczy Rowerek" }));
+    fireEvent.click(screen.getByRole("button", { name: "Usuń rzecz" }));
 
     expect(screen.getByRole("status")).toHaveTextContent("Usunięto");
     expect(await screen.findByText(/Nie udało się usunąć/)).toBeInTheDocument();
@@ -2093,7 +2094,8 @@ describe("AppPage — mode toggle errors and photo-moderation poll", () => {
     );
     renderPanel("/items");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Oddam" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ustawienia rzeczy Namiot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Oddam" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(MODERATION_409);
     await waitFor(() => expect(inventoriesApi.getMyInventoryItems).toHaveBeenCalledTimes(2));
@@ -2108,7 +2110,8 @@ describe("AppPage — mode toggle errors and photo-moderation poll", () => {
     );
     renderPanel("/items");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Oddam" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ustawienia rzeczy Namiot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Oddam" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Nie udało się zapisać trybu — spróbuj ponownie",
@@ -2124,7 +2127,8 @@ describe("AppPage — mode toggle errors and photo-moderation poll", () => {
     );
     renderPanel("/items");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Oddam" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ustawienia rzeczy Namiot" }));
+    fireEvent.click(screen.getByRole("button", { name: "Oddam" }));
     const toast = await screen.findByRole("status");
     expect(toast).toHaveTextContent(MODERATION_409);
     // Long text gets the multi-line box, not the one-line pill.
@@ -2226,7 +2230,8 @@ describe("AppPage — mode toggle errors and photo-moderation poll", () => {
     vi.mocked(itemListingPreferencesApi.setItemListingPreference).mockResolvedValue(null);
     renderPanel("/items");
 
-    const oddam = (await screen.findAllByRole("button", { name: "Oddam" }))[0];
+    fireEvent.click(await screen.findByRole("button", { name: "Ustawienia rzeczy Namiot" }));
+    const oddam = screen.getByRole("button", { name: "Oddam" });
     expect(oddam).toHaveAttribute("aria-pressed", "false");
 
     // The poll GET starts (still unresolved) before the mode is saved.
@@ -2600,6 +2605,7 @@ describe("AppPage — MyItemsView post-term-end fallback buttons (Bug #4c, full 
     fireEvent.click(await screen.findByRole("button", { name: "Moje rzeczy" }));
     await waitFor(() => expect(inventoriesApi.getMyInventoryItems).toHaveBeenCalledTimes(1));
 
+    fireEvent.click(await screen.findByRole("button", { name: "Ustawienia rzeczy Wiertarka" }));
     const odebral = await screen.findByRole("button", { name: "Odebrał" });
     fireEvent.click(odebral);
 
@@ -2671,7 +2677,8 @@ describe("AppPage — MyItemsView swap accept success sheet", () => {
     vi.mocked(termItemListingsApi.getSwapProposalsForItem).mockResolvedValue(offers);
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: "Moje rzeczy" }));
-    fireEvent.click((await screen.findAllByRole("button", { name: "Wybierz" }))[0]);
+    fireEvent.click(await screen.findByRole("button", { name: /^Propozycje zamiany/ }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Wybierz" })[0]);
   }
 
   it("opens 'Zamiana zaakceptowana' with the pair, date, group and the other-offers line", async () => {
