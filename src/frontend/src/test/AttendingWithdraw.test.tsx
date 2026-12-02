@@ -70,6 +70,7 @@ const withdrawn: groupsApi.WithdrawAttendanceResponse = {
 };
 
 function openWithdrawDialog() {
+  fireEvent.click(screen.getByRole("button", { name: "Więcej: Sobotnia zamiana ubranek" }));
   fireEvent.click(screen.getByRole("button", { name: "Wypisz się z terminu: Sobotnia zamiana ubranek" }));
   return screen.getByRole("alertdialog", { name: "Wypisać się z terminu?" });
 }
@@ -85,8 +86,12 @@ describe("Moje zajęcia — withdrawing from a term", () => {
     appData.savedCards = [card(), card({ termId: "t2", attendanceId: null, groupName: "Krąg rodzinny" })];
     renderWithRoute(<AttendingTab />, { url: "/meetings" });
 
+    fireEvent.click(screen.getByRole("button", { name: "Więcej: Sobotnia zamiana ubranek" }));
     expect(screen.getByRole("button", { name: "Wypisz się z terminu: Sobotnia zamiana ubranek" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Krąg rodzinny/ })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Więcej: Krąg rodzinny" }));
+    expect(screen.queryByRole("button", { name: /^Wypisz się/ })).not.toBeInTheDocument();
   });
 
   it("withdraws the attendance on confirm, refreshes the panel data and closes the dialog", async () => {

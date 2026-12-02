@@ -1130,7 +1130,8 @@ describe("AppPage — term edit page", () => {
   async function openEditDialog() {
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
     await screen.findByRole("tabpanel", { name: "Organizujesz" });
-    fireEvent.click((await screen.findAllByRole("link", { name: "Edytuj termin" }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Więcej: / }))[0]);
+    fireEvent.click(screen.getByRole("link", { name: "Edytuj termin" }));
     return screen.findByRole("region", { name: "Edytuj termin" });
   }
 
@@ -1810,7 +1811,8 @@ describe("AppPage — per-term public links & copy-link button", () => {
 
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
 
-    const copyBtn = await screen.findByRole("button", { name: "Kopiuj link do terminu" });
+    fireEvent.click(await screen.findByRole("button", { name: /^Więcej: / }));
+    const copyBtn = screen.getByRole("button", { name: "Kopiuj link do terminu" });
     expect(copyBtn).not.toBeDisabled();
     fireEvent.click(copyBtn);
 
@@ -1909,7 +1911,8 @@ describe("AppPage — needed item sub-CRUD (in the term dialog)", () => {
   async function openEditDialog() {
     renderPanel();
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
-    fireEvent.click((await screen.findAllByRole("link", { name: "Edytuj termin" }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Więcej: / }))[0]);
+    fireEvent.click(screen.getByRole("link", { name: "Edytuj termin" }));
     return screen.findByRole("region", { name: "Edytuj termin" });
   }
 
@@ -2293,7 +2296,8 @@ describe("AppPage — needed item edit error path", () => {
     renderPanel();
 
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
-    fireEvent.click((await screen.findAllByRole("link", { name: "Edytuj termin" }))[0]);
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Więcej: / }))[0]);
+    fireEvent.click(screen.getByRole("link", { name: "Edytuj termin" }));
     const dialog = await screen.findByRole("region", { name: "Edytuj termin" });
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Edytuj potrzebną rzecz" }));
@@ -2388,7 +2392,7 @@ describe("AppPage — Spotkania: pledges on term tiles, events next to group ter
     expect(screen.getByRole("button", { name: "Rezygnuję z przyniesienia: Bębenek" })).toBeInTheDocument();
   });
 
-  it("Organizujesz lists own events and group terms together, latest date first, each tile badged with its kind", async () => {
+  it("Organizujesz lists own events and group terms together as an agenda, soonest first, each tile badged with its kind", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-15T08:00:00") });
     try {
       mockOrganizerDefaults();
@@ -2413,7 +2417,10 @@ describe("AppPage — Spotkania: pledges on term tiles, events next to group ter
       const panel = await screen.findByRole("tabpanel", { name: "Organizujesz" });
       const event = await within(panel).findByRole("heading", { name: "Piknik w parku" });
       const term = await within(panel).findByRole("link", { name: new RegExp(`^${mockGroup.name}$`) });
-      expect(term.compareDocumentPosition(event) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // The event (in five days) under „Ten tydzień”, the term (in two weeks) under „Później”.
+      expect(event.compareDocumentPosition(term) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(within(panel).getByRole("region", { name: "Ten tydzień" })).toContainElement(event);
+      expect(within(panel).getByRole("region", { name: "Później" })).toContainElement(term);
       expect(within(panel).getByText("Wydarzenie")).toBeInTheDocument();
       expect(within(panel).getByText("Spotkanie w grupie")).toBeInTheDocument();
       expect(within(panel).getByText("(do 18:00)")).toBeInTheDocument();
@@ -2459,6 +2466,7 @@ describe("AppPage — event tile links and the event edit page", () => {
       "href",
       "/zielony-krag/event/ev-1",
     );
+    fireEvent.click(within(panel).getByRole("button", { name: "Więcej: Piknik w parku" }));
     expect(within(panel).getByRole("link", { name: "Edytuj wydarzenie Piknik w parku" })).toHaveAttribute(
       "href",
       "/events/ev-1/edit",
