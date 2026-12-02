@@ -5,7 +5,9 @@ import { threadPath } from "../../routing/messagesPaths";
 import { matchPath, scenePath, viewPath } from "../../routing/paths";
 import { EventFormSkeleton, ItemFormSkeleton, TermFormSkeleton, WantFormSkeleton } from "../add/AddFormSkeletons";
 import { AddSkeleton } from "../add/AddSkeleton";
+import { GroupsSkeleton } from "../groups/GroupsSkeleton";
 import { HomeFeedSkeleton } from "../home/HomeSkeleton";
+import { MeetingsSkeleton } from "../meetings/MeetingsSkeleton";
 import { AppDataProvider } from "./AppDataContext";
 import { useAppData } from "./appDataStore";
 import { AppSkeleton } from "./AppSkeleton";
@@ -44,6 +46,8 @@ const PAGE_SKELETONS: Record<string, ReactNode> = {
   [viewPath("add/event")]: <EventFormSkeleton />,
   [viewPath("add/term")]: <TermFormSkeleton />,
   [viewPath("add/wanted")]: <WantFormSkeleton />,
+  [viewPath("meetings")]: <MeetingsSkeleton />,
+  [viewPath("groups")]: <GroupsSkeleton />,
 };
 
 function AppPageView({ children }: { children: ReactNode }) {

@@ -10,7 +10,6 @@ import { useMyTerms } from "../../hooks/useMyTerms";
 import { groupDetailsPath, groupEditPath, groupTermsPath, viewPath } from "../../routing/paths";
 import { formatPrice, termTime } from "../../utils/appHelpers";
 import dayjs from "../../utils/dayjs";
-import { pluralPl } from "../../utils/plural";
 import { useAppData } from "../panel/appDataStore";
 import { DeleteGroupDialog } from "./DeleteGroupDialog";
 import { GroupScene } from "./GroupScene";

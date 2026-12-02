@@ -4,6 +4,7 @@ import type { GroupMemberResponse, GroupResponse } from "../../api/groups";
 import type { TermResponse } from "../../api/terms";
 import { JoinCodeCard } from "./JoinCodeCard";
 import { GroupScene } from "./GroupScene";
+import { GroupDetailsSkeleton } from "./GroupsSkeleton";
 import { useGroupDetails } from "../../hooks/useGroupDetails";
 import { useNearestGroupTerm } from "../../hooks/useNearestGroupTerm";
 import { useJoinCode } from "../../hooks/useJoinCode";
@@ -141,7 +142,7 @@ function GroupDetailsBody({
     );
   }
   if (loading || !group) {
-    return <p className="mt-4 text-[12.5px] text-ink-soft">Wczytywanie grupy…</p>;
+    return <GroupDetailsSkeleton />;
   }
 
   const side = messageGroupCard || joinCodeCard;

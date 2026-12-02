@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { UseMyTermsResult } from "../../../hooks/useMyTerms";
 import { useLoadMoreOnScroll } from "../../../hooks/useLoadMoreOnScroll";
 import dayjs from "../../../utils/dayjs";
+import { MeetingRowsSkeleton } from "../MeetingsSkeleton";
 import { agendaSections, listedTermId, type ListedTerm } from "../meetingsList";
 
 const EMPTY = "rounded-[22px] border border-dashed border-line bg-paper p-5 text-center text-[13px] text-ink-soft";
@@ -77,7 +78,7 @@ export function TermList<T extends ListedTerm>({
         </p>
       )}
       {loading ? (
-        <div className={EMPTY}>Wczytywanie spotkań…</div>
+        <MeetingRowsSkeleton />
       ) : entries.length === 0 ? (
         <div className={EMPTY}>{emptyText}</div>
       ) : (

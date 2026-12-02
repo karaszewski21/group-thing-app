@@ -1,5 +1,5 @@
-import { PanelSectionSkeleton } from "../../../../features/panel/PanelRouteStates";
+import { MeetingsSkeleton } from "../../../../features/meetings/MeetingsSkeleton";
 
 export default function Loading() {
-  return <PanelSectionSkeleton />;
+  return <MeetingsSkeleton />;
 }
