@@ -8,7 +8,6 @@ function GroupCardSkeleton() {
         <Skeleton className="h-5 w-3/4 rounded-lg" />
         <Skeleton className="h-3 w-full rounded-md" />
         <Skeleton className="h-3 w-2/3 rounded-md" />
-        <Skeleton className="h-5 w-32 rounded-full" />
         <div className="mt-auto flex gap-1.5 pt-2">
           <Skeleton className="h-9 flex-1 rounded-full" />
           <Skeleton className="h-9 flex-1 rounded-full" />

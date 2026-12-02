@@ -1,15 +1,12 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "../../routing/navigation";
 import { deleteGroup, type GroupResponse } from "../../api/groups";
 import { serverMessageOr } from "../../api/problem";
-import type { MyTermResponse } from "../../api/terms";
 import { ModalSheet } from "../../components/shared/ModalSheet";
 import { CopyIcon, FamilyIcon, PencilIcon, TrashIcon } from "../../components/shared/appIcons";
 import { useJoinCode } from "../../hooks/useJoinCode";
-import { useMyTerms } from "../../hooks/useMyTerms";
 import { groupDetailsPath, groupEditPath, groupTermsPath, viewPath } from "../../routing/paths";
-import { formatPrice, termTime } from "../../utils/appHelpers";
-import dayjs from "../../utils/dayjs";
+import { formatPrice } from "../../utils/appHelpers";
 import { useAppData } from "../panel/appDataStore";
 import { DeleteGroupDialog } from "./DeleteGroupDialog";
 import { GroupScene } from "./GroupScene";
@@ -18,25 +15,6 @@ import { JoinCodeCard } from "./JoinCodeCard";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 const ACTION_ROW = `flex min-h-13 w-full items-center gap-3 rounded-2xl px-3 text-left text-[15px] font-extrabold text-ink hover:bg-cream ${FOCUS}`;
 const ACTION_ICON = "flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-cream text-ink-soft";
-
-/** The soonest upcoming led term of each group, from the loaded pages (they
- * come latest date first, so the upcoming ones are in the first pages). */
-function nextTermsByGroup(terms: MyTermResponse[]): Map<string, MyTermResponse> {
-  const today = dayjs().format("YYYY-MM-DD");
-  const next = new Map<string, MyTermResponse>();
-  for (const term of terms) {
-    if (term.occurs_on.slice(0, 10) < today) continue;
-    const current = next.get(term.group_id);
-    if (!current || term.occurs_on < current.occurs_on) next.set(term.group_id, term);
-  }
-  return next;
-}
-
-function nextLabel(term: MyTermResponse): string {
-  const time = termTime(term.occurs_on);
-  const day = dayjs(term.occurs_on.slice(0, 10)).format("dd D MMM");
-  return time ? `${day} · ${time}` : day;
-}
 
 /** The „⋯” sheet of a led group: the join code of a private one, then
  * Edytuj, Uczestnicy i czat, the group's terms, the copy link and Usuń. */
@@ -139,12 +117,10 @@ function GroupActionsSheet({
 
 function GroupCard({
   group,
-  nextTerm,
   onMore,
   onAddTerm,
 }: {
   group: GroupResponse;
-  nextTerm: MyTermResponse | undefined;
   onMore: () => void;
   onAddTerm: () => void;
 }) {
@@ -205,11 +181,6 @@ function GroupCard({
             {group.default_price ? formatPrice(group.default_price) : "bezpłatne"}
           </b>
         </p>
-        {nextTerm && (
-          <p className="mt-2 self-start rounded-full bg-ink px-2.5 py-1 text-[11.5px] font-extrabold text-on-ink">
-            Następny: {nextLabel(nextTerm)}
-          </p>
-        )}
         <div className="mt-auto flex gap-1.5 pt-2.5 @lg:gap-2 @lg:pt-3">
           <Link
             to={viewPath("add/term")}
@@ -232,13 +203,11 @@ function GroupCard({
 }
 
 /** `/groups` ("Moje grupy"): the groups the caller leads as cards with their
- * scene, facts and next term, „+ Termin” straight into the term form with the
+ * scene and facts, „+ Termin” straight into the term form with the
  * group picked, and the rest (join code, edit, members, delete) behind „⋯”.
  * Their terms stay on `/meetings`. */
 export function GroupsView() {
   const { myGroups, load, showToast, selectTermGroup } = useAppData();
-  const led = useMyTerms("led");
-  const nextTerms = useMemo(() => nextTermsByGroup(led.terms), [led.terms]);
   const [sheetGroup, setSheetGroup] = useState<GroupResponse | null>(null);
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<GroupResponse | null>(null);
   const deleteFailedRef = useRef(false);
@@ -323,7 +292,6 @@ export function GroupsView() {
             <GroupCard
               key={group.id}
               group={group}
-              nextTerm={nextTerms.get(group.id)}
               onMore={() => setSheetGroup(group)}
               onAddTerm={() => selectTermGroup(group.id)}
             />
