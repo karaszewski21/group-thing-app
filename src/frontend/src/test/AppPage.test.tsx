@@ -1220,9 +1220,9 @@ describe("AppPage — Term/Group ids stay UUID strings (R29)", () => {
     fireEvent.click(await screen.findByRole("link", { name: "+ Dodaj termin" }));
     const dialog = await screen.findByRole("region", { name: "Dodaj termin zajęć" });
 
-    const groupSelect = within(dialog).getByRole("combobox", { name: "Grupa" });
-    fireEvent.change(groupSelect, { target: { value: OTHER_GROUP_ID } });
-    fireEvent.change(within(dialog).getByLabelText("Data i godzina"), { target: { value: "2026-02-01T17:00" } });
+    fireEvent.click(within(dialog).getByRole("radio", { name: /Rytmika/ }));
+    fireEvent.change(within(dialog).getByLabelText("Data"), { target: { value: "2026-02-01" } });
+    fireEvent.change(within(dialog).getByLabelText("Godzina"), { target: { value: "17:00" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Dodaj termin" }));
 
     await waitFor(() =>
@@ -1833,7 +1833,7 @@ describe("AppPage — per-term public links & copy-link button", () => {
     fireEvent.click(await screen.findByRole("link", { name: "+ Dodaj termin" }));
 
     const dialog = await screen.findByRole("region", { name: "Dodaj termin zajęć" });
-    expect(within(dialog).getByText("Potrzebne rzeczy (opcjonalnie)")).toBeInTheDocument();
+    expect(within(dialog).getByRole("region", { name: "Opis i potrzebne rzeczy (opcjonalnie)" })).toBeInTheDocument();
     // form is not shown yet
     expect(within(dialog).queryByLabelText("Nazwa")).not.toBeInTheDocument();
 
@@ -2707,7 +2707,8 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
     fireEvent.click(await screen.findByRole("link", { name: "+ Dodaj termin" }));
     const dialog = await screen.findByRole("region", { name: "Dodaj termin zajęć" });
-    fireEvent.change(within(dialog).getByLabelText("Data i godzina"), { target: { value: "2026-02-01T17:00" } });
+    fireEvent.change(within(dialog).getByLabelText("Data"), { target: { value: "2026-02-01" } });
+    fireEvent.change(within(dialog).getByLabelText("Godzina"), { target: { value: "17:00" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "+ Dodaj potrzebną rzecz" }));
     fireEvent.change(within(dialog).getByLabelText("Nazwa"), { target: { value: itemName } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Dodaj rzecz" }));
@@ -3223,8 +3224,9 @@ describe("AppPage — redesigned navigation and pages", () => {
     renderPanel("/add/term");
 
     const page = await screen.findByRole("region", { name: "Dodaj termin zajęć" });
-    await waitFor(() => expect(within(page).getByRole("combobox", { name: "Grupa" })).not.toHaveValue(""));
-    fireEvent.change(within(page).getByLabelText("Data i godzina"), { target: { value: "2026-02-01T17:00" } });
+    await waitFor(() => expect(within(page).getAllByRole("radio", { checked: true })).not.toHaveLength(0));
+    fireEvent.change(within(page).getByLabelText("Data"), { target: { value: "2026-02-01" } });
+    fireEvent.change(within(page).getByLabelText("Godzina"), { target: { value: "17:00" } });
     const submit = within(page).getByRole("button", { name: "Dodaj termin" });
     expect(submit).toBeDisabled();
     fireEvent.change(await within(page).findByRole("combobox", { name: "Miejsce" }), { target: { value: PLACE.id } });
@@ -3300,6 +3302,18 @@ describe("AppPage — Dodaj › Wydarzenie", () => {
     renderPanel("/add");
 
     expect(await screen.findByRole("link", { name: /Wydarzenie/ })).toHaveAttribute("href", "/add/event");
+  });
+
+  it("one-tap days fill the date", async () => {
+    mockGuestDefaults();
+    renderPanel("/add/event");
+
+    const page = await screen.findByRole("region", { name: "Nowe wydarzenie" });
+    const days = within(page).getByRole("group", { name: "Szybki wybór dnia" });
+    expect(within(days).getAllByRole("button").map((b) => b.textContent)).toEqual(["Dziś", "Jutro", "sob 31 paź", "ndz 1 lis"]);
+    fireEvent.click(within(days).getByRole("button", { name: "Jutro" }));
+    expect(within(page).getByLabelText("Data początku")).toHaveValue("2026-10-30");
+    expect(within(days).getByRole("button", { name: "Jutro" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("an empty submit shows the field errors and sends nothing", async () => {

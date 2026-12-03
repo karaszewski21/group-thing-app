@@ -110,10 +110,12 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  // jsdom has no scrollIntoView; a test may stub it.
+  delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
 });
 
 describe("ScenePicker — one list", () => {
-  it("one horizontal list with no section headings: first option, own scenes, system scenes; link below", async () => {
+  it("one horizontal list with no section headings: first option, own scenes, system scenes; the create tile before it", async () => {
     vi.mocked(getSceneTemplates).mockResolvedValue(list("s-ognisko"));
     mine(PLAZA, GRY);
     renderPicker({ variant: "group" });
@@ -123,7 +125,7 @@ describe("ScenePicker — one list", () => {
     expect(screen.queryAllByRole("heading", { level: 4 })).toEqual([]);
     expect(screen.queryByText(/^Moje sceny$|^Systemowe/)).toBeNull();
     expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
-    expect(group.className).toContain("overflow-x-auto");
+    expect(group.parentElement?.className).toContain("overflow-x-auto");
     expect(within(group).getAllByRole("radio").map((r) => r.getAttribute("aria-labelledby"))).toEqual([
       "test-scene-none-label",
       "test-scene-u-plaza-label",
@@ -137,7 +139,7 @@ describe("ScenePicker — one list", () => {
 
     const link = screen.getByRole("link", { name: "Utwórz własną scenę" });
     expect(link.closest("[role=radiogroup]")).toBeNull();
-    expect(follows(group, link)).toBe(true);
+    expect(follows(link, group)).toBe(true);
   });
 
   it("exactly one aria-checked and one tab stop; the arrows move across own and system scenes", async () => {
@@ -165,13 +167,53 @@ describe("ScenePicker — one list", () => {
     expect(checked()).toEqual([screen.getByRole("radio", { name: "Bez sceny" })]);
   });
 
+  it("Wszystkie sceny lists every scene by section and category, and Wybierz hands over the marked one", async () => {
+    vi.mocked(getSceneTemplates).mockResolvedValue(list(null));
+    mine(PLAZA);
+    const scrolled: string[] = [];
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this.getAttribute("aria-labelledby") ? (document.getElementById(this.getAttribute("aria-labelledby")!)?.textContent ?? "") : "");
+    };
+    renderPicker({ variant: "group" });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Wszystkie sceny" }));
+    const dialog = screen.getByRole("dialog", { name: "Wybierz scenę" });
+    expect(within(dialog).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual([
+      "Ustawienie domyślne · 1",
+      "Twoje sceny · 1",
+      "Sport · 1",
+      "Przyjęcia · 1",
+      "Miejsca publiczne · 1",
+    ]);
+    expect(within(dialog).getByRole("link", { name: "Utwórz własną scenę" })).toHaveAttribute("href", "/scenes/new");
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Sport" }));
+    expect(within(dialog).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["Sport · 1"]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Wszystkie" }));
+    fireEvent.change(within(dialog).getByRole("searchbox", { name: "Szukaj sceny" }), { target: { value: "ognisko" } });
+    expect(within(dialog).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual([
+      "Twoje sceny · 1",
+      "Miejsca publiczne · 1",
+    ]);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ognisko" }));
+    expect(within(dialog).getByText("Ognisko", { selector: "strong" })).toBeInTheDocument();
+    expect(onChangeSpy).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Wybierz" }));
+
+    expect(onChangeSpy).toHaveBeenLastCalledWith("s-ognisko");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The row scrolls to the picked tile, which may sit far to the right.
+    await waitFor(() => expect(scrolled).toEqual(["Ognisko"]));
+  });
+
   it("link points to /scenes/new and opens no dialog", async () => {
     vi.mocked(getSceneTemplates).mockResolvedValue(list(null));
     renderPicker({ variant: "term", group: { scene_template_id: null, scene: null } });
 
     const link = await screen.findByRole("link", { name: "Utwórz własną scenę" });
     expect(link).toHaveAttribute("href", "/scenes/new");
-    expect(link).toHaveTextContent("＋ Utwórz własną scenę");
+    expect(link).toHaveTextContent("Utwórz własną scenę");
     fireEvent.click(link);
 
     expect(screen.queryByRole("dialog")).toBeNull();

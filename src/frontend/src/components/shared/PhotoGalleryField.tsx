@@ -104,7 +104,7 @@ export interface GalleryPhoto {
 
 interface PhotoGalleryFieldProps {
   photos: GalleryPhoto[];
-  /** With 1 the slider is a single wide banner. */
+  /** With 1 the slider is a single wide (16:9) banner. */
   max: number;
   disabled: boolean;
   /** Picked files; validation stays with the caller. */
@@ -149,6 +149,7 @@ export function PhotoGalleryField({
   const focusAfterMove = useRef<"up" | "down" | null>(null);
   const moveUpRef = useRef<HTMLButtonElement>(null);
   const moveDownRef = useRef<HTMLButtonElement>(null);
+  // A single photo is an event banner, shaped as on the event page.
   const shape = single ? "aspect-video" : "aspect-4/3";
 
   useEffect(() => {

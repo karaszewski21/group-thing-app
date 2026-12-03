@@ -151,7 +151,8 @@ describe("AddTermView — points for attendance", () => {
     );
 
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Miejsce" })).toHaveValue("loc-1"));
-    fireEvent.change(screen.getByLabelText("Data i godzina"), { target: { value: "2026-12-06T10:00" } });
+    fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-12-06" } });
+    fireEvent.change(screen.getByLabelText("Godzina"), { target: { value: "10:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Dodaj termin" }));
 
     await waitFor(() => expect(termsApi.createTerm).toHaveBeenCalled());
@@ -174,7 +175,8 @@ describe("AddTermView — points for attendance", () => {
     expect(within(picker).getByRole("button", { name: "20" })).toHaveAttribute("aria-pressed", "true");
 
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Miejsce" })).toHaveValue("loc-1"));
-    fireEvent.change(screen.getByLabelText("Data i godzina"), { target: { value: "2026-12-06T10:00" } });
+    fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-12-06" } });
+    fireEvent.change(screen.getByLabelText("Godzina"), { target: { value: "10:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Dodaj termin" }));
 
     await waitFor(() =>

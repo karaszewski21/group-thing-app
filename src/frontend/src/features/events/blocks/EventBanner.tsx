@@ -10,7 +10,7 @@ export function EventBanner() {
     <img
       src={event.banner_url}
       alt={`Baner wydarzenia ${event.name}`}
-      className="mx-5 block aspect-16/7 w-[calc(100%-2.5rem)] rounded-[22px] object-cover"
+      className="mx-5 block aspect-video w-[calc(100%-2.5rem)] rounded-[22px] object-cover"
     />
   );
 }

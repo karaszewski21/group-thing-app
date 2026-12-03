@@ -7,7 +7,6 @@ import { eventPath } from "../../routing/paths";
 import { EMPTY_EVENT_DRAFT, toCreateEventRequest } from "./eventDraft";
 import { EventForm } from "./EventForm";
 
-const TITLE = "Nowe wydarzenie";
 type Screen = { kind: "form" } | { kind: "bannerFailed"; event: EventResponse; banner: File; detail: string };
 
 function savedToast(event: EventResponse): string {
@@ -62,7 +61,7 @@ export function EventCreateView() {
   }
 
   return (
-    <section aria-label={TITLE}>
+    <section aria-label="Nowe wydarzenie" className="mx-auto w-full max-w-180">
       {screen.kind === "bannerFailed" ? (
         <BannerFailed
           event={screen.event}

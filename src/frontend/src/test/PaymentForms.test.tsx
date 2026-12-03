@@ -226,14 +226,15 @@ describe("Dodaj termin — price and payment link", () => {
     await waitFor(() => expect(price).toHaveValue("25,50"));
     expect(url).toHaveValue(PAY_URL);
     const follows = Node.DOCUMENT_POSITION_FOLLOWING;
-    // The prefill hint sits under the page title, above the form, not on the price field.
+    // The prefill hint opens the „Miejsca, wstęp i punkty” card, not on the price field.
     const hint = screen.getByText(PREFILL_HINT);
-    expect(hint.compareDocumentPosition(screen.getByLabelText("Grupa")) & follows).toBeTruthy();
+    expect(hint.compareDocumentPosition(screen.getByLabelText("Ile miejsc")) & follows).toBeTruthy();
     expect(price).not.toHaveAccessibleDescription(PREFILL_HINT);
     expect(screen.getByLabelText("Ile miejsc").compareDocumentPosition(price) & follows).toBeTruthy();
 
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Miejsce" })).toHaveValue("loc-1"));
-    fireEvent.change(screen.getByLabelText("Data i godzina"), { target: { value: "2026-12-06T10:00" } });
+    fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-12-06" } });
+    fireEvent.change(screen.getByLabelText("Godzina"), { target: { value: "10:00" } });
     fireEvent.change(price, { target: { value: "" } });
 
     expect(screen.getByRole("alert")).toHaveTextContent(REQUIRES_PRICE);

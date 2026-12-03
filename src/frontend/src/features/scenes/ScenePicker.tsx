@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { SceneAvatarResponse, SceneResponse } from "../../api/scenes";
 import { nextIndex } from "../../components/shared/rovingIndex";
 import { useMyScenes } from "../../hooks/useMyScenes";
@@ -6,6 +6,7 @@ import { useSceneTemplates } from "../../hooks/useSceneTemplates";
 import { Link } from "../../routing/navigation";
 import { SCENE_NEW_PATH } from "../../routing/paths";
 import { SceneAvatar } from "./SceneAvatar";
+import { SceneChooserDialog, type ChooserSection } from "./SceneChooserDialog";
 import { SCENE_CATEGORY_LABELS, seatCountLabel } from "./sceneLayout";
 
 /** A group's or term's own pick and its resolved scene, as the API returns them. */
@@ -25,6 +26,8 @@ interface ScenePickerProps {
   saved?: SceneSource | null;
   /** The term's group, which names the term's first option. */
   group?: SceneSource | null;
+  /** Shown before the title, e.g. a form's step number. */
+  titlePrefix?: ReactNode;
 }
 
 interface Option {
@@ -135,14 +138,34 @@ function savedOutsideLists(saved: SceneSource | null): { own: Option | null; sys
 
 /** The scene picker of the group edit form and the term forms: one radio
  * group in one horizontally scrolling row — the `null` option, the user's
- * own scenes, then the published system templates in category order — with
- * the „＋ Utwórz własną scenę” link below it. Roving tabindex (the `LayoutTab`
- * pattern: arrows move and select). The link has no guard: the forms' drafts
- * live in AppDataContext and survive the trip. */
-export function ScenePicker({ variant, value, onChange, idPrefix, saved = null, group = null }: ScenePickerProps) {
+ * own scenes, then the published system templates in category order — led
+ * by the „＋ Utwórz własną scenę” tile, and „Wszystkie sceny” opening
+ * `SceneChooserDialog` with every scene by category. Roving tabindex (the
+ * `LayoutTab` pattern: arrows move and select). The create link has no guard:
+ * the forms' drafts live in AppDataContext and survive the trip. */
+export function ScenePicker({
+  variant,
+  value,
+  onChange,
+  idPrefix,
+  saved = null,
+  group = null,
+  titlePrefix = null,
+}: ScenePickerProps) {
+  const [choosing, setChoosing] = useState(false);
+  // The tile picked in the dialog, scrolled into the row once it is checked.
+  const revealKey = useRef<string | null>(null);
   const templatesQuery = useSceneTemplates();
   const myScenesQuery = useMyScenes();
   const optionRefs = useRef(new Map<string, HTMLButtonElement>());
+
+  useEffect(() => {
+    const key = revealKey.current;
+    if (key === null || key !== (value ?? NULL_KEY)) return;
+    revealKey.current = null;
+    // Optional call: jsdom has no scrollIntoView.
+    optionRefs.current.get(key)?.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "center" });
+  }, [value]);
   const { title, intro } = COPY[variant];
   const titleId = `${idPrefix}-scene-title`;
   const introId = `${idPrefix}-scene-intro`;
@@ -153,7 +176,8 @@ export function ScenePicker({ variant, value, onChange, idPrefix, saved = null, 
   if (loading || failed) {
     return (
       <section aria-labelledby={titleId} className="flex flex-col gap-2">
-        <h3 id={titleId} className="font-serif text-[18px] font-extrabold text-ink">
+        <h3 id={titleId} className="flex items-center gap-2.5 font-serif text-[18px] font-extrabold text-ink">
+          {titlePrefix}
           {title}
         </h3>
         {failed ? (
@@ -196,11 +220,16 @@ export function ScenePicker({ variant, value, onChange, idPrefix, saved = null, 
     .map((scene) =>
       scene.blocked ? sceneOption(scene, { unavailable: true, greyed: true, tag: BLOCKED_TAG }) : sceneOption(scene),
     );
-  const system = SCENE_CATEGORY_LABELS.flatMap(([category]) => [
-    ...templates.filter((t) => t.category === category).map((t) => sceneOption(t)),
-    ...(outside.system && saved?.scene?.category === category ? [outside.system] : []),
-  ]);
-  const options = [first, ...(outside.own ? [outside.own] : []), ...mine, ...system];
+  const byCategory = SCENE_CATEGORY_LABELS.map(([category, label]) => ({
+    key: category,
+    label,
+    options: [
+      ...templates.filter((t) => t.category === category).map((t) => sceneOption(t)),
+      ...(outside.system && saved?.scene?.category === category ? [outside.system] : []),
+    ],
+  }));
+  const defaults = [first, ...(outside.own ? [outside.own] : [])];
+  const options = [...defaults, ...mine, ...byCategory.flatMap((c) => c.options)];
 
   const valueKey = value ?? NULL_KEY;
   const disabled = (option: Option) => option.unavailable && option.key !== valueKey;
@@ -259,11 +288,11 @@ export function ScenePicker({ variant, value, onChange, idPrefix, saved = null, 
           />
         )}
         <span className="flex min-w-0 flex-col">
-          <span id={`${base}-label`} className="mt-1.5 text-[13px] font-bold text-ink">
+          <span id={`${base}-label`} title={option.label} className="mt-1.5 truncate text-[13px] font-bold text-ink">
             {option.label}
           </span>
           {option.subtitle !== null && (
-            <span id={`${base}-subtitle`} className="text-[11px] text-ink-soft">
+            <span id={`${base}-subtitle`} title={option.subtitle} className="truncate text-[11px] text-ink-soft">
               {option.subtitle}
             </span>
           )}
@@ -285,38 +314,74 @@ export function ScenePicker({ variant, value, onChange, idPrefix, saved = null, 
     );
   }
 
+  const toChooser = (option: Option) => ({
+    key: option.key,
+    id: option.id,
+    label: option.label,
+    avatar: option.avatar,
+    disabled: disabled(option),
+    greyed: option.greyed,
+  });
+  const chooserSections: ChooserSection[] = [
+    { key: "default", label: "Ustawienie domyślne", options: defaults.map(toChooser) },
+    { key: "mine", label: "Twoje sceny", options: mine.map(toChooser), withCreate: true },
+    ...byCategory.filter((c) => c.options.length > 0).map((c) => ({ ...c, options: c.options.map(toChooser) })),
+  ];
+
   const note = options.find((option) => option.note !== null)?.note ?? null;
   return (
     <section aria-labelledby={titleId} className="flex flex-col">
-      <h3 id={titleId} className="font-serif text-[18px] font-extrabold text-ink">
-        {title}
-      </h3>
+      <div className="flex items-center gap-2">
+        <h3 id={titleId} className="flex min-w-0 flex-1 items-center gap-2.5 font-serif text-[18px] font-extrabold text-ink">
+          {titlePrefix}
+          {title}
+        </h3>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => setChoosing(true)}
+          className="min-h-9 flex-none rounded-full border-[1.5px] border-line bg-paper px-3 text-[13px] font-extrabold text-ink hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        >
+          Wszystkie sceny <span aria-hidden="true">›</span>
+        </button>
+      </div>
       <p id={introId} className="mb-2 mt-1 text-[13px] text-ink-soft">
         {intro}
       </p>
-      <div
-        role="radiogroup"
-        aria-labelledby={titleId}
-        aria-describedby={introId}
-        className="-mx-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2 pt-1"
-      >
-        {options.map(renderOption)}
+      <div className="-mx-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pt-1 pb-2">
+        <Link
+          to={SCENE_NEW_PATH}
+          className={`flex flex-none snap-start flex-col rounded-2xl border-2 border-dashed border-line-strong bg-cream p-1.5 text-left text-primary-fg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${TILE_WIDTH}`}
+        >
+          <span aria-hidden="true" className="flex aspect-[4/5] w-full items-center justify-center text-[34px]">
+            ＋
+          </span>
+          <span className="mt-1.5 text-[13px] font-extrabold">Utwórz własną scenę</span>
+        </Link>
+        <div role="radiogroup" aria-labelledby={titleId} aria-describedby={introId} className="flex gap-2.5">
+          {options.map(renderOption)}
+        </div>
       </div>
       {note && (
         <p id={noteId} className="mt-2 text-[13px] text-ink-soft">
           {note}
         </p>
       )}
-      <Link
-        to={SCENE_NEW_PATH}
-        className="mt-2.5 inline-flex min-h-[44px] items-center self-start text-[14px] font-extrabold text-primary-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-      >
-        <span aria-hidden="true">＋</span>{" "}Utwórz własną scenę
-      </Link>
       {variant === "term" && value !== null && (
         <p className="mt-2.5 rounded-xl bg-primary-soft px-3 py-2 text-[13px] text-ink">
           Ten termin ma inną scenę niż grupa.
         </p>
+      )}
+      {choosing && (
+        <SceneChooserDialog
+          sections={chooserSections}
+          value={valueKey}
+          onPick={(id) => {
+            revealKey.current = id ?? NULL_KEY;
+            onChange(id);
+          }}
+          onClose={() => setChoosing(false)}
+        />
       )}
     </section>
   );
