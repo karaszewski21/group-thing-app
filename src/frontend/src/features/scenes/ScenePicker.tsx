@@ -65,8 +65,8 @@ function groupFirstOption(defaultScene: SceneResponse | null): Option {
     ? {
         key: NULL_KEY,
         id: null,
-        label: `Domyślna scena (${defaultScene.name})`,
-        subtitle: "Ustawiona przez administratora. Zmieni się, gdy admin wybierze inną.",
+        label: `Domyślna`,
+        subtitle: "",
         avatar: defaultScene.avatar,
         ...NO_EXTRAS,
       }

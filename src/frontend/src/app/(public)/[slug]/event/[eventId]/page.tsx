@@ -9,6 +9,7 @@ import { EventInfo } from "../../../../../features/events/blocks/EventInfo";
 import { EventLocation } from "../../../../../features/events/blocks/EventLocation";
 import { EventRefreshError } from "../../../../../features/events/blocks/EventRefreshError";
 import { EventSignUp } from "../../../../../features/events/blocks/EventSignUp";
+import { EventLayout } from "../../../../../features/events/EventLayout";
 import { EventPage } from "../../../../../features/events/EventPage";
 import { eventMetadata } from "../../../../../lib/publicMetadata";
 import { ServerThemeProvider } from "../../../../../theme/ServerThemeProvider";
@@ -24,17 +25,28 @@ export default async function Page({ params }: Props) {
   const organization = (await getEventOnServer(eventId))?.organization ?? null;
   const page = (
     <EventPage key={eventId} eventId={eventId}>
-      <EventHeader />
-      <div className="flex-1 pb-6">
-        <EventBanner />
-        <EventInfo />
-        <EventDescription />
-        <EventLocation />
-        <EventChat />
-        <EventAttendees />
-        <EventRefreshError />
-      </div>
-      <EventSignUp />
+      <EventLayout
+        header={
+          <>
+            <EventHeader />
+            <EventBanner />
+          </>
+        }
+        aside={
+          <EventInfo>
+            <EventSignUp />
+            <EventChat />
+          </EventInfo>
+        }
+        main={
+          <>
+            <EventDescription />
+            <EventLocation />
+            <EventAttendees />
+            <EventRefreshError />
+          </>
+        }
+      />
     </EventPage>
   );
   if (organization === null) return page;

@@ -1,9 +1,11 @@
 "use client";
 
+import { ItemBackButton } from "../ItemBackButton";
 import { ItemGallery } from "../ItemGallery";
 import { useItemPage } from "../ItemPageContext";
 
-/** Full-bleed gallery with the back button over it. */
+/** The gallery with the back button over it: full-bleed on a phone, a
+ * rounded photo with thumbnails in the wide layout. */
 export function ItemHero() {
   const { item } = useItemPage();
   const deleted = item.deleted_at !== null;
@@ -16,6 +18,9 @@ export function ItemHero() {
         faded={deleted}
         showOwnerHint={item.is_owner && !deleted}
       />
+      <div className="absolute top-4 left-4">
+        <ItemBackButton overlay />
+      </div>
     </div>
   );
 }

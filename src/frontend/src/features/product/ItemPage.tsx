@@ -59,7 +59,7 @@ export function ItemPage({ slug, id, children }: { slug: string; id: string; chi
       };
       return (
         <ItemPageContext.Provider value={value}>
-          <div className="flex-1 overflow-y-auto pb-6">{children}</div>
+          <div className="flex-1 overflow-y-auto pb-6 lg:overflow-visible">{children}</div>
         </ItemPageContext.Provider>
       );
     }
@@ -87,7 +87,21 @@ function ItemLoginRequired() {
   );
 }
 
-/** The rounded sheet under the gallery, overlapping its bottom edge. */
-export function ItemSheet({ children }: { children: ReactNode }) {
-  return <div className="relative -mt-6 rounded-t-[28px] bg-cream px-5 pt-6">{children}</div>;
+/** The item page's frame. On a phone: the full-bleed `hero`, then a rounded
+ * sheet overlapping its bottom edge with the `aside` (name, owner, pickup
+ * actions) above the `main` blocks. From a wide container: two columns, the
+ * gallery with the `main` blocks on the left and the `aside` sticky on the
+ * right, so the decision stays in view while the details scroll. */
+export function ItemLayout({ hero, aside, main }: { hero: ReactNode; aside: ReactNode; main: ReactNode }) {
+  return (
+    <div className="@container">
+      <div className="mx-auto grid w-full max-w-300 grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_400px] @4xl:grid-rows-[auto_1fr] @4xl:gap-x-10 @4xl:px-6 @4xl:pt-5">
+        <div className="@4xl:col-start-1 @4xl:row-start-1">{hero}</div>
+        <div className="relative -mt-6 rounded-t-[28px] bg-cream px-5 pt-6 @4xl:sticky @4xl:top-24 @4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1 @4xl:mt-0 @4xl:self-start @4xl:rounded-none @4xl:bg-transparent @4xl:px-0 @4xl:pt-0">
+          {aside}
+        </div>
+        <div className="bg-cream px-5 @4xl:col-start-1 @4xl:row-start-2 @4xl:bg-transparent @4xl:px-0">{main}</div>
+      </div>
+    </div>
+  );
 }

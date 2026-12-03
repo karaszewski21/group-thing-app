@@ -1253,7 +1253,8 @@ describe("AppPage — edit group page (name/layout/visibility/default place and 
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
     fireEvent.click(await screen.findByRole("link", { name: "Moje grupy" }));
     await screen.findByRole("heading", { name: "Prowadzę" });
-    fireEvent.click(await screen.findByRole("link", { name: "Edytuj grupę Nowa grupa" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Więcej: Nowa grupa" }));
+    fireEvent.click(screen.getByRole("link", { name: "Edytuj grupę Nowa grupa" }));
     await screen.findByRole("region", { name: "Edytuj grupę" });
   }
 
@@ -1261,7 +1262,8 @@ describe("AppPage — edit group page (name/layout/visibility/default place and 
     mockOrganizerDefaults();
     renderPanel("/groups");
 
-    const pencil = await screen.findByRole("link", { name: "Edytuj grupę Nowa grupa" });
+    fireEvent.click(await screen.findByRole("button", { name: "Więcej: Nowa grupa" }));
+    const pencil = screen.getByRole("link", { name: "Edytuj grupę Nowa grupa" });
     expect(pencil).toHaveAttribute("href", `/groups/${GROUP_ID}/edit`);
     expect(screen.queryByRole("link", { name: /^Zmień układ grupy/ })).not.toBeInTheDocument();
     fireEvent.click(pencil);
@@ -1999,9 +2001,9 @@ describe("AppPage — inventory item edit/delete", () => {
     photos_moderation_pending: false,
     balance_status: "AVAILABLE",
     reservation_id: null,
+    pending_proposals: 0,
   };
 
-    pending_proposals: 0,
   function mockItems() {
     mockGuestDefaults();
     vi.mocked(inventoriesApi.getMyInventoryItems).mockResolvedValue([invItem]);
@@ -2069,9 +2071,9 @@ describe("AppPage — mode toggle errors and photo-moderation poll", () => {
     photos_moderation_pending: false,
     balance_status: "AVAILABLE",
     reservation_id: null,
+    pending_proposals: 0,
   };
 
-    pending_proposals: 0,
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(inventoriesApi.getInventoryItemBalance).mockResolvedValue({
@@ -2583,9 +2585,9 @@ describe("AppPage — MyItemsView post-term-end fallback buttons (Bug #4c, full 
     photos_moderation_pending: false,
     balance_status: "AVAILABLE",
     reservation_id: null,
+    pending_proposals: 0,
   };
 
-    pending_proposals: 0,
   it("the tile's own 'Odebrał' fallback confirms the transaction and silently refreshes the panel", async () => {
     mockGuestDefaults();
     vi.mocked(inventoriesApi.getMyInventoryItems).mockResolvedValue([
@@ -2654,9 +2656,9 @@ describe("AppPage — MyItemsView \"Masz N propozycji\" tile pill", () => {
     photos_moderation_pending: false,
     balance_status: "AVAILABLE",
     reservation_id: null,
+    pending_proposals: 0,
   };
 
-    pending_proposals: 0,
   it.each([
     [1, "Masz 1 propozycję", "masz 1 propozycję zamiany"],
     [3, "Masz 3 propozycje", "masz 3 propozycje zamiany"],
@@ -2859,7 +2861,8 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
     renderPanel();
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
     fireEvent.click(await screen.findByRole("link", { name: "Moje grupy" }));
-    fireEvent.click(await screen.findByRole("link", { name: "Edytuj grupę Nowa grupa" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Więcej: Nowa grupa" }));
+    fireEvent.click(screen.getByRole("link", { name: "Edytuj grupę Nowa grupa" }));
     const dialog = await screen.findByRole("region", { name: "Edytuj grupę" });
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Zapisz" }));
@@ -2908,7 +2911,10 @@ describe("AppPage — delete group (soft delete)", () => {
     renderPanel();
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
     fireEvent.click(await screen.findByRole("link", { name: "Moje grupy" }));
-    const trash = await screen.findByRole("button", { name: "Usuń grupę Rytmika" });
+    const more = await screen.findByRole("button", { name: "Więcej: Rytmika" });
+    fireEvent.click(more);
+    const trash = screen.getByRole("button", { name: "Usuń grupę Rytmika" });
+    expect(trash).toHaveAttribute("aria-haspopup", "dialog");
     fireEvent.click(trash);
     const dialog = await screen.findByRole("alertdialog", { name: "Usunąć grupę „Rytmika”?" });
     // The trash lives in the „⋯” sheet, which closes: the focus comes back to „⋯”.
@@ -2919,6 +2925,7 @@ describe("AppPage — delete group (soft delete)", () => {
     const { trash } = await openDeleteDialog();
 
     expect(trash).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.queryByRole("dialog", { name: "Rytmika" })).not.toBeInTheDocument();
     expect(groupsApi.deleteGroup).not.toHaveBeenCalled();
   });
 
@@ -3009,7 +3016,7 @@ describe("AppPage — delete group (soft delete)", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
     fireEvent.click(await screen.findByRole("link", { name: "Moje grupy" }));
 
-    expect(await screen.findByRole("button", { name: "Usuń grupę Nowa grupa" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Więcej: Nowa grupa" })).toBeInTheDocument();
     expect(screen.getByText("· 2")).toBeInTheDocument();
     expect(groupsApi.getGroup).toHaveBeenCalledWith(THIRD_GROUP_ID);
   });
@@ -3051,6 +3058,7 @@ describe("AppPage — redesigned navigation and pages", () => {
         mode: "GIFT",
         status: "PENDING",
         reservation_id: "res-9",
+        proposal_id: null,
         context_kind: "PERSONAL",
         context_name: null,
         occurs_at: null,
@@ -3058,7 +3066,6 @@ describe("AppPage — redesigned navigation and pages", () => {
         held_points: null,
       },
     ]);
-        proposal_id: null,
     renderPanel("/account");
 
     expect(await screen.findByText("Nie masz jeszcze organizacji")).toBeInTheDocument();

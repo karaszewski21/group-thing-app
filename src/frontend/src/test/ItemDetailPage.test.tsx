@@ -564,8 +564,11 @@ describe("ItemDetailPage", () => {
 
 describe("ItemDetailPage context actions", () => {
   const PERSONAL = /^Odbiorę osobiście$/;
-  const CHOOSE = /^Wybieram termin$/;
-  const CHAT = "💬 Napisz o przedmiocie";
+  /** The term row of the soonest test term, „Odbiorę tu” for an attendee. */
+  const CHOOSE = /^Odbiorę tu: Wymianka przedszkolna/;
+  const CHAT = "Napisz do właściciela";
+  const reserveAt = (context: ItemContextOptionResponse) =>
+    screen.findByRole("button", { name: new RegExp(`^Odbiorę tu: ${context.name}`) });
 
   const mySwapItem: MyInventoryItemResponse = {
     id: "m1",
@@ -633,30 +636,24 @@ describe("ItemDetailPage context actions", () => {
       "href",
       LOCALITY_MAPS_URL,
     );
-    expect(location).toHaveTextContent("Odbiór osobisty dostępny.");
+    expect(location).not.toHaveTextContent("Odbiór osobisty dostępny.");
     expect(location).not.toHaveTextContent("Widoczne tylko dla Ciebie");
-    const list = screen.getByRole("region", { name: "Gdzie jeszcze można odebrać" });
-    const select = within(list).getByRole("combobox", { name: "Gdzie jeszcze można odebrać" });
-    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "sob 7 lis, 10:00 · Wymianka przedszkolna",
-      "śr 11 lis, 16:00 · Jarmark sąsiedzki (wydarzenie)",
-    ]);
-    expect(within(list).getByRole("link", { name: /Zobacz termin ›/ })).toHaveAttribute(
-      "href",
-      "/bartek/group/g-1/term/t-1",
-    );
-    fireEvent.change(select, { target: { value: "EVENT-ev-1" } });
-    expect(within(list).getByRole("link", { name: /Zobacz wydarzenie ›/ })).toHaveAttribute("href", "/bartek/event/ev-1");
+    // The terms are listed in the pickup card, not in a separate box.
+    expect(screen.queryByRole("region", { name: "Gdzie jeszcze można odebrać" })).not.toBeInTheDocument();
     const actionsCard = screen.getByRole("region", { name: "Jak chcesz odebrać?" });
-    expect(
-      within(actionsCard)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual(["Odbiorę osobiście", "Wybieram termin"]);
+    const terms = within(actionsCard).getByRole("list", { name: "Terminy i wydarzenia" });
+    expect(within(terms).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Odbiorę tu: Wymianka przedszkolna, sob 7 lis, 10:00",
+      "Odbiorę tu: Jarmark sąsiedzki (wydarzenie), śr 11 lis, 16:00",
+    ]);
+    expect(terms).toHaveTextContent("10:00 · Przedszkole nr 12 · jesteś zapisany(-a)");
+    const personal = within(actionsCard).getByRole("button", { name: PERSONAL });
+    expect(personal).toHaveAccessibleDescription("Nowa Wieś · umówicie się na czacie");
+    expect(actionsCard).not.toHaveTextContent("W następnym kroku");
     const chatButton = screen.getByRole("button", { name: CHAT });
     expect(actionsCard.compareDocumentPosition(chatButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
-      chatButton.compareDocumentPosition(screen.getByRole("region", { name: "Właściciel" })) &
+      screen.getByRole("region", { name: "Właściciel" }).compareDocumentPosition(actionsCard) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(itemActionsApi.getItemActions).toHaveBeenCalledWith(ITEM_ID);
@@ -666,7 +663,7 @@ describe("ItemDetailPage context actions", () => {
     expect(conversationHook.openConversation).toHaveBeenCalledWith({ kind: "ITEM", id: ITEM_ID });
   });
 
-  it("without a location or eligible context both reserve actions are aria-disabled with hints and do nothing", async () => {
+  it("without a location personal pickup is aria-disabled; a term the viewer has not joined links to its page to sign up", async () => {
     vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(itemActions({ contexts: [NOT_ELIGIBLE_CONTEXT] }));
     await renderPage(`/bartek/product/${ITEM_ID}`);
 
@@ -675,15 +672,14 @@ describe("ItemDetailPage context actions", () => {
     expect(personal).toHaveAccessibleDescription(
       "Bartek K. nie ustawił(a) jeszcze miejsca odbioru — napisz na czacie, żeby się umówić.",
     );
-    const choose = screen.getByRole("button", { name: CHOOSE });
-    expect(choose).toHaveAttribute("aria-disabled", "true");
-    expect(choose).toHaveAccessibleDescription(
-      "Nie macie wspólnego terminu ani wydarzenia, na które jesteś zapisany(-a).",
+    expect(screen.queryByRole("button", { name: /^Odbiorę tu/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Zapisz się: Kiermasz zimowy/ })).toHaveAttribute(
+      "href",
+      NOT_ELIGIBLE_CONTEXT.path,
     );
     expect(screen.queryByRole("region", { name: "Lokalizacja przedmiotu" })).not.toBeInTheDocument();
 
     fireEvent.click(personal);
-    fireEvent.click(choose);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(itemReservationsApi.takeItem).not.toHaveBeenCalled();
   });
@@ -705,7 +701,7 @@ describe("ItemDetailPage context actions", () => {
   it.each([
     ["TERM", TERM_CONTEXT, /Rzecz czeka na Ciebie na tym terminie/],
     ["EVENT", EVENT_CONTEXT, /Rzecz czeka na Ciebie na tym wydarzeniu/],
-  ] as const)("Wybieram termin reserves a GIFT in a %s context", async (kind, context, reminder) => {
+  ] as const)("Odbiorę tu reserves a GIFT in a %s context", async (kind, context, reminder) => {
     vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
       itemActions({ contexts: [TERM_CONTEXT, NOT_ELIGIBLE_CONTEXT, EVENT_CONTEXT] }),
     );
@@ -716,12 +712,8 @@ describe("ItemDetailPage context actions", () => {
     });
     await renderPage(`/bartek/product/${ITEM_ID}`);
 
-    fireEvent.click(await screen.findByRole("button", { name: CHOOSE }));
-    const sheet = await screen.findByRole("dialog", { name: "Wybierz termin odbioru" });
-    expect(sheet).toHaveTextContent("Pokazujemy terminy i wydarzenia, w których bierzesz udział razem z Bartek K.");
-    expect(within(sheet).getAllByRole("radio")).toHaveLength(2);
-    fireEvent.click(within(sheet).getByRole("radio", { name: new RegExp(context.name) }));
-    fireEvent.click(within(sheet).getByRole("button", { name: "Rezerwuję na ten termin" }));
+    expect(await screen.findAllByRole("button", { name: /^Odbiorę tu/ })).toHaveLength(2);
+    fireEvent.click(await reserveAt(context));
 
     expect(await screen.findByRole("dialog", { name: /Odbierz „Wózek spacerowy Baby Jogger”/ })).toBeInTheDocument();
     expect(screen.getByText(reminder)).toBeInTheDocument();
@@ -731,7 +723,7 @@ describe("ItemDetailPage context actions", () => {
     });
   });
 
-  it("SWAP: Wybieram termin continues to the swap picker and proposes in the chosen context", async () => {
+  it("SWAP: Odbiorę tu continues to the swap picker and proposes in the chosen context", async () => {
     vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
       itemActions({ mode: "SWAP", contexts: [EVENT_CONTEXT] }),
     );
@@ -740,12 +732,7 @@ describe("ItemDetailPage context actions", () => {
     vi.mocked(itemReservationsApi.proposeItemSwap).mockResolvedValue(proposal);
     await renderPage(`/bartek/product/${ITEM_ID}`);
 
-    fireEvent.click(await screen.findByRole("button", { name: CHOOSE }));
-    const sheet = await screen.findByRole("dialog", { name: "Wybierz termin odbioru" });
-    expect(sheet).toHaveTextContent(
-      "Bartek K. chce się zamienić — w następnym kroku wybierzesz rzecz, którą zaproponujesz.",
-    );
-    fireEvent.click(within(sheet).getByRole("button", { name: "Dalej: wybierz rzecz na zamianę" }));
+    fireEvent.click(await reserveAt(EVENT_CONTEXT));
 
     const dialog = await screen.findByRole("dialog", {
       name: "Co proponujesz w zamian za „Wózek spacerowy Baby Jogger”?",
@@ -910,8 +897,6 @@ describe("ItemDetailPage context actions", () => {
     await renderPage(`/bartek/product/${ITEM_ID}`);
 
     fireEvent.click(await screen.findByRole("button", { name: CHOOSE }));
-    const choose = await screen.findByRole("dialog", { name: "Wybierz termin odbioru" });
-    fireEvent.click(within(choose).getByRole("button", { name: "Rezerwuję na ten termin" }));
 
     const success = await screen.findByRole("dialog", { name: /Odbierz „Wózek spacerowy Baby Jogger”/ });
     await waitFor(() => expect(wantsApi.getMyWants).toHaveBeenCalledWith(ITEM_ID));
@@ -987,7 +972,7 @@ describe("ItemDetailPage context actions", () => {
     expect(wantsApi.getMyWants).not.toHaveBeenCalled();
   });
 
-  it("anonymous: the locality card, the context list and the reserve/chat buttons, each opening the login sheet", async () => {
+  it("anonymous: the locality card, term rows linking to their pages, and the personal/chat buttons opening the login sheet", async () => {
     mockAuth.token = null;
     vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
       itemActions({ viewer: "ANONYMOUS", location: LOCATION, contexts: [TERM_CONTEXT] }),
@@ -1008,8 +993,7 @@ describe("ItemDetailPage context actions", () => {
     expect(within(card).queryByRole("button", { name: "Zaloguj się" })).not.toBeInTheDocument();
     for (const button of [
       within(card).getByRole("button", { name: PERSONAL }),
-      within(card).getByRole("button", { name: /^Wybieram termin$/ }),
-      screen.getByRole("button", { name: /Napisz o przedmiocie/ }),
+      screen.getByRole("button", { name: CHAT }),
     ]) {
       fireEvent.click(button);
       const sheet = screen.getByRole("dialog", { name: "Potrzebne konto" });
@@ -1018,9 +1002,11 @@ describe("ItemDetailPage context actions", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     }
     expect(itemReservationsApi.takeItem).not.toHaveBeenCalled();
-    expect(screen.getByRole("region", { name: "Gdzie jeszcze można odebrać" })).toHaveTextContent(
-      "Wymianka przedszkolna",
-    );
+    // A guest's term rows only lead to the term's page; no login sheet, no „Odbiorę tu”.
+    expect(within(card).queryByRole("button", { name: /^Odbiorę tu/ })).not.toBeInTheDocument();
+    const term = within(card).getByRole("link", { name: /^Zobacz: Wymianka przedszkolna/ });
+    expect(term).toHaveAttribute("href", TERM_CONTEXT.path);
+    expect(screen.queryByRole("region", { name: "Gdzie jeszcze można odebrać" })).not.toBeInTheDocument();
     const location = screen.getByRole("region", { name: "Lokalizacja przedmiotu" });
     expect(location).toHaveTextContent(`Nowa Wieś${LOCALITY_DETAIL}`);
     expect(within(location).getByRole("link", { name: "Otwórz w Mapach (nowa karta)" })).toHaveAttribute(
@@ -1175,7 +1161,7 @@ describe("ItemDetailPage context actions", () => {
     fireEvent.click(within(ask).getByRole("button", { name: "Tak, anuluj" }));
     await waitFor(() => expect(reservationsApi.cancelTransaction).toHaveBeenCalledWith("r-1"));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(screen.getByRole("button", { name: "💬 Napisz o przedmiocie" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Napisz do właściciela" })).toBeEnabled();
   });
 
   it("party: a failed cancel keeps the dialog open with the error inline; closing it shows the error on the card", async () => {
@@ -1457,15 +1443,13 @@ describe("ItemDetailPage context actions", () => {
     const status = screen.getByRole("region", { name: "Aktualny status" });
     expect(status).toHaveTextContent("Ta rzecz jest zarezerwowana.");
     expect(status).not.toHaveTextContent("ustalacie");
-    const hint = "Ktoś już zarezerwował tę rzecz. Jeśli rezerwacja zostanie anulowana, znów będzie dostępna.";
-    const personal = screen.getByRole("button", { name: PERSONAL });
-    const choose = screen.getByRole("button", { name: CHOOSE });
-    for (const action of [personal, choose]) {
-      expect(action).toHaveAttribute("aria-disabled", "true");
-      expect(action).toHaveAccessibleDescription(hint);
-      fireEvent.click(action);
-    }
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const card = screen.getByRole("region", { name: "Rezerwacja" });
+    expect(card).toHaveTextContent(
+      "Już zarezerwowanaKtoś już zarezerwował tę rzecz. Jeśli rezerwacja zostanie anulowana, znów będzie dostępna.",
+    );
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: PERSONAL })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: CHOOSE })).not.toBeInTheDocument();
     expect(itemReservationsApi.takeItem).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Potwierdzam przekazanie" })).not.toBeInTheDocument();
 

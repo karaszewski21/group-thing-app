@@ -71,7 +71,8 @@ export function ItemGallery({ name, photos, productPhotoUrl, faded, showOwnerHin
   const current = Math.min(active, Math.max(urls.length - 1, 0));
 
   return (
-    <div className={`relative bg-primary-soft ${faded ? "opacity-70" : ""}`}>
+    <div className={faded ? "opacity-70" : ""}>
+    <div className="relative overflow-hidden bg-primary-soft @4xl:rounded-[32px]">
       {urls.length > 0 ? (
         <button
           type="button"
@@ -104,12 +105,17 @@ export function ItemGallery({ name, photos, productPhotoUrl, faded, showOwnerHin
         </span>
       )}
       {slides[current] && slides[current].status !== "APPROVED" && (
-        <span className="absolute bottom-10 left-4">
+        <span className="absolute bottom-10 left-4 @4xl:bottom-4">
           <ModerationBadge status={slides[current].status} />
         </span>
       )}
       {urls.length >= 2 && (
-        <div className="absolute inset-x-0 bottom-8 flex justify-center gap-1">
+        <span className="absolute right-4 bottom-4 hidden rounded-full bg-ink/80 px-3 py-1 text-[13px] font-extrabold text-white @4xl:block">
+          {`${current + 1} / ${urls.length}`}
+        </span>
+      )}
+      {urls.length >= 2 && (
+        <div className="absolute inset-x-0 bottom-8 flex justify-center gap-1 @4xl:hidden">
           {urls.map((url, i) => (
             <button
               key={url}
@@ -123,6 +129,24 @@ export function ItemGallery({ name, photos, productPhotoUrl, faded, showOwnerHin
                 aria-hidden="true"
                 className={`block h-2 rounded-full shadow-sm transition-all ${i === current ? "w-6 bg-primary" : "w-2 bg-paper"}`}
               />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+      {urls.length >= 2 && (
+        // The wide layout swaps the dots for thumbnails under the photo.
+        <div className="mt-3 hidden grid-cols-6 gap-2.5 @4xl:grid">
+          {urls.map((url, i) => (
+            <button
+              key={url}
+              type="button"
+              aria-current={i === current ? "true" : undefined}
+              aria-label={`Pokaż zdjęcie ${i + 1}`}
+              onClick={() => setActive(i)}
+              className={`aspect-square overflow-hidden rounded-2xl bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${i === current ? "ring-3 ring-ink" : "opacity-80 hover:opacity-100"}`}
+            >
+              <SafeImage src={url} alt="" className="h-full w-full" placeholderSize={24} />
             </button>
           ))}
         </div>

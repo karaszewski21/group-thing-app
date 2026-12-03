@@ -9,7 +9,7 @@ import { ItemOwner } from "../../../../../features/product/blocks/ItemOwner";
 import { ItemPickupActions } from "../../../../../features/product/blocks/ItemPickupActions";
 import { ItemPickupPlaces } from "../../../../../features/product/blocks/ItemPickupPlaces";
 import { ItemStatus } from "../../../../../features/product/blocks/ItemStatus";
-import { ItemPage, ItemSheet } from "../../../../../features/product/ItemPage";
+import { ItemLayout, ItemPage } from "../../../../../features/product/ItemPage";
 import { itemMetadata } from "../../../../../lib/publicMetadata";
 
 type Props = { params: Promise<{ slug: string; id: string }> };
@@ -22,17 +22,25 @@ export default async function Page({ params }: Props) {
   const { slug, id } = await params;
   return (
     <ItemPage slug={slug} id={id}>
-      <ItemHero />
-      <ItemSheet>
-        <ItemHeader />
-        <ItemDescription />
-        <ItemStatus />
-        <ItemLocation />
-        <ItemPickupPlaces />
-        <ItemPickupActions />
-        <ItemChatButton />
-        <ItemOwner />
-      </ItemSheet>
+      <ItemLayout
+        hero={<ItemHero />}
+        aside={
+          <>
+            <ItemHeader />
+            <ItemStatus />
+            <ItemOwner />
+            <ItemPickupActions />
+            <ItemChatButton />
+          </>
+        }
+        main={
+          <>
+            <ItemDescription />
+            <ItemLocation />
+            <ItemPickupPlaces />
+          </>
+        }
+      />
     </ItemPage>
   );
 }

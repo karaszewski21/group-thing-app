@@ -17,25 +17,17 @@ const NEW_BUTTON = `inline-flex min-h-10 items-center rounded-xl border px-3.5 t
 const NEW_TILE = `flex h-full min-h-[200px] w-full flex-col items-center justify-center rounded-[18px] border-2 border-dashed border-line-strong bg-paper font-extrabold text-primary-fg ${FOCUS_CLASS}`;
 const ALERT = "text-[12.5px] font-semibold text-danger";
 const RETRY = `mt-2 inline-flex min-h-10 items-center rounded-full border-[1.5px] border-line bg-paper px-3.5 text-sm font-extrabold text-ink hover:bg-cream ${FOCUS_CLASS}`;
-const SECTION_HEAD = "mt-5 mb-2.5 flex items-baseline justify-between gap-2.5";
+const SECTION_HEAD = "mb-2.5 flex items-baseline justify-between gap-2.5";
 const H2 = "font-serif text-[20px] font-extrabold text-ink";
 
 /** „Sceny” (/scenes): the caller's own scenes, which open in the scene
  * editor, and the read-only system templates. */
 export function SceneLibraryView() {
   return (
-    <div>
-      <Link
-        to={viewPath("account")}
-        className={`mb-1.5 inline-block rounded-md text-sm font-extrabold text-primary-fg ${FOCUS_CLASS}`}
-      >
-        ‹ Konto
-      </Link>
-      <h1 className="mt-1 mb-1 font-serif text-[26px] leading-tight font-extrabold tracking-tight text-ink">Sceny</h1>
-      <p className="text-[13px] text-ink-soft">Twoje sceny możesz wybrać w każdej swojej grupie i terminie.</p>
+    <>
       <OwnScenes />
       <SystemScenes />
-    </div>
+    </>
   );
 }
 
@@ -104,11 +96,9 @@ function OwnScenes() {
   }
 
   return (
-    <section aria-labelledby={headingId}>
+    <section aria-labelledby={headingId} className="mb-5">
       <div className={SECTION_HEAD}>
-        <h2 id={headingId} className={H2}>
-          Moje sceny
-        </h2>
+        <h2 className={H2}>Moje sceny</h2>
         {counter && <span className="text-[13px] text-ink-soft">{counter}</span>}
       </div>
       {body}
@@ -201,12 +191,9 @@ function SystemScenes() {
     <section aria-labelledby={headingId}>
       <div className={SECTION_HEAD}>
         <h2 id={headingId} className={H2}>
-          Systemowe
+          Domyślne
         </h2>
       </div>
-      <p className="-mt-1 mb-2 text-[13px] text-ink-soft">
-        Sceny przygotowane przez administratora. Możesz je wybrać w grupie.
-      </p>
       {body}
     </section>
   );

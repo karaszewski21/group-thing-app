@@ -113,7 +113,7 @@ export function SearchView() {
       );
       break;
     case "results":
-      summary = view.stale ? "Szukam…" : countLabel(mode, view.total, term);
+      summary = '',
       body = (
         <>
           {view.refreshError && (

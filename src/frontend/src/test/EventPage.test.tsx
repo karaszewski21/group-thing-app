@@ -141,7 +141,7 @@ describe("EventPage", () => {
     const description = screen.getByText("Kocyki i lemoniada");
     const list = screen.getByRole("region", { name: "Zapisani na wydarzenie" });
     const footer = screen.getByRole("button", { name: "＋ Zapisz się" });
-    [heading, banner, when, description, list, footer].reduce((prev, next) => {
+    [heading, banner, when, footer, description, list].reduce((prev, next) => {
       expectBefore(prev, next);
       return next;
     });

@@ -58,7 +58,7 @@ export function ItemHeader() {
       <p className="text-sm text-ink-soft">
         {`${item.category_name ?? NO_CATEGORY_LABEL} · Stan: ${CONDITION_LABELS[item.condition]}`}
       </p>
-      <h2 className="mt-1 font-serif text-[30px] leading-tight font-extrabold tracking-tight wrap-break-word text-ink">
+      <h2 className="mt-1 font-serif text-[30px] leading-[1.06] font-extrabold tracking-tight wrap-break-word text-ink @4xl:text-[38px]">
         {item.name}
       </h2>
       {pointsPrice !== null && (

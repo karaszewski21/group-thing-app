@@ -1,8 +1,12 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
+import type { ItemContextOptionResponse, ItemLocationResponse } from "../../../api/itemActions";
+import { ChevronRightIcon } from "../../../components/shared/appIcons";
 import { ToastPill } from "../../../components/shared/ToastPill";
-import { BTN_GHOST, BTN_LG, BTN_PRIMARY } from "../../../components/shared/uiStyles";
+import dayjs from "../../../utils/dayjs";
+import { BTN_GHOST, BTN_LG } from "../../../components/shared/uiStyles";
+import { Link } from "../../../routing/navigation";
 import { useToast } from "../../../components/shared/useToast";
 import {
   isPersonalSwapAccept,
@@ -18,7 +22,7 @@ import { CloseWantSheet } from "../../wanted/CloseWantSheet";
 import { ChooseContextSheet } from "../ChooseContextSheet";
 import type { ItemActionsView } from "../itemActionsViewState";
 import { useItemPage } from "../ItemPageContext";
-import { CARD_HINT, FIELD_LABEL, ITEM_ACCOUNT_MESSAGE, ITEM_SECTION } from "../itemPageShared";
+import { CARD_HINT, FIELD_LABEL, ITEM_ACCOUNT_MESSAGE } from "../itemPageShared";
 import { MyProposalCard } from "../MyProposalCard";
 import { PartyReservationActions } from "../PartyReservationActions";
 import { PersonalPickupSheet } from "../PersonalPickupSheet";
@@ -33,11 +37,15 @@ type AnonymousView = Extract<ItemActionsView, { kind: "anonymous" }>;
 type ItemTake = ReturnType<typeof useItemTake>;
 
 const BLOCKABLE = "aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
-const PRIMARY_ACTION = `${BTN_PRIMARY} ${BTN_LG} ${BLOCKABLE} mt-2.5 block w-full text-center no-underline`;
 const OUTLINE_ACTION = `${BTN_GHOST} ${BTN_LG} ${BLOCKABLE} mt-2.5 block w-full border-primary text-center text-primary-fg no-underline`;
 const GHOST_ACTION = `${BTN_GHOST} ${BTN_LG} mt-2.5 block w-full text-center text-ink no-underline`;
 const BUY_ACTION = `${POINTS_ACTION} ${BTN_LG} mt-2.5 block w-full text-center no-underline`;
 const POINTS_NOTE = "Punkty zostaną zablokowane do odbioru. Spalimy je dopiero, gdy potwierdzisz odbiór.";
+/** The pickup card: raised above the page so it reads as the place to decide. */
+const PICKUP_CARD =
+  "mt-4 rounded-[28px] border border-line bg-paper p-5 shadow-[0_18px_40px_-28px_rgba(19,38,29,0.35)]";
+const CHOICE =
+  "flex w-full items-center gap-3 rounded-[20px] border-[1.5px] border-line bg-paper py-2.5 pr-3 pl-2.5 text-left transition-colors hover:border-primary hover:bg-primary-soft/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-cream";
 
 function buyLabel(pointsPrice: number | null): string {
   return pointsPrice === null ? "Biorę za punkty" : `Biorę za ${pointsPrice} pkt`;
@@ -144,7 +152,7 @@ export function ItemPickupActions() {
       )}
       {showSection && (
         <section
-          className={ITEM_SECTION}
+          className={PICKUP_CARD}
           aria-labelledby="item-pickup-heading"
           aria-busy={view.kind === "loading" ? true : undefined}
         >
@@ -273,7 +281,7 @@ function PickupBody({ view, take, proposals }: { view: ItemActionsView; take: It
         <TakenActions />
       );
     case "anonymous":
-      return view.mode === "POINTS" ? <AnonymousPointsActions view={view} /> : <AnonymousActions />;
+      return view.mode === "POINTS" ? <AnonymousPointsActions view={view} /> : <AnonymousActions view={view} />;
     case "choose":
       return view.mode === "POINTS" ? (
         <PointsChooseActions view={view} take={take} />
@@ -283,17 +291,208 @@ function PickupBody({ view, take, proposals }: { view: ItemActionsView; take: It
   }
 }
 
-/** Both reserve buttons open the login sheet. */
-function AnonymousActions() {
-  const gate = useAccountGate(false);
+/** One way to pick the item up, as a large button: a visual on the left,
+ * the action and what it means under it. Blocked (`aria-disabled`, still
+ * focusable) it shows, and is described by, why instead. */
+function PickupChoice({
+  title,
+  visual,
+  details,
+  hint,
+  busy = false,
+  onChoose,
+}: {
+  title: string;
+  visual: ReactNode;
+  details: ReactNode;
+  hint: string | null;
+  busy?: boolean;
+  onChoose: () => void;
+}) {
+  const titleId = useId();
+  const descriptionId = useId();
+  const blocked = hint !== null;
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      aria-disabled={!busy && blocked ? true : undefined}
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      onClick={() => {
+        if (!blocked) onChoose();
+      }}
+      className={CHOICE}
+    >
+      <span className={blocked ? "opacity-50" : ""}>{visual}</span>
+      <span className="min-w-0 flex-1">
+        <span id={titleId} className="block text-[15px] font-extrabold text-ink">
+          {title}
+        </span>
+        <span id={descriptionId} className="mt-0.5 block text-[13px] leading-snug wrap-break-word text-ink-soft">
+          {hint ?? details}
+        </span>
+      </span>
+      {!blocked && (
+        <span className="text-ink-soft">
+          <ChevronRightIcon />
+        </span>
+      )}
+    </button>
+  );
+}
+
+const VISUAL_TILE = "flex h-14 w-13 flex-none flex-col items-center justify-center rounded-2xl";
+
+function PersonalVisual() {
+  return (
+    <span aria-hidden="true" className={`${VISUAL_TILE} bg-primary-soft text-primary-fg`}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
+        <circle cx="12" cy="9.5" r="2.5" />
+      </svg>
+    </span>
+  );
+}
+
+const ROW =
+  "flex min-h-14 w-full items-center gap-2.5 py-1.75 pr-2.5 pl-2 text-left text-ink no-underline transition-colors hover:bg-primary-soft/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-60";
+const ROW_PILL = "flex-none rounded-full px-3 py-1.5 text-[12.5px] font-extrabold whitespace-nowrap";
+/** Rows shown before „Pokaż jeszcze”. */
+const VISIBLE_CONTEXTS = 3;
+
+/** One upcoming term or event as one compact tap target: the day, the name,
+ * the time and place. One the viewer attends reserves there, „Odbiorę tu”;
+ * one they do not leads to its page to sign up first, „Zapisz się”; for a
+ * guest every row just opens its page, „Zobacz”. */
+function ContextChoice({
+  context,
+  anonymous,
+  busy,
+  onChoose,
+}: {
+  context: ItemContextOptionResponse;
+  anonymous: boolean;
+  busy: boolean;
+  onChoose: (context: ItemContextOptionResponse) => void;
+}) {
+  const canReserve = !anonymous && context.eligible;
+  const linkLabel = anonymous ? "Zobacz" : "Zapisz się";
+  const date = dayjs(context.starts_at);
+  const name = `${context.name}${context.kind === "EVENT" ? " (wydarzenie)" : ""}`;
+  const when = `${date.format("ddd D MMM")}, ${date.format("HH:mm")}`;
+  const meta = [date.format("HH:mm"), context.location_name, !anonymous && context.eligible ? "jesteś zapisany(-a)" : null]
+    .filter(Boolean)
+    .join(" · ");
+  const body = (
+    <>
+      <span
+        aria-hidden="true"
+        className={`flex h-10.5 w-10 flex-none flex-col items-center justify-center rounded-xl leading-none ${canReserve ? "bg-primary text-on-primary" : "bg-primary-soft text-primary-fg"}`}
+      >
+        <span className="font-serif text-[17px] font-extrabold">{date.format("D")}</span>
+        <span className="mt-0.5 text-[9.5px] font-extrabold uppercase">{date.format("ddd")}</span>
+      </span>
+      <span className="min-w-0 flex-1 leading-snug">
+        <span className="block truncate text-sm font-extrabold">{name}</span>
+        <span className="block truncate text-[12.5px] text-ink-soft">{meta}</span>
+      </span>
+    </>
+  );
+  return (
+    <li className="border-t border-line first:border-t-0">
+      {canReserve ? (
+        <button
+          type="button"
+          disabled={busy}
+          aria-label={`Odbiorę tu: ${name}, ${when}`}
+          onClick={() => onChoose(context)}
+          className={ROW}
+        >
+          {body}
+          <span aria-hidden="true" className={`${ROW_PILL} bg-primary text-on-primary`}>
+            Odbiorę tu
+          </span>
+        </button>
+      ) : (
+        <Link to={context.path} aria-label={`${linkLabel}: ${name}, ${when}`} className={ROW}>
+          {body}
+          <span aria-hidden="true" className={`${ROW_PILL} border-[1.5px] border-primary text-primary-fg`}>
+            {linkLabel}
+          </span>
+        </Link>
+      )}
+    </li>
+  );
+}
+
+/** The owner's upcoming terms and events, soonest first, the first few with
+ * the rest behind „Pokaż jeszcze”. Nothing when there are none. */
+function ContextChoices({
+  contexts,
+  anonymous,
+  busy,
+  onChoose,
+}: {
+  contexts: ItemContextOptionResponse[];
+  anonymous: boolean;
+  busy: boolean;
+  onChoose: (context: ItemContextOptionResponse) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (contexts.length === 0) return null;
+  const hidden = expanded ? 0 : Math.max(contexts.length - VISIBLE_CONTEXTS, 0);
   return (
     <>
-      <button type="button" onClick={() => gate.open()} className={PRIMARY_ACTION}>
-        Odbiorę osobiście
-      </button>
-      <button type="button" onClick={() => gate.open()} className={OUTLINE_ACTION}>
-        Wybieram termin
-      </button>
+      <ul aria-label="Terminy i wydarzenia" className="mt-3 overflow-hidden rounded-[20px] border-[1.5px] border-line">
+        {contexts.slice(0, contexts.length - hidden).map((context) => (
+          <ContextChoice
+            key={`${context.kind}-${context.id}`}
+            context={context}
+            anonymous={anonymous}
+            busy={busy}
+            onChoose={onChoose}
+          />
+        ))}
+      </ul>
+      {hidden > 0 && (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="mt-2 text-[13px] font-extrabold text-primary-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        >
+          {`Pokaż jeszcze ${hidden}`}
+        </button>
+      )}
+      <p aria-hidden="true" className="mt-3 flex items-center gap-3 text-xs font-bold text-ink-soft">
+        <span className="h-px flex-1 bg-line" />
+        albo
+        <span className="h-px flex-1 bg-line" />
+      </p>
+    </>
+  );
+}
+
+function personalDetails(location: ItemLocationResponse | null): string {
+  return location ? `${location.locality.name} · umówicie się na czacie` : "Miejsce ustalicie na czacie";
+}
+
+/** Both pickup choices open the login sheet. */
+function AnonymousActions({ view }: { view: AnonymousView }) {
+  const gate = useAccountGate(false);
+  const upcoming = view.contexts.filter((context) => !context.has_started);
+  return (
+    <>
+      <ContextChoices contexts={upcoming} anonymous busy={false} onChoose={() => gate.open()} />
+      <div className="mt-3 flex flex-col gap-2">
+        <PickupChoice
+          title="Odbiorę osobiście"
+          visual={<PersonalVisual />}
+          details={personalDetails(view.location)}
+          hint={null}
+          onChoose={() => gate.open()}
+        />
+      </div>
       {gate.isOpen && <AuthSheet message={ITEM_ACCOUNT_MESSAGE} onClose={gate.close} />}
     </>
   );
@@ -381,9 +580,7 @@ function PointsChooseActions({ view, take }: { view: ChooseView; take: ItemTake 
  * disables it natively. */
 function ChooseActions({ view, take }: { view: ChooseView; take: ItemTake }) {
   const { item, chat } = useItemPage();
-  const [sheet, setSheet] = useState<"personal" | "context" | null>(null);
-  const personalHintId = useId();
-  const contextHintId = useId();
+  const [personalOpen, setPersonalOpen] = useState(false);
   const busy = take.busyItemId === item.id;
   const personalHint =
     view.location === null
@@ -391,72 +588,42 @@ function ChooseActions({ view, take }: { view: ChooseView; take: ItemTake }) {
       : !view.personalPickup
         ? "Odbiór osobisty nie jest dostępny dla tej rzeczy."
         : null;
-  const contextBlocked = view.eligibleContexts.length === 0;
+  const upcoming = view.contexts.filter((context) => !context.has_started);
   return (
     <>
       {view.pendingProposals > 0 && (
         <p className={CARD_HINT}>Dostępna · inni też zaproponowali zamianę — właściciel wybierze jedną.</p>
       )}
-      <button
-        type="button"
-        disabled={busy}
-        aria-disabled={!busy && personalHint !== null ? true : undefined}
-        aria-describedby={personalHint !== null ? personalHintId : undefined}
-        onClick={() => {
-          if (personalHint === null) setSheet("personal");
-        }}
-        className={PRIMARY_ACTION}
-      >
-        Odbiorę osobiście
-      </button>
-      {personalHint !== null && (
-        <p id={personalHintId} className={CARD_HINT}>
-          {personalHint}
-        </p>
-      )}
-      <button
-        type="button"
-        disabled={busy}
-        aria-disabled={!busy && contextBlocked ? true : undefined}
-        aria-describedby={contextBlocked ? contextHintId : undefined}
-        onClick={() => {
-          if (!contextBlocked) setSheet("context");
-        }}
-        className={OUTLINE_ACTION}
-      >
-        Wybieram termin
-      </button>
-      {contextBlocked && (
-        <p id={contextHintId} className={CARD_HINT}>
-          Nie macie wspólnego terminu ani wydarzenia, na które jesteś zapisany(-a).
-        </p>
-      )}
-      {sheet === "personal" && view.location && (
+      <ContextChoices
+        contexts={upcoming}
+        anonymous={false}
+        busy={busy}
+        onChoose={(context) => take.take(item.id, view.mode, context)}
+      />
+      <div className="mt-3 flex flex-col gap-2">
+        <PickupChoice
+          title="Odbiorę osobiście"
+          visual={<PersonalVisual />}
+          details={personalDetails(view.location)}
+          hint={personalHint}
+          busy={busy}
+          onChoose={() => setPersonalOpen(true)}
+        />
+      </div>
+      {personalOpen && view.location && (
         <PersonalPickupSheet
           ownerName={view.owner.display_name}
           itemName={item.name}
           locationName={view.location.locality.name}
           mode={view.mode}
-          onClose={() => setSheet(null)}
+          onClose={() => setPersonalOpen(false)}
           onConfirm={() => {
-            setSheet(null);
+            setPersonalOpen(false);
             take.take(item.id, view.mode, { kind: "PERSONAL" });
           }}
           onMessage={() => {
-            setSheet(null);
+            setPersonalOpen(false);
             void chat.open({ kind: "ITEM", id: item.id });
-          }}
-        />
-      )}
-      {sheet === "context" && (
-        <ChooseContextSheet
-          ownerName={view.owner.display_name}
-          mode={view.mode}
-          contexts={view.eligibleContexts}
-          onClose={() => setSheet(null)}
-          onConfirm={(context) => {
-            setSheet(null);
-            take.take(item.id, view.mode, context);
           }}
         />
       )}
@@ -467,16 +634,12 @@ function ChooseActions({ view, take }: { view: ChooseView; take: ItemTake }) {
 /** Both reserve actions for a viewer outside someone else's reservation:
  * focusable but blocked (`aria-disabled`), described by why. */
 function TakenActions() {
-  const hintId = useId();
   return (
     <>
-      <button type="button" aria-disabled="true" aria-describedby={hintId} className={PRIMARY_ACTION}>
-        Odbiorę osobiście
-      </button>
-      <button type="button" aria-disabled="true" aria-describedby={hintId} className={OUTLINE_ACTION}>
-        Wybieram termin
-      </button>
-      <p id={hintId} className={CARD_HINT}>
+      <p className="mt-3 flex min-h-13 items-center justify-center rounded-full bg-cream text-[15px] font-extrabold text-ink-soft">
+        Już zarezerwowana
+      </p>
+      <p className={`${CARD_HINT} text-center`}>
         Ktoś już zarezerwował tę rzecz. Jeśli rezerwacja zostanie anulowana, znów będzie dostępna.
       </p>
     </>

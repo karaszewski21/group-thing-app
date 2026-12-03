@@ -12,7 +12,7 @@ const CTA_PRIMARY = `${CTA} border-0 bg-primary text-on-primary`;
 const CTA_OUTLINE = `${CTA} border-[1.5px] border-line-strong bg-transparent text-ink`;
 const STATUS_BOX = "rounded-2xl px-3 py-2.5 text-sm font-bold";
 
-export type SignUpFooterProps =
+type SignUpFooterVariant =
   | {
       variant: "signUp";
       isLoggedIn: boolean;
@@ -31,13 +31,18 @@ export type SignUpFooterProps =
       status: PaymentStatus;
     };
 
+export type SignUpFooterProps = SignUpFooterVariant & {
+  /** `inline` renders the actions inside a card instead of the sticky footer. */
+  placement?: "footer" | "inline";
+};
+
 /** Sticky footer of the term and event pages. "Zapisz się" opens the
  * login/register sheet for an anonymous viewer and runs `onSignUp` for a
  * logged-in one, disabled while it runs. `payment` is an attendee's own
  * payment state: the external pay link, the on-site amount, or "Opłacone". */
-export function SignUpFooter(props: SignUpFooterProps) {
-  return (
-    <footer className="sticky bottom-0 z-20 mt-6 border-t border-line bg-cream px-5 pt-3.5 pb-5">
+export function SignUpFooter({ placement = "footer", ...props }: SignUpFooterProps) {
+  const content = (
+    <>
       {props.variant === "signUp" && <SignUpButton {...props} />}
       {props.variant === "withdraw" && (
         <button type="button" className={CTA_OUTLINE} onClick={props.onWithdraw}>
@@ -50,11 +55,13 @@ export function SignUpFooter(props: SignUpFooterProps) {
         </button>
       )}
       {props.variant === "payment" && <PaymentState {...props} />}
-    </footer>
+    </>
   );
+  if (placement === "inline") return <div className="mt-4">{content}</div>;
+  return <footer className="sticky bottom-0 z-20 mt-6 border-t border-line bg-cream px-5 pt-3.5 pb-5">{content}</footer>;
 }
 
-function SignUpButton({ isLoggedIn, authMessage, onSignUp }: Extract<SignUpFooterProps, { variant: "signUp" }>) {
+function SignUpButton({ isLoggedIn, authMessage, onSignUp }: Extract<SignUpFooterVariant, { variant: "signUp" }>) {
   const gate = useAccountGate(isLoggedIn);
   const [busy, setBusy] = useState(false);
 
@@ -78,7 +85,7 @@ function SignUpButton({ isLoggedIn, authMessage, onSignUp }: Extract<SignUpFoote
   );
 }
 
-function PaymentState({ price, paymentUrl, status }: Extract<SignUpFooterProps, { variant: "payment" }>) {
+function PaymentState({ price, paymentUrl, status }: Extract<SignUpFooterVariant, { variant: "payment" }>) {
   if (status === "PAID" || price == null) {
     return (
       <p className={`${STATUS_BOX} bg-primary-soft text-primary-fg`}>

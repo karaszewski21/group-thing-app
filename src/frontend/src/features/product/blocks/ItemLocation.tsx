@@ -19,12 +19,7 @@ export function ItemLocation() {
       {view.kind === "own" ? (
         <OwnLocation location={view.location} />
       ) : (
-        view.location && (
-          <>
-            <PlaceDetails location={{ ...view.location, formatted_address: null }} />
-            {view.kind === "choose" && view.personalPickup && <p className={CARD_HINT}>Odbiór osobisty dostępny.</p>}
-          </>
-        )
+        view.location && <PlaceDetails location={{ ...view.location, formatted_address: null }} />
       )}
     </section>
   );
