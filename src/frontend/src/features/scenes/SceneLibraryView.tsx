@@ -4,7 +4,7 @@ import { FOCUS_CLASS } from "../../components/shared/chipStyles";
 import { useMyScenes } from "../../hooks/useMyScenes";
 import { useSceneTemplates } from "../../hooks/useSceneTemplates";
 import { Link } from "../../routing/navigation";
-import { SCENE_NEW_PATH, scenePath, viewPath } from "../../routing/paths";
+import { SCENE_NEW_PATH, scenePath } from "../../routing/paths";
 import { SceneAvatar } from "./SceneAvatar";
 import { SCENE_CATEGORY_LABELS, seatCountLabel } from "./sceneLayout";
 import { limitMessage, sceneUsageLabel } from "./sceneUsage";
