@@ -1,17 +1,17 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ExchangeMode } from "../../api/groups";
 import type { Locality } from "../../api/locations";
 import type { WantCreateRequest, WantResponse, WantUpdateRequest } from "../../api/wants";
 import { CategoryTreePicker } from "../../components/shared/CategoryTreePicker";
-import { FOCUS_CLASS } from "../../components/shared/chipStyles";
+import { FormCard, FormScreen, FormSubmitBar } from "../../components/shared/FormScreen";
 import { LocalityCombobox } from "../../components/shared/LocalityCombobox";
+import { ModalSheet } from "../../components/shared/ModalSheet";
 import { RadiusChips } from "../../components/shared/RadiusChips";
+import { SheetRow, SheetRowsCard } from "../../components/shared/SheetRows";
 import { useLocality } from "../../hooks/useLocality";
 import { useWants, WantWriteError } from "../../hooks/useWants";
 import { Link, Navigate, useAppNavigate, useAppParams, useAppSearchParams } from "../../routing/navigation";
 import { viewPath, wantPath } from "../../routing/paths";
-import { OfferModeChips } from "./OfferModeChips";
-import { WantDisclosure } from "./WantDisclosure";
 import {
   NAME_MAX,
   NAME_MIN,
@@ -24,43 +24,63 @@ import {
 } from "./wantFormViewState";
 import { WantNotFound } from "./WantNotFound";
 
-const NAME_ID = "want-name";
+const NAME_HEADING_ID = "want-name-heading";
+const NAME_TIP_ID = "want-name-tip";
 const NAME_COUNT_ID = "want-name-count";
 const NAME_ERROR_ID = "want-name-error";
-const NAME_HINT_ID = "want-missing";
-const NOTE_ID = "want-note";
-const NOTE_HINT_ID = "want-note-hint";
+const NOTE_HEADING_ID = "want-note-heading";
+const NOTE_COUNT_ID = "want-note-count";
 const NOTE_ERROR_ID = "want-note-error";
 const CATEGORY_LABEL_ID = "want-category-label";
-const MODE_LABEL_ID = "want-mode-label";
-const TITLE_ID = "want-form-title";
+const SUMMARY_ID = "want-summary";
 
+const NEW_TITLE = "Szukam rzeczy";
+const EDIT_TITLE = "Edytuj poszukiwanie";
 const ANY_CATEGORY = "Dowolna kategoria";
 const NAME_ERROR = `Nazwa musi mieć od ${NAME_MIN} do ${NAME_MAX} znaków.`;
-const NAME_HINT = `Wpisz, czego szukasz (${NAME_MIN}–${NAME_MAX} znaków).`;
 const NOTE_ERROR = `Notatka może mieć najwyżej ${NOTE_MAX} znaków.`;
+/** Counters show only this close to the limit. */
+const COUNT_FROM = 0.85;
 
-const LABEL_CLASS = "text-sm font-bold text-ink";
-const HINT_CLASS = "text-xs text-ink-soft";
+const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 const ERROR_CLASS = "text-[13px] font-bold text-danger";
-const INPUT_CLASS = `w-full rounded-2xl border-[1.5px] border-line bg-paper px-4 text-base text-ink placeholder:text-ink-soft aria-[invalid=true]:border-danger ${FOCUS_CLASS}`;
-const BACK_CLASS = `self-start rounded-md text-sm font-bold text-primary-fg ${FOCUS_CLASS}`;
-const ACTION_CLASS = `flex min-h-12 w-full items-center justify-center rounded-full px-5 text-[15px] font-extrabold ${FOCUS_CLASS}`;
-const TITLE_CLASS = "font-serif text-[26px] leading-tight font-extrabold tracking-tight text-ink";
+const HINT_CLASS = "text-[12.5px] text-ink-soft";
+const INPUT_CLASS = `w-full rounded-2xl border-[1.5px] border-line bg-cream px-3.5 text-ink placeholder:text-ink-soft aria-[invalid=true]:border-danger ${FOCUS_RING}`;
+
+/** How the searcher wants to get the item, said from their side. */
+const MODES: readonly { value: ExchangeMode | null; label: string; hint: string }[] = [
+  { value: null, label: "Obojętnie", hint: "Pokażemy każdą pasującą rzecz" },
+  { value: "GIFT", label: "Za darmo", hint: "Ktoś oddaje rzecz" },
+  { value: "SWAP", label: "Zamiana", hint: "Za coś od Ciebie" },
+  { value: "POINTS", label: "Za punkty", hint: "Płacisz punktami z konta" },
+];
 
 /** `/add/wanted` (create, optionally prefilled from the query string) and
  * `/wanted/:id/edit` (the route param `id`): one form for a want. A saved
  * want replaces the form with its match list. */
 export function WantFormView() {
   const { id: wantId = null } = useAppParams();
+  const [params] = useAppSearchParams();
   const { data: wants, loading, error, refetch, create, update } = useWants();
   const view = resolveWantFormView({ wantId, wants, loading, error });
+  // One screen for every state, so loading → form keeps the top bar (and focus) in place.
+  const prefill = initialFromPrefill(params);
+  const back = wantId
+    ? { to: wantPath(wantId), label: "Wróć do poszukiwania" }
+    : prefill.fromSearch
+      ? { to: searchBackPath(prefill), label: "Wróć do wyszukiwania" }
+      : { to: viewPath("add"), label: "Wróć do Dodaj" };
+  const screen = (children: ReactNode) => (
+    <FormScreen title={wantId ? EDIT_TITLE : NEW_TITLE} backTo={back.to} backLabel={back.label}>
+      {children}
+    </FormScreen>
+  );
 
   switch (view.kind) {
     case "loading":
-      return <p className="text-sm text-ink-soft">Ładowanie poszukiwania…</p>;
+      return screen(<p className="text-sm text-ink-soft">Ładowanie poszukiwania…</p>);
     case "error":
-      return (
+      return screen(
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="rounded-2xl bg-danger-soft px-3 py-2.5 text-sm font-bold text-danger">
             {view.message}
@@ -68,18 +88,18 @@ export function WantFormView() {
           <button
             type="button"
             onClick={() => void refetch()}
-            className={`${ACTION_CLASS} w-auto border-[1.5px] border-line bg-paper text-ink`}
+            className={`min-h-12 rounded-full border-[1.5px] border-line bg-paper px-5 text-[15px] font-extrabold text-ink ${FOCUS_RING}`}
           >
             Spróbuj ponownie
           </button>
-        </div>
+        </div>,
       );
     case "notFound":
       return <WantNotFound />;
     case "redirect":
       return <Navigate to={view.to} replace />;
     case "ready":
-      return <WantForm key={view.want?.id ?? "new"} want={view.want} create={create} update={update} />;
+      return screen(<WantForm key={view.want?.id ?? "new"} want={view.want} create={create} update={update} />);
   }
 }
 
@@ -104,7 +124,7 @@ function WantForm({
   // `undefined` until the user picks or clears: the locality the form opened with applies.
   const [pickedLocality, setPickedLocality] = useState<Locality | null | undefined>(undefined);
   const [radius, setRadius] = useState(initial.radius);
-  const [refining, setRefining] = useState(initial.refined);
+  const [sheet, setSheet] = useState<"where" | "mode" | null>(null);
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   // A create refused with 409 is the active-wants cap: the error offers the way to the list.
@@ -119,20 +139,22 @@ function WantForm({
   const noteLength = textLength(note);
   const nameInvalid = nameLength < NAME_MIN || nameLength > NAME_MAX;
   const showNameError = nameInvalid && nameLength > 0 && (nameTouched || nameLength > NAME_MAX);
-  const showNameHint = nameInvalid && !showNameError;
   const noteInvalid = noteLength > NOTE_MAX;
-  const blocked = nameInvalid || noteInvalid;
-  const blockedBy = [
-    showNameHint && NAME_HINT_ID,
-    showNameError && NAME_ERROR_ID,
-    noteInvalid && refining && NOTE_ERROR_ID,
-  ].filter(Boolean);
+  const ready = !nameInvalid && !noteInvalid;
+  const showNameCount = nameLength >= NAME_MAX * COUNT_FROM;
+  const showNoteCount = noteLength >= NOTE_MAX * COUNT_FROM;
 
-  const back = want
-    ? { to: wantPath(want.id), label: want.name }
-    : initial.fromSearch
-      ? { to: searchBackPath(initial), label: "Szukaj" }
-      : { to: viewPath("add"), label: "Dodaj" };
+  const mode = MODES.find((m) => m.value === offerMode) ?? MODES[0];
+  const placeName = locality?.name ?? (localityId ? "Wybrana miejscowość" : null);
+  const whereLabel = placeName ? `${placeName}${radius ? ` +${radius} km` : ""}` : "Cała Polska";
+  const summary =
+    nameLength === 0
+      ? "Brakuje: nazwy rzeczy"
+      : nameInvalid
+        ? `Popraw nazwę (${NAME_MIN}–${NAME_MAX} znaków)`
+        : noteInvalid
+          ? `Skróć notatkę (do ${NOTE_MAX} znaków)`
+          : [`„${name.trim()}”`, whereLabel, offerMode && mode.label.toLowerCase()].filter(Boolean).join(" · ");
 
   function changeLocality(next: Locality | null) {
     setPickedLocality(next);
@@ -141,9 +163,8 @@ function WantForm({
 
   async function submit() {
     if (busy) return;
-    if (blocked) {
+    if (!ready) {
       setNameTouched(true);
-      if (noteInvalid) setRefining(true);
       return;
     }
     setBusy(true);
@@ -167,153 +188,231 @@ function WantForm({
   }
 
   return (
-    <section aria-labelledby={TITLE_ID} className="flex flex-col">
-      <Link to={back.to} className={`${BACK_CLASS} max-w-full truncate`}>
-        ‹ {back.label}
-      </Link>
-      <h1 id={TITLE_ID} className={`${TITLE_CLASS} mt-3.5`}>
-        {want ? "Edytuj poszukiwanie" : "Szukam rzeczy"}
-      </h1>
-      {!want && (
-        <p className="mt-2 text-[15px] leading-snug text-ink-soft">
-          Napisz, czego szukasz — damy znać, gdy ktoś doda pasującą rzecz.
-        </p>
-      )}
+    <>
       <form
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
-        className="mt-3.5 flex flex-col gap-3.5"
+        className="contents"
       >
-        {serverError && (
-          <p role="alert" className="rounded-2xl bg-danger-soft px-3 py-2.5 text-sm font-bold text-danger">
-            {serverError}
-            {capReached && (
-              <>
-                {" "}
-                <Link to={viewPath("wanted")} className={`rounded-sm underline ${FOCUS_CLASS}`}>
-                  Zobacz listę
-                </Link>
-              </>
-            )}
-          </p>
-        )}
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={NAME_ID} className={LABEL_CLASS}>
-            Czego szukasz?
-          </label>
+        <section aria-labelledby={NAME_HEADING_ID} className="flex flex-col gap-2.5 rounded-3xl border border-line bg-paper p-4 md:p-5">
+          <div>
+            <h2 id={NAME_HEADING_ID} className="font-serif text-[19px] font-extrabold text-ink">
+              Czego szukasz?
+            </h2>
+            <p className="mt-0.5 text-[13px] text-ink-soft">Damy znać, gdy ktoś doda pasującą rzecz.</p>
+          </div>
           <input
-            id={NAME_ID}
             type="text"
             value={name}
             onChange={(event) => setName(event.target.value)}
             onBlur={() => setNameTouched(true)}
             placeholder="Np. kask rowerowy dla dziecka"
             autoComplete="off"
+            aria-labelledby={NAME_HEADING_ID}
             aria-required="true"
             aria-invalid={showNameError || undefined}
-            aria-describedby={showNameError ? `${NAME_ERROR_ID} ${NAME_COUNT_ID}` : NAME_COUNT_ID}
-            className={`${INPUT_CLASS} min-h-12`}
+            aria-describedby={[showNameError && NAME_ERROR_ID, NAME_TIP_ID, showNameCount && NAME_COUNT_ID]
+              .filter(Boolean)
+              .join(" ")}
+            className={`${INPUT_CLASS} min-h-13 text-[17px] font-bold`}
           />
           {showNameError && (
             <p id={NAME_ERROR_ID} role="alert" className={ERROR_CLASS}>
               {NAME_ERROR}
             </p>
           )}
-          <p id={NAME_COUNT_ID} className={HINT_CLASS}>
-            {nameLength}/{NAME_MAX} znaków
+          <p id={NAME_TIP_ID} className={HINT_CLASS}>
+            Krótko, jak w ogłoszeniu: 2–4 słowa działają najlepiej.
           </p>
-        </div>
-
-        <div>
-          <WantDisclosure open={refining} onToggle={() => setRefining((open) => !open)}>
-            <div className="flex flex-col gap-1.5">
-              <span id={CATEGORY_LABEL_ID} className={LABEL_CLASS}>
-                Kategoria
-              </span>
-              <CategoryTreePicker
-                labelledBy={CATEGORY_LABEL_ID}
-                value={categoryId}
-                onChange={setCategoryId}
-                mode="any"
-                allowRoot
-                clearLabel={ANY_CATEGORY}
-                placeholder={ANY_CATEGORY}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <span id={MODE_LABEL_ID} className={LABEL_CLASS}>
-                Jak chcesz dostać rzecz?
-              </span>
-              <OfferModeChips value={offerMode} onChange={setOfferMode} labelledBy={MODE_LABEL_ID} />
-            </div>
-            <div className="flex flex-col gap-2">
-              <LocalityCombobox
-                idPrefix="want"
-                value={locality}
-                onChange={changeLocality}
-                required={false}
-                placeholder="Cała Polska — wpisz, aby zawęzić"
-                labelClassName={LABEL_CLASS}
-              />
-              {locality && <RadiusChips value={radius} onChange={setRadius} />}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor={NOTE_ID} className={LABEL_CLASS}>
-                Notatka dla siebie
-              </label>
-              <textarea
-                id={NOTE_ID}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                placeholder="Rozmiar, kolor, do kiedy potrzebujesz"
-                rows={3}
-                aria-invalid={noteInvalid || undefined}
-                aria-describedby={noteInvalid ? `${NOTE_ERROR_ID} ${NOTE_HINT_ID}` : NOTE_HINT_ID}
-                className={`${INPUT_CLASS} py-3`}
-              />
-              {noteInvalid && (
-                <p id={NOTE_ERROR_ID} role="alert" className={ERROR_CLASS}>
-                  {NOTE_ERROR}
-                </p>
-              )}
-              <p id={NOTE_HINT_ID} className={HINT_CLASS}>
-                Widzisz ją tylko Ty. {noteLength}/{NOTE_MAX} znaków
-              </p>
-            </div>
-          </WantDisclosure>
-        </div>
-
-        <div className="flex flex-col gap-2.5">
-          {want && (
-            <p className={HINT_CLASS}>Zmiana nazwy, kategorii, sposobu lub miejsca wyszuka dopasowania od nowa.</p>
-          )}
-          {showNameHint && (
-            <p id={NAME_HINT_ID} className={HINT_CLASS}>
-              {NAME_HINT}
+          {showNameCount && (
+            <p id={NAME_COUNT_ID} className={HINT_CLASS}>
+              {nameLength}/{NAME_MAX} znaków
             </p>
           )}
-          {/* Blocked by input it stays focusable, so the reason reaches keyboard and
-              screen-reader users; only a running save disables it. */}
-          <button
-            type="submit"
-            disabled={busy}
-            aria-disabled={!busy && blocked ? true : undefined}
-            aria-describedby={blockedBy.length > 0 ? blockedBy.join(" ") : undefined}
-            className={`${ACTION_CLASS} bg-primary text-on-primary disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-55`}
-          >
-            {want ? "Zapisz zmiany" : "Zapisz poszukiwanie"}
-          </button>
-          {want && (
-            <Link to={wantPath(want.id)} className={`${ACTION_CLASS} border-[1.5px] border-line bg-paper text-ink`}>
-              Anuluj
-            </Link>
+        </section>
+
+        <FormCard title="Gdzie?" headingId="want-where">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="flex size-10.5 flex-none items-center justify-center rounded-[14px] bg-primary-soft text-primary-fg">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
+                <circle cx="12" cy="9.5" r="2.5" />
+              </svg>
+            </span>
+            <div className="min-w-0 flex-1">
+              <p id="want-where-title" className="text-base font-extrabold wrap-break-word text-ink">
+                {placeName ? (radius ? `${placeName} i okolice` : placeName) : "Cała Polska"}
+              </p>
+              <p className="text-[13px] text-ink-soft">
+                {placeName ? (radius ? `Do ${radius} km od miejscowości` : "Tylko ta miejscowość") : "Rzeczy z całego kraju"}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-describedby="want-where-title"
+              onClick={() => setSheet("where")}
+              className={`min-h-11 flex-none rounded-full border-[1.5px] border-line bg-paper px-3.5 text-sm font-extrabold text-ink hover:border-line-strong ${FOCUS_RING}`}
+            >
+              Zmień{" "}
+              <span className="sr-only">miejsce</span>
+            </button>
+          </div>
+        </FormCard>
+
+        <SheetRowsCard title="Zawęź" headingId="want-refine" note="Opcjonalne. Bez tego pokażemy więcej rzeczy.">
+          <CategoryTreePicker
+            labelledBy={CATEGORY_LABEL_ID}
+            value={categoryId}
+            onChange={setCategoryId}
+            mode="any"
+            allowRoot
+            clearLabel={ANY_CATEGORY}
+            renderTrigger={({ selectedName, open }) => (
+              <SheetRow
+                icon="🏷️"
+                iconClass="bg-accent-soft"
+                label="Kategoria"
+                labelId={CATEGORY_LABEL_ID}
+                hint="Np. zabawki albo rowery"
+                value={selectedName ?? "Dowolna"}
+                onOpen={open}
+              />
+            )}
+          />
+          <SheetRow
+            icon="🤝"
+            iconClass="bg-primary-soft"
+            label="Jak chcesz dostać?"
+            hint="Za darmo, zamiana albo punkty"
+            value={mode.label}
+            onOpen={() => setSheet("mode")}
+          />
+        </SheetRowsCard>
+
+        <section aria-labelledby={NOTE_HEADING_ID} className="flex flex-col gap-2.5 rounded-3xl border border-line bg-paper p-4 md:p-5">
+          <div>
+            <h2 id={NOTE_HEADING_ID} className="font-serif text-[19px] font-extrabold text-ink">
+              Notatka dla siebie
+            </h2>
+            <p className="mt-0.5 text-[13px] text-ink-soft">Opcjonalna. Widzisz ją tylko Ty.</p>
+          </div>
+          <textarea
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Rozmiar, kolor, do kiedy potrzebujesz"
+            rows={3}
+            aria-labelledby={NOTE_HEADING_ID}
+            aria-invalid={noteInvalid || undefined}
+            aria-describedby={[noteInvalid && NOTE_ERROR_ID, showNoteCount && NOTE_COUNT_ID].filter(Boolean).join(" ") || undefined}
+            className={`${INPUT_CLASS} py-3 text-base`}
+          />
+          {noteInvalid && (
+            <p id={NOTE_ERROR_ID} role="alert" className={ERROR_CLASS}>
+              {NOTE_ERROR}
+            </p>
           )}
-        </div>
+          {showNoteCount && (
+            <p id={NOTE_COUNT_ID} className={HINT_CLASS}>
+              {noteLength}/{NOTE_MAX} znaków
+            </p>
+          )}
+        </section>
+
+        {want && (
+          <Link
+            to={wantPath(want.id)}
+            className={`flex min-h-11 items-center self-center rounded-full px-4 text-[15px] font-extrabold text-primary-fg ${FOCUS_RING}`}
+          >
+            Anuluj
+          </Link>
+        )}
+
+        <FormSubmitBar
+          label={want ? "Zapisz zmiany" : "Zapisz poszukiwanie"}
+          busy={busy}
+          ready={ready}
+          summary={summary}
+          summaryId={SUMMARY_ID}
+          error={serverError}
+          errorAction={
+            capReached && (
+              <Link to={viewPath("wanted")} className={`rounded-sm underline ${FOCUS_RING}`}>
+                Zobacz listę
+              </Link>
+            )
+          }
+          note={want ? "Po zmianie nazwy, miejsca lub filtrów szukamy od nowa." : undefined}
+        />
       </form>
-    </section>
+
+      {sheet === "where" && (
+        <ModalSheet title="Gdzie szukać?" onClose={() => setSheet(null)}>
+          <div className="flex flex-col gap-4">
+            <LocalityCombobox
+              idPrefix="want"
+              value={locality}
+              onChange={changeLocality}
+              required={false}
+              placeholder="Cała Polska — wpisz, aby zawęzić"
+              labelClassName="text-sm font-extrabold text-ink-soft"
+            />
+            {locality && (
+              <>
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm font-extrabold text-ink-soft">Jak daleko?</p>
+                  <RadiusChips value={radius} onChange={setRadius} />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => changeLocality(null)}
+                  className={`min-h-12 rounded-full border-[1.5px] border-line bg-paper text-[15px] font-extrabold text-ink ${FOCUS_RING}`}
+                >
+                  Szukaj w całej Polsce
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setSheet(null)}
+              className={`min-h-13 rounded-full bg-mint text-base font-extrabold text-white ${FOCUS_RING}`}
+            >
+              Gotowe
+            </button>
+          </div>
+        </ModalSheet>
+      )}
+
+      {sheet === "mode" && (
+        <ModalSheet title="Jak chcesz dostać?" onClose={() => setSheet(null)}>
+          <ul className="flex flex-col gap-2">
+            {MODES.map((option) => {
+              const on = option.value === offerMode;
+              return (
+                <li key={option.label}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setOfferMode(option.value);
+                      setSheet(null);
+                    }}
+                    className={`flex min-h-15 w-full flex-col justify-center rounded-2xl px-3.5 py-2 text-left ${FOCUS_RING} ${
+                      on ? "border-2 border-primary bg-primary-soft" : "border-[1.5px] border-line bg-paper hover:border-line-strong"
+                    }`}
+                  >
+                    <span className="text-[15px] font-extrabold text-ink">{option.label}</span>{" "}
+                    <span className="text-[13px] text-ink-soft">{option.hint}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </ModalSheet>
+      )}
+    </>
   );
 }

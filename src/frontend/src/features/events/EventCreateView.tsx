@@ -3,7 +3,8 @@ import { useAppNavigate } from "../../routing/navigation";
 import type { EventResponse } from "../../api/events";
 import { useAppData } from "../panel/appDataStore";
 import { useCreateEvent } from "../../hooks/useCreateEvent";
-import { eventPath } from "../../routing/paths";
+import { eventPath, viewPath } from "../../routing/paths";
+import { FormScreen } from "../../components/shared/FormScreen";
 import { EMPTY_EVENT_DRAFT, toCreateEventRequest } from "./eventDraft";
 import { EventForm } from "./EventForm";
 
@@ -61,7 +62,7 @@ export function EventCreateView() {
   }
 
   return (
-    <section aria-label="Nowe wydarzenie" className="mx-auto w-full max-w-180">
+    <FormScreen title="Nowe wydarzenie" backTo={viewPath("add")} backLabel="Wróć do Dodaj">
       {screen.kind === "bannerFailed" ? (
         <BannerFailed
           event={screen.event}
@@ -76,7 +77,7 @@ export function EventCreateView() {
           onDraftChange={setDraft}
           banner={{ value: banner, onChange: setBanner }}
           placeIdPrefix="add-event-place"
-          submitLabel="Zapisz wydarzenie"
+          submitLabel="Dodaj wydarzenie"
           showErrors={showErrors}
           onInvalidSubmit={() => setShowErrors(true)}
           busy={busy}
@@ -84,7 +85,7 @@ export function EventCreateView() {
           onSubmit={() => void save()}
         />
       )}
-    </section>
+    </FormScreen>
   );
 }
 

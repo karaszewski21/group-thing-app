@@ -87,7 +87,6 @@ describe("initialFromPrefill", () => {
       offerMode: "SWAP",
       localityId: "0937730",
       radius: 25,
-      refined: true,
       fromSearch: true,
     });
     expect(searchBackPath(initial)).toBe(
@@ -98,7 +97,6 @@ describe("initialFromPrefill", () => {
   it.each(["cat-1", "1234", `${CATEGORY_ID}x`, " "])("drops a category %j that is not a UUID", (category) => {
     expect(initialFromPrefill(new URLSearchParams({ category }))).toMatchObject({
       categoryId: null,
-      refined: false,
       fromSearch: false,
     });
   });
@@ -108,7 +106,6 @@ describe("initialFromPrefill", () => {
       offerMode: null,
       localityId: null,
       radius: null,
-      refined: false,
       fromSearch: false,
     });
     expect(initialFromPrefill(new URLSearchParams("locality=0937730&radius=7")).radius).toBeNull();
@@ -117,14 +114,13 @@ describe("initialFromPrefill", () => {
   it("accepts the POINTS offer type", () => {
     expect(initialFromPrefill(new URLSearchParams("offer_type=POINTS"))).toMatchObject({
       offerMode: "POINTS",
-      refined: true,
     });
   });
 
-  it("a name alone keeps the disclosure collapsed but leads back to the search", () => {
+  it("a name alone leads back to the search", () => {
     const initial = initialFromPrefill(new URLSearchParams("name=tv"));
 
-    expect(initial).toMatchObject({ name: "tv", refined: false, fromSearch: true });
+    expect(initial).toMatchObject({ name: "tv", fromSearch: true });
     expect(searchBackPath(initial)).toBe("/search?q=tv");
   });
 });

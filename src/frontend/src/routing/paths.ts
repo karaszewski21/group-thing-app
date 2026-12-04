@@ -146,6 +146,24 @@ export function matchPath(pattern: string, pathname: string): PathMatch | null {
   return { params };
 }
 
+/** The form screens (`FormScreen`): new term, new event, event edit, new and edited want. They
+ * bring their own top bar and submit bar, with no panel padding around them. */
+export function isFormScreenPath(pathname: string): boolean {
+  return (
+    pathname === viewPath("add/term") ||
+    pathname === viewPath("add/event") ||
+    pathname === viewPath("add/wanted") ||
+    matchPath(eventEditPath(":eventId"), pathname) !== null ||
+    matchPath(wantEditPath(":id"), pathname) !== null
+  );
+}
+
+/** Pages that take the whole phone screen, without the app's top and bottom
+ * bars below 900 px: the scene editor and the form screens. */
+export function isPhoneFullScreenPath(pathname: string): boolean {
+  return matchPath(scenePath(":id"), pathname) !== null || isFormScreenPath(pathname);
+}
+
 /** Path prefixes that need a session; each matches on a segment boundary
  * (`/add/` with its slash, so `/add` itself stays public). `/search` is
  * public: a guest searches everywhere. */

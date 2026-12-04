@@ -49,8 +49,6 @@ export interface WantFormInitial {
   offerMode: ExchangeMode | null;
   localityId: string | null;
   radius: number | null;
-  /** Whether „Doprecyzuj” opens expanded. */
-  refined: boolean;
   /** Opened from the search page's prompt: the back link leads there. */
   fromSearch: boolean;
 }
@@ -68,7 +66,6 @@ export function initialFromPrefill(params: URLSearchParams): WantFormInitial {
   const locality = params.get("locality");
   const localityId = locality !== null && LOCALITY_ID.test(locality) ? locality : null;
   const radius = (localityId && RADII_KM.find((km) => String(km) === params.get("radius"))) || null;
-  const refined = categoryId !== null || offerMode !== null || localityId !== null;
   return {
     name,
     note: "",
@@ -76,8 +73,7 @@ export function initialFromPrefill(params: URLSearchParams): WantFormInitial {
     offerMode,
     localityId,
     radius,
-    refined,
-    fromSearch: refined || name !== "",
+    fromSearch: categoryId !== null || offerMode !== null || localityId !== null || name !== "",
   };
 }
 
@@ -89,7 +85,6 @@ export function initialFromWant(want: WantResponse): WantFormInitial {
     offerMode: want.offer_mode,
     localityId: want.locality_id,
     radius: want.locality_id ? want.radius_km : null,
-    refined: true,
     fromSearch: false,
   };
 }

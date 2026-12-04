@@ -43,6 +43,9 @@ export interface CategoryTreePickerProps {
   placeholder?: string;
   disabled?: boolean;
   id?: string;
+  /** Replaces the field-like trigger, e.g. with a `SheetRow`; gets the picked
+   * category's name (`null` for none) and the way to open the sheet. */
+  renderTrigger?: (trigger: { selectedName: string | null; open: () => void }) => ReactNode;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
 }
@@ -78,6 +81,7 @@ export function CategoryTreePicker({
   id,
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
+  renderTrigger,
 }: CategoryTreePickerProps) {
   const generatedId = useId();
   const triggerId = id ?? `${generatedId}-trigger`;
@@ -95,6 +99,9 @@ export function CategoryTreePicker({
 
   return (
     <>
+      {renderTrigger ? (
+        renderTrigger({ selectedName: selected?.name ?? null, open: () => setOpen(true) })
+      ) : (
       <button
         type="button"
         id={triggerId}
@@ -124,6 +131,7 @@ export function CategoryTreePicker({
           {CHEVRON}
         </span>
       </button>
+      )}
       {open && (
         // Portaled out of the host <form>/<label>; React events still bubble, so the wrapper stops them.
         <span className="contents" onClick={stop} onKeyDown={stop}>

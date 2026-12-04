@@ -72,6 +72,7 @@ vi.mock("../api/terms", () => ({
 }));
 
 const place = makeLocationResponse({ id: "loc-1" });
+const park = makeLocationResponse({ id: "loc-2", label: "Park Miejski, Kęty" });
 
 const group: GroupResponse = {
   id: "g1",
@@ -132,27 +133,46 @@ beforeEach(() => {
   vi.mocked(familiesApi.getMyFamilies).mockResolvedValue([]);
   vi.mocked(organizationsApi.getMyOrganization).mockRejectedValue(new Error("404"));
   vi.mocked(pledgesApi.getMyPledges).mockResolvedValue([]);
-  vi.mocked(locationsApi.getMyLocations).mockResolvedValue([place]);
+  vi.mocked(locationsApi.getMyLocations).mockResolvedValue([place, park]);
   vi.mocked(pointsApi.getAttendanceRules).mockResolvedValue({ levels: [5, 10, 20], min_present: 3, auto_close_days: 7 });
   vi.mocked(termsApi.createTerm).mockResolvedValue({ id: "t1", group_id: "g1", occurs_on: "2026-12-06T10:00:00" } as termsApi.TermResponse);
+  vi.mocked(termsApi.createNeededItem).mockResolvedValue({} as Awaited<ReturnType<typeof termsApi.createNeededItem>>);
 });
+
+/** Opens a „Dla gości” row's sheet and returns the dialog. */
+async function openSheet(row: RegExp) {
+  fireEvent.click(await screen.findByRole("button", { name: row }));
+  return screen.findByRole("dialog");
+}
+
+/** Picks 6 Dec 2026 through „Inna data” and 10:00. */
+async function fillWhen() {
+  fireEvent.click(await screen.findByRole("button", { name: /Inna\s*data/ }));
+  fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-12-06" } });
+  fireEvent.change(screen.getByLabelText("Godzina"), { target: { value: "10:00" } });
+}
+
+/** Waits until the group's place shows in „Gdzie?”. */
+async function placeReady() {
+  await screen.findByRole("button", { name: "Zmień miejsce" });
+}
 
 describe("AddTermView — points for attendance", () => {
   it("defaultsToTheLowestLevel_andSendsIt", async () => {
     renderAddTerm();
 
-    const picker = await screen.findByRole("group", { name: "Punkty za obecność" });
-    await waitFor(() =>
-      expect(within(picker).getByRole("button", { name: "5" })).toHaveAttribute("aria-pressed", "true"),
-    );
+    expect(await screen.findByRole("button", { name: /Punkty za obecność.*\+5 pkt/ })).toBeInTheDocument();
+    const sheet = await openSheet(/Punkty za obecność/);
+    const picker = within(sheet).getByRole("group", { name: "Punkty za obecność" });
+    expect(within(picker).getByRole("button", { name: "5" })).toHaveAttribute("aria-pressed", "true");
     expect(within(picker).getAllByRole("button").map((b) => b.textContent)).toEqual(["5", "10", "20"]);
     expect(picker).toHaveAccessibleDescription(
       "Każda obecna osoba dostanie tyle punktów, jeśli przyjdą co najmniej 3 osoby. Możesz zmienić wybór do zatwierdzenia obecności.",
     );
+    fireEvent.click(within(sheet).getByRole("button", { name: "Gotowe" }));
 
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Miejsce" })).toHaveValue("loc-1"));
-    fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-12-06" } });
-    fireEvent.change(screen.getByLabelText("Godzina"), { target: { value: "10:00" } });
+    await placeReady();
+    await fillWhen();
     fireEvent.click(screen.getByRole("button", { name: "Dodaj termin" }));
 
     await waitFor(() => expect(termsApi.createTerm).toHaveBeenCalled());
@@ -160,6 +180,7 @@ describe("AddTermView — points for attendance", () => {
       expect.objectContaining({
         group_id: "g1",
         occurs_on: "2026-12-06T10:00",
+        location_id: "loc-1",
         attendance_points: 5,
         // Always sent on create: `null` = as in the group.
         scene_template_id: null,
@@ -170,17 +191,109 @@ describe("AddTermView — points for attendance", () => {
   it("aPickedLevel_isSent", async () => {
     renderAddTerm();
 
-    const picker = await screen.findByRole("group", { name: "Punkty za obecność" });
-    fireEvent.click(within(picker).getByRole("button", { name: "20" }));
-    expect(within(picker).getByRole("button", { name: "20" })).toHaveAttribute("aria-pressed", "true");
+    const sheet = await openSheet(/Punkty za obecność/);
+    fireEvent.click(within(sheet).getByRole("button", { name: "20" }));
+    expect(within(sheet).getByRole("button", { name: "20" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Gotowe" }));
+    expect(screen.getByRole("button", { name: /Punkty za obecność.*\+20 pkt/ })).toBeInTheDocument();
 
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Miejsce" })).toHaveValue("loc-1"));
-    fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-12-06" } });
-    fireEvent.change(screen.getByLabelText("Godzina"), { target: { value: "10:00" } });
+    await placeReady();
+    await fillWhen();
     fireEvent.click(screen.getByRole("button", { name: "Dodaj termin" }));
 
     await waitFor(() =>
       expect(termsApi.createTerm).toHaveBeenCalledWith(expect.objectContaining({ attendance_points: 20 })),
     );
+  });
+});
+
+describe("AddTermView — one screen", () => {
+  it("says what is missing and keeps „Dodaj termin” from saving until the day and the hour are picked", async () => {
+    renderAddTerm();
+    await placeReady();
+
+    const submit = screen.getByRole("button", { name: "Dodaj termin" });
+    expect(submit).toHaveAttribute("aria-disabled", "true");
+    expect(submit).toHaveAccessibleDescription("Brakuje: dnia i godziny");
+    fireEvent.click(submit);
+    expect(termsApi.createTerm).not.toHaveBeenCalled();
+
+    await fillWhen();
+    expect(submit).not.toHaveAttribute("aria-disabled");
+    expect(submit).toHaveAccessibleDescription("Ndz 6 gru · 10:00 · Kęty, małopolskie");
+  });
+
+  it("„Płatne” needs a price, and the price is sent", async () => {
+    renderAddTerm();
+    await placeReady();
+    await fillWhen();
+
+    const sheet = await openSheet(/Wstęp/);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Płatne" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Gotowe" }));
+    expect(screen.getByRole("button", { name: /Wstęp.*Podaj cenę/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dodaj termin" })).toHaveAccessibleDescription("Brakuje: ceny");
+
+    const again = await openSheet(/Wstęp/);
+    fireEvent.change(within(again).getByLabelText("Cena za osobę (zł)"), { target: { value: "25" } });
+    fireEvent.click(within(again).getByRole("button", { name: "Gotowe" }));
+    expect(screen.getByRole("button", { name: /Wstęp.*25,00 zł/ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj termin" }));
+    await waitFor(() =>
+      expect(termsApi.createTerm).toHaveBeenCalledWith(expect.objectContaining({ price: "25.00", payment_url: null })),
+    );
+  });
+
+  it("sets a limit of people with the stepper", async () => {
+    renderAddTerm();
+    await placeReady();
+    await fillWhen();
+    expect(screen.getByRole("button", { name: /Ile osób\?.*Bez limitu/ })).toBeInTheDocument();
+
+    const sheet = await openSheet(/Ile osób\?/);
+    fireEvent.click(within(sheet).getByRole("switch", { name: "Bez limitu" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Więcej osób" }));
+    expect(within(sheet).getByLabelText("Ile osób")).toHaveValue("11");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Gotowe" }));
+    expect(screen.getByRole("button", { name: /Ile osób\?.*11 os\./ })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj termin" }));
+    await waitFor(() => expect(termsApi.createTerm).toHaveBeenCalledWith(expect.objectContaining({ capacity: 11 })));
+  });
+
+  it("changes the place in the „Gdzie?” sheet, with the group's place marked", async () => {
+    renderAddTerm();
+    await placeReady();
+    await fillWhen();
+
+    fireEvent.click(screen.getByRole("button", { name: "Zmień miejsce" }));
+    const sheet = await screen.findByRole("dialog", { name: "Gdzie?" });
+    expect(within(sheet).getByRole("button", { name: /Kęty, małopolskie.*Miejsce grupy/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(sheet).getByRole("link", { name: "+ Nowe miejsce" })).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: /Park Miejski/ }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("Park Miejski, Kęty")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj termin" }));
+    await waitFor(() => expect(termsApi.createTerm).toHaveBeenCalledWith(expect.objectContaining({ location_id: "loc-2" })));
+  });
+
+  it("adds things to bring with Enter and removes them", async () => {
+    renderAddTerm();
+    await placeReady();
+    await fillWhen();
+
+    const input = screen.getByRole("textbox", { name: "Nowa rzecz do przyniesienia" });
+    fireEvent.change(input, { target: { value: "Termos" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.change(input, { target: { value: "Koc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj" }));
+    expect(screen.getByRole("list", { name: "Co trzeba przynieść?" })).toHaveTextContent(/Termos.*Koc/);
+    fireEvent.click(screen.getByRole("button", { name: "Usuń: Koc" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj termin" }));
+    await waitFor(() => expect(termsApi.createNeededItem).toHaveBeenCalledTimes(1));
+    expect(termsApi.createNeededItem).toHaveBeenCalledWith(expect.objectContaining({ term_id: "t1", name: "Termos" }));
   });
 });

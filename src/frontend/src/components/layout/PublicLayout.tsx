@@ -6,7 +6,7 @@ import { HEADER_BUTTON } from "../shared/headerButton";
 import { NotificationBell } from "../shared/NotificationBell";
 import { PendingActionsHost } from "./pending/PendingActionsHost";
 import { BellIcon, CalendarIcon, SearchIcon } from "../shared/appIcons";
-import { viewPath } from "../../routing/paths";
+import { isPhoneFullScreenPath, viewPath } from "../../routing/paths";
 import { INBOX_PATH } from "../../routing/messagesPaths";
 import { authPath } from "../../auth/authPaths";
 import { BottomNav } from "./BottomNav";
@@ -21,17 +21,21 @@ const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus
  * search field, Terminy and the notification bell — for anonymous visitors a
  * bell that leads to /login. /search itself and a chat thread drop the
  * search field. Messages and the account live in the
- * bottom tab bar (Czat, Konto). Logged in, the app-wide pending-actions
- * prompt is mounted too. */
+ * bottom tab bar (Czat, Konto). The scene editor (/scenes/new, /scenes/<id>)
+ * and the form screens (/add/term, /add/event, /events/<id>/edit) have the
+ * whole screen on a phone: no top bar and no tab bar below 900 px.
+ * Logged in, the app-wide pending-actions prompt is mounted too. */
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { token, permissions } = useAuth();
   const isBackOffice = token !== null && homePath(permissions) !== "/";
   const pathname = useAppPathname();
   const showSearchField = pathname !== viewPath("search") && !pathname.startsWith(`${INBOX_PATH}/`);
+  const phoneFullScreen = isPhoneFullScreenPath(pathname);
+  const hiddenOnPhone = phoneFullScreen ? " max-[899.98px]:hidden" : "";
 
   return (
     <div className="flex min-h-dvh flex-col bg-cream">
-      <header className="sticky top-0 z-20 flex-none border-b border-line bg-paper">
+      <header className={`sticky top-0 z-20 flex-none border-b border-line bg-paper${hiddenOnPhone}`}>
         <nav aria-label="Menu konta" className="mx-auto flex w-full max-w-300 items-center gap-2 px-4 py-3 md:gap-3 md:px-6">
           <Link to="/" aria-label="Gooo — Start" className={`flex flex-none items-center gap-2.5 rounded-full ${FOCUS_RING}`}>
             <Image src="/assets/logo-gooo-96.webp" alt="" width={40} height={40} priority className="h-10 w-10" />
@@ -75,7 +79,9 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <main tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
         {children}
       </main>
-      <BottomNav />
+      <div className={`contents${hiddenOnPhone}`}>
+        <BottomNav />
+      </div>
       {token && <PendingActionsHost />}
     </div>
   );

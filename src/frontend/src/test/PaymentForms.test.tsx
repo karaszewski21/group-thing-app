@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
@@ -221,29 +221,31 @@ describe("Circle form — default price and payment link", () => {
 describe("Dodaj termin — price and payment link", () => {
   it("prefills from the picked circle, blocks submit on Link wymaga ceny and sends both fields explicitly", async () => {
     renderAt(<AddTermView />, "/add/term", "/add/term");
-    const price = await screen.findByLabelText("Cena (zł)");
-    const url = screen.getByLabelText(URL_LABEL);
-    await waitFor(() => expect(price).toHaveValue("25,50"));
-    expect(url).toHaveValue(PAY_URL);
-    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
-    // The prefill hint opens the „Miejsca, wstęp i punkty” card, not on the price field.
-    const hint = screen.getByText(PREFILL_HINT);
-    expect(hint.compareDocumentPosition(screen.getByLabelText("Ile miejsc")) & follows).toBeTruthy();
+    // The „Wstęp” row shows the circle's price; its sheet holds both fields and the prefill hint.
+    fireEvent.click(await screen.findByRole("button", { name: /Wstęp.*25,50 zł/ }));
+    let sheet = await screen.findByRole("dialog", { name: "Wstęp" });
+    const price = within(sheet).getByLabelText("Cena za osobę (zł)");
+    expect(price).toHaveValue("25,50");
+    expect(within(sheet).getByLabelText(URL_LABEL)).toHaveValue(PAY_URL);
+    expect(within(sheet).getByText(PREFILL_HINT)).toBeInTheDocument();
     expect(price).not.toHaveAccessibleDescription(PREFILL_HINT);
-    expect(screen.getByLabelText("Ile miejsc").compareDocumentPosition(price) & follows).toBeTruthy();
+    fireEvent.change(price, { target: { value: "" } });
+    expect(within(sheet).getByRole("alert")).toHaveTextContent(REQUIRES_PRICE);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Gotowe" }));
 
-    await waitFor(() => expect(screen.getByRole("combobox", { name: "Miejsce" })).toHaveValue("loc-1"));
+    await screen.findByRole("button", { name: "Zmień miejsce" });
+    fireEvent.click(screen.getByRole("button", { name: /Inna\s*data/ }));
     fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-12-06" } });
     fireEvent.change(screen.getByLabelText("Godzina"), { target: { value: "10:00" } });
-    fireEvent.change(price, { target: { value: "" } });
-
-    expect(screen.getByRole("alert")).toHaveTextContent(REQUIRES_PRICE);
     const submit = screen.getByRole("button", { name: "Dodaj termin" });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(submit);
     expect(termsApi.createTerm).not.toHaveBeenCalled();
 
-    fireEvent.change(price, { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: /Wstęp/ }));
+    sheet = await screen.findByRole("dialog", { name: "Wstęp" });
+    fireEvent.change(within(sheet).getByLabelText("Cena za osobę (zł)"), { target: { value: "30" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Gotowe" }));
     fireEvent.click(screen.getByRole("button", { name: "Dodaj termin" }));
 
     await waitFor(() =>

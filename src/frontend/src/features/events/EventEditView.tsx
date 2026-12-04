@@ -5,6 +5,7 @@ import { useEvent } from "../../hooks/useEvent";
 import { eventPath, viewPath } from "../../routing/paths";
 import { draftFromEvent, toCreateEventRequest } from "./eventDraft";
 import { EventForm } from "./EventForm";
+import { FormScreen } from "../../components/shared/FormScreen";
 
 const TITLE = "Edytuj wydarzenie";
 
@@ -49,7 +50,7 @@ export function EventEditView() {
   }
 
   return (
-    <section aria-label={TITLE}>
+    <FormScreen title={TITLE} backTo={eventHref} backLabel="Wróć do wydarzenia">
       {loading || isStale ? (
         <p className="text-[12.5px] text-ink-soft">Wczytywanie wydarzenia…</p>
       ) : !editable ? (
@@ -72,6 +73,6 @@ export function EventEditView() {
           />
         )
       )}
-    </section>
+    </FormScreen>
   );
 }

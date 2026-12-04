@@ -248,6 +248,16 @@ const POZNAN = makeLocality({ id: "0969400", name: "Poznań", gmina: "Poznań", 
 const PLACE = makeLocationResponse({ owner_party_id: "1" });
 const PLACE_REF = makeLocationRef({ id: PLACE.id });
 
+/** Fills „Nowy termin”: 1 February 2026 at 17:00 at PLACE (from the „Gdzie?” sheet). */
+async function fillTermForm(page: HTMLElement) {
+  fireEvent.click(within(page).getByRole("button", { name: /Inna\s*data/ }));
+  fireEvent.change(within(page).getByLabelText("Data"), { target: { value: "2026-02-01" } });
+  fireEvent.change(within(page).getByLabelText("Godzina"), { target: { value: "17:00" } });
+  fireEvent.click(await within(page).findByRole("button", { name: "Wybierz miejsce" }));
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Gdzie?" })).getByRole("button", { name: new RegExp(PLACE.label) }));
+  await within(page).findByRole("button", { name: "Zmień miejsce" });
+}
+
 const mockInventory: inventoriesApi.InventoryResponse = {
   id: "1",
   owner_user_id: "1",
@@ -1214,25 +1224,22 @@ describe("AppPage — Term/Group ids stay UUID strings (R29)", () => {
     ]);
     vi.mocked(groupsApi.getGroup).mockImplementation(async (id) => (id === OTHER_GROUP_ID ? otherGroup : mockGroup));
     vi.mocked(termsApi.createTerm).mockResolvedValue({ ...term, group_id: OTHER_GROUP_ID });
+    vi.mocked(locationsApi.getMyLocations).mockResolvedValue([PLACE]);
     renderPanel();
 
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
     fireEvent.click(await screen.findByRole("link", { name: "+ Dodaj termin" }));
-    const dialog = await screen.findByRole("region", { name: "Dodaj termin zajęć" });
+    const page = await screen.findByRole("region", { name: "Nowy termin" });
 
-    fireEvent.click(within(dialog).getByRole("radio", { name: /Rytmika/ }));
-    fireEvent.change(within(dialog).getByLabelText("Data"), { target: { value: "2026-02-01" } });
-    fireEvent.change(within(dialog).getByLabelText("Godzina"), { target: { value: "17:00" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Dodaj termin" }));
+    fireEvent.click(await within(page).findByRole("button", { name: /zmień grupę/ }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Dla której grupy?" })).getByRole("button", { name: /Rytmika/ }));
+    await fillTermForm(page);
+    fireEvent.click(within(page).getByRole("button", { name: "Dodaj termin" }));
 
     await waitFor(() =>
-      expect(termsApi.createTerm).toHaveBeenCalledWith({
-        group_id: OTHER_GROUP_ID,
-        occurs_on: "2026-02-01T17:00",
-        description: undefined,
-        location_id: null,
-        capacity: null,
-      }),
+      expect(termsApi.createTerm).toHaveBeenCalledWith(
+        expect.objectContaining({ group_id: OTHER_GROUP_ID, occurs_on: "2026-02-01T17:00", location_id: PLACE.id }),
+      ),
     );
   });
 
@@ -1823,7 +1830,7 @@ describe("AppPage — per-term public links & copy-link button", () => {
     expect(await screen.findByText("Skopiowano link")).toBeInTheDocument();
   });
 
-  it("'Dodaj termin' dialog keeps 'Potrzebne rzeczy' collapsed behind a small optional button", async () => {
+  it("'Dodaj termin' adds things to bring inline, under „Na stronie terminu”", async () => {
     mockOrganizerDefaults();
     mockTerms([]);
     vi.mocked(termsApi.getNeededItemsForTerms).mockResolvedValue([]);
@@ -1832,20 +1839,17 @@ describe("AppPage — per-term public links & copy-link button", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
     fireEvent.click(await screen.findByRole("link", { name: "+ Dodaj termin" }));
 
-    const dialog = await screen.findByRole("region", { name: "Dodaj termin zajęć" });
-    expect(within(dialog).getByRole("region", { name: "Opis i potrzebne rzeczy (opcjonalnie)" })).toBeInTheDocument();
-    // form is not shown yet
-    expect(within(dialog).queryByLabelText("Nazwa")).not.toBeInTheDocument();
+    const page = await screen.findByRole("region", { name: "Nowy termin" });
+    const extras = within(page).getByRole("region", { name: "Na stronie terminu" });
+    const input = within(extras).getByRole("textbox", { name: "Nowa rzecz do przyniesienia" });
+    const add = within(extras).getByRole("button", { name: "Dodaj" });
+    expect(add).toHaveAttribute("aria-disabled", "true");
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "+ Dodaj potrzebną rzecz" }));
-    expect(within(dialog).getByLabelText("Nazwa")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Dodaj rzecz" })).toBeInTheDocument();
-
-    fireEvent.click(within(dialog).getByRole("button", { name: "Zwiń" }));
-    expect(within(dialog).queryByLabelText("Nazwa")).not.toBeInTheDocument();
-    expect(
-      within(dialog).getByRole("button", { name: "+ Dodaj potrzebną rzecz" }),
-    ).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "Termos" } });
+    expect(add).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(add);
+    expect(within(extras).getByRole("list", { name: "Co trzeba przynieść?" })).toHaveTextContent("Termos");
+    expect(input).toHaveValue("");
   });
 
   it("organizer first-term stepper done-screen CTA deep-links to the just-created term using the circle's slug", async () => {
@@ -2694,6 +2698,7 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
   beforeEach(() => {
     vi.resetAllMocks();
     mockOrganizerDefaults();
+    vi.mocked(locationsApi.getMyLocations).mockResolvedValue([PLACE]);
   });
 
   async function openAddGroupPage() {
@@ -2706,13 +2711,11 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
   async function openAddTermDialogWithDraftItem(itemName: string) {
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
     fireEvent.click(await screen.findByRole("link", { name: "+ Dodaj termin" }));
-    const dialog = await screen.findByRole("region", { name: "Dodaj termin zajęć" });
-    fireEvent.change(within(dialog).getByLabelText("Data"), { target: { value: "2026-02-01" } });
-    fireEvent.change(within(dialog).getByLabelText("Godzina"), { target: { value: "17:00" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "+ Dodaj potrzebną rzecz" }));
-    fireEvent.change(within(dialog).getByLabelText("Nazwa"), { target: { value: itemName } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Dodaj rzecz" }));
-    return dialog;
+    const page = await screen.findByRole("region", { name: "Nowy termin" });
+    await fillTermForm(page);
+    fireEvent.change(within(page).getByRole("textbox", { name: "Nowa rzecz do przyniesienia" }), { target: { value: itemName } });
+    fireEvent.click(within(page).getByRole("button", { name: "Dodaj" }));
+    return page;
   }
 
   it("add group: a server-rejected name shows an inline alert, no toast, and keeps the page with its input", async () => {
@@ -2817,7 +2820,7 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
     );
     expect(termsApi.createTerm).toHaveBeenCalledTimes(1);
     expect(termsApi.createNeededItem).toHaveBeenCalledWith({ term_id: TERM_ID, name: "Zła rzecz", description: undefined });
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Dodaj termin zajęć" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Nowy termin" })).not.toBeInTheDocument());
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
@@ -2832,7 +2835,7 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(TERM_REJECTED);
     expect(termsApi.createNeededItem).not.toHaveBeenCalled();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Dodaj termin zajęć" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Nowy termin" })).toBeInTheDocument();
   });
 
   it("add term: creates the term first, then the needed items by name (no resolveProduct)", async () => {
@@ -3223,17 +3226,20 @@ describe("AppPage — redesigned navigation and pages", () => {
     vi.mocked(locationsApi.getMyLocations).mockResolvedValue([PLACE]);
     renderPanel("/add/term");
 
-    const page = await screen.findByRole("region", { name: "Dodaj termin zajęć" });
-    await waitFor(() => expect(within(page).getAllByRole("radio", { checked: true })).not.toHaveLength(0));
+    const page = await screen.findByRole("region", { name: "Nowy termin" });
+    expect(await within(page).findByText("Grupa")).toBeInTheDocument();
+    fireEvent.click(within(page).getByRole("button", { name: /Inna\s*data/ }));
     fireEvent.change(within(page).getByLabelText("Data"), { target: { value: "2026-02-01" } });
     fireEvent.change(within(page).getByLabelText("Godzina"), { target: { value: "17:00" } });
     const submit = within(page).getByRole("button", { name: "Dodaj termin" });
-    expect(submit).toBeDisabled();
-    fireEvent.change(await within(page).findByRole("combobox", { name: "Miejsce" }), { target: { value: PLACE.id } });
+    expect(submit).toHaveAttribute("aria-disabled", "true");
+    expect(submit).toHaveAccessibleDescription("Brakuje: miejsca");
+    fireEvent.click(await within(page).findByRole("button", { name: "Wybierz miejsce" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Gdzie?" })).getByRole("button", { name: new RegExp(PLACE.label) }));
     fireEvent.click(submit);
 
     await waitFor(() => expect(termsApi.createTerm).toHaveBeenCalledWith(expect.objectContaining({ location_id: PLACE.id })));
-    await waitFor(() => expect(screen.queryByRole("region", { name: "Dodaj termin zajęć" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Nowy termin" })).not.toBeInTheDocument());
     expect(await screen.findByRole("status")).toHaveTextContent("Dodano termin");
   });
 
@@ -3242,7 +3248,7 @@ describe("AppPage — redesigned navigation and pages", () => {
     renderPanel("/add/wanted?name=Kask%20rowerowy");
 
     expect(await screen.findByRole("heading", { name: "Szukam rzeczy", level: 1 })).toBeInTheDocument();
-    expect(screen.getByLabelText("Czego szukasz?")).toHaveValue("Kask rowerowy");
+    expect(screen.getByRole("textbox", { name: "Czego szukasz?" })).toHaveValue("Kask rowerowy");
   });
 
   it("/add/product is a panel view with the item form", async () => {
@@ -3291,9 +3297,11 @@ describe("AppPage — Dodaj › Wydarzenie", () => {
   async function fillRequired() {
     const page = await screen.findByRole("region", { name: "Nowe wydarzenie" });
     fireEvent.change(within(page).getByLabelText("Nazwa"), { target: { value: "  Piknik w parku  " } });
-    fireEvent.change(within(page).getByLabelText("Data początku"), { target: { value: "2026-11-02" } });
+    fireEvent.click(within(page).getByRole("button", { name: "Pon, 2 listopada" }));
     fireEvent.change(within(page).getByLabelText("Godzina początku"), { target: { value: "17:00" } });
-    fireEvent.change(await within(page).findByRole("combobox", { name: "Miejsce" }), { target: { value: PLACE.id } });
+    fireEvent.click(await within(page).findByRole("button", { name: "Wybierz miejsce" }));
+    const places = await screen.findByRole("dialog", { name: "Gdzie?" });
+    fireEvent.click(within(places).getByRole("button", { name: new RegExp(PLACE.label) }));
     return page;
   }
 
@@ -3304,16 +3312,26 @@ describe("AppPage — Dodaj › Wydarzenie", () => {
     expect(await screen.findByRole("link", { name: /Wydarzenie/ })).toHaveAttribute("href", "/add/event");
   });
 
-  it("one-tap days fill the date", async () => {
+  it("day tiles cover the next five days, and „Inna data” opens the date field", async () => {
     mockGuestDefaults();
     renderPanel("/add/event");
 
     const page = await screen.findByRole("region", { name: "Nowe wydarzenie" });
-    const days = within(page).getByRole("group", { name: "Szybki wybór dnia" });
-    expect(within(days).getAllByRole("button").map((b) => b.textContent)).toEqual(["Dziś", "Jutro", "sob 31 paź", "ndz 1 lis"]);
-    fireEvent.click(within(days).getByRole("button", { name: "Jutro" }));
-    expect(within(page).getByLabelText("Data początku")).toHaveValue("2026-10-30");
-    expect(within(days).getByRole("button", { name: "Jutro" })).toHaveAttribute("aria-pressed", "true");
+    const days = within(page).getByRole("group", { name: "Dzień" });
+    expect(within(days).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+      "Dziś, 29 października",
+      "Jutro, 30 października",
+      "Sob, 31 października",
+      "Ndz, 1 listopada",
+      "Pon, 2 listopada",
+      "Innadata",
+    ]);
+    fireEvent.click(within(days).getByRole("button", { name: "Jutro, 30 października" }));
+    expect(within(days).getByRole("button", { name: "Jutro, 30 października" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(page).queryByLabelText("Data")).not.toBeInTheDocument();
+
+    fireEvent.click(within(days).getByRole("button", { name: /Inna\s*data/ }));
+    expect(within(page).getByLabelText("Data")).toHaveValue("2026-10-30");
   });
 
   it("an empty submit shows the field errors and sends nothing", async () => {
@@ -3321,8 +3339,9 @@ describe("AppPage — Dodaj › Wydarzenie", () => {
     renderPanel("/add/event");
 
     const page = await screen.findByRole("region", { name: "Nowe wydarzenie" });
-    const submit = within(page).getByRole("button", { name: "Zapisz wydarzenie" });
+    const submit = within(page).getByRole("button", { name: "Dodaj wydarzenie" });
     expect(submit).toHaveAttribute("aria-disabled", "true");
+    expect(submit).toHaveAccessibleDescription("Brakuje: nazwy, dnia, godziny i miejsca");
     fireEvent.click(submit);
 
     expect(await within(page).findByText("Podaj nazwę wydarzenia.")).toBeInTheDocument();
@@ -3339,8 +3358,12 @@ describe("AppPage — Dodaj › Wydarzenie", () => {
     renderPanel("/add/event");
 
     const page = await fillRequired();
-    fireEvent.change(within(page).getByLabelText(/Godzina końca/), { target: { value: "19:00" } });
-    fireEvent.click(within(page).getByRole("button", { name: "Zapisz wydarzenie" }));
+    fireEvent.click(within(page).getByRole("button", { name: "+ Godzina końca" }));
+    fireEvent.change(within(page).getByLabelText("Godzina końca"), { target: { value: "19:00" } });
+    expect(within(page).getByRole("button", { name: "Dodaj wydarzenie" })).toHaveAccessibleDescription(
+      `Pon 2 lis · 17:00–19:00 · ${PLACE.label}`,
+    );
+    fireEvent.click(within(page).getByRole("button", { name: "Dodaj wydarzenie" }));
 
     await waitFor(() =>
       expect(eventsApi.createEvent).toHaveBeenCalledWith({
@@ -3366,10 +3389,10 @@ describe("AppPage — Dodaj › Wydarzenie", () => {
     renderPanel("/add/event");
 
     const page = await fillRequired();
-    fireEvent.click(within(page).getByRole("button", { name: "Zapisz wydarzenie" }));
+    fireEvent.click(within(page).getByRole("button", { name: "Dodaj wydarzenie" }));
 
     expect(await within(page).findByText("Początek nie może być w przeszłości.")).toBeInTheDocument();
-    expect(within(page).getByRole("button", { name: "Zapisz wydarzenie" })).not.toBeDisabled();
+    expect(within(page).getByRole("button", { name: "Dodaj wydarzenie" })).not.toBeDisabled();
   });
 
   it("a failed banner upload keeps the saved event and offers a retry", async () => {
@@ -3383,8 +3406,9 @@ describe("AppPage — Dodaj › Wydarzenie", () => {
 
     const page = await fillRequired();
     const banner = new File(["x"], "baner.png", { type: "image/png" });
-    fireEvent.change(within(page).getByLabelText("Dodaj baner"), { target: { files: [banner] } });
-    fireEvent.click(within(page).getByRole("button", { name: "Zapisz wydarzenie" }));
+    fireEvent.change(within(page).getByLabelText(/Dodaj baner/), { target: { files: [banner] } });
+    expect(within(page).getByText("baner.png")).toBeInTheDocument();
+    fireEvent.click(within(page).getByRole("button", { name: "Dodaj wydarzenie" }));
 
     expect(
       await screen.findByText("Nie udało się wysłać banera. Wydarzenie jest zapisane bez banera."),

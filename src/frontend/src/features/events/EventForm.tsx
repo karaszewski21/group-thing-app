@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Field, INPUT_CLASS } from "../../components/shared/appComponents";
-import { FormStepSection } from "../../components/shared/FormStepSection";
-import { LocationPicker } from "../../components/shared/LocationPicker";
-import { PhotoGalleryField } from "../../components/shared/PhotoGalleryField";
-import { QuickDayChips } from "../../components/shared/QuickDayChips";
+import { useEffect, useState, type FormEvent } from "react";
+import { DayTiles, TimeBox } from "../../components/shared/DayTiles";
+import { FormCard, FormSubmitBar } from "../../components/shared/FormScreen";
+import { PlaceField } from "../../components/shared/PlaceField";
+import { useMyLocations } from "../../hooks/useMyLocations";
 import dayjs from "../../utils/dayjs";
 import {
+  BANNER_TYPES,
   EVENT_DESCRIPTION_MAX,
   EVENT_NAME_MAX,
   bannerFileError,
@@ -16,7 +16,9 @@ import {
 } from "./eventDraft";
 
 const ERROR_CLASS = "text-[12.5px] font-semibold text-danger";
-const SUBMIT_HINT_ID = "event-submit-hint";
+const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+/** The description counter shows only this close to the limit. */
+const COUNTER_FROM = EVENT_DESCRIPTION_MAX - 200;
 
 /** Wires an input to its inline error: `aria-invalid` plus `aria-describedby`. */
 function errorProps(message: string | undefined, errorId: string) {
@@ -30,6 +32,11 @@ function FieldError({ id, message }: { id: string; message: string | undefined }
       {message}
     </p>
   );
+}
+
+/** Joins Polish list words: „nazwy”, „nazwy i dnia”, „nazwy, dnia i miejsca”. */
+function joinPl(words: string[]): string {
+  return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} i ${words[words.length - 1]}`;
 }
 
 interface EventFormProps {
@@ -49,9 +56,10 @@ interface EventFormProps {
   onSubmit: () => void;
 }
 
-/** The event fields shared by `/add/event` and `/events/:id/edit`, in four
- * numbered sections and the save button; inline errors show once a field is
- * touched or a submit was attempted. */
+/** The event fields shared by `/add/event` and `/events/:id/edit`, as the
+ * cards of a `FormScreen` — „Co to za wydarzenie?”, „Kiedy?”, „Gdzie?” and
+ * the optional „Na stronie wydarzenia” — and the stuck submit bar; inline
+ * errors show once a field is touched or a submit was attempted. */
 export function EventForm({
   draft,
   onDraftChange,
@@ -66,17 +74,14 @@ export function EventForm({
   onSubmit,
 }: EventFormProps) {
   const [touched, setTouched] = useState<Partial<Record<keyof EventDraftErrors, boolean>>>({});
-  const errorRef = useRef<HTMLParagraphElement>(null);
+  const [endOpen, setEndOpen] = useState(draft.endTime !== "");
+  const { data: places } = useMyLocations();
   const now = dayjs();
   const today = now.format("YYYY-MM-DD");
   const errors = validateEventDraft(draft, now, savedStart);
   const invalid = Object.keys(errors).length > 0;
-  const bannerUrl = useBannerPreview(banner?.value ?? null);
   const visible = (field: keyof EventDraftErrors) => (showErrors || touched[field] ? errors[field] : undefined);
-
-  useEffect(() => {
-    if (error) errorRef.current?.focus();
-  }, [error]);
+  const showEnd = endOpen || draft.endTime !== "";
 
   function set<K extends keyof EventDraft>(key: K, value: EventDraft[K]) {
     onDraftChange({ ...draft, [key]: value });
@@ -101,146 +106,147 @@ export function EventForm({
   const endError = visible("end");
   const descriptionError = visible("description");
   const locationError = visible("location");
+  const descriptionLength = charCount(draft.description);
+
+  const missing = [
+    draft.name.trim() === "" && "nazwy",
+    draft.date === "" && "dnia",
+    draft.startTime === "" && "godziny",
+    draft.locationId === null && "miejsca",
+  ].filter((word): word is string => typeof word === "string");
+  const day = draft.date ? dayjs(draft.date).format("ddd D MMM").replace(".", "") : "";
+  const hours = draft.endTime ? `${draft.startTime}–${draft.endTime}` : draft.startTime;
+  const placeLabel = places.find((l) => l.id === draft.locationId)?.label;
+  const summary = !invalid
+    ? [day.charAt(0).toUpperCase() + day.slice(1), hours, placeLabel].filter(Boolean).join(" · ")
+    : missing.length > 0
+      ? `Brakuje: ${joinPl(missing)}`
+      : "Popraw zaznaczone pola";
 
   return (
-    <form noValidate onSubmit={submit}>
-      <div className="grid grid-cols-1 gap-4">
-        <div className="flex min-w-0 flex-col gap-4">
-          <FormStepSection step={1} headingId="event-form-step-1" title="Co to za wydarzenie?">
-            {banner && <BannerField preview={bannerUrl} onChange={banner.onChange} disabled={busy} />}
-            <Field label="Nazwa" required htmlFor="event-name">
-              <input
-                id="event-name"
-                value={draft.name}
-                maxLength={EVENT_NAME_MAX}
-                placeholder="Np. Piknik w parku"
-                {...errorProps(nameError, "event-name-error")}
-                onChange={(e) => set("name", e.target.value)}
-                onBlur={() => touch("name")}
-                className={INPUT_CLASS}
-              />
-              <FieldError id="event-name-error" message={nameError} />
-            </Field>
-          </FormStepSection>
+    <form noValidate onSubmit={submit} className="contents">
+      <FormCard title="Co to za wydarzenie?" headingId="event-form-what">
+        <input
+          id="event-name"
+          aria-label="Nazwa"
+          value={draft.name}
+          maxLength={EVENT_NAME_MAX}
+          placeholder="Np. Piknik w parku"
+          {...errorProps(nameError, "event-name-error")}
+          onChange={(e) => set("name", e.target.value)}
+          onBlur={() => touch("name")}
+          className={`min-h-13 rounded-2xl border-[1.5px] bg-cream px-3.5 text-[17px] font-bold text-ink ${nameError ? "border-danger" : "border-line"}`}
+        />
+        <FieldError id="event-name-error" message={nameError} />
+      </FormCard>
 
-          <FormStepSection step={2} headingId="event-form-step-2" title="Kiedy?">
-            <QuickDayChips value={draft.date} onPick={(date) => set("date", date)} />
-            <Field label="Data" required htmlFor="event-date">
-              <input
-                id="event-date"
-                type="date"
-                aria-label="Data początku"
-                min={savedStart && savedStart.slice(0, 10) < today ? undefined : today}
-                value={draft.date}
-                {...errorProps(startError, "event-start-error")}
-                onChange={(e) => set("date", e.target.value)}
-                onBlur={() => {
-                  if (draft.startTime !== "") touch("start");
-                }}
-                className={`${INPUT_CLASS} min-w-0`}
+      <FormCard title="Kiedy?" headingId="event-form-when">
+        <DayTiles
+          idPrefix={placeIdPrefix}
+          value={draft.date}
+          onChange={(date) => set("date", date)}
+          min={savedStart && savedStart.slice(0, 10) < today ? undefined : today}
+          invalid={startError !== undefined}
+          describedBy={startError ? "event-start-error" : undefined}
+          onBlur={() => {
+            if (draft.startTime !== "") touch("start");
+          }}
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <TimeBox
+            id="event-start-time"
+            label="Od"
+            ariaLabel="Godzina początku"
+            value={draft.startTime}
+            onChange={(time) => set("startTime", time)}
+            invalid={startError !== undefined}
+            describedBy={startError ? "event-start-error" : undefined}
+            onBlur={() => touch("start")}
+          />
+          {showEnd ? (
+            <div className="relative">
+              <TimeBox
+                id="event-end"
+                label="Do"
+                ariaLabel="Godzina końca"
+                value={draft.endTime}
+                onChange={(time) => set("endTime", time)}
+                invalid={endError !== undefined}
+                describedBy={endError ? "event-end-error" : undefined}
+                onBlur={() => touch("end")}
               />
-            </Field>
-            <div className="grid grid-cols-2 gap-2.5">
-              <Field label="Od" required htmlFor="event-start-time">
-                <input
-                  id="event-start-time"
-                  type="time"
-                  aria-label="Godzina początku"
-                  value={draft.startTime}
-                  {...errorProps(startError, "event-start-error")}
-                  onChange={(e) => set("startTime", e.target.value)}
-                  onBlur={() => touch("start")}
-                  className={`${INPUT_CLASS} min-w-0`}
-                />
-              </Field>
-              <Field label="Do (opcjonalnie)" htmlFor="event-end">
-                <input
-                  id="event-end"
-                  type="time"
-                  aria-label="Godzina końca (opcjonalnie)"
-                  value={draft.endTime}
-                  {...errorProps(endError, "event-end-error")}
-                  onChange={(e) => set("endTime", e.target.value)}
-                  onBlur={() => touch("end")}
-                  className={`${INPUT_CLASS} min-w-0`}
-                />
-              </Field>
+              <button
+                type="button"
+                aria-label="Usuń godzinę końca"
+                onClick={() => {
+                  setEndOpen(false);
+                  set("endTime", "");
+                }}
+                className={`absolute top-1 right-1 flex size-9 items-center justify-center rounded-full text-sm text-ink-soft hover:bg-paper ${FOCUS_RING}`}
+              >
+                ✕
+              </button>
             </div>
-            <FieldError id="event-start-error" message={startError} />
-            <FieldError id="event-end-error" message={endError} />
-          </FormStepSection>
-
-          <FormStepSection step={3} headingId="event-form-step-3" title="Gdzie?">
-            {/* The picker names itself through its aria-label; the Field label is visible copy. */}
-            <Field label="Miejsce" required labelId={`${placeIdPrefix}-label`}>
-              <LocationPicker
-                value={draft.locationId}
-                onChange={(id) => {
-                  touch("location");
-                  set("locationId", id);
-                }}
-                label="Miejsce"
-                idPrefix={placeIdPrefix}
-                required
-                invalid={locationError !== undefined}
-                errorText={locationError}
-              />
-            </Field>
-          </FormStepSection>
-
-          <FormStepSection step={4} headingId="event-form-step-4" title="Opis" optional>
-            <Field label="Opis" htmlFor="event-description">
-              <textarea
-                id="event-description"
-                rows={4}
-                value={draft.description}
-                maxLength={EVENT_DESCRIPTION_MAX}
-                placeholder="Co planujecie, co warto zabrać"
-                aria-invalid={descriptionError ? true : undefined}
-                aria-describedby={
-                  descriptionError ? "event-description-counter event-description-error" : "event-description-counter"
-                }
-                onChange={(e) => set("description", e.target.value)}
-                onBlur={() => touch("description")}
-                className={INPUT_CLASS}
-              />
-              <p id="event-description-counter" className="text-right text-[11.5px] text-ink-soft">
-                {charCount(draft.description)} / {EVENT_DESCRIPTION_MAX}
-              </p>
-              <FieldError id="event-description-error" message={descriptionError} />
-            </Field>
-          </FormStepSection>
-        </div>
-
-        <div>
-          {error && (
-            <p
-              ref={errorRef}
-              role="alert"
-              tabIndex={-1}
-              className="mb-3 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] text-danger"
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEndOpen(true)}
+              className={`min-h-15 rounded-2xl border-[1.5px] border-dashed border-line-strong bg-paper text-[14.5px] font-extrabold text-primary-fg ${FOCUS_RING}`}
             >
-              {error}
-            </p>
-          )}
-          {/* Invalid input keeps the button focusable (aria-disabled) so the hint reaches
-              keyboard and screen-reader users; only a running save disables it natively. */}
-          <button
-            type="submit"
-            disabled={busy}
-            aria-disabled={!busy && invalid ? true : undefined}
-            aria-describedby={invalid ? SUBMIT_HINT_ID : undefined}
-            className="min-h-14 w-full rounded-full bg-mint px-5 text-[17px] font-extrabold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
-          >
-            {busy ? "Zapisywanie…" : submitLabel}
-          </button>
-          {invalid && (
-            <p id={SUBMIT_HINT_ID} className="mt-2.5 px-2 text-center text-[12.5px] leading-snug text-ink-soft">
-              Uzupełnij nazwę, datę, godzinę początku i miejsce, aby zapisać.
-            </p>
+              + Godzina końca
+            </button>
           )}
         </div>
-      </div>
+        <FieldError id="event-start-error" message={startError} />
+        <FieldError id="event-end-error" message={endError} />
+      </FormCard>
+
+      <FormCard title="Gdzie?" headingId="event-form-where">
+        <PlaceField
+          value={draft.locationId}
+          onChange={(id) => {
+            touch("location");
+            set("locationId", id);
+          }}
+          idPrefix={placeIdPrefix}
+          invalid={locationError !== undefined}
+          errorText={locationError}
+        />
+      </FormCard>
+
+      <FormCard title="Na stronie wydarzenia" headingId="event-form-page" note="Wszystko tutaj jest opcjonalne.">
+        {banner && <BannerRow value={banner.value} onChange={banner.onChange} disabled={busy} />}
+        <label className="flex flex-col gap-1.5">
+          <span className="text-[15px] font-extrabold text-ink">Opis</span>
+          <textarea
+            id="event-description"
+            rows={4}
+            value={draft.description}
+            maxLength={EVENT_DESCRIPTION_MAX}
+            placeholder="Co będzie się działo? Np. co zabrać, jak dojść."
+            aria-invalid={descriptionError ? true : undefined}
+            aria-describedby={descriptionError ? "event-description-error" : undefined}
+            onChange={(e) => set("description", e.target.value)}
+            onBlur={() => touch("description")}
+            className={`rounded-2xl border-[1.5px] bg-cream px-3.5 py-3 text-base text-ink ${descriptionError ? "border-danger" : "border-line"}`}
+          />
+        </label>
+        {descriptionLength >= COUNTER_FROM && (
+          <p className="text-right text-[11.5px] text-ink-soft">
+            {descriptionLength} / {EVENT_DESCRIPTION_MAX}
+          </p>
+        )}
+        <FieldError id="event-description-error" message={descriptionError} />
+      </FormCard>
+
+      <FormSubmitBar
+        label={submitLabel}
+        busy={busy}
+        ready={!invalid}
+        summary={summary}
+        error={error}
+        summaryId="event-submit-summary"
+      />
     </form>
   );
 }
@@ -259,47 +265,91 @@ function useBannerPreview(file: File | null): string | null {
   return preview && preview.file === file ? preview.url : null;
 }
 
-/** Optional banner in the shared photo slider (a single wide photo). An
- * invalid file is refused here and the previous choice is kept. */
-function BannerField({
-  preview,
+/** The optional banner in one row: „Dodaj baner”, or the picked photo with
+ * „Zmień” and „Usuń”. An invalid file is refused and the previous choice kept. */
+function BannerRow({
+  value,
   onChange,
   disabled,
 }: {
-  preview: string | null;
+  value: File | null;
   onChange: (file: File | null) => void;
   disabled: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const preview = useBannerPreview(value);
 
-  function pick([file]: File[]) {
-    if (!file) return;
-    const invalid = bannerFileError(file);
-    setError(invalid);
-    if (!invalid) onChange(file);
-  }
+  const fileInput = (
+    <input
+      type="file"
+      accept={BANNER_TYPES}
+      disabled={disabled}
+      className="sr-only"
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        const invalid = bannerFileError(file);
+        setError(invalid);
+        if (!invalid) onChange(file);
+      }}
+    />
+  );
 
   return (
-    <section aria-labelledby="event-banner-heading" className="flex flex-col gap-1.5">
-      <PhotoGalleryField
-        photos={preview ? [{ id: preview, src: preview }] : []}
-        max={1}
-        disabled={disabled}
-        onFiles={pick}
-        onRemove={() => {
-          setError(null);
-          onChange(null);
-        }}
-        noun="baner"
-        addLabel="Dodaj baner"
-        variant="create"
-      />
-      <p className="text-[11.5px] text-ink-soft">JPG, PNG lub WebP, do 5 MB</p>
+    <div className="flex flex-col gap-1.5">
+      {value ? (
+        <div className="flex items-center gap-3">
+          {preview ? (
+            <img src={preview} alt="" className="h-12 w-21 flex-none rounded-xl object-cover" />
+          ) : (
+            <span aria-hidden="true" className="h-12 w-21 flex-none rounded-xl bg-line" />
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12.5px] font-bold text-ink-soft">Baner</span>
+            <span className="block truncate text-[15px] font-extrabold text-ink">{value.name}</span>
+          </span>
+          <label
+            className={`flex min-h-11 flex-none cursor-pointer items-center rounded-full border-[1.5px] border-line bg-paper px-3.5 text-sm font-extrabold text-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring`}
+          >
+            Zmień{" "}
+            <span className="sr-only">baner</span>
+            {fileInput}
+          </label>
+          <button
+            type="button"
+            aria-label="Usuń baner"
+            disabled={disabled}
+            onClick={() => {
+              setError(null);
+              onChange(null);
+            }}
+            className={`flex size-11 flex-none items-center justify-center rounded-full text-ink-soft hover:bg-danger-soft hover:text-danger ${FOCUS_RING}`}
+          >
+            ✕
+          </button>
+        </div>
+      ) : (
+        <label className="flex min-h-16 cursor-pointer items-center gap-3 rounded-[18px] border-[1.5px] border-dashed border-line-strong bg-cream px-3.5 py-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-focus-ring">
+          <span aria-hidden="true" className="flex h-12 w-21 flex-none items-center justify-center rounded-xl bg-line text-ink-soft">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="5" width="18" height="14" rx="3" />
+              <circle cx="9" cy="10" r="1.8" />
+              <path d="M21 16l-5-5-8 8" />
+            </svg>
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-extrabold text-primary-fg">Dodaj baner</span>
+            <span className="block text-[13px] text-ink-soft">Zdjęcie na górze strony. JPG, PNG lub WebP, do 5 MB.</span>
+          </span>
+          {fileInput}
+        </label>
+      )}
       {error && (
         <p role="alert" className={ERROR_CLASS}>
           {error}
         </p>
       )}
-    </section>
+    </div>
   );
 }

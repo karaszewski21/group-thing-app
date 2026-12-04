@@ -50,7 +50,6 @@ const CAP_MESSAGE = "Masz już 30 aktywnych poszukiwań. Zamknij któreś, aby d
 const CONTACT_MESSAGE =
   "Nazwa i opis nie mogą zawierać danych kontaktowych (numeru telefonu, e-maila, linków ani komunikatorów)";
 const NAME_NEEDS_A_WORD_MESSAGE = "Wpisz, czego szukasz — nazwa nie może składać się z samych spójników i przyimków.";
-const NAME_HINT = "Wpisz, czego szukasz (3–80 znaków).";
 const NAME_ERROR = "Nazwa musi mieć od 3 do 80 znaków.";
 const SAVED = makeWant({ id: "want-9" });
 const EDITED = makeWant({
@@ -82,10 +81,24 @@ function renderEdit() {
   });
 }
 
-const nameInput = () => screen.getByLabelText("Czego szukasz?");
-const disclosure = () => screen.getByRole("button", { name: "Doprecyzuj (opcjonalnie)" });
-const chip = (name: string) => screen.getByRole("button", { name });
+const nameInput = () => screen.getByRole("textbox", { name: "Czego szukasz?" });
+const noteInput = () => screen.getByRole("textbox", { name: "Notatka dla siebie" });
+const modeRow = () => screen.getByRole("button", { name: /^Jak chcesz dostać\?/ });
+const categoryRow = () => screen.getByRole("button", { name: /^Kategoria/ });
 const submitButton = (name = "Zapisz poszukiwanie") => screen.getByRole("button", { name });
+
+/** Opens „Jak chcesz dostać?” and returns its options by label. */
+function openModeSheet() {
+  fireEvent.click(modeRow());
+  const sheet = screen.getByRole("dialog", { name: "Jak chcesz dostać?" });
+  return { sheet, option: (label: string) => within(sheet).getByRole("button", { name: new RegExp(`^${label} `) }) };
+}
+
+/** Opens „Gdzie szukać?” from the „Gdzie?” card. */
+function openWhereSheet() {
+  fireEvent.click(screen.getByRole("button", { name: "Zmień miejsce" }));
+  return screen.getByRole("dialog", { name: "Gdzie szukać?" });
+}
 
 function typeName(value: string) {
   fireEvent.change(nameInput(), { target: { value } });
@@ -115,55 +128,36 @@ beforeEach(() => {
 });
 
 describe("WantFormView", () => {
-  it("empty create form: copy, collapsed disclosure, field order and a submit blocked by aria-disabled with the hint", async () => {
+  it("empty create form: one screen of cards in order, nothing hidden, and a submit blocked by aria-disabled with the summary", async () => {
     renderCreate();
 
     expect(screen.getByRole("heading", { level: 1, name: "Szukam rzeczy" })).toBeInTheDocument();
-    expect(
-      screen.getByText("Napisz, czego szukasz — damy znać, gdy ktoś doda pasującą rzecz."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "‹ Dodaj" })).toHaveAttribute("href", "/add");
+    expect(screen.getByText("Damy znać, gdy ktoś doda pasującą rzecz.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wróć do Dodaj" })).toHaveAttribute("href", "/add");
     expect(nameInput()).toHaveAttribute("placeholder", "Np. kask rowerowy dla dziecka");
-    expect(screen.getByText("0/80 znaków")).toBeInTheDocument();
+    expect(nameInput()).toHaveAccessibleDescription("Krótko, jak w ogłoszeniu: 2–4 słowa działają najlepiej.");
+    expect(screen.queryByText(/znaków/)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Anuluj" })).not.toBeInTheDocument();
 
-    const toggle = disclosure();
-    expect(toggle).toHaveAttribute("type", "button");
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
-    expect(panel).not.toBeNull();
-    expect(within(toggle).getByText("▸")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.queryByLabelText("Notatka dla siebie")).not.toBeInTheDocument();
+    const where = screen.getByRole("region", { name: "Gdzie?" });
+    expect(where).toHaveTextContent("Cała Polska");
+    expect(where).toHaveTextContent("Rzeczy z całego kraju");
+    expect(categoryRow()).toHaveAccessibleName("Kategoria Np. zabawki albo rowery: Dowolna");
+    expect(modeRow()).toHaveTextContent("Obojętnie");
+    expect(noteInput()).toHaveAttribute("placeholder", "Rozmiar, kolor, do kiedy potrzebujesz");
 
     const submit = submitButton();
     expect(submit).toHaveAttribute("aria-disabled", "true");
     expect(submit).not.toBeDisabled();
-    expect(submit).toHaveAccessibleDescription(NAME_HINT);
-    expect(screen.getByText(NAME_HINT)).toBeVisible();
+    expect(submit).toHaveAccessibleDescription("Brakuje: nazwy rzeczy");
     fireEvent.click(submit);
     expect(wantsApi.createWant).not.toHaveBeenCalled();
 
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(within(toggle).getByText("▾")).toHaveAttribute("aria-hidden", "true");
-    const note = screen.getByLabelText("Notatka dla siebie");
-    expect(panel).toContainElement(note);
-    expect(note).toHaveAttribute("placeholder", "Rozmiar, kolor, do kiedy potrzebujesz");
-    expect(screen.getByText("Widzisz ją tylko Ty. 0/300 znaków")).toBeInTheDocument();
-    const locality = screen.getByRole("combobox", { name: "Miejscowość" });
-    expect(locality).toHaveAttribute("placeholder", "Cała Polska — wpisz, aby zawęzić");
-    expect(screen.getByRole("group", { name: "Jak chcesz dostać rzecz?" })).toBeInTheDocument();
-    expectInOrder([
-      nameInput(),
-      toggle,
-      screen.getByRole("button", { name: "Kategoria Dowolna kategoria" }),
-      chip("Obojętnie"),
-      chip("Oddam"),
-      chip("Zamiana"),
-      locality,
-      note,
-      submit,
-    ]);
+    expectInOrder([nameInput(), screen.getByRole("button", { name: "Zmień miejsce" }), categoryRow(), modeRow(), noteInput(), submit]);
+
+    typeName("Kask rowerowy");
+    expect(submit).not.toHaveAttribute("aria-disabled");
+    expect(submit).toHaveAccessibleDescription("„Kask rowerowy” · Cała Polska");
     await settle();
   });
 
@@ -172,21 +166,24 @@ describe("WantFormView", () => {
     renderCreate(`?name=rowerek%20biegowy&category=${BIKES_ID}&offer_type=GIFT&locality=0937730&radius=10`);
 
     expect(nameInput()).toHaveValue("rowerek biegowy");
-    expect(screen.getByText("15/80 znaków")).toBeInTheDocument();
-    expect(disclosure()).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("link", { name: "‹ Szukaj" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Wróć do wyszukiwania" })).toHaveAttribute(
       "href",
       `/search?q=rowerek+biegowy&category=${BIKES_ID}&offer_type=GIFT&locality=0937730&radius=10`,
     );
-    expect(chip("Oddam")).toHaveAttribute("aria-pressed", "true");
-    expect(chip("Obojętnie")).toHaveAttribute("aria-pressed", "false");
-    expect(await screen.findByRole("button", { name: /^Kategoria .*Pojazdy dla dzieci/ })).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Zmień miejscowość Kęty" })).toBeInTheDocument();
+    expect(modeRow()).toHaveTextContent("Za darmo");
+    await waitFor(() => expect(categoryRow()).toHaveTextContent("Pojazdy dla dzieci"));
+    const where = screen.getByRole("region", { name: "Gdzie?" });
+    await waitFor(() => expect(where).toHaveTextContent("Kęty i okolice"));
+    expect(where).toHaveTextContent("Do 10 km od miejscowości");
     expect(localitiesApi.getLocality).toHaveBeenCalledWith("0937730");
-    expect(chip("+10 km")).toHaveAttribute("aria-pressed", "true");
+    const sheet = openWhereSheet();
+    expect(within(sheet).getByRole("button", { name: "+10 km" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(sheet).getByRole("button", { name: "Zmień miejscowość Kęty" })).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Gotowe" }));
 
     const submit = submitButton();
     expect(submit).not.toHaveAttribute("aria-disabled");
+    expect(submit).toHaveAccessibleDescription("„rowerek biegowy” · Kęty +10 km · za darmo");
     fireEvent.click(submit);
 
     await waitFor(() => expect(replaceCalls()).toEqual([{ method: "replace", url: "/wanted/want-9", scroll: true }]));
@@ -230,11 +227,10 @@ describe("WantFormView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(NAME_ERROR);
     expect(name).toHaveAttribute("aria-invalid", "true");
     expect(name).toHaveAccessibleDescription(expect.stringContaining(NAME_ERROR));
-    expect(disclosure()).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("link", { name: "‹ Szukaj" })).toHaveAttribute("href", "/search?q=tv");
+    expect(screen.getByRole("link", { name: "Wróć do wyszukiwania" })).toHaveAttribute("href", "/search?q=tv");
     const submit = submitButton();
     expect(submit).toHaveAttribute("aria-disabled", "true");
-    expect(submit).toHaveAccessibleDescription(NAME_ERROR);
+    expect(submit).toHaveAccessibleDescription("Popraw nazwę (3–80 znaków)");
     fireEvent.click(submit);
     expect(wantsApi.createWant).not.toHaveBeenCalled();
 
@@ -242,41 +238,46 @@ describe("WantFormView", () => {
     typeName(tooLong);
     expect(name).toHaveValue(tooLong);
     expect(screen.getByRole("alert")).toHaveTextContent(NAME_ERROR);
+    expect(screen.getByText("81/80 znaków")).toBeInTheDocument();
 
     typeName("kask rowerowy");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(name).not.toHaveAttribute("aria-invalid");
     expect(submit).not.toHaveAttribute("aria-disabled");
 
-    fireEvent.click(disclosure());
-    const note = screen.getByLabelText("Notatka dla siebie");
+    const note = noteInput();
     fireEvent.change(note, { target: { value: "n".repeat(301) } });
     expect(screen.getByRole("alert")).toHaveTextContent("Notatka może mieć najwyżej 300 znaków.");
-    expect(screen.getByText("Widzisz ją tylko Ty. 301/300 znaków")).toBeInTheDocument();
+    expect(screen.getByText("301/300 znaków")).toBeInTheDocument();
     expect(note).toHaveAttribute("aria-invalid", "true");
     expect(submit).toHaveAttribute("aria-disabled", "true");
-    expect(submit).toHaveAccessibleDescription("Notatka może mieć najwyżej 300 znaków.");
+    expect(submit).toHaveAccessibleDescription("Skróć notatkę (do 300 znaków)");
     fireEvent.click(submit);
     expect(wantsApi.createWant).not.toHaveBeenCalled();
     await settle();
   });
 
-  it("offer chips are exclusive and „Obojętnie” sends null", async () => {
+  it("„Jak chcesz dostać?” is one choice in a sheet, said from the searcher's side, and „Obojętnie” sends null", async () => {
     vi.mocked(wantsApi.createWant).mockResolvedValue(SAVED);
     renderCreate();
     typeName("  Kask rowerowy ");
-    fireEvent.click(disclosure());
 
+    let mode = openModeSheet();
     const pressed = () =>
-      ["Obojętnie", "Oddam", "Zamiana"].filter((name) => chip(name).getAttribute("aria-pressed") === "true");
+      ["Obojętnie", "Za darmo", "Zamiana", "Za punkty"].filter(
+        (label) => mode.option(label).getAttribute("aria-pressed") === "true",
+      );
     expect(pressed()).toEqual(["Obojętnie"]);
-    fireEvent.click(chip("Zamiana"));
+    expect(within(mode.sheet).queryByText("Oddam")).not.toBeInTheDocument();
+    fireEvent.click(mode.option("Zamiana"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(modeRow()).toHaveTextContent("Zamiana");
+    expect(submitButton()).toHaveAccessibleDescription("„Kask rowerowy” · Cała Polska · zamiana");
+
+    mode = openModeSheet();
     expect(pressed()).toEqual(["Zamiana"]);
-    fireEvent.click(chip("Oddam"));
-    expect(pressed()).toEqual(["Oddam"]);
-    fireEvent.click(chip("Obojętnie"));
-    expect(pressed()).toEqual(["Obojętnie"]);
-    fireEvent.change(screen.getByLabelText("Notatka dla siebie"), { target: { value: " Rozmiar S " } });
+    fireEvent.click(mode.option("Obojętnie"));
+    fireEvent.change(noteInput(), { target: { value: " Rozmiar S " } });
 
     fireEvent.click(submitButton());
 
@@ -297,27 +298,33 @@ describe("WantFormView", () => {
     vi.mocked(wantsApi.createWant).mockResolvedValue(SAVED);
     renderCreate();
     typeName("Kask");
-    fireEvent.click(disclosure());
+    const sheet = openWhereSheet();
 
-    expect(screen.queryByRole("button", { name: "Tylko tu" })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Tylko tu" })).not.toBeInTheDocument();
     expect(screen.queryByText(/Ostatnio/)).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Lokalizacja" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Województwo/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: /Większe miasta/ })).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Miejscowość" }), { target: { value: "Kęt" } });
-    fireEvent.click(within(await screen.findByRole("listbox")).getByRole("option"));
+    const locality = within(sheet).getByRole("combobox", { name: "Miejscowość" });
+    expect(locality).toHaveAttribute("placeholder", "Cała Polska — wpisz, aby zawęzić");
+    fireEvent.change(locality, { target: { value: "Kęt" } });
+    fireEvent.click(within(await within(sheet).findByRole("listbox")).getByRole("option"));
 
+    const chip = (name: string) => within(sheet).getByRole("button", { name });
     expect(chip("Tylko tu")).toHaveAttribute("aria-pressed", "true");
     for (const name of ["+10 km", "+25 km", "+50 km"]) expect(chip(name)).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(chip("+25 km"));
     fireEvent.click(chip("Tylko tu"));
+    fireEvent.click(chip("Gotowe"));
+    expect(screen.getByRole("region", { name: "Gdzie?" })).toHaveTextContent("Tylko ta miejscowość");
 
-    fireEvent.click(screen.getByRole("button", { name: "Kategoria Dowolna kategoria" }));
-    const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByRole("button", { name: "Dowolna kategoria" })).toHaveAttribute("type", "button");
-    fireEvent.click(await within(sheet).findByRole("button", { name: "Zabawki" }));
-    fireEvent.click(within(sheet).getByRole("button", { name: "Wybierz „Zabawki”" }));
+    fireEvent.click(categoryRow());
+    const categories = await screen.findByRole("dialog");
+    expect(within(categories).getByRole("button", { name: "Dowolna kategoria" })).toHaveAttribute("type", "button");
+    fireEvent.click(await within(categories).findByRole("button", { name: "Zabawki" }));
+    fireEvent.click(within(categories).getByRole("button", { name: "Wybierz „Zabawki”" }));
+    expect(categoryRow()).toHaveTextContent("Zabawki");
 
     fireEvent.click(submitButton());
 
@@ -336,7 +343,7 @@ describe("WantFormView", () => {
     setItem.mockRestore();
   });
 
-  it("shows server errors verbatim above the name, adds „Zobacz listę” for the limit and keeps the form filled", async () => {
+  it("shows server errors verbatim over the submit button, adds „Zobacz listę” for the limit and keeps the form filled", async () => {
     let rejectSave: (error: unknown) => void = () => {};
     vi.mocked(wantsApi.createWant).mockImplementationOnce(
       () =>
@@ -355,7 +362,7 @@ describe("WantFormView", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(CAP_MESSAGE);
     expect(within(alert).getByRole("link", { name: "Zobacz listę" })).toHaveAttribute("href", "/wanted");
-    expect(alert.compareDocumentPosition(nameInput()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(alert.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(nameInput()).toHaveValue("Hulajnoga");
     expect(submit).not.toBeDisabled();
     expect(replaceCalls()).toEqual([]);
@@ -408,20 +415,15 @@ describe("WantFormView", () => {
     renderEdit();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Edytuj poszukiwanie" })).toBeInTheDocument();
-    expect(screen.queryByText(/Napisz, czego szukasz/)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "‹ Rowerek biegowy" })).toHaveAttribute("href", "/wanted/want-1");
+    expect(screen.getByRole("link", { name: "Wróć do poszukiwania" })).toHaveAttribute("href", "/wanted/want-1");
     expect(screen.getByRole("link", { name: "Anuluj" })).toHaveAttribute("href", "/wanted/want-1");
-    expect(
-      screen.getByText("Zmiana nazwy, kategorii, sposobu lub miejsca wyszuka dopasowania od nowa."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Po zmianie nazwy, miejsca lub filtrów szukamy od nowa.")).toBeInTheDocument();
     expect(nameInput()).toHaveValue("Rowerek biegowy");
-    expect(disclosure()).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByLabelText("Notatka dla siebie")).toHaveValue("Dla 3-latka");
-    expect(chip("Oddam")).toHaveAttribute("aria-pressed", "true");
-    expect(await screen.findByRole("button", { name: "Zmień miejscowość Kęty" })).toBeInTheDocument();
-    expect(chip("+10 km")).toHaveAttribute("aria-pressed", "true");
+    expect(noteInput()).toHaveValue("Dla 3-latka");
+    expect(modeRow()).toHaveTextContent("Za darmo");
+    await waitFor(() => expect(screen.getByRole("region", { name: "Gdzie?" })).toHaveTextContent("Kęty i okolice"));
 
-    fireEvent.click(chip("Zamiana"));
+    fireEvent.click(openModeSheet().option("Zamiana"));
     fireEvent.click(submitButton("Zapisz zmiany"));
 
     await waitFor(() => expect(replaceCalls()).toEqual([{ method: "replace", url: "/wanted/want-1", scroll: true }]));

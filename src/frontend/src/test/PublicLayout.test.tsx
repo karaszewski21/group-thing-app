@@ -38,6 +38,7 @@ function renderPublicPage(initialEntry = "/skrzaty") {
       ),
       "/profile": inLayout(<h1>Profil</h1>),
       "/messages/:conversationId": inLayout(<h1>Wątek</h1>),
+      "/scenes/:id": inLayout(<h1>Kreator sceny</h1>),
       "/search": inLayout(<SearchPage />),
       "/login": <h1>Logowanie</h1>,
     },
@@ -127,6 +128,22 @@ describe("PublicLayout", () => {
     expect(screen.getByRole("navigation", { name: "Menu konta" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Szukaj rzeczy i spotkań" })).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Nawigacja główna" })).toBeInTheDocument();
+  });
+
+  it("the scene editor hides both global bars below 900 px, and only there", () => {
+    mockAuth = { token: "tok" };
+    renderPublicPage("/scenes/new");
+
+    const topBar = screen.getByRole("navigation", { name: "Menu konta" }).closest("header");
+    expect(topBar).toHaveClass("max-[899.98px]:hidden");
+    expect(screen.getByRole("navigation", { name: "Nawigacja główna" }).parentElement).toHaveClass("contents", "max-[899.98px]:hidden");
+  });
+
+  it("other pages keep both global bars on a phone", () => {
+    renderPublicPage();
+
+    expect(screen.getByRole("navigation", { name: "Menu konta" }).closest("header")).not.toHaveClass("max-[899.98px]:hidden");
+    expect(screen.getByRole("navigation", { name: "Nawigacja główna" }).parentElement).not.toHaveClass("max-[899.98px]:hidden");
   });
 
   it("/login sits inside the layout with both global bars", () => {
