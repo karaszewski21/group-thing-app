@@ -91,8 +91,12 @@ async function setSaveState(state: PluginSaveState) {
   await post("saveState", { state });
 }
 
+/** „Usuń scenę…” in the „⋯” menu, opening the menu first when it is closed. */
 function deleteButton(): HTMLElement {
-  return screen.getByRole("button", { name: "Usuń scenę" });
+  const open = screen.queryByRole("menuitem", { name: "Usuń scenę…" });
+  if (open) return open;
+  fireEvent.click(screen.getByRole("button", { name: "Więcej opcji sceny" }));
+  return screen.getByRole("menuitem", { name: "Usuń scenę…" });
 }
 
 beforeEach(() => {
@@ -112,9 +116,26 @@ describe("SceneEditorPage (/scenes/new, /scenes/:id)", () => {
     const direct = await frame();
     expect(direct.src).toBe(`${PLUGIN_URL}mine/s-fire#${encodeURIComponent(direct.name)}`);
     expect(direct.name.startsWith("RENDER{")).toBe(true);
-    expect(screen.getByRole("link", { name: "‹ Sceny" })).toHaveAttribute("href", "/scenes");
+    expect(screen.getByRole("link", { name: "Moje sceny" })).toHaveAttribute("href", "/scenes");
+    expect(screen.getByRole("link", { name: "Gotowe" })).toHaveAttribute("href", "/scenes");
     expect(await screen.findByText("Ognisko na plaży")).toBeInTheDocument();
     expect(deleteButton()).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("keeps „Usuń scenę…” in the „⋯” menu, which Esc closes with the focus back on its button", async () => {
+    renderPage("/scenes/s-fire");
+    await frame();
+    const toggle = screen.getByRole("button", { name: "Więcej opcji sceny" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("menuitem", { name: "Usuń scenę…" })).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(toggle).toHaveFocus();
   });
 
   it("frames /mine/new on /scenes/new with „Nowa scena” and a disabled delete", async () => {
@@ -170,7 +191,7 @@ describe("SceneEditorPage (/scenes/new, /scenes/:id)", () => {
 
     for (const state of ["saving", "error"] as const) {
       await setSaveState(state);
-      fireEvent.click(screen.getByRole("link", { name: "‹ Sceny" }));
+      fireEvent.click(screen.getByRole("link", { name: "Moje sceny" }));
       expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(
         "Zapis zmian w kreatorze jeszcze trwa albo się nie udał. Wyjście może je utracić.",
       );
@@ -179,7 +200,7 @@ describe("SceneEditorPage (/scenes/new, /scenes/:id)", () => {
       expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     }
 
-    fireEvent.click(screen.getByRole("link", { name: "‹ Sceny" }));
+    fireEvent.click(screen.getByRole("link", { name: "Moje sceny" }));
     fireEvent.click(screen.getByRole("button", { name: "Wyjdź mimo to" }));
     await waitFor(() => expect(getTestLocation().pathname).toBe("/scenes"));
     // Leaving refreshes every scene-bearing query and the panel.

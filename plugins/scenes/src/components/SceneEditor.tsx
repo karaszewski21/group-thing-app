@@ -2,9 +2,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   MAX_TOTAL,
   MIN_TOTAL,
+  SCENE_HEIGHT,
+  SCENE_WIDTH,
   SEAT_SIZE_MAX,
   SEAT_SIZE_MIN,
   addSlot,
+  arrangeSeats,
   moveBy,
   overlaps,
   removeSeat,
@@ -14,10 +17,130 @@ import {
   type BackgroundFit,
   type SceneLayout,
   type ScenePoint,
+  type SeatArrangement,
 } from "../../../../src/frontend/src/features/scenes/sceneLayout.ts";
+import { validateUpload } from "../domain";
 import type { SaveTiming } from "../hooks/useSceneAutosave";
 import { FitControls, Slider } from "./FitControls";
 import { Stage, type HandleId } from "./Stage";
+
+/** The own scene's sections: one at a time under the phone tab bar, all at once on a wide screen. */
+export type OwnTab = "background" | "layout" | "meta" | "avatar";
+
+const OWN_TABS: [OwnTab, string][] = [
+  ["background", "Zdjęcie"],
+  ["layout", "Miejsca"],
+  ["meta", "Opis"],
+  ["avatar", "Kafel"],
+];
+
+const ARRANGEMENTS: [SeatArrangement, string][] = [
+  ["circle", "Koło"],
+  ["semicircle", "Półkole"],
+  ["rows", "Rzędy"],
+];
+
+const NUDGES: [string, string, number, number][] = [
+  ["W górę", "↑", 0, -1],
+  ["W lewo", "←", -1, 0],
+  ["W dół", "↓", 0, 1],
+  ["W prawo", "→", 1, 0],
+];
+
+function sizeWord(size: number): string {
+  if (size <= 3.5) return "małe";
+  if (size >= 6.5) return "duże";
+  return "średnie";
+}
+
+function TabIcon({ tab }: { tab: OwnTab }) {
+  const common = {
+    width: 22,
+    height: 22,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (tab === "background")
+    return (
+      <svg {...common}>
+        <rect x="3" y="5" width="18" height="14" rx="3" />
+        <circle cx="9" cy="10" r="1.6" />
+        <path d="M21 16l-5-5-8 8" />
+      </svg>
+    );
+  if (tab === "layout")
+    return (
+      <svg {...common}>
+        <circle cx="6" cy="8" r="2.5" />
+        <circle cx="18" cy="8" r="2.5" />
+        <circle cx="6" cy="17" r="2.5" />
+        <circle cx="18" cy="17" r="2.5" />
+        <circle cx="12" cy="12.5" r="2.5" />
+      </svg>
+    );
+  if (tab === "meta")
+    return (
+      <svg {...common}>
+        <path d="M4 20h4L19 9l-4-4L4 16z" />
+        <path d="M13 7l4 4" />
+      </svg>
+    );
+  return (
+    <svg {...common}>
+      <rect x="3" y="6" width="18" height="12" rx="3" />
+      <rect x="6" y="9" width="6" height="6" rx="1.5" />
+      <path d="M15 10h3M15 14h2" />
+    </svg>
+  );
+}
+
+/** A new own scene without a background: start by choosing the photo, or go on without one. */
+function StartWithPhoto({ busy, onUpload, onSkip }: { busy: boolean; onUpload: (file: File) => void; onSkip: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="stage-start">
+      <span className="stage-start-icon" aria-hidden="true">
+        <TabIcon tab="background" />
+      </span>
+      <h3>Zacznij od zdjęcia</h3>
+      <p>Sala, boisko, podwórko albo stół. Potem ustawisz na nim miejsca dla gości.</p>
+      {busy ? (
+        <p role="status" className="row-label">
+          Wgrywanie zdjęcia…
+        </p>
+      ) : (
+        <label className="big-button file">
+          Zrób lub wybierz zdjęcie
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              const problem = validateUpload(file);
+              setError(problem);
+              if (!problem) onUpload(file);
+            }}
+          />
+        </label>
+      )}
+      {error && (
+        <p role="alert" className="field-error">
+          {error}
+        </p>
+      )}
+      <button type="button" className="link-button" onClick={onSkip}>
+        Zacznij bez zdjęcia
+      </button>
+    </div>
+  );
+}
 
 export interface SceneValue {
   layout: SceneLayout;
@@ -83,18 +206,92 @@ export function NumberField({
   );
 }
 
-function selectionText(selected: HandleId | null, variant: Variant): string {
+/** − value ＋: a whole number typed or stepped, reported only when valid. */
+function Stepper({
+  label,
+  hint,
+  value,
+  min,
+  max,
+  error,
+  onCommit,
+}: {
+  label: string;
+  /** A line under the label, which sits beside the stepper. */
+  hint: string;
+  value: number;
+  min: number;
+  max: number;
+  error: string;
+  onCommit: (value: number) => void;
+}) {
+  const id = useId();
+  const [text, setText] = useState(String(value));
+  const [shown, setShown] = useState(value);
+  if (value !== shown) {
+    setShown(value);
+    setText(String(value));
+  }
+  const parsed = parseWhole(text);
+  const current = parsed !== null && parsed >= min && parsed <= max ? parsed : null;
+  const invalid = current === null;
+
+  function step(delta: number) {
+    const next = Math.min(max, Math.max(min, (current ?? value) + delta));
+    setText(String(next));
+    if (next !== value) onCommit(next);
+  }
+
+  return (
+    <div className="field field--row">
+      <div>
+        <label htmlFor={id} className="row-label">
+          {label}
+        </label>
+        <p className="hint">{hint}</p>
+      </div>
+      <div className="stepper">
+        <button type="button" aria-label={`${label}: mniej`} disabled={current !== null && current <= min} onClick={() => step(-1)}>
+          −
+        </button>
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          value={text}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? `${id}-error` : undefined}
+          onChange={(event) => {
+            const raw = event.target.value;
+            setText(raw);
+            const next = parseWhole(raw);
+            if (next !== null && next >= min && next <= max && next !== value) onCommit(next);
+          }}
+        />
+        <button type="button" aria-label={`${label}: więcej`} disabled={current !== null && current >= max} onClick={() => step(1)}>
+          ＋
+        </button>
+      </div>
+      {invalid && (
+        <p id={`${id}-error`} role="alert" className="field-error">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function selectionText(selected: HandleId | null): string {
   if (selected === null) return "Przeciągnij miejsce albo kliknij je, żeby zaznaczyć. Kliknięcie w tło odznacza.";
-  const suffix = variant === "own" ? " Przeciągnij albo użyj strzałek. Ctrl+Z cofa." : "";
-  if (selected === "organizer") return `Zaznaczono miejsce organizatora.${suffix}`;
-  if (selected === "rest") return `Zaznaczono punkt reszty.${suffix}`;
-  return `Zaznaczono miejsce ${selected + 1}.${suffix}`;
+  if (selected === "organizer") return "Zaznaczono miejsce organizatora.";
+  if (selected === "rest") return "Zaznaczono punkt reszty.";
+  return `Zaznaczono miejsce ${selected + 1}.`;
 }
 
 function isTextTarget(target: EventTarget | null): boolean {
   return (
-    target instanceof HTMLTextAreaElement ||
-    (target instanceof HTMLInputElement && (target.type === "text" || target.type === "search"))
+    target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && (target.type === "text" || target.type === "search"))
   );
 }
 
@@ -110,10 +307,16 @@ interface SceneEditorProps {
   /** The „Dopasowanie” sliders; false where the page frames the background itself. */
   showFit?: boolean;
   variant?: Variant;
-  /** Rendered first in the side panel (the phone tabs). */
+  /** Rendered first in the own scene's panel (the „Zdjęcie” card). */
   panelStart?: ReactNode;
-  /** Added to the seat sections (to hide them under another phone tab). */
+  /** Added to the own scene's „Miejsca” card (to hide it under another phone tab). */
   layoutClassName?: string;
+  /** The own scene's open section and its phone tab bar. */
+  tabs?: { current: OwnTab; onChange: (tab: OwnTab) => void };
+  /** The own scene without a background starts by asking for one. */
+  onUploadBackground?: (file: File) => void;
+  /** A save or upload is under way (the first photo shows „Wgrywanie zdjęcia…”). */
+  saving?: boolean;
   /** More panel sections after the seat sections. */
   children?: ReactNode;
 }
@@ -128,15 +331,19 @@ export function SceneEditor({
   variant = "template",
   panelStart,
   layoutClassName = "",
+  tabs,
+  onUploadBackground,
+  saving = false,
   children,
 }: SceneEditorProps) {
   const { layout } = value;
   const own = variant === "own";
-  const sectionClass = `group ${layoutClassName}`.trim();
   const [history, setHistory] = useState<SceneValue[]>([]);
   const [selected, setSelected] = useState<HandleId | null>(null);
   const [view, setView] = useState<"edit" | "preview">("edit");
   const [savedCount, setSavedCount] = useState(layout.total);
+  const [withoutPhoto, setWithoutPhoto] = useState(false);
+  const ids = useId();
   const lastKey = useRef<string | null>(null);
   const dragCount = useRef(0);
 
@@ -183,7 +390,10 @@ export function SceneEditor({
   function placed(id: HandleId, point: ScenePoint): SceneLayout {
     if (id === "organizer") return { ...layout, organizer: point };
     if (id === "rest") return { ...layout, rest_point: point };
-    return { ...layout, seats: layout.seats.map((p, i) => (i === id ? point : p)) };
+    return {
+      ...layout,
+      seats: layout.seats.map((p, i) => (i === id ? point : p)),
+    };
   }
 
   function remove(index: number) {
@@ -204,65 +414,300 @@ export function SceneEditor({
   const pairs = overlaps(layout);
   const canRemove = typeof selected === "number" && seatsOnStage > 1;
 
-  return (
-    <div className={own ? "editor editor--own" : "editor"}>
-      <div className="editor-stage">
-        <div className="toggle" role="group" aria-label="Widok sceny">
-          <button type="button" aria-pressed={view === "edit"} onClick={() => setView("edit")}>
-            Edycja
-          </button>
-          <button type="button" aria-pressed={view === "preview"} onClick={() => setView("preview")}>
-            Podgląd
-          </button>
+  const viewToggle = (
+    <div className="toggle" role="group" aria-label="Widok sceny">
+      <button type="button" aria-pressed={view === "edit"} onClick={() => setView("edit")}>
+        Edycja
+      </button>
+      <button type="button" aria-pressed={view === "preview"} onClick={() => setView("preview")}>
+        Podgląd
+      </button>
+    </div>
+  );
+  const stage = (
+    <Stage
+      layout={layout}
+      fit={value.fit}
+      background={background}
+      dark={dark}
+      view={view}
+      savedCount={savedCount}
+      selected={selected}
+      onSelect={(id) => {
+        setSelected(id);
+        if (typeof id === "number") tabs?.onChange("layout");
+      }}
+      onDragStart={() => {
+        dragCount.current += 1;
+      }}
+      onPoint={(id, point) => {
+        const current = pointOf(id);
+        changeLayout(placed(id, moveBy(current, point[0] - current[0], point[1] - current[1])), "debounced", `drag-${dragCount.current}`);
+      }}
+      onFit={(next) => commit({ ...value, fit: next }, "debounced", `drag-${dragCount.current}`)}
+      onDragEnd={(moved) => {
+        lastKey.current = null;
+        if (moved) onChange(value, "now");
+      }}
+      onNudge={(id, dx, dy) => changeLayout(placed(id, moveBy(pointOf(id), dx, dy)), "debounced")}
+      onDelete={remove}
+    />
+  );
+  const previewSlider = view === "preview" && (
+    <Slider
+      label="Zapisanych w podglądzie"
+      value={savedCount}
+      min={0}
+      max={layout.total + 10}
+      step={1}
+      display={String(savedCount)}
+      onChange={setSavedCount}
+    />
+  );
+  const warning = (
+    <p className="warning" aria-live="polite">
+      {pairs.length > 0 && `Nachodzą na siebie: ${pairs.map(([a, b]) => `${a} i ${b}`).join(", ")}`}
+    </p>
+  );
+
+  if (own) {
+    const seat = typeof selected === "number" && view === "edit" && selected < seatsOnStage ? selected : null;
+    const seatPoint = seat === null ? null : layout.seats[seat];
+    const asking = view === "edit" && !background && !withoutPhoto && onUploadBackground !== undefined;
+    const full = layout.rest === 0;
+    return (
+      <div className={`editor editor--own${view === "preview" ? " editor--previewing" : ""}`}>
+        <div className="editor-stage editor-stage--own">
+          <div className="stage-frame">
+            {stage}
+            {asking ? (
+              <StartWithPhoto busy={saving} onUpload={onUploadBackground} onSkip={() => setWithoutPhoto(true)} />
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="stage-tool stage-tool--preview"
+                  aria-pressed={view === "preview"}
+                  onClick={() => {
+                    setSelected(null);
+                    setView(view === "preview" ? "edit" : "preview");
+                  }}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                  Podgląd
+                </button>
+                <button
+                  type="button"
+                  className="stage-tool stage-tool--undo"
+                  aria-label="Cofnij"
+                  title="Cofnij (Ctrl+Z)"
+                  onClick={undo}
+                  disabled={history.length === 0}
+                >
+                  <svg
+                    aria-hidden="true"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M9 14L4 9l5-5" />
+                    <path d="M4 9h11a5 5 0 0 1 0 10h-3" />
+                  </svg>
+                </button>
+              </>
+            )}
+            {seat !== null && seatPoint && (
+              <div
+                role="group"
+                aria-label={`Miejsce ${seat + 1}`}
+                className={`seat-pop${seatPoint[1] < SCENE_HEIGHT * 0.3 ? " seat-pop--below" : ""}`}
+                style={{
+                  left: `${Math.min(78, Math.max(22, (seatPoint[0] / SCENE_WIDTH) * 100))}%`,
+                  top: `${(seatPoint[1] / SCENE_HEIGHT) * 100}%`,
+                }}
+              >
+                <span>Miejsce {seat + 1}</span>
+                <button type="button" onClick={() => remove(seat)} disabled={!canRemove}>
+                  <span aria-hidden="true">✕</span> Usuń
+                </button>
+              </div>
+            )}
+          </div>
+          {warning}
         </div>
-        <Stage
-          layout={layout}
-          fit={value.fit}
-          background={background}
-          dark={dark}
-          view={view}
-          savedCount={savedCount}
-          selected={selected}
-          onSelect={setSelected}
-          onDragStart={() => {
-            dragCount.current += 1;
-          }}
-          onPoint={(id, point) => {
-            const current = pointOf(id);
-            changeLayout(placed(id, moveBy(current, point[0] - current[0], point[1] - current[1])), "debounced", `drag-${dragCount.current}`);
-          }}
-          onFit={(next) => commit({ ...value, fit: next }, "debounced", `drag-${dragCount.current}`)}
-          onDragEnd={(moved) => {
-            lastKey.current = null;
-            if (moved) onChange(value, "now");
-          }}
-          onNudge={(id, dx, dy) => changeLayout(placed(id, moveBy(pointOf(id), dx, dy)), "debounced")}
-          onDelete={remove}
-        />
-        <p className="hint" aria-live="polite">
-          {view === "edit" ? selectionText(selected, variant) : "Podgląd z przykładowymi rodzinami."}
-        </p>
-        {view === "preview" && (
-          <Slider
-            label="Zapisanych w podglądzie"
-            value={savedCount}
-            min={0}
-            max={layout.total + 10}
-            step={1}
-            display={String(savedCount)}
-            onChange={setSavedCount}
-          />
+
+        <div className="editor-panel">
+          {view === "preview" && (
+            <section className="card preview-card" aria-labelledby="preview-title">
+              <h3 id="preview-title" className="card-title">
+                Podgląd na stronie terminu
+              </h3>
+              <p className="hint">Przykładowe rodziny zajmują miejsca w kolejności numerów.</p>
+              <Slider
+                label="Zapisanych osób"
+                value={Math.min(savedCount, layout.total)}
+                min={0}
+                max={layout.total}
+                step={1}
+                display={`${Math.min(savedCount, layout.total)} z ${layout.total}`}
+                onChange={setSavedCount}
+              />
+              <button type="button" className="big-button big-button--dark" onClick={() => setView("edit")}>
+                Wróć do edycji
+              </button>
+            </section>
+          )}
+          {panelStart}
+          <section className={`card ${layoutClassName}`.trim()} aria-labelledby="step-seats">
+            <h3 id="step-seats" className="card-title">
+              Miejsca
+            </h3>
+            {seat !== null && (
+              <div className="seat-selected">
+                <div>
+                  <p className="row-label">Miejsce {seat + 1} zaznaczone</p>
+                  <p className="hint">Przeciągnij je palcem albo przesuń strzałkami.</p>
+                </div>
+                <div className="nudge" role="group" aria-label={`Przesuń miejsce ${seat + 1}`}>
+                  {NUDGES.map(([label, arrow, dx, dy]) => (
+                    <button
+                      key={label}
+                      type="button"
+                      aria-label={label}
+                      onClick={() => changeLayout(placed(seat, moveBy(layout.seats[seat], dx * 2, dy * 2)), "debounced")}
+                    >
+                      {arrow}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <Stepper
+              label="Ile osób może przyjść?"
+              hint="Bez organizatora"
+              value={layout.total}
+              min={MIN_TOTAL}
+              max={MAX_TOTAL}
+              error="Liczba osób musi być od 1 do 100."
+              onCommit={(n) => changeLayout(setTotal(layout, n), "debounced", "total")}
+            />
+            <div className="split-box">
+              <span className="split-bar" aria-hidden="true">
+                <span style={{ width: `${(seatsOnStage / layout.total) * 100}%` }} />
+              </span>
+              <div className="split-row">
+                <p aria-live="polite">
+                  <b>{seatsOnStage} na zdjęciu</b>
+                  {layout.rest > 0 && ` · ${layout.rest} jako „+${layout.rest}”`}
+                </p>
+                <button
+                  type="button"
+                  className="pill-button pill-button--primary"
+                  aria-disabled={full || undefined}
+                  aria-describedby={`${ids}-split`}
+                  onClick={add}
+                >
+                  <span aria-hidden="true">＋</span> Miejsce
+                </button>
+              </div>
+              <p id={`${ids}-split`} className="hint">
+                {full
+                  ? "Każdy gość ma miejsce na zdjęciu. Zwiększ liczbę osób, żeby dodać kolejne."
+                  : `Gdy na zdjęciu zabraknie miejsc, kolejni goście trafią do kółka „+${layout.rest}” w rogu.`}
+              </p>
+            </div>
+            <div className="field">
+              <span id={`${ids}-arrange`} className="row-label">
+                Ułóż równo
+              </span>
+              <div className="chips" role="group" aria-labelledby={`${ids}-arrange`}>
+                {ARRANGEMENTS.map(([arrangement, label]) => (
+                  <button
+                    key={arrangement}
+                    type="button"
+                    className="chip"
+                    onClick={() => {
+                      setSelected(null);
+                      changeLayout(arrangeSeats(layout, arrangement), "now");
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Slider
+              label="Wielkość kółek"
+              value={layout.seat_size}
+              min={SEAT_SIZE_MIN}
+              max={SEAT_SIZE_MAX}
+              step={0.1}
+              display={sizeWord(layout.seat_size)}
+              onChange={(size) => changeLayout({ ...layout, seat_size: size }, "debounced", "seat_size")}
+            />
+          </section>
+          {children}
+        </div>
+
+        {tabs && (
+          <nav className="tab-bar" aria-label="Sekcje edytora">
+            {OWN_TABS.map(([tab, label]) => (
+              <button
+                key={tab}
+                type="button"
+                aria-pressed={view === "edit" && tabs.current === tab}
+                onClick={() => {
+                  setView("edit");
+                  tabs.onChange(tab);
+                }}
+              >
+                <span className="tab-icon">
+                  <TabIcon tab={tab} />
+                </span>
+                {label}
+              </button>
+            ))}
+          </nav>
         )}
-        <p className="warning" aria-live="polite">
-          {pairs.length > 0 && `Nachodzą na siebie: ${pairs.map(([a, b]) => `${a} i ${b}`).join(", ")}`}
+      </div>
+    );
+  }
+
+  return (
+    <div className="editor">
+      <div className="editor-stage">
+        {viewToggle}
+        {stage}
+        <p className="hint" aria-live="polite">
+          {view === "edit" ? selectionText(selected) : "Podgląd z przykładowymi rodzinami."}
         </p>
+        {previewSlider}
+        {warning}
       </div>
 
       <div className="editor-panel">
         {panelStart}
-        <section className={sectionClass} aria-labelledby="step-seats">
+        <section className="group" aria-labelledby="step-seats">
           <h3 id="step-seats" className="step">
-            {own ? "Układ" : <><span>1</span> Układ miejsc</>}
+            <span>1</span> Układ miejsc
           </h3>
           <div className="fields">
             <NumberField
@@ -311,25 +756,19 @@ export function SceneEditor({
               <span>3</span> Dopasowanie
             </h3>
             <p className="hint">
-              {background
-                ? "Przeciągnij obraz na scenie albo użyj suwaków, żeby ważny element trafił pod miejsca."
-                : "Najpierw wgraj tło."}
+              {background ? "Przeciągnij obraz na scenie albo użyj suwaków, żeby ważny element trafił pod miejsca." : "Najpierw wgraj tło."}
             </p>
-            <FitControls
-              fit={value.fit}
-              disabled={!background}
-              onChange={(fit, key) => commit({ ...value, fit }, "debounced", key)}
-            />
+            <FitControls fit={value.fit} disabled={!background} onChange={(fit, key) => commit({ ...value, fit }, "debounced", key)} />
           </section>
         )}
 
-        <section className={sectionClass} aria-labelledby="step-manual">
+        <section className="group" aria-labelledby="step-manual">
           <h3 id="step-manual" className="step">
-            {own ? "Miejsca ręcznie" : <><span>4</span> Miejsca ręcznie</>}
+            <span>4</span> Miejsca ręcznie
           </h3>
           <p className="hint">
-            Przeciągnij kółka tam, gdzie na obrazie są maty, krzesła albo koce. Numer to kolejność zapełniania. Zaznaczone
-            miejsce przesuniesz też strzałkami, a z Shift szybciej.
+            Przeciągnij kółka tam, gdzie na obrazie są maty, krzesła albo koce. Numer to kolejność zapełniania. Zaznaczone miejsce
+            przesuniesz też strzałkami, a z Shift szybciej.
           </p>
           <div className="btns">
             <button type="button" className="tc-ghost-button" onClick={add} disabled={layout.rest === 0}>

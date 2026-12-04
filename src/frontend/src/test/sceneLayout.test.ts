@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   addSlot,
+  arrangeSeats,
+  defaultLayout,
+  POINT_X_RANGE,
+  POINT_Y_RANGE,
   boxToPercent,
   SCENE_CATEGORY_LABELS,
   imageBox,
@@ -148,5 +152,30 @@ describe("SCENE_CATEGORY_LABELS", () => {
       ["HOLIDAYS", "Święta"],
       ["TRIP", "Wyjazdy i plener"],
     ]);
+  });
+});
+
+describe("arrangeSeats", () => {
+  const onStage = ([x, y]: [number, number]) =>
+    x >= POINT_X_RANGE.min && x <= POINT_X_RANGE.max && y >= POINT_Y_RANGE.min && y <= POINT_Y_RANGE.max;
+
+  it.each(["circle", "semicircle", "rows"] as const)("%s keeps the count, the rest and the organizer, inside the stage", (arrangement) => {
+    for (const count of [1, 2, 7, 12, 20]) {
+      const start = defaultLayout();
+      const base = { ...start, total: count + 3, rest: 3, seats: start.seats.slice(0, 1).concat(Array(count - 1).fill([80, 100])) };
+      const next = arrangeSeats(base, arrangement);
+      expect(next.seats).toHaveLength(count);
+      expect(next.rest).toBe(3);
+      expect(next.organizer).toEqual(base.organizer);
+      expect(next.seats.every(onStage)).toBe(true);
+      if (count > 1) expect(new Set(next.seats.map((p) => p.join(","))).size).toBe(count);
+    }
+  });
+
+  it("puts rows of up to six seats below the organizer", () => {
+    const start = defaultLayout();
+    const rows = arrangeSeats(start, "rows").seats;
+    expect(new Set(rows.map((p) => p[1])).size).toBe(2);
+    expect(rows.every((p) => p[1] > start.organizer[1])).toBe(true);
   });
 });

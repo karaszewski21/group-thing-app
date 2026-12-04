@@ -15,6 +15,8 @@ interface AvatarSectionProps {
   uploadLabel?: string;
   /** Added to the section (to hide it under another phone tab). */
   className?: string;
+  /** The own scene's card: only the term-tile preview, in plain words. */
+  compact?: boolean;
   onUpload: (file: File) => void;
   onUseBackground: () => void;
 }
@@ -36,36 +38,49 @@ export function AvatarSection({
   title = "Awatar",
   uploadLabel = "Wgraj inny awatar",
   className = "",
+  compact = false,
   onUpload,
   onUseBackground,
 }: AvatarSectionProps) {
   const [error, setError] = useState<string | null>(null);
   const src = uploaded?.thumb_url ?? background?.thumb_url ?? null;
   const avatarFit = uploaded ? null : fit;
+  const tilePreview = (
+    <div className="tile-preview" role="group" aria-label="Podgląd kafelka terminu">
+      <Avatar src={src} fit={avatarFit} className="avatar--tile" />
+      <div>
+        <b>{name.trim() || "Scena"}</b>
+        <span className="hint">sob., 10:00 · 8 osób</span>
+      </div>
+    </div>
+  );
 
   return (
-    <section className={`group ${className}`.trim()} aria-labelledby="avatar-title">
-      <h3 id="avatar-title" className="step">
+    <section className={`${compact ? "card" : "group"} ${className}`.trim()} aria-labelledby="avatar-title">
+      <h3 id="avatar-title" className={compact ? "card-title" : "step"}>
         {title}
       </h3>
-      <p className="hint">
-        {uploaded
-          ? "Awatar jest wgrany osobno."
-          : background
-            ? "Awatar to tło sceny w obecnym kadrze."
-            : "Bez tła i awatara kafelki pokazują awatar systemowy."}
-      </p>
-      <div className="avatar-previews">
-        <Avatar src={src} fit={avatarFit} className="avatar--tile" />
-        <Avatar src={src} fit={avatarFit} className="avatar--card" />
-        <div className="tile-preview" role="group" aria-label="Podgląd kafelka terminu">
-          <Avatar src={src} fit={avatarFit} className="avatar--tile" />
-          <div>
-            <b>{name.trim() || "Scena"}</b>
-            <span className="hint">sob., 10:00 · 8 osób</span>
+      {compact ? (
+        <>
+          <p className="hint">{uploaded ? "Na kaflu terminu jest Twój obrazek." : "Na kaflu terminu jest kadr ze zdjęcia sceny."}</p>
+          {tilePreview}
+        </>
+      ) : (
+        <>
+          <p className="hint">
+            {uploaded
+              ? "Awatar jest wgrany osobno."
+              : background
+                ? "Awatar to tło sceny w obecnym kadrze."
+                : "Bez tła i awatara kafelki pokazują awatar systemowy."}
+          </p>
+          <div className="avatar-previews">
+            <Avatar src={src} fit={avatarFit} className="avatar--tile" />
+            <Avatar src={src} fit={avatarFit} className="avatar--card" />
+            {tilePreview}
           </div>
-        </div>
-      </div>
+        </>
+      )}
       <div className="btns">
         <label className="outline-button file">
           {uploadLabel}
@@ -84,7 +99,7 @@ export function AvatarSection({
         </label>
         {uploaded && (
           <button type="button" className="outline-button" onClick={onUseBackground}>
-            Użyj tła sceny
+            {compact ? "Użyj kadru ze zdjęcia" : "Użyj tła sceny"}
           </button>
         )}
       </div>

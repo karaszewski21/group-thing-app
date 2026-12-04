@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { SCENE_CATEGORY_LABELS, type SceneCategory } from "../../../../src/frontend/src/features/scenes/sceneLayout.ts";
 import { AvatarSection } from "../components/AvatarSection";
 import { BackgroundSection } from "../components/BackgroundSection";
-import { NumberField, SceneEditor, type SceneValue } from "../components/SceneEditor";
+import { NumberField, SceneEditor, type OwnTab, type SceneValue } from "../components/SceneEditor";
 import {
   ApiError,
   MESSAGES,
@@ -74,7 +74,11 @@ function EditPage<T extends EditableScene>({ mode }: { mode: EditorMode<T> }) {
     mode.load(id).then(
       (scene) => active && setState({ kind: "ready", scene }),
       (error: unknown) =>
-        active && setState({ kind: "error", message: error instanceof ApiError ? error.message : mode.loadFailed }),
+        active &&
+        setState({
+          kind: "error",
+          message: error instanceof ApiError ? error.message : mode.loadFailed,
+        }),
     );
     return () => {
       active = false;
@@ -107,9 +111,7 @@ function EditPage<T extends EditableScene>({ mode }: { mode: EditorMode<T> }) {
           {locked}
         </p>
       )}
-      {state.kind === "ready" && !locked && (
-        <Editor key={loads} initial={state.scene} adapter={mode.adapter} onReload={reload} />
-      )}
+      {state.kind === "ready" && !locked && <Editor key={loads} initial={state.scene} adapter={mode.adapter} onReload={reload} />}
     </main>
   );
 }
@@ -128,7 +130,12 @@ function useSceneDraft<T extends EditableScene>(initial: T, makeAdapter: (id: st
     }));
   }, []);
   const adapter = useMemo(() => makeAdapter(initial.id), [makeAdapter, initial.id]);
-  const autosave = useSceneAutosave({ initial, token: initial.updated_at, adapter, onMedia });
+  const autosave = useSceneAutosave({
+    initial,
+    token: initial.updated_at,
+    adapter,
+    onMedia,
+  });
 
   function update(patch: Partial<T>, timing: SaveTiming) {
     const next = { ...draft, ...patch };
@@ -137,7 +144,13 @@ function useSceneDraft<T extends EditableScene>(initial: T, makeAdapter: (id: st
     if (nameError(next.name) === null && roleError(next.organizer_role) === null) autosave.save(next, timing);
   }
 
-  return { draft, update, autosave, name: nameError(draft.name), role: roleError(draft.organizer_role) };
+  return {
+    draft,
+    update,
+    autosave,
+    name: nameError(draft.name),
+    role: roleError(draft.organizer_role),
+  };
 }
 
 function Switch({
@@ -323,14 +336,23 @@ function TemplateEditor({ initial, adapter, onReload }: EditorProps<SceneTemplat
   );
 }
 
-type Tab = "layout" | "background" | "avatar" | "meta";
+const ROLE_SUGGESTIONS = ["gospodarz", "trener", "prowadząca", "opiekun"];
 
-const TABS: [Tab, string][] = [
-  ["layout", "Układ"],
-  ["background", "Tło"],
-  ["avatar", "Awatar"],
-  ["meta", "Dane"],
-];
+/** „Jak podpisać organizatora?”: free text with a few one-tap suggestions. */
+function RoleField({ value, error, onChange }: { value: string; error: string | null; onChange: (value: string) => void }) {
+  return (
+    <div className="field">
+      <TextField label="Jak podpisać organizatora?" placeholder="np. gospodarz" value={value} error={error} onChange={onChange} />
+      <div className="chips" role="group" aria-label="Podpowiedzi">
+        {ROLE_SUGGESTIONS.map((role) => (
+          <button key={role} type="button" className="chip" aria-pressed={value.trim() === role} onClick={() => onChange(role)}>
+            {role}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /**
  * A user's own scene inside the host's scene editor page, which shows the
@@ -338,12 +360,12 @@ const TABS: [Tab, string][] = [
  */
 function OwnSceneEditor({ initial, adapter, onReload }: EditorProps<OwnScene>) {
   const { draft, update, autosave, name, role } = useSceneDraft(initial, adapter);
-  const [tab, setTab] = useState<Tab>("layout");
+  const [tab, setTab] = useState<OwnTab>(initial.background ? "layout" : "background");
   const metaId = useId();
-  const hidden = (section: Tab) => (tab === section ? "" : "tab-hidden");
+  const hidden = (section: OwnTab) => (tab === section ? "" : "tab-hidden");
 
   return (
-    <div className="edit">
+    <div className="edit edit--own">
       {autosave.status === "error" && (
         <div role="alert" className="banner">
           <span>{sentence(autosave.message ?? MESSAGES.saveFailed)}</span>
@@ -368,50 +390,44 @@ function OwnSceneEditor({ initial, adapter, onReload }: EditorProps<OwnScene>) {
         onChange={(next, timing) => update({ layout: next.layout, background_fit: next.fit }, timing)}
         background={draft.background?.url ?? null}
         dark={draft.dark}
+        tabs={{ current: tab, onChange: setTab }}
+        saving={autosave.status === "saving"}
+        onUploadBackground={(file) => {
+          autosave.upload("background", file);
+          setTab("layout");
+        }}
         layoutClassName={hidden("layout")}
         panelStart={
-          <>
-            <div className="toggle section-tabs" role="group" aria-label="Sekcje edytora">
-              {TABS.map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <section className={`group ${hidden("meta")}`.trim()} aria-labelledby={metaId}>
-              <h3 id={metaId} className="step">
-                Dane sceny
-              </h3>
-              <TextField label="Nazwa" value={draft.name} error={name} onChange={(value) => update({ name: value }, "debounced")} />
-              <div className="fields">
-                <CategoryField value={draft.category} onChange={(category) => update({ category }, "now")} />
-                <TextField
-                  label="Rola organizatora"
-                  placeholder="np. gospodarz"
-                  value={draft.organizer_role ?? ""}
-                  error={role}
-                  onChange={(value) => update({ organizer_role: value }, "debounced")}
-                />
-              </div>
-              <p className="hint">Nazwa i rola są sprawdzane jak inne teksty w aplikacji.</p>
-            </section>
-          </>
+          <BackgroundSection
+            className={hidden("background")}
+            background={draft.background}
+            fit={draft.background_fit}
+            onUpload={(file) => autosave.upload("background", file)}
+            onFit={(background_fit) => update({ background_fit }, "debounced")}
+          >
+            <Switch
+              label="Przyciemnij zdjęcie"
+              hint="Kółka gości będą lepiej widoczne."
+              checked={draft.dark}
+              onChange={(dark) => update({ dark }, "now")}
+            />
+          </BackgroundSection>
         }
       >
-        <BackgroundSection
-          className={hidden("background")}
-          background={draft.background}
-          fit={draft.background_fit}
-          onUpload={(file) => autosave.upload("background", file)}
-          onFit={(background_fit) => update({ background_fit }, "debounced")}
-        >
-          <Switch label="Ciemne tło" checked={draft.dark} onChange={(dark) => update({ dark }, "now")} />
-        </BackgroundSection>
+        <section className={`card ${hidden("meta")}`.trim()} aria-labelledby={metaId}>
+          <h3 id={metaId} className="card-title">
+            Opis
+          </h3>
+          <TextField label="Nazwa sceny" value={draft.name} error={name} onChange={(value) => update({ name: value }, "debounced")} />
+          <CategoryField value={draft.category} onChange={(category) => update({ category }, "now")} />
+          <RoleField value={draft.organizer_role ?? ""} error={role} onChange={(value) => update({ organizer_role: value }, "debounced")} />
+        </section>
         <AvatarSection
           className={hidden("avatar")}
+          compact
           name={draft.name}
-          title="Awatar sceny"
-          uploadLabel="Wgraj awatar"
+          title="Kafel"
+          uploadLabel="Wybierz własny obrazek"
           background={draft.background}
           fit={draft.background_fit}
           uploaded={draft.avatar_uploaded ? draft.avatar : null}

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { OFFSET_RANGE, ZOOM_RANGE, type BackgroundFit } from "../../../../src/frontend/src/features/scenes/sceneLayout.ts";
 
 const NO_FIT: BackgroundFit = { zoom: 1, x: 0, y: 0 };
@@ -47,8 +47,8 @@ export function Slider({
 interface FitControlsProps {
   fit: BackgroundFit | null;
   disabled?: boolean;
-  /** "all": zoom and both offsets; "toggle": „Kadrowanie” picks one offset slider, then the zoom. */
-  layout?: "all" | "toggle";
+  /** "all": zoom and both offsets; "zoom": only „Przybliżenie”, the offsets are set by dragging the photo. */
+  layout?: "all" | "zoom";
   /** `key` names the slider, so one slider's moves can be one undo step. */
   onChange: (next: BackgroundFit, key: "zoom" | "x" | "y") => void;
 }
@@ -56,7 +56,6 @@ interface FitControlsProps {
 /** The background framing sliders: zoom and the horizontal and vertical offset. */
 export function FitControls({ fit: value, disabled = false, layout = "all", onChange }: FitControlsProps) {
   const fit = value ?? NO_FIT;
-  const [axis, setAxis] = useState<"x" | "y">("x");
 
   const offset = (key: "x" | "y") => (
     <Slider
@@ -73,7 +72,7 @@ export function FitControls({ fit: value, disabled = false, layout = "all", onCh
   );
   const zoom = (
     <Slider
-      label="Powiększenie"
+      label={layout === "zoom" ? "Przybliżenie" : "Powiększenie"}
       value={fit.zoom}
       min={ZOOM_RANGE.min}
       max={ZOOM_RANGE.max}
@@ -93,21 +92,5 @@ export function FitControls({ fit: value, disabled = false, layout = "all", onCh
       </>
     );
   }
-  return (
-    <>
-      <div className="kv">
-        <span>Kadrowanie</span>
-        <div className="toggle toggle--small" role="group" aria-label="Kadrowanie">
-          <button type="button" aria-pressed={axis === "x"} onClick={() => setAxis("x")}>
-            Poziomo
-          </button>
-          <button type="button" aria-pressed={axis === "y"} onClick={() => setAxis("y")}>
-            Pionowo
-          </button>
-        </div>
-      </div>
-      {offset(axis)}
-      {zoom}
-    </>
-  );
+  return zoom;
 }

@@ -47,6 +47,80 @@ function reportedSceneId(base: string, path: string): string | null {
   return UUID.test(id) ? id : null;
 }
 
+/** „⋯” beside „Gotowe”: the scene's rarer actions, „Usuń scenę…” for now,
+ * kept away from the main button. Closes on Esc, on a click outside it and
+ * when the editor frame takes the focus. */
+function SceneMenu({ deleteDisabled, onDelete }: { deleteDisabled: boolean; onDelete: () => void }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const first = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    first.current?.focus();
+    const close = () => setOpen(false);
+    const onPointerDown = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) close();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      close();
+      toggle.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("blur", close);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("blur", close);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative shrink-0">
+      <button
+        ref={toggle}
+        type="button"
+        aria-label="Więcej opcji sceny"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className={`inline-flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-cream min-[900px]:h-10 min-[900px]:w-10 min-[900px]:border-[1.5px] min-[900px]:border-line ${FOCUS_CLASS}`}
+      >
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="5" cy="12" r="2" />
+          <circle cx="12" cy="12" r="2" />
+          <circle cx="19" cy="12" r="2" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label="Opcje sceny"
+          className="absolute top-full right-0 z-30 mt-1.5 min-w-52 rounded-2xl border border-line bg-paper p-1.5 shadow-[0_18px_40px_-18px_rgba(19,38,29,0.45)]"
+        >
+          <button
+            ref={first}
+            type="button"
+            role="menuitem"
+            aria-disabled={deleteDisabled || undefined}
+            onClick={() => {
+              if (deleteDisabled) return;
+              setOpen(false);
+              onDelete();
+            }}
+            className={`flex min-h-11 w-full items-center rounded-xl px-3 text-left text-[15px] font-extrabold text-danger hover:bg-danger-soft aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${FOCUS_CLASS}`}
+          >
+            Usuń scenę…
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** „Kreator sceny” (/scenes/new, /scenes/<id>): the `scene.editor` plugin on
  * a full panel page under a host top bar. Owns the page's one plugin message
  * listener. On /scenes/new the plugin creates the draft and reports
@@ -202,34 +276,43 @@ export function SceneEditorPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2.5 gap-y-1 border-b border-line bg-paper px-3.5 py-2.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Link to={viewPath("scenes")} className={`shrink-0 rounded-md text-sm font-extrabold text-primary-fg ${FOCUS_CLASS}`}>
-            ‹ Sceny
-          </Link>
-          <h1 className="min-w-0 truncate text-base font-extrabold text-ink">{name}</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <span role="status" className="flex items-center gap-1.5 text-[13px] font-bold text-ink-soft">
+      <div className="flex shrink-0 items-center gap-1.5 border-b border-line bg-paper px-1.5 py-2 min-[900px]:gap-3 min-[900px]:px-6 min-[900px]:py-3.5">
+        <Link
+          to={viewPath("scenes")}
+          aria-label="Moje sceny"
+          className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-xl font-extrabold text-ink no-underline min-[900px]:min-h-10 min-[900px]:border-[1.5px] min-[900px]:border-line min-[900px]:bg-paper min-[900px]:px-3.5 min-[900px]:text-[13.5px] min-[900px]:hover:border-line-strong ${FOCUS_CLASS}`}
+        >
+          <span aria-hidden="true">‹</span>
+          <span aria-hidden="true" className="max-[899.98px]:hidden">
+            &nbsp;Moje sceny
+          </span>
+        </Link>
+        <div className="flex min-w-0 flex-1 flex-col min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:items-center min-[900px]:gap-x-3">
+          <h1 className="min-w-0 truncate font-serif text-lg leading-tight font-extrabold text-ink min-[900px]:text-[26px]">{name}</h1>
+          <span role="status" className="flex shrink-0 items-center">
             {status && (
-              <>
-                <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 rounded-full ${saveState === "error" ? "bg-danger" : saveState === "saving" ? "bg-ink-soft" : "bg-accent"}`}
-                />
+              <span
+                className={`inline-flex items-center gap-1.5 text-[12.5px] font-extrabold min-[900px]:rounded-full min-[900px]:px-2.5 min-[900px]:py-0.5 ${
+                  saveState === "error"
+                    ? "text-danger min-[900px]:bg-danger-soft"
+                    : saveState === "saving"
+                      ? "text-ink-soft min-[900px]:bg-cream"
+                      : "text-primary-fg min-[900px]:bg-primary-soft"
+                }`}
+              >
+                {saveState === "idle" && <span aria-hidden="true">✓</span>}
                 {status}
-              </>
+              </span>
             )}
           </span>
-          <button
-            type="button"
-            aria-disabled={deleteDisabled || undefined}
-            onClick={() => void openDelete()}
-            className={`inline-flex min-h-9 items-center rounded-full border-[1.5px] border-line bg-paper px-3 text-[13px] font-extrabold text-danger aria-disabled:cursor-not-allowed aria-disabled:opacity-50 ${FOCUS_CLASS}`}
-          >
-            Usuń scenę
-          </button>
         </div>
+        <SceneMenu deleteDisabled={deleteDisabled} onDelete={() => void openDelete()} />
+        <Link
+          to={viewPath("scenes")}
+          className={`inline-flex min-h-11 shrink-0 items-center rounded-full bg-primary px-5 text-[15px] font-extrabold text-on-primary no-underline min-[900px]:min-h-10 min-[900px]:text-[14px] ${FOCUS_CLASS}`}
+        >
+          Gotowe
+        </Link>
       </div>
       <div className="flex min-h-0 flex-1 flex-col">{body}</div>
       {confirmOpen && scene.data && sceneId !== null && (

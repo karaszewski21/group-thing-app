@@ -228,6 +228,46 @@ export function defaultLayout(): SceneLayout {
   return { total: DEFAULT_SEATS, rest: 0, seat_size: 6, organizer: [80, 34], rest_point: [140, 184], seats };
 }
 
+/** The even arrangements offered by „Ułóż równo”. */
+export type SeatArrangement = "circle" | "semicircle" | "rows";
+
+const ROW_MAX = 6;
+const ROW_X = { min: 24, max: 136 } as const;
+const ROW_Y = { first: 100, last: 176 } as const;
+
+/** The same seats, in fill order, set out evenly below the organizer: a ring,
+ * an arc opening towards the organizer, or rows of up to six. Points stay on
+ * the stage and are rounded like `moveBy`. */
+export function arrangeSeats(layout: SceneLayout, arrangement: SeatArrangement): SceneLayout {
+  const n = layout.seats.length;
+  const place = (x: number, y: number): ScenePoint => moveBy([x, y], 0, 0);
+  let seats: ScenePoint[];
+  if (arrangement === "circle") {
+    seats = Array.from({ length: n }, (_, i) => {
+      if (n === 1) return place(DEFAULT_RING.cx, DEFAULT_RING.cy);
+      const angle = -Math.PI / 2 + (2 * Math.PI * i) / n;
+      return place(DEFAULT_RING.cx + DEFAULT_RING.r * Math.cos(angle), DEFAULT_RING.cy + DEFAULT_RING.r * Math.sin(angle));
+    });
+  } else if (arrangement === "semicircle") {
+    seats = Array.from({ length: n }, (_, i) => {
+      const angle = n === 1 ? Math.PI / 2 : Math.PI - (Math.PI * i) / (n - 1);
+      return place(80 + 60 * Math.cos(angle), 92 + 70 * Math.sin(angle));
+    });
+  } else {
+    const rows = Math.ceil(n / ROW_MAX);
+    const perRow = Math.ceil(n / rows);
+    const rowStep = rows === 1 ? 0 : Math.min(28, (ROW_Y.last - ROW_Y.first) / (rows - 1));
+    seats = Array.from({ length: n }, (_, i) => {
+      const row = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, n - row * perRow);
+      const column = i - row * perRow;
+      const x = inRow === 1 ? 80 : ROW_X.min + ((ROW_X.max - ROW_X.min) * column) / (inRow - 1);
+      return place(x, ROW_Y.first + row * rowStep);
+    });
+  }
+  return { ...layout, seats };
+}
+
 /** "1 miejsce", "2 miejsca", "22 miejsca", "5 miejsc", "12 miejsc". */
 export function seatCountLabel(n: number): string {
   const tens = n % 100;
