@@ -13,23 +13,25 @@ interface EventWhenCardProps {
   url: string;
   /** Called after the link is copied, e.g. to show "Skopiowano link". */
   onCopyLink: () => void;
+  /** Items the participants bring; the chip shows only above 0. */
+  itemsTotal?: number;
+  /** A past event drops the calendar and copy-link row. */
+  ended?: boolean;
   /** The viewer's actions (sign-up, chat), between the details and the calendar row. */
   children?: ReactNode;
 }
 
 /** "Termin wydarzenia", the event page's booking card: a date badge with the
- * full date and the start–end time, the place's locality, the viewer's
- * actions passed as `children`, then the calendar and copy-link actions.
+ * full date and the start–end time, the place, how many items wait to be
+ * exchanged, the viewer's actions passed as `children`, then the calendar and
+ * copy-link actions. Its chrome (border, radius) comes from `BookingLayout`.
  * Events have no capacity. */
-export function EventWhenCard({ event, url, onCopyLink, children }: EventWhenCardProps) {
+export function EventWhenCard({ event, url, onCopyLink, itemsTotal = 0, ended = false, children }: EventWhenCardProps) {
   const start = dayjs(event.starts_at);
   const time = event.ends_at ? `${start.format("HH:mm")}–${dayjs(event.ends_at).format("HH:mm")}` : start.format("HH:mm");
 
   return (
-    <section
-      aria-label="Termin wydarzenia"
-      className="mx-5 mt-4 rounded-[28px] border border-line bg-paper p-5 shadow-[0_14px_36px_-22px_rgba(19,38,29,.35)] @4xl:mt-3"
-    >
+    <section aria-label="Termin wydarzenia">
       <div className="flex items-center gap-3.5">
         <span
           aria-hidden="true"
@@ -53,8 +55,16 @@ export function EventWhenCard({ event, url, onCopyLink, children }: EventWhenCar
           </span>
         </p>
       )}
+      {itemsTotal > 0 && (
+        <p className="mt-3">
+          <span className="inline-block rounded-full bg-primary-soft px-2.75 py-1.5 text-[13px] font-extrabold text-primary-fg">
+            <span aria-hidden="true">🎁</span> {itemsTotal} {itemsTotal === 1 ? "rzecz" : "rzeczy"} do wymiany
+          </span>
+        </p>
+      )}
       {children}
-      <div className="mt-3.5 flex flex-wrap gap-2 @container">
+      {!ended && (
+      <div className="mt-3.5 flex flex-wrap gap-2">
         <AddToCalendarButton
           event={{
             uid: event.id,
@@ -72,13 +82,13 @@ export function EventWhenCard({ event, url, onCopyLink, children }: EventWhenCar
             void navigator.clipboard.writeText(url);
             onCopyLink();
           }}
-          aria-label="Kopiuj link"
           className={`${BTN_GHOST} ${BTN_SM} inline-flex items-center gap-2 whitespace-nowrap`}
         >
           <CopyIcon c="currentColor" />
-          <span className="hidden @xs:inline">Kopiuj link</span>
+          Kopiuj link
         </button>
       </div>
+      )}
     </section>
   );
 }

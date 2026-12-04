@@ -1,15 +1,15 @@
 import type { Metadata } from "next";
+import { BookingLayout } from "../../../../../components/shared/BookingLayout";
 import { getEventOnServer } from "../../../../../api/server";
 import { EventAttendees } from "../../../../../features/events/blocks/EventAttendees";
-import { EventBanner } from "../../../../../features/events/blocks/EventBanner";
 import { EventChat } from "../../../../../features/events/blocks/EventChat";
 import { EventDescription } from "../../../../../features/events/blocks/EventDescription";
 import { EventHeader } from "../../../../../features/events/blocks/EventHeader";
 import { EventInfo } from "../../../../../features/events/blocks/EventInfo";
 import { EventLocation } from "../../../../../features/events/blocks/EventLocation";
 import { EventRefreshError } from "../../../../../features/events/blocks/EventRefreshError";
+import { EventShowcase } from "../../../../../features/events/blocks/EventShowcase";
 import { EventSignUp } from "../../../../../features/events/blocks/EventSignUp";
-import { EventLayout } from "../../../../../features/events/EventLayout";
 import { EventPage } from "../../../../../features/events/EventPage";
 import { eventMetadata } from "../../../../../lib/publicMetadata";
 import { ServerThemeProvider } from "../../../../../theme/ServerThemeProvider";
@@ -25,13 +25,9 @@ export default async function Page({ params }: Props) {
   const organization = (await getEventOnServer(eventId))?.organization ?? null;
   const page = (
     <EventPage key={eventId} eventId={eventId}>
-      <EventLayout
-        header={
-          <>
-            <EventHeader />
-            <EventBanner />
-          </>
-        }
+      <BookingLayout
+        hero={<EventShowcase />}
+        header={<EventHeader />}
         aside={
           <EventInfo>
             <EventSignUp />

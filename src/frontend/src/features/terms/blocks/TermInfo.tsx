@@ -1,19 +1,34 @@
 "use client";
 
-import { TermCard } from "../components/TermCard";
+import type { ReactNode } from "react";
+import { useOrigin } from "../../../lib/useClientValue";
+import { useAppPathname } from "../../../routing/navigation";
+import { TermBookingCard } from "../components/TermBookingCard";
 import { useTermPage } from "../TermPageContext";
 
-/** When the term takes place, and whether it is full. */
-export function TermInfo() {
-  const { term } = useTermPage().view.group;
+/** The booking card: when and where the term takes place, its price, seats
+ * and points, the viewer's actions (`children`) and the calendar and
+ * copy-link actions; nothing without a term. */
+export function TermInfo({ children }: { children?: ReactNode }) {
+  const { view, showToast } = useTermPage();
+  const origin = useOrigin();
+  const pathname = useAppPathname();
+  const { group } = view;
+  if (!group.term) {
+    return (
+      <section aria-label="Termin zajęć">
+        <p className="text-sm text-ink-soft">Organizator nie dodał jeszcze żadnych zajęć.</p>
+      </section>
+    );
+  }
   return (
-    <TermCard
-      date={term?.occurs_on ?? ""}
-      capacity={term?.capacity ?? null}
-      attendeeCount={term?.attendee_count}
-      attendancePoints={term?.attendance_points ?? 0}
-      price={term?.price ?? null}
-      paymentUrl={term?.payment_url ?? null}
-    />
+    <TermBookingCard
+      term={group.term}
+      groupName={group.name}
+      url={`${origin}${pathname}`}
+      onCopyLink={() => showToast("Skopiowano link")}
+    >
+      {children}
+    </TermBookingCard>
   );
 }

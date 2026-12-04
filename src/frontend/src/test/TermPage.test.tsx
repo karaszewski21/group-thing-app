@@ -205,26 +205,26 @@ beforeEach(() => {
 });
 
 describe("TermPage — header and content", () => {
-  it("shows the group name in the header and the term description in the Opis section", async () => {
+  it("shows the group name in the header and the term description in the 'O zajęciach' section", async () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Muzyczne Skrzaty" })).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Opis" })).getByText("Zajęcia w parku")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "O zajęciach" })).getByText("Zajęcia w parku")).toBeInTheDocument();
     expect(screen.getAllByText("Zajęcia w parku")).toHaveLength(1);
     expect(groupsApi.getGroupAccess).toHaveBeenCalledWith(GROUP_ID, TERM_ID);
   });
 
-  it("hides the Opis section when the term has no description", async () => {
+  it("hides the 'O zajęciach' section when the term has no description", async () => {
     vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(
       access({ group: { term: { ...circle.term!, description: null } } }),
     );
     renderPage();
 
     await screen.findByRole("heading", { level: 1, name: "Muzyczne Skrzaty" });
-    expect(screen.queryByRole("region", { name: "Opis" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "O zajęciach" })).not.toBeInTheDocument();
   });
 
-  it("draws signed-up people on the term's scene under 'Kto przychodzi', with the shares/brings markers", async () => {
+  it("draws signed-up people on the term's showcase scene, with the shares/brings markers", async () => {
     vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(
       access({
         group: {
@@ -238,7 +238,8 @@ describe("TermPage — header and content", () => {
     renderPage();
 
     const section = await screen.findByRole("region", { name: "Kto przychodzi" });
-    expect(within(section).getByRole("heading", { level: 3, name: "Kto przychodzi" })).toBeInTheDocument();
+    // the showcase carries no visible heading or counts: the avatars say who comes.
+    expect(within(section).queryByRole("heading")).not.toBeInTheDocument();
     const ola = within(section).getByRole("button", { name: "Ola Nowak" });
     const piotr = within(section).getByRole("button", { name: "Piotr Zieliński" });
     expect(within(ola).getByLabelText("Udostępnia rzecz")).toBeInTheDocument();
@@ -253,7 +254,7 @@ describe("TermPage — header and content", () => {
     );
     renderPage();
 
-    await screen.findByRole("region", { name: "Zapisani na spotkanie" });
+    await screen.findByRole("region", { name: "Zapisani i ich rzeczy" });
     expect(screen.queryByRole("region", { name: "Kto przychodzi" })).not.toBeInTheDocument();
     expect(screen.queryByText("Dodaj scenę grupy")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ola Nowak" })).not.toBeInTheDocument();
@@ -294,7 +295,7 @@ describe("TermPage — header and content", () => {
     expect(within(section).getByRole("button", { name: "Ewa Las" })).toBeInTheDocument();
     fireEvent.click(within(section).getByRole("button", { name: "Pokaż 2 kolejnych osób" }));
 
-    const list = screen.getByRole("region", { name: "Zapisani na spotkanie" });
+    const list = screen.getByRole("region", { name: "Zapisani i ich rzeczy" });
     expect(list.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
     expect(list).toHaveFocus();
   });
@@ -313,7 +314,7 @@ describe("TermPage — header and content", () => {
   it("lists every attendee with their own offered items and intent pills, no take buttons, plus non-attending listers", async () => {
     renderPage();
 
-    const list = await screen.findByRole("region", { name: "Zapisani na spotkanie" });
+    const list = await screen.findByRole("region", { name: "Zapisani i ich rzeczy" });
     const ola = document.getElementById("attendee-21")!;
     expect(within(ola).getByText("Rowerek")).toBeInTheDocument();
     expect(within(ola).getByText("Chcę oddać")).toBeInTheDocument();
@@ -326,7 +327,7 @@ describe("TermPage — header and content", () => {
   it("links each offered item's row under its lister's party id, leaving needed items plain", async () => {
     renderPage();
 
-    await screen.findByRole("region", { name: "Zapisani na spotkanie" });
+    await screen.findByRole("region", { name: "Zapisani i ich rzeczy" });
     const ola = document.getElementById("attendee-21")!;
     expect(within(ola).getByRole("link", { name: /Rowerek/ })).toHaveAttribute("href", "/21/product/9");
     expect(within(document.getElementById("attendee-99")!).getByRole("link", { name: /Namiot/ })).toHaveAttribute(
@@ -370,7 +371,7 @@ describe("TermPage — header and content", () => {
     );
     renderPage();
 
-    await screen.findByRole("region", { name: "Zapisani na spotkanie" });
+    await screen.findByRole("region", { name: "Zapisani i ich rzeczy" });
     const ola = document.getElementById("attendee-21")!;
     const names = within(ola)
       .getAllByRole("link", { name: /Hulajnoga|Kredki|Puzzle|Najstarsza lalka/ })
@@ -388,7 +389,7 @@ describe("TermPage — place and capacity", () => {
     renderPage();
 
     await screen.findByRole("region", { name: "Termin zajęć" });
-    const card = screen.getByRole("region", { name: "Miejsce" });
+    const card = screen.getByRole("region", { name: "Gdzie?" });
     expect(within(card).getByText("Poznań")).toBeInTheDocument();
     expect(within(card).getByText("ul. Polna 12, 60-595 Poznań")).toBeInTheDocument();
     const link = within(card).getByRole("link", { name: "Otwórz w Mapach (nowa karta)" });
@@ -404,7 +405,7 @@ describe("TermPage — place and capacity", () => {
     renderPage();
 
     const card = await screen.findByRole("region", { name: "Termin zajęć" });
-    expect(screen.queryByRole("region", { name: "Miejsce" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Gdzie?" })).not.toBeInTheDocument();
     expect(within(card).queryByRole("link")).not.toBeInTheDocument();
     expect(within(card).queryByText(/Zapisanych/)).not.toBeInTheDocument();
   });
@@ -430,6 +431,61 @@ describe("TermPage — place and capacity", () => {
   });
 });
 
+describe("TermPage — booking card", () => {
+  it("a full term also points to the group's other terms", async () => {
+    vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(
+      access({ group: { term: { ...circle.term!, capacity: 12, attendee_count: 12 } } }),
+    );
+    renderPage();
+
+    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    expect(within(card).getByRole("link", { name: "Inne terminy grupy" })).toHaveAttribute(
+      "href",
+      `/ania/group/${circle.id}/terms`,
+    );
+  });
+
+  it("shows free places and offers the calendar and copy link", async () => {
+    renderPage();
+
+    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    expect(within(card).getByText(/Wolne miejsca: 9 z 12/)).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: /Dodaj do kalendarza/ })).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Kopiuj link" })).toBeInTheDocument();
+    expect(within(card).queryByRole("link", { name: /Inne terminy grupy/ })).not.toBeInTheDocument();
+  });
+
+  it("the organizer gets the attendee list and the edit form instead of 'Zapisz się'", async () => {
+    mockAuth = { token: "tok", displayName: "Ania" };
+    vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(
+      access({ access: { is_organizer: true, is_member: true } }),
+    );
+    renderPage();
+
+    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    expect(within(card).getByText("Prowadzisz ten termin")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Zapisani i obecność · 3" })).toHaveAttribute(
+      "href",
+      `/terms/${circle.term!.id}/attendees`,
+    );
+    expect(within(card).getByRole("link", { name: /Edytuj termin/ })).toHaveAttribute("href", `/terms/${circle.term!.id}/edit`);
+    expect(screen.queryByRole("button", { name: "＋ Zapisz się" })).not.toBeInTheDocument();
+  });
+
+  it("an attendee sees that they are signed up, with the term chat in the card", async () => {
+    mockAuth = { token: "tok", displayName: "Ala" };
+    vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(
+      access({ access: { is_attending: true, is_active_attendee: true } }),
+    );
+    renderPage();
+
+    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    expect(within(card).getByText("Jesteś zapisany(-a)")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Czat terminu" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "＋ Zapisz się" })).not.toBeInTheDocument();
+  });
+});
+
 const BORDO_ORGANIZATION = { name: "Bordowe Nutki", primary_color: "#7a2a4f", accent_color: null, palette_preset: null };
 
 describe("TermPage — organizer theme", () => {
@@ -441,7 +497,7 @@ describe("TermPage — organizer theme", () => {
     const scope = heading.closest<HTMLElement>('[data-organizer-theme="custom"]');
     expect(scope).not.toBeNull();
     expect(scope!.style.getPropertyValue("--color-primary")).toBe("#7a2a4f");
-    expect(scope).toContainElement(screen.getByRole("region", { name: "Zapisani na spotkanie" }));
+    expect(scope).toContainElement(screen.getByRole("region", { name: "Zapisani i ich rzeczy" }));
   });
 
   it("renders the private group gate inside the same scope", async () => {
@@ -628,7 +684,7 @@ describe("TermPage — item actions", () => {
     );
     renderPage();
 
-    expect(await screen.findByRole("region", { name: "Potrzebne rzeczy" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Co przynieść?" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ja to przyniosę/ })).not.toBeInTheDocument();
   });
 });
@@ -653,7 +709,7 @@ describe("TermPage — access", () => {
     const sheet = screen.getByRole("dialog", { name: "Potrzebne konto" });
     expect(within(sheet).getByRole("tab", { name: "Załóż konto" })).toHaveAttribute("aria-selected", "true");
     fireEvent.click(within(sheet).getByRole("button", { name: "Zamknij" }));
-    expect(screen.queryByRole("region", { name: "Zapisani na spotkanie" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Zapisani i ich rzeczy" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mam kod dostępu" })).not.toBeInTheDocument();
   });
 
@@ -1158,7 +1214,7 @@ describe("TermPage — view fixes", () => {
     renderPage();
 
     expect(await screen.findByText("Zajęcia w parku")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Zapisani na spotkanie" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Zapisani i ich rzeczy" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "＋ Zapisz się" })).toBeInTheDocument();
     expect(screen.queryByText(/Ta grupa jest prywatna/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mam kod dostępu" })).not.toBeInTheDocument();
@@ -1167,9 +1223,9 @@ describe("TermPage — view fixes", () => {
   it("the needed-items and attendee sections are named regions", async () => {
     renderPage();
 
-    const needed = await screen.findByRole("region", { name: "Potrzebne rzeczy" });
+    const needed = await screen.findByRole("region", { name: "Co przynieść?" });
     expect(within(needed).getByText("Bębenek")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Zapisani na spotkanie" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Zapisani i ich rzeczy" })).toBeInTheDocument();
   });
 });
 
@@ -1180,8 +1236,8 @@ describe("TermPage — needed items", () => {
     );
     renderPage();
 
-    expect(await screen.findByRole("region", { name: "Zapisani na spotkanie" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Potrzebne rzeczy" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Zapisani i ich rzeczy" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Co przynieść?" })).not.toBeInTheDocument();
   });
 });
 

@@ -1,19 +1,18 @@
 "use client";
 
 import { PlaceDetails } from "../../../components/shared/PlaceCard";
-import { FIELD_LABEL, ITEM_SECTION } from "../../product/itemPageShared";
+import { BOOKING_SECTION, BOOKING_SECTION_HEADING } from "../../../components/shared/bookingSectionStyles";
 import { useTermPage } from "../TermPageContext";
 
-/** Where the term takes place, framed like the item page's location; nothing
- * without a place. */
+/** "Gdzie?": the term's place with a map link and a map; nothing without a place. */
 export function TermLocation() {
   const location = useTermPage().view.group.term?.location;
   if (!location) return null;
   return (
-    <section className={`mx-5 ${ITEM_SECTION}`} aria-labelledby="term-location-heading">
-      <h3 id="item-location-heading" className={FIELD_LABEL}>
-        MIEJSCE
-      </h3>
+    <section className={BOOKING_SECTION} aria-labelledby="term-location-heading">
+      <h2 id="term-location-heading" className={BOOKING_SECTION_HEADING}>
+        Gdzie?
+      </h2>
       <PlaceDetails location={location} />
     </section>
   );

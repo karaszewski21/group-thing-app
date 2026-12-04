@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SceneResponse } from "../api/scenes";
-import { GroupVisualization } from "../features/terms/components/visualization/GroupVisualization";
 import { JoinByCodeSheet } from "../features/terms/modals/JoinByCodeSheet";
 
 const SRC = resolve(process.cwd(), "src");
@@ -70,8 +68,8 @@ describe("organizer-themed files use role tokens", () => {
   ];
 
   const NO_LEGACY_UTILITY_FILES = [
-    "features/terms/components/visualization/GroupVisualization.tsx",
-    "features/terms/blocks/TermVisualization.tsx",
+    "features/terms/blocks/TermShowcase.tsx",
+    "features/terms/blocks/TermSceneHint.tsx",
     "features/terms/components/visualization/FamilySlot.tsx",
     "features/terms/components/visualization/GhostSeat.tsx",
     "features/terms/components/visualization/OrganizerAvatar.tsx",
@@ -79,7 +77,6 @@ describe("organizer-themed files use role tokens", () => {
     "features/terms/blocks/TermChats.tsx",
     "features/terms/blocks/TermDescription.tsx",
     "features/terms/blocks/TermLocation.tsx",
-    "features/terms/blocks/TermVisualization.tsx",
     "features/terms/TermPage.tsx",
     "components/shared/SignUpFooter.tsx",
     "features/terms/components/termLabels.ts",
@@ -119,47 +116,6 @@ describe("organizer-themed files use role tokens", () => {
     const source = readSource(file);
     expect(source).not.toMatch(/\b(bg|text|ring|border|stroke|fill)-(mint|lime)/);
     expect(source).not.toMatch(/\[var\(--(mint|lime)/);
-  });
-});
-
-describe("GroupVisualization exchange colors", () => {
-  const scene: SceneResponse = {
-    id: "scene-1",
-    name: "Ognisko",
-    category: "BASIC",
-    organizer_role: null,
-    layout: { total: 2, rest: 0, seat_size: 4, organizer: [80, 20], rest_point: [140, 180], seats: [[50, 100], [110, 100]] },
-    background: null,
-    background_fit: null,
-    avatar: null,
-    dark: false,
-    is_published: true,
-    is_user_scene: false,
-  };
-
-  function renderCircle() {
-    return render(
-      <GroupVisualization
-        scene={scene}
-        organizerName="Kasia Wójcik"
-        families={[
-          { familyId: "1", name: "Rodzina Wiśniewskich" },
-          { familyId: "2", name: "Rodzina Kowalskich" },
-        ]}
-        activeFamilyId="1"
-        onSelectFamily={vi.fn()}
-        onShowAll={vi.fn()}
-      />,
-    );
-  }
-
-  it("legend 'udostępnia' chip is accent and 'przynosi' chip is teal with ink icon", () => {
-    renderCircle();
-    const legend = screen.getByTestId("exchange-legend");
-    const [shares, brings] = Array.from(legend.querySelectorAll(":scope > span > span"));
-    expect(shares).toHaveClass("bg-accent", "text-ink");
-    expect(brings).toHaveClass("bg-teal", "text-ink");
-    expect(brings).not.toHaveClass("text-white");
   });
 });
 

@@ -1,24 +1,19 @@
 "use client";
 
-import type { PublicCircleResponse } from "../../../api/groups";
-import { GroupHeader } from "../components/GroupHeader";
+import { BookingHeader } from "../../../components/shared/BookingHeader";
+import { organizerPageSegment } from "../termViewModel";
 import { useTermPage } from "../TermPageContext";
 
-/** The header chip's target: the Organization's page, else, for a PUBLIC
- * circle, the organizer's person profile (a `k-…` slug has no page). */
-function organizerPageSegment(group: PublicCircleResponse): string | null {
-  if (group.organization !== null) return group.organizer_slug;
-  return group.visibility === "PUBLIC" ? group.organizer_party_id : null;
-}
-
-/** The chip to the organizer's page and the group's name. */
+/** The group's name, with the chip to the organizer's page unless the scene
+ * above carries it. */
 export function TermHeader() {
   const { group } = useTermPage().view;
+  const chipOnScene = group.term?.scene != null;
   return (
-    <GroupHeader
+    <BookingHeader
       title={group.name}
       organizerName={group.organizer_display_name}
-      organizerSlug={organizerPageSegment(group)}
+      organizerSlug={chipOnScene ? null : organizerPageSegment(group)}
     />
   );
 }

@@ -15,11 +15,11 @@ export function TermAttendees() {
   return (
     <ParticipantList
       id={ATTENDEE_LIST_ELEMENT_ID}
-      label="Zapisani na spotkanie"
+      label="Zapisani i ich rzeczy"
       rows={attendees}
       activePartyId={activePartyId}
       rowId={attendeeElementId}
-      emptyMessage={attendees.length === 0 && "Tu zobaczysz rodziny i rzeczy, które przyniosą do wymiany."}
+      emptyMessage={attendees.length === 0 && "Nikt się jeszcze nie zapisał. Rodziny pokażą tu rzeczy, które przyniosą do wymiany."}
     />
   );
 }

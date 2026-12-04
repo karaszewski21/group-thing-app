@@ -29,7 +29,7 @@ Object.assign(navigator, { clipboard: { writeText: clipboardWriteText } });
 const EVENT_ID = "ev-1";
 const PAGE_PATH = `/zielony-krag/event/${EVENT_ID}`;
 const OTHER_EVENT_ID = "ev-2";
-const NEUTRAL_EMPTY_COPY = "Nikt jeszcze się nie zapisał.";
+const NEUTRAL_EMPTY_COPY = "Na razie jest tylko organizator.";
 
 const AUTHOR: EventParticipant = {
   party_id: "p-author",
@@ -122,7 +122,7 @@ describe("EventPage", () => {
     renderPage();
 
     const when = await screen.findByRole("region", { name: "Termin wydarzenia" });
-    const place = screen.getByRole("region", { name: "Miejsce" });
+    const place = screen.getByRole("region", { name: "Gdzie?" });
     expectBefore(when, place);
     expect(place).toHaveTextContent("Kętyul. Sobieskiego 1gm. Kęty, pow. oświęcimski, małopolskie");
     expect(within(place).getByRole("link", { name: "Otwórz w Mapach (nowa karta)" })).toHaveAttribute(
@@ -131,7 +131,7 @@ describe("EventPage", () => {
     );
   });
 
-  it("shows an anonymous visitor the page in order, the empty copy and the sign-up footer, without chat", async () => {
+  it("shows an anonymous visitor the page in order (banner first), the empty copy and the sign-up footer, without chat", async () => {
     vi.mocked(eventsApi.getEvent).mockResolvedValue(event());
     renderPage();
 
@@ -139,33 +139,32 @@ describe("EventPage", () => {
     const banner = screen.getByRole("img", { name: "Baner wydarzenia Piknik w parku" });
     const when = screen.getByRole("region", { name: "Termin wydarzenia" });
     const description = screen.getByText("Kocyki i lemoniada");
-    const list = screen.getByRole("region", { name: "Zapisani na wydarzenie" });
+    const list = screen.getByRole("region", { name: "Zapisani i ich rzeczy" });
     const footer = screen.getByRole("button", { name: "＋ Zapisz się" });
-    [heading, banner, when, footer, description, list].reduce((prev, next) => {
+    [banner, heading, when, footer, description, list].reduce((prev, next) => {
       expectBefore(prev, next);
       return next;
     });
-    expect(screen.getByText("Wydarzenie")).toBeInTheDocument();
     expect(within(list).getByText("Organizator")).toBeInTheDocument();
     expect(
-      screen.getByText("Nikt jeszcze się nie zapisał. Zapisz się jako pierwsza osoba i pokaż, co przyniesiesz do wymiany."),
+      screen.getByText("Na razie jest tylko organizator. Zapisz się jako pierwsza osoba i pokaż, co przyniesiesz do wymiany."),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Czat wydarzenia/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Edytuj/ })).not.toBeInTheDocument();
   });
 
-  it("shows the description in the Opis section, and neither Opis nor Miejsce without them", async () => {
+  it("shows the description in the O wydarzeniu section, and neither section without them", async () => {
     vi.mocked(eventsApi.getEvent).mockResolvedValueOnce(event());
     const { unmount } = renderPage();
-    const opis = await screen.findByRole("region", { name: "Opis" });
+    const opis = await screen.findByRole("region", { name: "O wydarzeniu" });
     expect(within(opis).getByText("Kocyki i lemoniada")).toBeInTheDocument();
     unmount();
 
     vi.mocked(eventsApi.getEvent).mockResolvedValueOnce(event({ description: null, location: null }));
     renderPage();
     await screen.findByRole("heading", { name: "Piknik w parku", level: 1 });
-    expect(screen.queryByRole("region", { name: "Opis" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Miejsce" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "O wydarzeniu" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Gdzie?" })).not.toBeInTheDocument();
   });
 
   it("a 404 shows the route's not-found page", async () => {
@@ -203,7 +202,7 @@ describe("EventPage", () => {
     vi.mocked(eventsApi.getEvent).mockResolvedValue(event({ attendee_count: 1, participants: [AUTHOR, bartek] }));
     renderPage();
 
-    const list = await screen.findByRole("region", { name: "Zapisani na wydarzenie" });
+    const list = await screen.findByRole("region", { name: "Zapisani i ich rzeczy" });
     const [authorRow, bartekRow] = within(list).getAllByRole("listitem");
     expect(within(authorRow).getByRole("link", { name: /Pluszowy miś/ })).toHaveAttribute(
       "href",
@@ -284,33 +283,33 @@ describe("EventPage", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
-  it("the author gets the chat row and the author card instead of a footer, and lands on Spotkania after deleting", async () => {
+  it("the author gets their open reservations, the edit link and the chat instead of 'Zapisz się'", async () => {
     mockAuth = { token: "t" };
-    vi.mocked(eventsApi.getEvent).mockResolvedValue(event({ is_author: true }));
-    vi.mocked(eventsApi.deleteEvent).mockResolvedValue(undefined);
+    vi.mocked(eventsApi.getEvent).mockResolvedValue(
+      event({ is_author: true, open_reservations: { total: 3, swaps: 1 } }),
+    );
     renderPage();
 
-    expect(await screen.findByRole("link", { name: /Edytuj/ })).toHaveAttribute("href", `/events/${EVENT_ID}/edit`);
-    expect(screen.getByText("Twoje wydarzenie")).toBeInTheDocument();
-    expect(screen.getByText("Możesz je edytować. Usunąć da się dopiero, gdy nikt nie jest zapisany.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Czat wydarzenia/ })).toBeInTheDocument();
+    const card = await screen.findByRole("region", { name: "Termin wydarzenia" });
+    expect(within(card).getByText("To Twoje wydarzenie")).toBeInTheDocument();
+    expect(within(card).getByText("Otwarte rezerwacje · 3")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: /Edytuj wydarzenie/ })).toHaveAttribute(
+      "href",
+      `/events/${EVENT_ID}/edit`,
+    );
+    expect(within(card).getByRole("button", { name: /Czat wydarzenia/ })).toBeInTheDocument();
     expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Zapisz się/ })).not.toBeInTheDocument();
     expect(screen.getByText(NEUTRAL_EMPTY_COPY)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Usuń" }));
-    const dialog = await screen.findByRole("alertdialog", { name: "Usunąć wydarzenie?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Usuń wydarzenie" }));
-
-    await waitFor(() => expect(eventsApi.deleteEvent).toHaveBeenCalledWith(EVENT_ID));
-    expect(await screen.findByText("Strona spotkań")).toBeInTheDocument();
   });
 
-  it("once the event has ended, a visitor gets the disabled ended footer", async () => {
+  it("once the event has ended, a visitor gets a notice and the organizer's page, without the calendar", async () => {
     vi.mocked(eventsApi.getEvent).mockResolvedValue(event({ has_ended: true }));
     renderPage();
 
-    expect(await screen.findByRole("button", { name: "Wydarzenie się zakończyło" })).toBeDisabled();
+    const card = await screen.findByRole("region", { name: "Termin wydarzenia" });
+    expect(within(card).getByRole("status")).toHaveTextContent("Wydarzenie się zakończyło");
+    expect(within(card).queryByRole("button", { name: /Dodaj do kalendarza/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "＋ Zapisz się" })).not.toBeInTheDocument();
     expect(screen.getByText(NEUTRAL_EMPTY_COPY)).toBeInTheDocument();
   });
@@ -421,8 +420,8 @@ describe("EventPage", () => {
 
     await waitFor(() => expect(screen.queryByRole("link", { name: /Edytuj/ })).not.toBeInTheDocument());
     expect(screen.getByRole("heading", { name: "Piknik w parku", level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Zapisani na wydarzenie" })).toBeInTheDocument();
-    expect(screen.queryByText("Twoje wydarzenie")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Zapisani i ich rzeczy" })).toBeInTheDocument();
+    expect(screen.queryByText("To Twoje wydarzenie")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Czat wydarzenia/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Zapisz się/ })).not.toBeInTheDocument();
     expect(eventsApi.getEvent).toHaveBeenCalledTimes(2);

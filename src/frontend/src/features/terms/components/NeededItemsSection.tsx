@@ -1,3 +1,4 @@
+import { BOOKING_SECTION, BOOKING_SECTION_HEADING } from "../../../components/shared/bookingSectionStyles";
 import type { NeededItemRowVM } from "./termSectionTypes";
 
 /** The item name keeps the full width; who brings it, or the pledge button,
@@ -32,14 +33,16 @@ function NeededItemRow({ row }: { row: NeededItemRowVM }) {
   );
 }
 
-/** "Potrzebne rzeczy" card — the Term's needed items and who brings each;
+/** "Co przynieść?" card — the Term's needed items and who brings each;
  * row data and click handlers come entirely from the caller. */
 export function NeededItemsSection({ rows }: { rows: NeededItemRowVM[] }) {
   return (
-    <section className="mx-5 mt-6" aria-label="Potrzebne rzeczy">
-      <h2 className="font-serif text-[22px] font-bold text-ink">Potrzebne rzeczy</h2>
-      <p className="mt-1 text-[15px] text-ink-soft">Zgłoś się, jeśli możesz coś przynieść na te zajęcia.</p>
-      <div className="mt-3 divide-y divide-line rounded-3xl border border-line bg-paper px-4">
+    <section className={`${BOOKING_SECTION} pb-1.5`} aria-labelledby="term-needed-heading">
+      <h2 id="term-needed-heading" className={BOOKING_SECTION_HEADING}>
+        Co przynieść?
+      </h2>
+      <p className="mt-0.5 text-[13.5px] text-ink-soft">Zgłoś się, jeśli możesz coś przynieść na te zajęcia.</p>
+      <div className="mt-1.5 divide-y divide-line">
         {rows.map((row) => (
           <NeededItemRow key={row.key} row={row} />
         ))}

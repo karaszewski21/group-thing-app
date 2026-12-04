@@ -22,6 +22,8 @@ export interface SceneViewProps {
   onSelectFamily: (familyId: string) => void;
   /** The "+N" rest point: show every signed-up family. */
   onShowAll: () => void;
+  /** The stage's corner rounding; 18px by default. */
+  roundedClass?: string;
 }
 
 /** A point's wrapper: centred on `[x, y]`, `diameter` a percentage of the
@@ -45,7 +47,15 @@ function Spot({ point, diameter, children, title }: { point: ScenePoint; diamete
  * background, ghost seats, families, the "+N" rest point, the organizer.
  * Positions are percentages of the 160 × 200 scene, so it fits any width.
  */
-export function SceneView({ scene, families, organizerName, activeFamilyId, onSelectFamily, onShowAll }: SceneViewProps) {
+export function SceneView({
+  scene,
+  families,
+  organizerName,
+  activeFamilyId,
+  onSelectFamily,
+  onShowAll,
+  roundedClass = "rounded-[18px]",
+}: SceneViewProps) {
   const { layout } = scene;
   const { seated, rest } = seatFamilies(families, layout.seats.length);
   const diameter = ((2 * layout.seat_size) / SCENE_WIDTH) * 100;
@@ -53,7 +63,7 @@ export function SceneView({ scene, families, organizerName, activeFamilyId, onSe
 
   return (
     <div
-      className="@container relative aspect-[4/5] w-full overflow-hidden rounded-[18px]"
+      className={`@container relative aspect-[4/5] w-full overflow-hidden ${roundedClass}`}
       style={{ backgroundColor: NEUTRAL_STAGE }}
     >
       {scene.background && <FittedImage src={scene.background.url} fit={scene.background_fit} />}

@@ -5,9 +5,11 @@ import { useOrigin } from "../../../lib/useClientValue";
 import { eventPath } from "../../../routing/paths";
 import { EventWhenCard } from "../components/EventWhenCard";
 import { useEventPage } from "../EventPageContext";
+import { eventItemsTotal } from "../eventViewModel";
 
-/** The booking card: when and where the event takes place, the viewer's
- * actions (`children`) and the calendar and copy-link actions. */
+/** The booking card: when and where the event takes place, how many items
+ * wait to be exchanged, the viewer's actions (`children`) and, until it
+ * ends, the calendar and copy-link actions. */
 export function EventInfo({ children }: { children?: ReactNode }) {
   const { view, showToast } = useEventPage();
   const origin = useOrigin();
@@ -17,6 +19,8 @@ export function EventInfo({ children }: { children?: ReactNode }) {
       event={event}
       url={`${origin}${eventPath(event.author_slug, event.id)}`}
       onCopyLink={() => showToast("Skopiowano link")}
+      itemsTotal={eventItemsTotal(event.participants)}
+      ended={event.has_ended}
     >
       {children}
     </EventWhenCard>

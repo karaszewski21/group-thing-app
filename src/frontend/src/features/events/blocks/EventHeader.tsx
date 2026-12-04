@@ -1,21 +1,16 @@
 "use client";
 
-import { GroupHeader } from "../../terms/components/GroupHeader";
+import { BookingHeader } from "../../../components/shared/BookingHeader";
 import { useEventPage } from "../EventPageContext";
 
-/** The chip to the organization, else to the author's person profile, and the
- * event's name. */
+/** The event's name; the organizer's chip sits on the showcase above. */
 export function EventHeader() {
   const { event } = useEventPage().view;
   return (
-    <GroupHeader
+    <BookingHeader
       title={event.name}
       organizerName={event.author_display_name}
-      organizerSlug={
-        event.organization !== null
-          ? event.author_slug
-          : (event.participants.find((p) => p.is_author)?.party_id ?? null)
-      }
+      organizerSlug={null}
     />
   );
 }

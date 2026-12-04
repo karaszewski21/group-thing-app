@@ -10,7 +10,7 @@ export function EventAttendees() {
   const { participants } = view.event;
   return (
     <ParticipantList
-      label="Zapisani na wydarzenie"
+      label="Zapisani i ich rzeczy"
       rows={buildEventParticipants(participants)}
       emptyMessage={eventAttendeesEmptyCopy(participants, view.kind === "visitor" && !view.ended)}
     />

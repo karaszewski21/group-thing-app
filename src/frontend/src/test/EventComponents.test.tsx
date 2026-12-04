@@ -10,8 +10,8 @@ import { makeLocality, makeLocationRef } from "./fixtures/locations";
 import { renderWithRoute } from "./renderWithRoute";
 
 const EMPTY_COPY =
-  "Nikt jeszcze się nie zapisał. Zapisz się jako pierwsza osoba i pokaż, co przyniesiesz do wymiany.";
-const NEUTRAL_EMPTY_COPY = "Nikt jeszcze się nie zapisał.";
+  "Na razie jest tylko organizator. Zapisz się jako pierwsza osoba i pokaż, co przyniesiesz do wymiany.";
+const NEUTRAL_EMPTY_COPY = "Na razie jest tylko organizator.";
 
 function renderWithProviders(ui: ReactElement) {
   return renderWithRoute(ui, { url: "/" });

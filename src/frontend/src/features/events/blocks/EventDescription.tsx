@@ -1,18 +1,18 @@
 "use client";
 
-import { FIELD_LABEL, ITEM_SECTION } from "../../product/itemPageShared";
+import { BOOKING_SECTION, BOOKING_SECTION_HEADING } from "../../../components/shared/bookingSectionStyles";
 import { useEventPage } from "../EventPageContext";
 
-/** The event's description, styled like the item page's; nothing without one. */
+/** "O wydarzeniu": the event's description; nothing without one. */
 export function EventDescription() {
   const { description } = useEventPage().view.event;
   if (!description) return null;
   return (
-    <section className={`mx-5 ${ITEM_SECTION}`} aria-labelledby="event-description-heading">
-      <h2 id="event-description-heading" className={FIELD_LABEL}>
-        Opis
+    <section className={BOOKING_SECTION} aria-labelledby="event-description-heading">
+      <h2 id="event-description-heading" className={BOOKING_SECTION_HEADING}>
+        O wydarzeniu
       </h2>
-      <p className="mt-1.5 whitespace-pre-line wrap-break-word text-[13.5px] text-ink">{description}</p>
+      <p className="mt-1.5 text-[15px] leading-relaxed whitespace-pre-line wrap-break-word text-ink">{description}</p>
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import type { EventParticipant, EventParticipantItem } from "../../api/events";
+import type { EventDetailResponse, EventParticipant, EventParticipantItem } from "../../api/events";
 import type { ParticipantPreviewItem } from "../../components/shared/ParticipantItemsPreview";
 import type { ParticipantRow } from "../../components/shared/ParticipantList";
 
@@ -34,6 +34,18 @@ export function buildEventParticipants(participants: EventParticipant[]): Partic
 export function eventAttendeesEmptyCopy(participants: EventParticipant[], canSignUp: boolean): string | null {
   if (!participants.every((p) => p.is_author)) return null;
   return canSignUp
-    ? "Nikt jeszcze się nie zapisał. Zapisz się jako pierwsza osoba i pokaż, co przyniesiesz do wymiany."
-    : "Nikt jeszcze się nie zapisał.";
+    ? "Na razie jest tylko organizator. Zapisz się jako pierwsza osoba i pokaż, co przyniesiesz do wymiany."
+    : "Na razie jest tylko organizator.";
+}
+
+/** The organizer page's path segment: the Organization's slug, else the
+ * author's person profile (their party id). */
+export function eventOrganizerSegment(event: EventDetailResponse): string | null {
+  if (event.organization !== null) return event.author_slug;
+  return event.participants.find((p) => p.is_author)?.party_id ?? null;
+}
+
+/** Every listed item the participants bring, the author's included. */
+export function eventItemsTotal(participants: EventParticipant[]): number {
+  return participants.reduce((sum, p) => sum + p.items_total, 0);
 }

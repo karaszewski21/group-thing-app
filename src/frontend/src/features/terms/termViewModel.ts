@@ -70,3 +70,10 @@ export function buildVisualizationFamilies(
     isViewer: viewerPartyId !== null && g.party_id === viewerPartyId,
   }));
 }
+
+/** The organizer chip's target: the Organization's page, else, for a PUBLIC
+ * circle, the organizer's person profile (a `k-…` slug has no page). */
+export function organizerPageSegment(group: PublicCircleResponse): string | null {
+  if (group.organization !== null) return group.organizer_slug;
+  return group.visibility === "PUBLIC" ? group.organizer_party_id : null;
+}

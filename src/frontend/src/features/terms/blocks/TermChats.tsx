@@ -18,7 +18,7 @@ export function TermChats() {
   if (!showTermChat && !showGroupChat) return null;
 
   return (
-    <div className="mx-5 mt-3">
+    <div className="mt-2.5">
       <div className="flex gap-2">
         {showTermChat && (
           <button

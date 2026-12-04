@@ -13,7 +13,7 @@ export function EventChatRow({
   error: string | null;
 }) {
   return (
-    <div className="mt-3">
+    <div className="mt-2.5">
       <div className="flex">
         <button type="button" className={CHAT_BUTTON} disabled={busy} onClick={onOpen}>
           <span aria-hidden="true">💬</span> Czat wydarzenia
