@@ -21,7 +21,8 @@ from typing import Any, cast
 from sqlalchemy import Exists, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.events.models import Event, EventAttendance
+from app.events.models import Event, EventAttendance, EventBanner
+from app.moderation.status import ModerationStatus
 from app.users.models import UserProfile
 
 from ..domain.organizer_slug import derive_party_slug
@@ -38,6 +39,7 @@ __all__ = [
     "is_event_eligible",
     "list_events_starting_between",
     "list_upcoming_events_for_parties",
+    "load_event_banner_keys",
     "lock_event_for_share",
 ]
 
@@ -47,6 +49,21 @@ class UpcomingEvent:
     event: Event
     attendee_count: int
     location_name: str | None
+
+
+async def load_event_banner_keys(
+    db: AsyncSession, event_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, str]:
+    """The storage key of each event's APPROVED banner, in one statement;
+    an event without one is missing from the result."""
+    if not event_ids:
+        return {}
+    rows = await db.execute(
+        select(EventBanner.event_id, EventBanner.storage_key).where(
+            EventBanner.event_id.in_(event_ids), EventBanner.status == ModerationStatus.APPROVED
+        )
+    )
+    return {event_id: key for event_id, key in rows.tuples()}
 
 
 async def get_event(db: AsyncSession, event_id: uuid.UUID) -> Event | None:

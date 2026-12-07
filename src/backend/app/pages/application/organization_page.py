@@ -32,6 +32,7 @@ from ..domain.page_content import (
     EXCHANGE_ITEMS_LIMIT,
     EXCHANGE_TERM_LINKS_LIMIT,
     GROUP_TERMS_LIMIT,
+    ORGANIZATION_GROUPS_LIMIT,
     SCHEDULE_GROUPS_LIMIT,
     UPCOMING_TERMS_LIMIT,
     PageLayout,
@@ -44,7 +45,9 @@ from ..schemas import (
     GroupTermResponse,
     LinksLayoutResponse,
     MeetingLinkResponse,
+    OrganizationGroupCardResponse,
     OrganizationGroupResponse,
+    OrganizationGroupsResponse,
     OrganizationGroupTermsResponse,
     OrganizationItemStatsResponse,
     OrganizationLayoutResponse,
@@ -161,6 +164,28 @@ async def get_organization_layout(
         stats=stats,
         upcoming_terms=upcoming_terms,
         items=await _recent_items(db, owner_party_id, CLASSIC_ITEMS_LIMIT, storage, principal),
+    )
+
+
+async def get_organization_groups(
+    db: AsyncSession, slug: str, storage: ObjectStorage | None
+) -> OrganizationGroupsResponse:
+    """Every PUBLIC group the owner leads, newest first, each with its next
+    term and description. 404 as for the layouts."""
+    organization, owner_party_id = await owner_pages.resolve_organization_owner(db, slug)
+    rows = await groups_acl.list_owner_public_groups(
+        db, owner_party_id, clock.local_now(), ORGANIZATION_GROUPS_LIMIT
+    )
+    return OrganizationGroupsResponse(
+        owner=OwnerSummaryResponse(
+            party_id=owner_party_id, display_name=organization.name, slug=organization.slug
+        ),
+        groups=[
+            OrganizationGroupCardResponse(
+                **_group_tile(row, storage).model_dump(), description=row.description
+            )
+            for row in rows
+        ],
     )
 
 

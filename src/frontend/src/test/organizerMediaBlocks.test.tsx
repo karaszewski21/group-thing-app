@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
+import { renderWithRoute } from "./renderWithRoute";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PublicMedia } from "../api/media";
 import type { PublicOrganizationResponse } from "../api/organizations";
 import { GalleryBlock } from "../features/organization-public/blocks/GalleryBlock";
 import { HeroBlock } from "../features/organization-public/blocks/HeroBlock";
 import { LayoutRenderer } from "../features/organization-public/LayoutRenderer";
+import { OwnerPageEditingContext, type OwnerPageEditing } from "../features/owner-page/ownerPageEditing";
 import { LAYOUT_REGISTRY, resolveLayout } from "../features/organization-public/layouts/registry";
 import type { OrganizerPageData, RenderMode } from "../features/organization-public/layouts/types";
 import { createQueryWrapper } from "./queryClient";
@@ -41,8 +42,9 @@ function pageData(overrides: Partial<PublicOrganizationResponse> = {}): Organize
   };
 }
 
-function renderLayout(key: string, data: OrganizerPageData, mode: RenderMode = "visitor") {
-  return renderWithRoute(<LayoutRenderer layout={resolveLayout(key)} data={data} mode={mode} />, {
+function renderLayout(key: string, data: OrganizerPageData, mode: RenderMode = "visitor", editing: OwnerPageEditing | null = null) {
+  const layout = <LayoutRenderer layout={resolveLayout(key)} data={data} mode={mode} />;
+  return renderWithRoute(<OwnerPageEditingContext.Provider value={editing}>{layout}</OwnerPageEditingContext.Provider>, {
     url: `/${SLUG}`,
     pattern: "/:slug",
     wrapper: createQueryWrapper(),
@@ -57,10 +59,10 @@ afterEach(cleanup);
 
 describe("HeroBlock media", () => {
   it.each([
-    ["cover", "h-20"],
-    ["compact", "h-14"],
-    ["centered", "h-24"],
-  ])("shows the logo thumb in the %s variant and falls back to initials on error", (variant, size) => {
+    ["cover", "h-19", "rounded-[20px]"],
+    ["compact", "h-19", "rounded-[20px]"],
+    ["centered", "h-24", "rounded-[26px]"],
+  ])("shows the logo thumb in the %s variant and falls back to initials on error", (variant, size, radius) => {
     const { container } = renderWithRoute(
       <HeroBlock data={pageData({ logo: media(1) })} variant={variant} mode="visitor" />,
       { url: "/" },
@@ -69,7 +71,7 @@ describe("HeroBlock media", () => {
     const logo = container.querySelector(`img[src="${media(1).thumb_url}"]`) as HTMLImageElement;
     expect(logo).not.toBeNull();
     expect(logo).toHaveAttribute("alt", "");
-    expect(logo).toHaveClass(size, "rounded-full", "object-cover");
+    expect(logo).toHaveClass(size, radius, "object-cover");
     expect(screen.queryByText("RG")).not.toBeInTheDocument();
 
     fireEvent.error(logo);
@@ -81,7 +83,7 @@ describe("HeroBlock media", () => {
     for (const [variant, placement] of [
       ["cover", "absolute"],
       ["centered", "absolute"],
-      ["compact", "h-30"],
+      ["compact", "h-full"],
     ]) {
       const { container } = renderWithRoute(
         <HeroBlock data={pageData({ cover: media(2) })} variant={variant} mode="visitor" />,
@@ -105,43 +107,39 @@ describe("HeroBlock media", () => {
     expect(screen.getByRole("heading", { level: 1, name: NAME })).toHaveClass("text-ink");
   });
 
-  it("puts the centered hero over the cover in the fixed light token, and in on-primary after it fails", () => {
+  it("keeps the centered hero's name in on-primary, below the banner, with or without a cover, and shows no address", () => {
     const { container } = renderWithRoute(
       <HeroBlock data={pageData({ cover: media(2) })} variant="centered" mode="visitor" />,
       { url: "/" },
     );
     const name = screen.getByRole("heading", { level: 1, name: NAME });
-    const address = screen.getByText(`domena.pl/${SLUG}`);
-    for (const text of [name, address]) expect(text).toHaveClass("text-on-ink");
+    expect(name).toHaveClass("text-on-primary");
+    expect(screen.queryByText(new RegExp(`/${SLUG}$`))).toBeNull();
     expect(screen.getByText("RG")).toHaveClass("border-on-ink");
     expect(container.querySelector(".via-scrim-strong")).not.toBeNull();
 
     fireEvent.error(container.querySelector(`img[src="${media(2).url}"]`)!);
     expect(container.querySelector("img")).toBeNull();
-    for (const text of [name, address]) expect(text).toHaveClass("text-on-primary");
+    expect(name).toHaveClass("text-on-primary");
     expect(screen.getByText("RG")).toHaveClass("border-on-primary");
     expect(container.querySelector(".via-scrim-strong")).toBeNull();
   });
 
-  it("keeps the name, address and logo ring in the fixed light token over a cover, and on-primary after it fails", () => {
+  it("keeps the name and logo ring in the fixed light token over a cover, and on-primary after it fails", () => {
     const { container } = renderWithRoute(<HeroBlock data={pageData({ cover: media(2) })} variant="cover" mode="visitor" />, { url: "/" });
     const name = screen.getByRole("heading", { level: 1, name: NAME });
-    const address = screen.getByText(`domena.pl/${SLUG}`);
     const ring = screen.getByText("RG");
-    for (const text of [name, address]) {
-      expect(text).toHaveClass("text-on-ink");
-      expect(text).not.toHaveClass("text-on-primary");
-    }
+    expect(name).toHaveClass("text-on-ink");
+    expect(name).not.toHaveClass("text-on-primary");
+    expect(screen.queryByText(new RegExp(`/${SLUG}$`))).toBeNull();
     expect(ring).toHaveClass("border-on-ink");
     expect(ring).not.toHaveClass("border-on-primary");
     expect(container.querySelector(".to-scrim-strong")).not.toBeNull();
 
     fireEvent.error(container.querySelector(`img[src="${media(2).url}"]`)!);
     expect(container.querySelector("img")).toBeNull();
-    for (const text of [name, address]) {
-      expect(text).toHaveClass("text-on-primary");
-      expect(text).not.toHaveClass("text-on-ink");
-    }
+    expect(name).toHaveClass("text-on-primary");
+    expect(name).not.toHaveClass("text-on-ink");
     expect(screen.getByText("RG")).toHaveClass("border-on-primary");
     expect(container.querySelector(".to-scrim-strong")).toBeNull();
   });
@@ -191,7 +189,7 @@ describe("LayoutRenderer gallery slot", () => {
       expect(about, layout.key).toBeGreaterThan(-1);
       // LINKS draws its gallery heading on the primary-colored page.
       const variant = layout.key === "LINKS" ? "on-primary" : "grid";
-      expect(layout.blocks[about + 1], layout.key).toEqual({ block: "gallery", variant });
+      expect(layout.blocks[about + 1], layout.key).toMatchObject({ block: "gallery", variant });
     }
   });
 
@@ -205,21 +203,24 @@ describe("LayoutRenderer gallery slot", () => {
     expect(screen.getByRole("region", { name: "Galeria" })).toBeInTheDocument();
   });
 
-  it("shows the owner the gallery ghost while the directory still loads, with a replacing CTA to the photos tab", () => {
+  it("gives the owner an empty gallery with ＋ in place, even while the directory still loads", () => {
     const data: OrganizerPageData = { ...pageData(), directory: null, directoryStatus: "loading" };
-    const { container } = renderLayout("CLASSIC", data, "owner-edit");
+    const editing: OwnerPageEditing = {
+      faceKind: "LOGO",
+      media: [],
+      actions: { upload: vi.fn(), remove: vi.fn(), reorder: vi.fn() },
+      initials: "RG",
+      name: { label: "Nazwa", hint: "", editLabel: "Zmień nazwę", save: vi.fn() },
+      about: { label: "O nas", placeholder: "", addLabel: "Dodaj opis", editLabel: "Zmień opis", save: vi.fn() },
+      openDesign: vi.fn(),
+      notify: vi.fn(),
+    };
+    const { container } = renderLayout("CLASSIC", data, "owner-edit", editing);
 
-    const ghost = container.querySelector('[data-ghost="gallery"]') as HTMLElement;
-    expect(ghost).not.toBeNull();
-    expect(within(ghost).getByText("Galeria")).toBeInTheDocument();
-    expect(
-      within(ghost).getByText("Dodaj do 3 zdjęć — odwiedzający zobaczą je po sprawdzeniu. Widzisz to tylko Ty."),
-    ).toBeInTheDocument();
-    const cta = within(ghost).getByRole("link", { name: "Dodaj zdjęcia →" });
-    expect(cta).toHaveAttribute("href", "/rodzinny-grajdolek/appearance?tab=photos");
-
-    fireEvent.click(cta);
-    expect(getTestLocation()).toEqual({ pathname: "/rodzinny-grajdolek/appearance", search: "?tab=photos" });
-    expect(getTestRouter().calls.at(-1)).toMatchObject({ method: "push", url: "/rodzinny-grajdolek/appearance?tab=photos" });
+    expect(container.querySelector('[data-ghost="gallery"]')).toBeNull();
+    const gallery = screen.getByRole("region", { name: /Galeria/ });
+    expect(within(gallery).getByText("0/3")).toBeInTheDocument();
+    expect(within(gallery).getByLabelText("Dodaj zdjęcie do galerii")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dodaj opis" })).toBeInTheDocument();
   });
 });

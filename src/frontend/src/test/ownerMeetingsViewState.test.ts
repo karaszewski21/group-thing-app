@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OwnerNearestDate } from "../api/ownerItems";
+import type { OwnerMeeting } from "../api/ownerItems";
 import type { PublicOrganizationResponse } from "../api/organizations";
 import { OWNER_MEETINGS_LOAD_ERROR, resolveOwnerMeetingsView } from "../features/meetings/ownerMeetingsViewState";
 import type { OwnerRef } from "../hooks/useOwnerItems";
@@ -21,7 +21,7 @@ const ORG_REF: OwnerRef = { kind: "organization", slug: "orlik" };
 const PARTY_REF: OwnerRef = { kind: "party", partyId: "p-1" };
 const PERSON = { party_id: "p-1", display_name: "Ania", slug: null };
 const ORG_OWNER = { party_id: "p-1", display_name: "Orlik", slug: "orlik" };
-const MEETING: OwnerNearestDate = {
+const MEETING: OwnerMeeting = {
   kind: "EVENT",
   id: "e1",
   name: "Piknik",
@@ -29,6 +29,9 @@ const MEETING: OwnerNearestDate = {
   location_name: null,
   attendee_count: 0,
   path: "/orlik/event/e1",
+  scene_avatar: null,
+  attendance_points: 0,
+  banner_thumb_url: null,
 };
 
 const orgRead = (overrides = {}) => ({ data: ORGANIZATION, loading: false, notFound: false, error: null, ...overrides });

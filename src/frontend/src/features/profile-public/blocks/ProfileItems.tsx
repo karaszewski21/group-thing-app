@@ -1,5 +1,6 @@
 "use client";
 
+import { SectionHeading } from "../../../components/shared/SectionHeading";
 import { useCallback } from "react";
 import { ItemCard } from "../../../components/shared/ItemCard";
 import { useLoadMoreOnScroll } from "../../../hooks/useLoadMoreOnScroll";
@@ -9,7 +10,6 @@ import { usePartyProfilePage } from "../PartyProfileContext";
 import { ProfileEmptyBox } from "./ProfileEmptyBox";
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-const SECTION_HEADING = "text-xs font-extrabold tracking-[.12em] text-ink-soft uppercase";
 const RETRY_BUTTON = `min-h-[44px] font-bold text-primary-fg underline ${FOCUS_RING}`;
 const MORE_BUTTON = `flex min-h-11 w-full items-center justify-center rounded-full border border-line bg-paper px-5 text-[14px] font-bold text-ink disabled:opacity-60 ${FOCUS_RING}`;
 
@@ -36,9 +36,9 @@ function ProfileItemsList() {
 
   return (
     <section aria-labelledby="profile-items-heading" aria-busy={items.loading || items.fetchingNextPage} className="flex flex-col gap-3 px-6">
-      <h2 id="profile-items-heading" className={SECTION_HEADING}>
+      <SectionHeading id="profile-items-heading" className="mb-0">
         Rzeczy użytkownika
-      </h2>
+      </SectionHeading>
       {items.loading ? (
         <p className="text-[13px] text-ink-soft">Wczytywanie…</p>
       ) : items.error ? (
@@ -51,7 +51,7 @@ function ProfileItemsList() {
       ) : items.items.length === 0 ? (
         <p className="text-[13px] text-ink-soft">Nie ma teraz rzeczy do oddania ani zamiany.</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-2.5">
+        <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
           {items.items.map((item) => (
             <li key={item.item_id}>
               <ItemCard

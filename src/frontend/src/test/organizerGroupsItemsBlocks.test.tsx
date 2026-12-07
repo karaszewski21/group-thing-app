@@ -76,6 +76,7 @@ describe("GroupsGridBlock", () => {
       `/${SLUG}/group/a/terms`,
     );
     expect(screen.queryByRole("link", { name: "Wszystkie spotkania →" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Wszystkie grupy →" })).toHaveAttribute("href", `/${SLUG}/groups`);
   });
 
   it("shows each group's 4:5 scene avatar, else the brand fill with the group initial", async () => {

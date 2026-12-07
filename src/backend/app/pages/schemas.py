@@ -127,6 +127,21 @@ class GroupTermResponse(BaseModel):
     path: str
 
 
+class OrganizationGroupCardResponse(OrganizationGroupResponse):
+    """One card of the group list: the shared group tile plus the group's
+    description."""
+
+    description: str | None
+
+
+class OrganizationGroupsResponse(BaseModel):
+    """The group list behind `/<org-slug>/groups`: every PUBLIC group the
+    owner leads, newest first, at most `ORGANIZATION_GROUPS_LIMIT`."""
+
+    owner: OwnerSummaryResponse
+    groups: list[OrganizationGroupCardResponse]
+
+
 class OrganizationGroupTermsResponse(BaseModel):
     """The group page behind `/<org-slug>/group/<group-id>/terms`: the group
     tile, the group's description (kept off the tile, which the layouts share)
@@ -155,13 +170,23 @@ class OwnerItemsPageResponse(BaseModel):
     size: int
 
 
+class OwnerMeetingResponse(OwnerNearestDateResponse):
+    """One tile of the meetings page, drawn like the search tiles: a term's
+    scene avatar (term → group → admin default) and attendance points, an
+    event's APPROVED banner thumbnail."""
+
+    scene_avatar: SceneAvatarResponse | None
+    attendance_points: int
+    banner_thumb_url: str | None
+
+
 class OwnerMeetingsResponse(BaseModel):
     """The owner meetings page (`/<org-slug>/meetings`, `/<party-id>/meetings`):
     the owner's upcoming public terms and events, earliest first, at most
     `OWNER_MEETINGS_LIMIT`."""
 
     owner: OwnerSummaryResponse
-    meetings: list[OwnerNearestDateResponse]
+    meetings: list[OwnerMeetingResponse]
 
 
 class OrganizationLinkResponse(BaseModel):

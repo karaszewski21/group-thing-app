@@ -6,7 +6,7 @@ import { BoxIcon, BuildingIcon, CalendarPlusIcon } from "../../components/shared
 import { useMyReservations } from "../../hooks/useMyReservations";
 import { HintCard } from "../../components/shared/appComponents";
 import { capitalize, ITEM_MODE_TONE, ITEM_MODES } from "../../utils/appHelpers";
-import { appearancePath, viewPath } from "../../routing/paths";
+import { designPath, viewPath } from "../../routing/paths";
 import { VerifyEmailBanner } from "../email/VerifyEmailBanner";
 import { HomeFeed } from "../home/HomeFeed";
 import { useAppData } from "./appDataStore";
@@ -161,7 +161,7 @@ export function HomeView() {
             title="Dopracuj stronę organizacji"
             description="Wybierz układ i kolory swojej strony — zobaczą je odwiedzający."
             ctaLabel="Przejdź →"
-            ctaTo={appearancePath(organizationSlug)}
+            ctaTo={designPath(organizationSlug)}
             onDismiss={dismissOrgPolishHint}
           />
         )}

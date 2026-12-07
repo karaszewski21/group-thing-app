@@ -27,7 +27,7 @@ import { SceneAvatar } from "../features/scenes/SceneAvatar";
 import { SceneEditorPage } from "../features/scenes/SceneEditorPage";
 import { SceneLibraryView } from "../features/scenes/SceneLibraryView";
 import { SceneView } from "../features/scenes/SceneView";
-import { appearanceRouteElement, itemRouteElement, ownerRouteElement } from "./itemRoute";
+import { itemRouteElement, ownerRouteElement } from "./itemRoute";
 import { eventRouteElement } from "./eventRoute";
 import { termRouteElement } from "./termRoute";
 import { LandingPage } from "../features/landing/LandingPage";
@@ -217,8 +217,6 @@ afterEach(() => {
 const ORGANIZER_ITEM_ROUTE = await itemRouteElement("/zielony-krag/product/it-1");
 const ORGANIZATION_ROUTE = await ownerRouteElement("/zielony-krag");
 const PROFILE_ROUTE = await ownerRouteElement(`/${PARTY_ID}`);
-const ORGANIZATION_APPEARANCE_ROUTE = await appearanceRouteElement("/zielony-krag/appearance");
-const PROFILE_APPEARANCE_ROUTE = await appearanceRouteElement(`/${PARTY_ID}/appearance`);
 const EVENT_ROUTE = await eventRouteElement(`/zielony-krag/event/${EVENT_ID}`);
 const TERM_ROUTE = await termRouteElement(`/ania/group/${GROUP_ID}/term/${TERM_ID}`);
 
@@ -386,20 +384,6 @@ describe("SSR safety", () => {
       text: null,
     },
     {
-      page: "organization appearance editor",
-      url: "/zielony-krag/appearance",
-      pattern: "/:slug/appearance",
-      element: ORGANIZATION_APPEARANCE_ROUTE,
-      text: "Wygląd strony",
-    },
-    {
-      page: "profile appearance editor",
-      url: `/${PARTY_ID}/appearance`,
-      pattern: "/:slug/appearance",
-      element: PROFILE_APPEARANCE_ROUTE,
-      text: "Wygląd strony",
-    },
-    {
       page: "organizer item page",
       url: "/zielony-krag/product/it-1",
       pattern: "/:slug/product/:id",
@@ -431,7 +415,7 @@ describe("SSR safety", () => {
     if (text !== null) expect(html).toContain(text);
   });
 
-  it("renders a loaded party profile and its owner's appearance editor for a cookie session", () => {
+  it("renders a loaded party profile with its owner's controls for a cookie session", () => {
     const client = createTestQueryClient();
     client.setQueryData([OWNER_ITEMS_KEY, "profile", PARTY_ID, "ania@example.com"], PARTY_PROFILE);
     // The server render stands in "server-session" for the cookie token it only has the claims of.
@@ -439,17 +423,8 @@ describe("SSR safety", () => {
 
     const profile = renderOnServer(`/${PARTY_ID}`, "/:slug", <PublicLayout>{PROFILE_ROUTE}</PublicLayout>, client, SESSION);
     expect(profile).toContain("Oddaję ubranka po córce.");
-    expect(profile).toContain(`href="/${PARTY_ID}/appearance"`);
-
-    const editor = renderOnServer(
-      `/${PARTY_ID}/appearance?tab=layout`,
-      "/:slug/appearance",
-      <PublicLayout>{PROFILE_APPEARANCE_ROUTE}</PublicLayout>,
-      client,
-      SESSION,
-    );
-    expect(editor).toContain("Układ strony");
-    expect(editor).toContain("Dla organizacji");
+    expect(profile).toContain("Zmień design");
+    expect(profile).not.toContain("To Twoja strona");
   });
 
   it("renders a loaded item page with the owner's location card for a cookie session", async () => {

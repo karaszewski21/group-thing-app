@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type {
   OrganizationLayoutResponse,
   OrganizationStats,
@@ -23,11 +22,13 @@ export type BlockId =
 
 /** One block placement in a layout. `variant` is read by the block itself;
  * `primary` marks the layout's main content slot (exactly one is active for
- * any group count). `when` limits the slot to a range of group counts. */
+ * any group count). `when` limits the slot to a range of group counts.
+ * `side` moves the block to the side column on a wide screen. */
 export interface BlockSlot {
   block: BlockId;
   variant?: string;
   primary?: true;
+  side?: true;
   when?: { minGroups?: number; maxGroups?: number };
 }
 
@@ -48,6 +49,9 @@ export interface PageLayoutDefinition {
   description: string;
   thumbnail: { src: string; alt: string };
   frame: "column" | "centered";
+  /** On a wide screen the hero opens the main column, next to the side
+   * column, instead of spanning the page above both. */
+  heroInColumn?: true;
   blocks: BlockSlot[];
   /** Shows the "Polecany" badge on this layout's editor card from the
    * owner's stats (every layout's response has them); read through
@@ -57,10 +61,8 @@ export interface PageLayoutDefinition {
 
 export type RenderMode = "visitor" | "owner-edit";
 
-/** `heroAction` is the owner's settings button, which only the hero places. */
 export interface BlockProps {
   data: OrganizerPageData;
   variant?: string;
   mode: RenderMode;
-  heroAction?: ReactNode;
 }

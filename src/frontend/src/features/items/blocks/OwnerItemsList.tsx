@@ -21,7 +21,7 @@ export function OwnerItemsList() {
   return (
     <>
       {hasItems && (
-        <div className="px-6 pt-4">
+        <div className="px-4 pt-4">
           <ExchangeModeTabs
             counts={counts}
             selected={filter}
@@ -39,7 +39,7 @@ export function OwnerItemsList() {
         role={hasItems ? "tabpanel" : undefined}
         id={panelId}
         aria-labelledby={hasItems ? tabId(filter) : undefined}
-        className="flex flex-col gap-3 px-6 pt-3"
+        className="flex flex-col gap-3 px-4 pt-3"
       >
         {items.items.length === 0 ? (
           <p className="text-[13px] text-ink-soft">Nie ma teraz rzeczy do oddania ani zamiany.</p>

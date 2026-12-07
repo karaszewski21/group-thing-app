@@ -36,13 +36,16 @@ export function viewPath(view: View): string {
 /** The public page that explains points and reputation. */
 export const ABOUT_POINTS_PATH = "/about/points";
 
-/** "Wygląd strony" of a public page (`/<slug>` or `/<party-id>`), optionally on one tab. */
-export function appearancePath(slug: string, tab?: "photos" | "layout" | "name"): string {
-  const path = `/${slug}/appearance`;
-  return tab ? `${path}?tab=${tab}` : path;
+/** The query parameter that opens the owner's "Zmień design" sheet on their page. */
+export const DESIGN_SHEET_PARAM = "design";
+
+/** A public page (`/<slug>` or `/<party-id>`) with its owner's "Zmień design" sheet open. */
+export function designPath(slug: string): string {
+  return `/${slug}?${DESIGN_SHEET_PARAM}=1`;
 }
 
-/** `/<slug>/appearance` needs a session too, though no prefix covers it. */
+/** `/<slug>/appearance`, the old editor address that now opens the page's
+ * design sheet, needs a session too, though no prefix covers it. */
 export function isAppearancePath(pathname: string): boolean {
   return /^\/[^/]+\/appearance\/?$/.test(pathname);
 }
@@ -94,6 +97,11 @@ export function ownerPagePath(owner: { slug: string | null; party_id: string }):
 }
 
 /** The public event page, under the author's organizer slug (`EventResponse.author_slug`). */
+/** The Organization's list of public groups. */
+export function organizationGroupsPath(organizerSlug: string): string {
+  return `/${organizerSlug}/groups`;
+}
+
 /** A public group's page with its upcoming terms. */
 export function groupTermsPath(organizerSlug: string, groupId: string): string {
   return `/${organizerSlug}/group/${groupId}/terms`;

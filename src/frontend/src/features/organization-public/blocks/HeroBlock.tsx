@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { PublicMedia } from "../../../api/media";
 import { familyInitials } from "../../../components/shared/Avatar";
 import { isValidImageUrl } from "../../../utils/url";
+import { EditableName } from "../../owner-page/EditableText";
+import { PhotoSlotButton } from "../../owner-page/PhotoSlotButton";
 import type { BlockProps } from "../layouts/types";
 import { ShareButton } from "./ShareButton";
 
@@ -9,9 +11,15 @@ import { ShareButton } from "./ShareButton";
 // strong scrim (4.5:1 for on-ink text on any image); the top stays clear.
 const COVER_SCRIM =
   "absolute inset-0 bg-gradient-to-b from-transparent from-10% via-scrim via-40% to-scrim-strong to-70%";
-// LINKS: the same strong scrim under the name, then a fade into the page color.
+// LINKS: the same strong scrim, then a fade into the page color.
 const CENTERED_SCRIM =
   "absolute inset-0 bg-gradient-to-b from-scrim from-0% via-scrim-strong via-75% to-primary to-100%";
+// On a wide screen each banner keeps its phone proportions, so the photo
+// shows the same crop; the logo grows with it.
+// The logo on a wide screen.
+const LOGO_WIDE = "lg:h-28 lg:w-28 lg:rounded-[28px] lg:border-[5px]";
+// Without a photo, the banner is the page's own colors.
+const COLOR_BAND = "bg-gradient-to-br from-primary from-45% to-accent";
 
 /** Whether an image URL can be shown: valid and not failed to load. */
 function useImage(src: string | undefined) {
@@ -20,122 +28,119 @@ function useImage(src: string | undefined) {
   return { shown, onError: () => setFailedSrc(src ?? null) };
 }
 
-/** The logo thumbnail, or the initials when there is none or it fails.
- * `className` carries the size and placement shared by both. */
+/** The logo thumbnail, or the initials when there is none or it fails, with
+ * the owner's 📷 on its corner. `className` carries the size, radius and ring. */
 function HeroLogo({
   logo,
   initials,
   className,
   initialsClassName,
+  placement = "",
 }: {
   logo: PublicMedia | null;
   initials: string;
   className: string;
   initialsClassName: string;
+  placement?: string;
 }) {
   const image = useImage(logo?.thumb_url);
-  if (logo && image.shown) {
-    return (
-      <img
-        src={logo.thumb_url}
-        alt=""
-        referrerPolicy="no-referrer"
-        onError={image.onError}
-        className={`${className} rounded-full bg-paper object-cover`}
-      />
-    );
-  }
   return (
-    <span
-      aria-hidden="true"
-      className={`${className} flex items-center justify-center rounded-full ${initialsClassName}`}
-    >
-      {initials}
+    <span className={`relative inline-flex shrink-0 ${placement}`}>
+      {logo && image.shown ? (
+        <img
+          src={logo.thumb_url}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={image.onError}
+          className={`${className} bg-paper object-cover`}
+        />
+      ) : (
+        <span aria-hidden="true" className={`${className} flex items-center justify-center ${initialsClassName}`}>
+          {initials}
+        </span>
+      )}
+      <PhotoSlotButton kind="LOGO" look="badge" className="absolute -right-2 -bottom-1.5" />
     </span>
   );
 }
 
-/** Organization name, logo (or initials) and public address. `cover` is a
- * primary color band, or the cover photo fading into a strong scrim when there
- * is one; `centered` is the LINKS hero on the primary page, its cover photo
- * fading into that color; `compact` is a top bar that carries the share action itself, under a
- * strip of the cover photo that the logo overlaps when there is one. */
-export function HeroBlock({ data, variant, heroAction }: BlockProps) {
+/** Organization name and logo (or initials). `cover` is a
+ * rounded banner card (the cover photo over a strong scrim, else the page's
+ * colors) with the logo and name in its lower corner; `centered` is the LINKS
+ * hero on the primary page, its banner fading into that color; `compact` is a
+ * rounded banner strip that the logo and name overlap, with the share action.
+ * The owner's 📷 sits on the banner and the logo, ✏️ next to the name. */
+export function HeroBlock({ data, variant }: BlockProps) {
   const { name, slug, logo, cover } = data.organization;
   const initials = familyInitials(name);
   const coverImage = useImage(cover?.url);
   const overCover = cover != null && coverImage.shown;
-  const floatingAction = heroAction ? <div className="absolute top-3 right-4 z-10">{heroAction}</div> : null;
+  const coverPhoto = (className: string) =>
+    overCover && (
+      <img src={cover.url} alt="" referrerPolicy="no-referrer" onError={coverImage.onError} className={className} />
+    );
 
   if (variant === "compact") {
     return (
-      <div className="relative">
-        {overCover && floatingAction}
-        {overCover && (
-          <img
-            src={cover.url}
-            alt=""
-            referrerPolicy="no-referrer"
-            onError={coverImage.onError}
-            className="block h-30 w-full object-cover"
-          />
-        )}
-        <header className="flex items-center gap-3 border-b border-line bg-paper px-6 py-4">
+      <header className="px-3 pt-3">
+        <div className={`relative h-30 overflow-hidden rounded-[20px] lg:aspect-[366/120] lg:h-auto lg:rounded-[28px] ${overCover ? "bg-primary" : COLOR_BAND}`}>
+          {coverPhoto("absolute inset-0 block h-full w-full object-cover")}
+          <PhotoSlotButton kind="COVER" look="pill" className="absolute right-2.5 bottom-2.5" />
+        </div>
+        <div className="relative flex items-start gap-3 px-1.5 lg:gap-5 lg:px-7">
           <HeroLogo
             logo={logo}
             initials={initials}
-            className={
-              overCover
-                ? "relative -mt-12 h-18 w-18 shrink-0 self-start border-4 border-paper shadow-md"
-                : "h-14 w-14 shrink-0"
-            }
-            initialsClassName="bg-primary font-serif text-lg font-semibold text-on-primary"
+            className={`h-19 w-19 rounded-[20px] border-4 border-paper shadow-md ${LOGO_WIDE}`}
+            placement="-mt-9 lg:-mt-14"
+            initialsClassName="bg-primary font-serif text-2xl font-extrabold text-on-primary lg:text-4xl"
           />
-          <div className="min-w-0 flex-1">
-            <h1 className="line-clamp-2 font-serif text-xl leading-tight font-bold wrap-break-word text-ink">{name}</h1>
+          <div className="min-w-0 flex-1 pt-2 lg:pt-4">
+            <EditableName value={name}>
+              <h1 className="line-clamp-2 font-serif text-[21px] leading-tight font-extrabold wrap-break-word text-ink lg:text-4xl">
+                {name}
+              </h1>
+            </EditableName>
           </div>
-          {!overCover && heroAction}
           <ShareButton
             slug={slug}
             name={name}
             label="Udostępnij"
             iconOnly
-            className="flex min-h-[44px] w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+            className="mt-1.5 flex min-h-[44px] w-11 lg:mt-4 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
           />
-        </header>
-      </div>
+        </div>
+      </header>
     );
   }
 
   if (variant === "centered") {
-    // The LINKS page is the primary color; the cover fades into it below the name.
-    const textColor = overCover ? "text-on-ink" : "text-on-primary";
+    // The LINKS page is the primary color; the banner fades into it under the
+    // logo, so the name below it sits on that color either way.
+    const textColor = "text-on-primary";
     return (
-      <header className="relative overflow-hidden">
-        {floatingAction}
-        {overCover && (
-          <>
-            <img
-              src={cover.url}
-              alt=""
-              referrerPolicy="no-referrer"
-              onError={coverImage.onError}
-              className="absolute inset-0 h-full w-full object-cover"
-            />
-            <span aria-hidden="true" className={CENTERED_SCRIM} />
-          </>
-        )}
-        <div
-          className={`relative flex flex-col items-center px-6 text-center ${overCover ? "min-h-80 justify-end pt-16 pb-20" : "pt-12 pb-8"}`}
-        >
+      <header className="relative px-4 pb-1.5 text-center">
+        <div className={`relative -mx-4 h-[170px] overflow-hidden lg:aspect-[390/170] lg:h-auto ${overCover ? "" : "bg-gradient-to-b from-accent/35 to-primary"}`}>
+          {overCover && (
+            <>
+              {coverPhoto("absolute inset-0 h-full w-full object-cover")}
+              <span aria-hidden="true" className={CENTERED_SCRIM} />
+            </>
+          )}
+          <PhotoSlotButton kind="COVER" look="pill" className="absolute top-2.5 right-2.5" />
+        </div>
+        <div className="relative -mt-12 flex flex-col items-center lg:-mt-16">
           <HeroLogo
             logo={logo}
             initials={initials}
-            className={`mb-4 h-24 w-24 border-4 ${overCover ? "border-on-ink" : "border-on-primary"}`}
-            initialsClassName="bg-paper font-serif text-3xl font-bold text-primary-fg"
+            className={`h-24 w-24 rounded-[26px] border-4 lg:h-33 lg:w-33 lg:rounded-[34px] lg:border-[5px] ${overCover ? "border-on-ink" : "border-on-primary"}`}
+            initialsClassName="bg-paper font-serif text-3xl font-extrabold text-primary-fg lg:text-[42px]"
           />
-          <h1 className={`font-serif text-3xl font-bold tracking-tight ${textColor}`}>{name}</h1>
-          <p className={`mt-1 text-sm ${textColor}`}>domena.pl/{slug}</p>
+          <div className="mt-2">
+            <EditableName value={name} className="justify-center" light>
+              <h1 className={`font-serif text-2xl font-extrabold tracking-tight lg:text-[38px] ${textColor}`}>{name}</h1>
+            </EditableName>
+          </div>
         </div>
       </header>
     );
@@ -147,32 +152,31 @@ export function HeroBlock({ data, variant, heroAction }: BlockProps) {
   const ringColor = overCover ? "border-on-ink" : "border-on-primary";
 
   return (
-    <header
-      className={`relative flex flex-col justify-end overflow-hidden rounded-b-[34px] bg-primary ${overCover ? "min-h-75" : ""}`}
-    >
-      {floatingAction}
-      {overCover && (
-        <>
-          <img
-            src={cover.url}
-            alt=""
-            referrerPolicy="no-referrer"
-            onError={coverImage.onError}
-            className="absolute inset-0 h-full w-full object-cover"
+    <header className="px-3 pt-3">
+      <div
+        className={`relative h-[230px] overflow-hidden rounded-3xl lg:aspect-[366/230] lg:h-auto lg:rounded-[28px] ${overCover ? "bg-primary" : COLOR_BAND}`}
+      >
+        {overCover && (
+          <>
+            {coverPhoto("absolute inset-0 h-full w-full object-cover")}
+            <span aria-hidden="true" className={COVER_SCRIM} />
+          </>
+        )}
+        <PhotoSlotButton kind="COVER" look="pill" className="absolute top-2.5 right-2.5 lg:top-4 lg:right-4" />
+        <div className="absolute inset-x-3.5 bottom-3.5 flex items-end gap-3 lg:inset-x-6 lg:bottom-6 lg:gap-4">
+          <HeroLogo
+            logo={logo}
+            initials={initials}
+            className={`h-19 w-19 rounded-[20px] border-4 ${LOGO_WIDE} ${ringColor}`}
+            initialsClassName="bg-primary font-serif text-2xl font-extrabold text-on-primary lg:text-4xl"
           />
-          <span aria-hidden="true" className={COVER_SCRIM} />
-        </>
-      )}
-      <div className="relative flex flex-col gap-4 px-6 pt-10 pb-8">
-        <HeroLogo
-          logo={logo}
-          initials={initials}
-          className={`h-20 w-20 border-4 ${ringColor}`}
-          initialsClassName="bg-primary font-serif text-2xl font-bold text-on-primary"
-        />
-        <div>
-          <h1 className={`font-serif text-4xl leading-tight font-bold tracking-tight ${textColor}`}>{name}</h1>
-          <p className={`mt-1 text-sm ${textColor}`}>domena.pl/{slug}</p>
+          <div className="min-w-0 flex-1">
+            <EditableName value={name} light>
+              <h1 className={`line-clamp-2 font-serif text-[23px] leading-tight font-extrabold wrap-break-word lg:text-[36px] ${textColor}`}>
+                {name}
+              </h1>
+            </EditableName>
+          </div>
         </div>
       </div>
     </header>

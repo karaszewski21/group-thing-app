@@ -36,7 +36,6 @@ function renderPage() {
     pattern: "/organization",
     routes: {
       "/:slug": <p>Strona organizacji</p>,
-      "/:slug/appearance": <p>Wygląd strony</p>,
     },
     wrapper: createQueryWrapper(),
   });
@@ -47,12 +46,12 @@ beforeEach(() => {
 });
 
 describe("OrganizationFoundPage", () => {
-  it("sends an existing owner to the name tab of their page's appearance", async () => {
+  it("sends an existing owner to their page, where the name is edited", async () => {
     vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue(ORGANIZATION);
     renderPage();
 
     await waitFor(() =>
-      expect(getTestLocation()).toEqual({ pathname: "/muzyczne-skrzaty/appearance", search: "?tab=name" }),
+      expect(getTestLocation()).toEqual({ pathname: "/muzyczne-skrzaty", search: "" }),
     );
     expect(getTestRouter().calls.at(-1)).toMatchObject({ method: "replace" });
   });

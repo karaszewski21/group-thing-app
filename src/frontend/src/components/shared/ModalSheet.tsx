@@ -15,6 +15,8 @@ import { trapFocus } from "./trapFocus";
  * `size="wide"` is a large centered dialog on desktop and full height on a
  * phone; its body is a flex child that can host a full-height iframe. While
  * it is open the page under it does not scroll (`overflow: hidden` on `html`).
+ * `size="side"` is the default sheet that on a wide screen becomes a full-height
+ * panel on the right over an undimmed page, for choices the page previews live.
  * `subtitle` sits under the title and `headerActions` before ✕. The dialog
  * is named by `ariaLabel`, else by its title heading.
  */
@@ -32,12 +34,13 @@ export function ModalSheet({
   ariaLabel?: string;
   onClose: () => void;
   registerAsPageSheet?: boolean;
-  size?: "default" | "wide";
+  size?: "default" | "wide" | "side";
   subtitle?: string;
   headerActions?: ReactNode;
   children: ReactNode;
 }) {
   const wide = size === "wide";
+  const side = size === "side";
   const dialogRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   // Captured on first render, before a child's autoFocus moves focus; no document on the server.
@@ -80,7 +83,9 @@ export function ModalSheet({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-scrim min-[520px]:items-center"
+      className={`fixed inset-0 z-[60] flex items-end justify-center bg-scrim min-[520px]:items-center ${
+        side ? "lg:items-stretch lg:justify-end lg:bg-transparent" : ""
+      }`}
       onClick={onClose}
     >
       <div
@@ -95,7 +100,11 @@ export function ModalSheet({
         className={
           wide
             ? "flex h-dvh w-full flex-col bg-paper outline-none min-[520px]:h-[90vh] min-[520px]:max-w-[1100px] min-[520px]:rounded-[24px]"
-            : "max-h-[88vh] w-full max-w-[430px] overflow-y-auto rounded-t-[24px] bg-paper p-5 outline-none min-[520px]:max-h-[80vh] min-[520px]:rounded-[24px]"
+            : `max-h-[88vh] w-full max-w-[430px] overflow-y-auto rounded-t-[24px] bg-paper p-5 outline-none min-[520px]:max-h-[80vh] min-[520px]:rounded-[24px] ${
+                side
+                  ? "lg:h-dvh lg:max-h-none lg:max-w-[420px] lg:rounded-none lg:border-l lg:border-line lg:p-6 lg:pb-0 lg:shadow-[-24px_0_48px_-28px_var(--color-scrim)]"
+                  : ""
+              }`
         }
       >
         <div

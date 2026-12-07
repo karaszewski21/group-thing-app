@@ -11,6 +11,8 @@ export const MY_PROFILE_KEY = "myProfile";
 interface UseMyProfileOptions {
   /** Poll while any media row is PENDING or NEEDS_REVIEW (the mounted photos tab). */
   pollPendingMedia?: boolean;
+  /** `false` skips the read (e.g. on someone else's profile). */
+  enabled?: boolean;
 }
 
 interface UseMyProfileResult {
@@ -24,13 +26,13 @@ interface UseMyProfileResult {
  * is logged in. The token is part of the key, so another account's profile
  * never shows. With `pollPendingMedia` it re-reads every 10 s while media
  * awaits moderation, and a status change refreshes the public profile. */
-export function useMyProfile({ pollPendingMedia = false }: UseMyProfileOptions = {}): UseMyProfileResult {
+export function useMyProfile({ pollPendingMedia = false, enabled = true }: UseMyProfileOptions = {}): UseMyProfileResult {
   const { token } = useAuth();
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: [MY_PROFILE_KEY, token],
     queryFn: getMyProfile,
-    enabled: token !== null,
+    enabled: enabled && token !== null,
     refetchInterval: (q) =>
       pollPendingMedia && q.state.data?.media?.some(isAwaitingModeration) ? PENDING_MEDIA_POLL_MS : false,
   });
@@ -51,7 +53,7 @@ export function useMyProfile({ pollPendingMedia = false }: UseMyProfileOptions =
 
   return {
     data: query.data ?? null,
-    loading: token !== null && query.isPending,
+    loading: enabled && token !== null && query.isPending,
     error: query.error ? extractProblemMessage(query.error) : null,
     refetch,
   };

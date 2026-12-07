@@ -16,7 +16,11 @@ from app.storage.service import ObjectStorage, get_storage
 
 from ..application import organization_page
 from ..domain.page_content import PageLayout
-from ..schemas import OrganizationGroupTermsResponse, OrganizationLayoutResponse
+from ..schemas import (
+    OrganizationGroupsResponse,
+    OrganizationGroupTermsResponse,
+    OrganizationLayoutResponse,
+)
 
 router = APIRouter(tags=["pages"])
 
@@ -41,6 +45,18 @@ async def get_organization_layout(
     `layout` is a 400."""
     page = await organization_page.get_organization_layout(db, slug, layout, storage, principal)
     set_personalised_cache_headers(response, principal)
+    return page
+
+
+@router.get("/api/public/organizations/{slug}/groups", response_model=OrganizationGroupsResponse)
+async def get_organization_groups(
+    slug: str, db: DbSession, storage: Storage, response: Response
+) -> OrganizationGroupsResponse:
+    """Every PUBLIC group of the Organization, newest first. Unauthenticated
+    — matched by the `GET ^/api/public/` PUBLIC row in `AUTHORIZATION_MATRIX`.
+    Not personalised, so the plain public header. 404 for an unknown slug."""
+    page = await organization_page.get_organization_groups(db, slug, storage)
+    response.headers["Cache-Control"] = PUBLIC_CACHE_CONTROL
     return page
 
 

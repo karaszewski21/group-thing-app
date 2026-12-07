@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode } from "react";
+import { type ComponentType } from "react";
 import { AboutBlock, isAboutEmpty } from "./blocks/AboutBlock";
 import { BlockSkeleton } from "../../components/shared/BlockSkeleton";
 import { EmptyStateBlock } from "./blocks/EmptyStateBlock";
@@ -14,6 +14,7 @@ import { isRecentItemsEmpty, RecentItemsBlock } from "./blocks/RecentItemsBlock"
 import { ShareBlock } from "./blocks/ShareBlock";
 import { isStatsEmpty, StatsBlock } from "./blocks/StatsBlock";
 import { isUpcomingDatesEmpty, UpcomingDatesBlock } from "./blocks/UpcomingDatesBlock";
+import { useOwnerPageEditing } from "../owner-page/ownerPageEditing";
 import { groupsOf } from "./layouts/layoutData";
 import type {
   BlockId,
@@ -33,13 +34,15 @@ interface BlockDefinition {
   Component: ComponentType<BlockProps> | null;
   directory?: true;
   isEmpty?: (data: OrganizerPageData) => boolean;
+  /** The owner fills it in place on the page, so it shows for them even empty. */
+  editedInPlace?: true;
 }
 
 const BLOCKS: Record<BlockId, BlockDefinition> = {
   hero: { Component: HeroBlock },
   share: { Component: ShareBlock },
-  about: { Component: AboutBlock, isEmpty: isAboutEmpty },
-  gallery: { Component: GalleryBlock, isEmpty: isGalleryEmpty },
+  about: { Component: AboutBlock, isEmpty: isAboutEmpty, editedInPlace: true },
+  gallery: { Component: GalleryBlock, isEmpty: isGalleryEmpty, editedInPlace: true },
   "link-stack": { Component: LinkStackBlock },
   footer: { Component: null },
   stats: { Component: StatsBlock, directory: true, isEmpty: isStatsEmpty },
@@ -67,18 +70,18 @@ interface LayoutRendererProps {
   layout: PageLayoutDefinition;
   data: OrganizerPageData;
   mode: RenderMode;
-  heroAction?: ReactNode;
 }
 
 /** Renders a layout's blocks in order inside its frame. The root is `flex-1`
  * so it fills the page wrapper, which owns the viewport-height rule. The owner
  * never sees an empty state and visitors never see ghosts. */
-export function LayoutRenderer({ layout, data, mode, heroAction }: LayoutRendererProps) {
+export function LayoutRenderer({ layout, data, mode }: LayoutRendererProps) {
   const centered = layout.frame === "centered";
   const owner = mode === "owner-edit";
+  const editsInPlace = useOwnerPageEditing() !== null;
 
   function renderSlot(slot: BlockSlot, key: string) {
-    const { Component, directory, isEmpty } = BLOCKS[slot.block];
+    const { Component, directory, isEmpty, editedInPlace } = BLOCKS[slot.block];
     const emptyState = (unavailable: boolean) =>
       slot.primary ? (
         <EmptyStateBlock key={key} layoutKey={layout.key} organization={data.organization} unavailable={unavailable} />
@@ -88,28 +91,60 @@ export function LayoutRenderer({ layout, data, mode, heroAction }: LayoutRendere
       return <BlockSkeleton key={key} shape={GRID_SKELETON_BLOCKS.has(slot.block) ? "grid" : "rows"} />;
     }
     if (directory && data.directoryStatus === "unavailable") {
-      return owner ? <GhostBlock key={key} block={slot.block} slug={data.organization.slug} unavailable /> : emptyState(true);
+      return owner ? <GhostBlock key={key} block={slot.block} unavailable /> : emptyState(true);
     }
-    if (isEmpty?.(data)) {
-      return owner ? <GhostBlock key={key} block={slot.block} slug={data.organization.slug} /> : emptyState(false);
+    if (isEmpty?.(data) && !(editedInPlace && editsInPlace)) {
+      return owner ? <GhostBlock key={key} block={slot.block} /> : emptyState(false);
     }
     if (Component) {
-      const action = slot.block === "hero" ? heroAction : undefined;
-      return <Component key={key} data={data} variant={slot.variant} mode={mode} heroAction={action} />;
+      return <Component key={key} data={data} variant={slot.variant} mode={mode} />;
     }
-    return owner ? <GhostBlock key={key} block={slot.block} slug={data.organization.slug} /> : null;
+    return owner ? <GhostBlock key={key} block={slot.block} /> : null;
   }
+
+  // Each rendered block keeps its place in the layout's order: on a phone the
+  // two columns below dissolve (`contents`) and `order` puts the blocks back
+  // in sequence; on a wide screen the side blocks stack in their own column.
+  const placed = layout.blocks.flatMap((slot, index) => {
+    if (!matchesWhen(slot, index, layout.blocks, data)) return [];
+    const element = renderSlot(slot, `${slot.block}-${index}`);
+    return element ? [{ slot, index, element }] : [];
+  });
+  const heroInColumn = layout.heroInColumn === true && !centered;
+  const hero = heroInColumn ? [] : placed.filter(({ slot }) => slot.block === "hero");
+  const body = heroInColumn ? placed : placed.filter(({ slot }) => slot.block !== "hero");
+  const inOrder = ({ index, element }: (typeof placed)[number]) => (
+    <div key={index} style={{ order: index }} className="lg:order-none">
+      {element}
+    </div>
+  );
+  const COLUMN = "mx-auto w-full max-w-[430px] lg:max-w-[1200px] lg:px-3";
 
   return (
     <div
       data-frame={layout.frame}
       className={`flex flex-1 flex-col font-sans ${centered ? "bg-primary pb-8 text-on-primary" : "bg-cream text-ink"}`}
     >
-      <div className="mx-auto w-full max-w-[430px]">
-        {layout.blocks.map((slot, index) =>
-          matchesWhen(slot, index, layout.blocks, data) ? renderSlot(slot, `${slot.block}-${index}`) : null,
-        )}
-      </div>
+      {/* The centered banner spans the screen; the others keep to the column. */}
+      {hero.length > 0 && (
+        <div className={centered ? "mx-auto w-full max-w-[430px] lg:max-w-none" : COLUMN}>
+          {hero.map(({ element }) => element)}
+        </div>
+      )}
+      {centered ? (
+        <div className="mx-auto w-full max-w-[430px] lg:max-w-[640px]">{body.map(({ element }) => element)}</div>
+      ) : (
+        <div
+          className={`${COLUMN} flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-x-4 lg:pb-10 ${heroInColumn ? "" : "lg:pt-2"}`}
+        >
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col">
+            {body.filter(({ slot }) => !slot.side).map(inOrder)}
+          </div>
+          <div className="contents lg:flex lg:min-w-0 lg:flex-col">
+            {body.filter(({ slot }) => slot.side).map(inOrder)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

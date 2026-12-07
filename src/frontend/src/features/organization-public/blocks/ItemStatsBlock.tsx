@@ -1,3 +1,4 @@
+import { SectionHeading } from "../../../components/shared/SectionHeading";
 import { Link } from "../../../routing/navigation";
 import type { ExchangeMode } from "../../../api/groups";
 import { EXCHANGE_MODE_TONE, INTENT_LABELS } from "../../terms/components/termLabels";
@@ -22,7 +23,7 @@ export function ItemStatsBlock({ data }: BlockProps) {
 
   return (
     <section className="px-6 pt-6">
-      <h2 className="mb-3 font-serif text-xl font-semibold text-ink">Wymiana rzeczy</h2>
+      <SectionHeading link={{ to: itemsPath, what: "rzeczy" }}>Wymiana rzeczy</SectionHeading>
       <ul className="grid grid-cols-3 gap-2">
         {MODES.map((mode) => (
           <li key={mode}>
@@ -36,12 +37,6 @@ export function ItemStatsBlock({ data }: BlockProps) {
           </li>
         ))}
       </ul>
-      <Link
-        to={itemsPath}
-        className={`mt-1 flex min-h-[44px] items-center justify-center text-[13px] font-bold text-primary-fg ${FOCUS_RING}`}
-      >
-        Wszystkie rzeczy →
-      </Link>
     </section>
   );
 }

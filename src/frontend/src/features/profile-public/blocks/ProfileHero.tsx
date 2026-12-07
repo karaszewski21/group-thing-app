@@ -1,58 +1,46 @@
 "use client";
 
 import { familyInitials, familyTone } from "../../../components/shared/Avatar";
-import { SettingsIcon } from "../../../components/shared/appIcons";
-import { Link } from "../../../routing/navigation";
-import { appearancePath } from "../../../routing/paths";
+import { PhotoSlotButton } from "../../owner-page/PhotoSlotButton";
 import { SafeImage } from "../../product/ItemGallery";
 import { usePartyProfilePage } from "../PartyProfileContext";
 import { BackButton } from "../PartyProfileSkeleton";
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-const PILL = `flex min-h-11 items-center rounded-full bg-paper/90 px-3.5 text-[14px] font-bold text-ink shadow-md hover:bg-paper ${FOCUS_RING}`;
+const PILL = `flex min-h-10 items-center rounded-full bg-paper/95 px-3.5 text-[13.5px] font-extrabold text-ink shadow-md hover:bg-paper ${FOCUS_RING}`;
 
-/** The banner (the cover photo, else a primary color band) with "Wróć" and,
- * for the person themself, the settings gear over it, and the avatar (else
- * initials) centered across its lower edge. */
+/** The banner (the cover photo, else the page's colors) as a rounded card
+ * with "Wróć" and, for the person themself, 📷 over it, and the avatar (else
+ * initials, with the person's own 📷) overlapping its lower-left edge. */
 export function ProfileHero() {
   const { profile } = usePartyProfilePage();
   const name = profile.owner.display_name;
   return (
-    <div className="relative">
-      {profile.cover ? (
-        <SafeImage src={profile.cover.url} alt="" className="block h-36 w-full object-cover" placeholderSize={32} />
-      ) : (
-        <span aria-hidden="true" className="block h-36 w-full bg-primary" />
-      )}
-      <div className="absolute inset-x-4 top-3 flex items-start justify-between">
-        <BackButton className={`gap-1.5 ${PILL}`} />
-        {profile.is_me && (
-          <Link
-            to={appearancePath(profile.owner.party_id)}
-            aria-label="Ustawienia"
-            title="Ustawienia"
-            className={`flex h-11 w-11 items-center justify-center rounded-full bg-paper/90 text-ink shadow-md hover:bg-paper ${FOCUS_RING}`}
-          >
-            <SettingsIcon c="currentColor" />
-          </Link>
+    <div className="px-3 pt-2.5">
+      <div className="relative h-[150px] overflow-hidden rounded-[22px] lg:aspect-[366/150] lg:h-auto lg:rounded-[28px] bg-gradient-to-br from-primary from-45% to-accent">
+        {profile.cover && (
+          <SafeImage src={profile.cover.url} alt="" className="absolute inset-0 block h-full w-full object-cover" placeholderSize={32} />
         )}
+        <BackButton className={`absolute top-2.5 left-2.5 gap-1.5 ${PILL}`} />
+        <PhotoSlotButton kind="COVER" look="pill" className="absolute right-2.5 bottom-2.5" />
       </div>
-      <div className="-mt-10 flex justify-center">
+      <div className="relative z-[1] -mt-[46px] ml-3.5 w-fit lg:-mt-[70px] lg:ml-7">
         {profile.avatar ? (
           <SafeImage
             src={profile.avatar.thumb_url}
             alt=""
-            className="relative size-20 shrink-0 rounded-full border-[3px] border-paper object-cover"
-            placeholderSize={24}
+            className="block size-[92px] shrink-0 rounded-full border-4 border-paper object-cover lg:size-[140px] lg:border-[5px]"
+            placeholderSize={28}
           />
         ) : (
           <span
             aria-hidden="true"
-            className={`relative flex size-20 shrink-0 items-center justify-center rounded-full border-[3px] border-paper text-[24px] font-extrabold text-ink ${familyTone(name)}`}
+            className={`flex size-[92px] shrink-0 items-center justify-center rounded-full border-4 border-paper font-serif text-[28px] font-extrabold text-ink lg:size-[140px] lg:border-[5px] lg:text-[44px] ${familyTone(name)}`}
           >
             {familyInitials(name)}
           </span>
         )}
+        <PhotoSlotButton kind="AVATAR" look="badge" className="absolute -right-1 -bottom-0.5" />
       </div>
     </div>
   );

@@ -1,3 +1,5 @@
+import { SectionHeading } from "../../../components/shared/SectionHeading";
+import { organizationGroupsPath } from "../../../routing/paths";
 import { groupsOf } from "../layouts/layoutData";
 import type { BlockProps, OrganizerPageData } from "../layouts/types";
 import { GroupCard, GroupTermsLink, NextTermLink } from "./GroupCard";
@@ -9,7 +11,8 @@ export function isGroupsGridEmpty(data: OrganizerPageData): boolean {
 
 /** The owner's newest groups as big tiles, each with a link to its next
  * term (when it has one) and to the group's page with all its terms.
- * `cards` (2+ groups) lists them under "Nasze grupy";
+ * `cards` (2+ groups) lists them under "Nasze grupy" with a link to the
+ * full group list;
  * `featured` (a single group) spotlights it as "Nasza grupa". */
 export function GroupsGridBlock({ data, variant }: BlockProps) {
   const groups = groupsOf(data.directory);
@@ -20,10 +23,10 @@ export function GroupsGridBlock({ data, variant }: BlockProps) {
 
   return (
     <section className="px-6 pt-6">
-      <h2 className={`mb-3 font-serif text-ink ${featured ? "text-xl font-semibold" : "text-2xl font-bold"}`}>
+      <SectionHeading link={featured ? undefined : { to: organizationGroupsPath(slug), what: "grupy" }}>
         {featured ? "Nasza grupa" : "Nasze grupy"}
-      </h2>
-      <ul className="flex flex-col gap-4">
+      </SectionHeading>
+      <ul className={`flex flex-col gap-4 ${featured ? "" : "lg:grid lg:grid-cols-2 lg:items-start"}`}>
         {shown.map((group, index) => (
           <li key={group.id}>
             <GroupCard group={group} tone={index % 2 === 0 ? "primary" : "accent"}>

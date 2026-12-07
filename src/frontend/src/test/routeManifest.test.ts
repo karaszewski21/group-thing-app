@@ -5,7 +5,6 @@ import { authPath } from "../auth/authPaths";
 import { resolveProxy } from "../proxy";
 import { INBOX_PATH, threadPath } from "../routing/messagesPaths";
 import {
-  appearancePath,
   eventEditPath,
   eventPath,
   familyMemberEditPath,
@@ -98,6 +97,7 @@ const INVENTORY = [
   "/:slug/items",
   "/:slug/appearance",
   "/:slug/meetings",
+  "/:slug/groups",
   "/:slug/group/:groupId/terms",
   "/:slug/product",
   "/:slug/product/:id",
@@ -167,8 +167,7 @@ describe("App Router route manifest", () => {
       ownerPagePath({ slug: "zielony-krag", party_id: PARTY_ID }),
       ownerPagePath({ slug: null, party_id: PARTY_ID }),
       eventPath("zielony-krag", "ev-1"),
-      appearancePath("zielony-krag"),
-      appearancePath(PARTY_ID, "name").split("?")[0],
+      "/zielony-krag/appearance",
       INBOX_PATH,
       threadPath("c-1"),
       authPath("login").split("?")[0],
@@ -227,7 +226,7 @@ describe("App Router route manifest", () => {
       readFileSync(resolve(APP_DIR, page.dir, "page.tsx"), "utf8").includes("redirect("),
     );
     expect(redirectPages.map((page) => page.pattern).sort()).toEqual(
-      ["/:slug/product", "/admin"].sort(),
+      ["/:slug/appearance", "/:slug/product", "/admin"].sort(),
     );
     for (const page of redirectPages) {
       const source = readFileSync(resolve(APP_DIR, page.dir, "page.tsx"), "utf8");

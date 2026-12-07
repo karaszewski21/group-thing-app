@@ -104,26 +104,56 @@ export function TimePlaceLine({ startsAt, place, className = "" }: { startsAt: s
   return <span className={`${TILE_META_CLASS} ${className}`}>{joinParts([dayjs(startsAt).format("HH:mm"), place])}</span>;
 }
 
-/** A term in the search grid: its scene avatar, the date chip, the
- * attendance points, and the label, title, time · place and group pill. */
-export function TermSearchTile({ result }: { result: TermSearchResult }) {
-  const { starts_at, place, in_my_groups, attendance_points, scene_avatar } = result.meta;
+interface TermTileProps {
+  href: string;
+  title: string;
+  /** Who runs it, read out and in the tooltip. */
+  subtitle: string | null;
+  startsAt: string;
+  place: string | null;
+  attendancePoints: number;
+  sceneAvatar: TermSearchResult["meta"]["scene_avatar"];
+  /** A pill under the time · place line, e.g. „W Twoich grupach”. */
+  pill?: ReactNode;
+}
+
+/** A term tile, shared by the search grid and the meetings page: its scene
+ * avatar, the date chip, the attendance points, and the label, title,
+ * time · place and an optional pill. */
+export function TermTile({ href, title, subtitle, startsAt, place, attendancePoints, sceneAvatar, pill }: TermTileProps) {
   return (
-    <TileLink href={result.href} title={result.title} subtitle={result.subtitle} className="text-white">
-      <SceneTileBody avatar={scene_avatar} title={result.title}>
+    <TileLink href={href} title={title} subtitle={subtitle} className="text-white">
+      <SceneTileBody avatar={sceneAvatar} title={title}>
         <span className={OVERLAY_LABEL_CLASS}>Spotkanie</span>{" "}
-        <span className={TILE_TITLE_CLASS}>{result.title}</span>{" "}
-        <FullDateLine startsAt={starts_at} subtitle={result.subtitle} />{" "}
-        <TimePlaceLine startsAt={starts_at} place={place} />
-        {in_my_groups && " "}
-        {in_my_groups && <MinePill />}
+        <span className={TILE_TITLE_CLASS}>{title}</span>{" "}
+        <FullDateLine startsAt={startsAt} subtitle={subtitle} />{" "}
+        <TimePlaceLine startsAt={startsAt} place={place} />
+        {pill && " "}
+        {pill}
       </SceneTileBody>
-      <DateChip startsAt={starts_at} />
-      {attendance_points > 0 && (
+      <DateChip startsAt={startsAt} />
+      {attendancePoints > 0 && (
         <span className="absolute top-2.5 right-2.5 z-3 rounded-[10px] bg-orange px-2 py-1 text-[11px] font-extrabold text-ink">
-          +{attendance_points} pkt<span className="sr-only"> za obecność</span>
+          +{attendancePoints} pkt<span className="sr-only"> za obecność</span>
         </span>
       )}
     </TileLink>
+  );
+}
+
+/** A term in the search grid, with „W Twoich grupach” for the viewer's groups. */
+export function TermSearchTile({ result }: { result: TermSearchResult }) {
+  const { starts_at, place, in_my_groups, attendance_points, scene_avatar } = result.meta;
+  return (
+    <TermTile
+      href={result.href}
+      title={result.title}
+      subtitle={result.subtitle}
+      startsAt={starts_at}
+      place={place}
+      attendancePoints={attendance_points}
+      sceneAvatar={scene_avatar}
+      pill={in_my_groups ? <MinePill /> : undefined}
+    />
   );
 }

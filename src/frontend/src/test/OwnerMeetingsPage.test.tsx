@@ -1,9 +1,9 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { PublicOrganizationResponse } from "../api/organizations";
 import * as organizationsApi from "../api/organizations";
-import type { OwnerMeetingsResponse, OwnerNearestDate } from "../api/ownerItems";
+import type { OwnerMeeting, OwnerMeetingsResponse } from "../api/ownerItems";
 import * as ownerItemsApi from "../api/ownerItems";
 import { ownerMeetingsRouteElement } from "./itemRoute";
 import { createQueryWrapper } from "./queryClient";
@@ -36,7 +36,7 @@ const ORGANIZATION: PublicOrganizationResponse = {
 };
 
 // 2026-11-07 is a Saturday, 2026-11-10 a Tuesday.
-const TERM: OwnerNearestDate = {
+const TERM: OwnerMeeting = {
   kind: "TERM",
   id: "t1",
   name: "Rytmika",
@@ -44,8 +44,11 @@ const TERM: OwnerNearestDate = {
   location_name: "Park Jordana",
   attendee_count: 1,
   path: `/${SLUG}/group/g1/term/t1`,
+  scene_avatar: { url: "/media/scene/w1600.webp", thumb_url: "/media/scene/w400.webp", fit: null },
+  attendance_points: 10,
+  banner_thumb_url: null,
 };
-const EVENT: OwnerNearestDate = {
+const EVENT: OwnerMeeting = {
   kind: "EVENT",
   id: "e1",
   name: "Wymianka sąsiedzka",
@@ -53,6 +56,9 @@ const EVENT: OwnerNearestDate = {
   location_name: null,
   attendee_count: 14,
   path: `/${SLUG}/event/e1`,
+  scene_avatar: null,
+  attendance_points: 0,
+  banner_thumb_url: "/media/banner/w400.webp",
 };
 
 function meetings(overrides: Partial<OwnerMeetingsResponse> = {}): OwnerMeetingsResponse {
@@ -87,12 +93,46 @@ describe("OwnerMeetingsPage", () => {
     ).toBeInTheDocument();
     expect(ownerItemsApi.getOrganizationOwnerMeetings).toHaveBeenCalledWith(SLUG);
     expect(screen.getByText("2 zaplanowane spotkania")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Rytmika/ })).toHaveAttribute("href", TERM.path);
-    expect(screen.getByRole("link", { name: /Wymianka sąsiedzka/ })).toHaveAttribute("href", EVENT.path);
-    expect(screen.getByText("Park Jordana · 1 zapisany")).toBeInTheDocument();
-    expect(screen.getByText("14 zapisanych")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Akademia Orlik" })).toHaveAttribute("href", `/${SLUG}`);
+    // The same tiles as the search grid: a term on its scene, an event on its banner.
+    const rytmika = screen.getByRole("link", { name: /Rytmika/ });
+    expect(rytmika).toHaveAttribute("href", TERM.path);
+    expect(rytmika).toHaveClass("aspect-[4/5]");
+    expect(rytmika).toHaveTextContent("Spotkanie");
+    expect(rytmika).toHaveTextContent("10:00 · Park Jordana");
+    expect(rytmika).toHaveTextContent("sobota 7 listopada");
+    expect(rytmika).toHaveTextContent("+10 pkt za obecność");
+    expect(rytmika).toHaveTextContent("1 zapisany");
+    expect(rytmika.querySelector('img[src="/media/scene/w400.webp"]')).not.toBeNull();
+    const event = screen.getByRole("link", { name: /Wymianka sąsiedzka/ });
+    expect(event).toHaveAttribute("href", EVENT.path);
+    expect(event).toHaveTextContent("Wydarzenie");
+    expect(event).toHaveTextContent("17:30");
+    expect(event.querySelector('img[src="/media/banner/w400.webp"]')).not.toBeNull();
+    expect(screen.getByRole("heading", { level: 2, name: "listopad 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Akademia Orlik/ })).toHaveAttribute("href", `/${SLUG}`);
     expect(screen.getByRole("heading", { level: 1 }).closest("[data-organizer-theme]")).not.toBeNull();
+  });
+
+  it("filters the meetings by name and groups them under month headings", async () => {
+    const december: OwnerMeeting = { ...TERM, id: "t2", starts_at: "2026-12-05T10:00:00", path: `/${SLUG}/group/g1/term/t2` };
+    vi.mocked(ownerItemsApi.getOrganizationOwnerMeetings).mockResolvedValue(meetings({ meetings: [TERM, EVENT, december] }));
+
+    await renderAt(`/${SLUG}/meetings`);
+
+    await screen.findByRole("heading", { level: 2, name: "listopad 2026" });
+    expect(screen.getByRole("heading", { level: 2, name: "grudzień 2026" })).toBeInTheDocument();
+    const filters = screen.getByRole("group", { name: "Pokaż spotkania" });
+    expect(within(filters).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Wszystkie",
+      "Rytmika",
+      "Wymianka sąsiedzka",
+    ]);
+    fireEvent.click(within(filters).getByRole("button", { name: "Wymianka sąsiedzka" }));
+
+    expect(within(filters).getByRole("button", { name: "Wymianka sąsiedzka" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("link", { name: /Rytmika/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: "grudzień 2026" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Wymianka sąsiedzka/ })).toBeInTheDocument();
   });
 
   it("shows the empty notice when nothing is planned", async () => {

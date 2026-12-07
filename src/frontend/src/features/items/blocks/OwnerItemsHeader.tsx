@@ -1,16 +1,27 @@
 "use client";
 
-import { OrganizerHeaderBar } from "../../../components/shared/OrganizerHeaderBar";
+import { OwnerPageHeader } from "../../../components/shared/OwnerPageHeader";
+import { pluralPl } from "../../../utils/plural";
 import { useOwnerItemsPage } from "../OwnerItemsContext";
 
-/** The chip to the owner's page; the page heading is for screen readers. */
+/** The owner's banner strip, the page heading and the listed-item count. */
 export function OwnerItemsHeader() {
-  const { owner } = useOwnerItemsPage();
+  const { owner, counts } = useOwnerItemsPage();
+  const total = counts.GIFT + counts.SWAP + counts.POINTS;
   return (
-    <header className="px-5 pt-3">
+    <header>
       <title>{`Rzeczy · ${owner.display_name}`}</title>
-      <h1 className="sr-only">Rzeczy: {owner.display_name}</h1>
-      <OrganizerHeaderBar organizerName={owner.display_name} organizerSlug={owner.slug ?? owner.party_id} />
+      <OwnerPageHeader owner={owner} />
+      <div className="flex items-baseline justify-between gap-3 px-4 pt-5">
+        <h1 className="font-serif text-[26px] leading-tight font-extrabold text-ink">
+          Rzeczy<span className="sr-only">: {owner.display_name}</span>
+        </h1>
+        {total > 0 && (
+          <span className="text-[13px] text-ink-soft">
+            {total} {pluralPl(total, "rzecz", "rzeczy", "rzeczy")}
+          </span>
+        )}
+      </div>
     </header>
   );
 }

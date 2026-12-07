@@ -1,3 +1,4 @@
+import { SectionHeading } from "../../../components/shared/SectionHeading";
 import { Link } from "../../../routing/navigation";
 import dayjs from "../../../utils/dayjs";
 import { termLinksOf } from "../layouts/layoutData";
@@ -19,7 +20,9 @@ export function MeetingLinksBlock({ data }: BlockProps) {
 
   return (
     <section className="px-6 pt-6">
-      <h2 className="mb-3 font-serif text-lg font-semibold text-ink">Najbliższe spotkania</h2>
+      <SectionHeading link={{ to: `/${data.organization.slug}/meetings`, what: "spotkania" }}>
+        Najbliższe spotkania
+      </SectionHeading>
       <ul className="flex flex-wrap gap-2">
         {links.map((link) => (
           <li key={link.path}>
@@ -34,12 +37,6 @@ export function MeetingLinksBlock({ data }: BlockProps) {
           </li>
         ))}
       </ul>
-      <Link
-        to={`/${data.organization.slug}/meetings`}
-        className={`mt-1 flex min-h-[44px] items-center justify-center text-[13px] font-bold text-primary-fg ${FOCUS_RING}`}
-      >
-        Wszystkie spotkania →
-      </Link>
     </section>
   );
 }

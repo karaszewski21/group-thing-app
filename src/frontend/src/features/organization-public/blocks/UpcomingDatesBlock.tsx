@@ -1,3 +1,4 @@
+import { SectionHeading } from "../../../components/shared/SectionHeading";
 import type { OwnerNearestDate } from "../../../api/ownerItems";
 import { Link } from "../../../routing/navigation";
 import dayjs from "../../../utils/dayjs";
@@ -40,9 +41,9 @@ export function UpcomingDatesBlock({ data, variant }: BlockProps) {
 
   return (
     <section className="px-6 pt-6">
-      <h2 className="mb-3 font-serif text-lg font-semibold text-ink">
+      <SectionHeading link={{ to: `/${data.organization.slug}/meetings`, what: "spotkania" }}>
         {variant === "after-next" ? "Kolejne spotkania" : "Najbliższe spotkania"}
-      </h2>
+      </SectionHeading>
       <ul className="divide-y divide-line rounded-2xl border border-line bg-paper">
         {dates.map((date) => (
           <li key={`${date.kind}-${date.id}`}>
@@ -59,7 +60,6 @@ export function UpcomingDatesBlock({ data, variant }: BlockProps) {
           </li>
         ))}
       </ul>
-      {meetingsLink}
     </section>
   );
 }

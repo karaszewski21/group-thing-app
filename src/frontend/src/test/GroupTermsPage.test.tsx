@@ -85,25 +85,23 @@ describe("GroupTermsPage", () => {
     const heading = await screen.findByRole("heading", { level: 1, name: "Zajęcia Pomelody" });
     expect(organizationsApi.getOrganizationGroupTerms).toHaveBeenCalledWith(SLUG, GROUP_ID);
     expect(heading.closest("[data-organizer-theme]")).not.toBeNull();
-    expect(heading.closest("div.overflow-hidden")!.querySelector("img")).toHaveAttribute("src", "/media/scene/w400.webp");
-    expect(screen.getByRole("link", { name: "Zobacz najbliższy termin grupy Zajęcia Pomelody" })).toHaveAttribute(
-      "href",
-      `/${SLUG}/group/${GROUP_ID}/term/t1`,
-    );
+    expect(document.querySelector('img[src="/media/scene/w400.webp"]')).not.toBeNull();
+    expect(heading.nextElementSibling).toHaveTextContent("2 terminy · zapisanych: 4");
+    const next = screen.getByRole("link", { name: "Zobacz najbliższy termin grupy Zajęcia Pomelody" });
+    expect(next).toHaveAttribute("href", `/${SLUG}/group/${GROUP_ID}/term/t1`);
+    expect(next).toHaveTextContent("sobota, godz. 16:00");
+    expect(next).toHaveTextContent("Grudziądz — Portowa 5");
+    expect(next).toHaveTextContent("Zobacz i zapisz się →");
 
-    const list = screen.getByRole("region", { name: "Terminy grupy" });
-    expect(within(list).getByText("2 zaplanowane terminy")).toBeInTheDocument();
-    const cards = within(list).getAllByRole("listitem");
-    expect(within(cards[0]).getByRole("link")).toHaveAttribute("href", `/${SLUG}/group/${GROUP_ID}/term/t1`);
-    expect(cards[0]).toHaveTextContent("sobota, 14 listopada · 16:00");
-    expect(cards[0]).toHaveTextContent("Rytmika w parku");
-    expect(cards[0]).toHaveTextContent("Grudziądz — Portowa 5 · 4 zapisanych");
-    expect(cards[1]).toHaveTextContent("1 zapisany");
-    expect(within(list).getByRole("link", { name: "Wszystkie spotkania →" })).toHaveAttribute(
-      "href",
-      `/${SLUG}/meetings`,
-    );
-    expect(screen.getByRole("link", { name: "Rodzinny Grajdołek" })).toHaveAttribute("href", `/${SLUG}`);
+    // The next term is the strong card; the list holds only the later ones.
+    const list = screen.getByRole("region", { name: "Kolejne terminy" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(within(rows[0]).getByRole("link")).toHaveAttribute("href", `/${SLUG}/group/${GROUP_ID}/term/t2`);
+    expect(rows[0]).toHaveTextContent("sobota, 21 listopada · 16:00");
+    expect(rows[0]).toHaveTextContent("1 zapisany");
+    expect(screen.getByRole("link", { name: "← Wszystkie grupy" })).toHaveAttribute("href", `/${SLUG}/groups`);
+    expect(screen.getByRole("link", { name: /^Rodzinny Grajdołek/ })).toHaveAttribute("href", `/${SLUG}`);
   });
 
   it("shows the empty notice and no next-term link for a group with nothing planned", async () => {
@@ -119,7 +117,17 @@ describe("GroupTermsPage", () => {
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
-  it("shows the group's full description between its name and the next-term facts", async () => {
+  it("shows no later-terms list when the next term is the only one", async () => {
+    const page = groupTerms();
+    vi.mocked(organizationsApi.getOrganizationGroupTerms).mockResolvedValue({ ...page, terms: page.terms.slice(0, 1) });
+
+    await renderAt(`/${SLUG}/group/${GROUP_ID}/terms`);
+
+    expect(await screen.findByRole("link", { name: /Zobacz najbliższy termin/ })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Kolejne terminy" })).not.toBeInTheDocument();
+  });
+
+  it("shows the group's full description under its name and above the next term", async () => {
     const text = "Rytmika dla maluchów i rodziców.\nPrzynieście wygodne ubrania.";
     vi.mocked(organizationsApi.getOrganizationGroupTerms).mockResolvedValue(groupTerms({ description: text }));
 
@@ -132,8 +140,8 @@ describe("GroupTermsPage", () => {
     expect(description).toHaveClass("whitespace-pre-line");
     expect(description).not.toHaveClass("line-clamp-2");
     expect(heading.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const facts = screen.getByText(/najbliższy:/);
-    expect(description.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const next = screen.getByRole("link", { name: /Zobacz najbliższy termin/ });
+    expect(description.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("renders no description paragraph in the hero for a group without one", async () => {
@@ -143,7 +151,7 @@ describe("GroupTermsPage", () => {
 
     const heading = await screen.findByRole("heading", { level: 1, name: "Zajęcia Pomelody" });
     expect(heading.parentElement?.querySelector("p")).toBeNull();
-    expect(heading.nextElementSibling).toHaveTextContent(/^najbliższy:/);
+    expect(screen.queryByText(/Rytmika dla maluchów/)).not.toBeInTheDocument();
   });
 
   it.each([404, 400])("shows not found when the group read answers %i", async (status) => {

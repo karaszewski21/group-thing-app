@@ -115,17 +115,6 @@ describe("LayoutRenderer", () => {
     expect(screen.queryByRole("region", { name: "O nas" })).not.toBeInTheDocument();
   });
 
-  it("renders the about ghost for the owner, whose only focusable part opens the Opis tab", () => {
-    renderLayout("CLASSIC", undefined, "owner-edit");
-
-    const ghost = screen.getByText("Napisz kilka zdań o sobie i swoich zajęciach — odwiedzający zobaczą je tutaj. Widzisz to tylko Ty.").closest("[data-ghost]") as HTMLElement;
-    expect(ghost).toHaveAttribute("data-ghost", "about");
-    expect(ghost).not.toHaveAttribute("tabindex");
-    expect(ghost).not.toHaveAttribute("role");
-    expect(within(ghost).getByRole("link", { name: "Dodaj opis →" })).toHaveAttribute("href", `/${SLUG}/appearance?tab=photos`);
-    expect(ghost.querySelectorAll("button, a, [tabindex]")).toHaveLength(1);
-  });
-
   it("shows the description with its line breaks to visitors and the owner instead of the ghost", () => {
     const described = { ...pageData(EMPTY.CLASSIC), organization: { ...organization, description: "Śpiewamy.\nTańczymy." } };
     for (const mode of ["visitor", "owner-edit"] as const) {
@@ -254,12 +243,23 @@ describe("LayoutRenderer", () => {
     const ghosts = Array.from(owner.container.querySelectorAll("[data-ghost]"), (ghost) =>
       ghost.getAttribute("data-ghost"),
     );
-    expect(ghosts).toEqual(["stats", "next-date-cta", "upcoming-dates", "groups-grid", "item-stats", "about", "gallery"]);
+    // The DOM lists the main column, then the side one; on a phone `order`
+    // shows them in the layout's sequence.
+    expect(ghosts).toEqual(["next-date-cta", "upcoming-dates", "groups-grid", "stats", "item-stats"]);
+    const orderOf = (block: string) =>
+      (owner.container.querySelector(`[data-ghost="${block}"]`)!.closest("[style]") as HTMLElement).style.order;
+    expect(["stats", "next-date-cta", "upcoming-dates", "groups-grid", "item-stats"].map(orderOf)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "6",
+    ]);
     expect(
       screen.getAllByText("Nie udało się wczytać danych. Odwiedzający nie widzą tej sekcji."),
     ).toHaveLength(5);
-    // Only the about and gallery ghosts, which do not depend on the layout data, keep their CTAs.
-    expect(screen.getAllByRole("link", { name: /Dodaj/ }).map((link) => link.textContent)).toEqual(["Dodaj opis →", "Dodaj zdjęcia →"]);
+    // The ghosts of data that failed to load carry no CTA.
+    expect(screen.queryAllByRole("link", { name: /Dodaj/ })).toEqual([]);
     expect(screen.queryByText("Brak informacji do pokazania")).not.toBeInTheDocument();
   });
 
@@ -320,7 +320,8 @@ describe("LayoutRenderer", () => {
 
     renderLayout("SCHEDULE", pageData(scheduleLayout({ stats, upcoming_terms: [meeting("t1", "2026-10-14T17:00:00")] })));
     const hero = screen.getByRole("heading", { level: 1, name: "Rodzinny Grajdołek" }).closest("header")!;
-    expect(hero).toHaveClass("bg-paper", "border-b", "border-line");
+    // The banner is an inset rounded strip that the logo overlaps.
+    expect(hero.querySelector('[class~="rounded-[20px]"]')).not.toBeNull();
     expect(within(hero).getByRole("button", { name: "Udostępnij" })).toHaveClass("min-h-[44px]");
   });
 
@@ -344,7 +345,7 @@ describe("LayoutRenderer", () => {
     expect(within(block).getByRole("link", { name: "Kurtka" })).toHaveAttribute("href", `/${SLUG}/product/i1`);
     expect(within(block).getByText("Oddam")).toHaveClass("bg-primary");
     expect(within(block).getByText("Zamienię")).toHaveClass("bg-accent");
-    expect(within(block).getByRole("link", { name: "Zobacz wszystkie rzeczy →" })).toHaveAttribute(
+    expect(within(block).getByRole("link", { name: "Wszystkie rzeczy →" })).toHaveAttribute(
       "href",
       `/${SLUG}/items`,
     );

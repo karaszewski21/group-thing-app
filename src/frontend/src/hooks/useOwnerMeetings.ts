@@ -4,17 +4,17 @@ import {
   getOrganizationOwnerMeetings,
   getPartyOwnerMeetings,
   type OwnerMeetingsResponse,
-  type OwnerNearestDate,
+  type OwnerMeeting,
 } from "../api/ownerItems";
 import { extractProblemMessage, hasStatus } from "../api/problem";
 import type { OwnerRef } from "./useOwnerItems";
 
 export const OWNER_MEETINGS_KEY = "ownerMeetings";
 
-const NO_MEETINGS: OwnerNearestDate[] = [];
+const NO_MEETINGS: OwnerMeeting[] = [];
 
 interface UseOwnerMeetingsResult {
-  meetings: OwnerNearestDate[];
+  meetings: OwnerMeeting[];
   owner: OwnerMeetingsResponse["owner"] | null;
   loading: boolean;
   notFound: boolean;

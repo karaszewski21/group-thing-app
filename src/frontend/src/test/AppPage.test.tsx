@@ -843,7 +843,7 @@ describe("AppPage — dismissible home hints", () => {
     renderPanel();
 
     const link = await screen.findByRole("link", { name: "Przejdź →" });
-    expect(link).toHaveAttribute("href", "/muzyczne-skrzaty/appearance");
+    expect(link).toHaveAttribute("href", "/muzyczne-skrzaty?design=1");
     expect(
       screen.getByText("Wybierz układ i kolory swojej strony — zobaczą je odwiedzający."),
     ).toBeInTheDocument();
@@ -3119,16 +3119,11 @@ describe("AppPage — redesigned navigation and pages", () => {
     const organization = screen.getByRole("region", { name: "Moja organizacja" });
     expect(within(organization).getAllByRole("link").map((link) => link.textContent)).toEqual([
       "Muzyczne SkrzatyZobacz stronę",
-      "Wygląd strony",
-      "Nazwa organizacji",
+      "Zmień design",
     ]);
-    expect(within(organization).getByRole("link", { name: "Wygląd strony" })).toHaveAttribute(
+    expect(within(organization).getByRole("link", { name: "Zmień design" })).toHaveAttribute(
       "href",
-      "/muzyczne-skrzaty/appearance",
-    );
-    expect(within(organization).getByRole("link", { name: "Nazwa organizacji" })).toHaveAttribute(
-      "href",
-      "/muzyczne-skrzaty/appearance?tab=name",
+      "/muzyczne-skrzaty?design=1",
     );
   });
 

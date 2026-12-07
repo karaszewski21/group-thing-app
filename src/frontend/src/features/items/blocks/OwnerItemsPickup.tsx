@@ -7,7 +7,7 @@ import { useOwnerItemsPage } from "../OwnerItemsContext";
 export function OwnerItemsPickup() {
   const { ownerRef, owner, items } = useOwnerItemsPage();
   return (
-    <div className="px-6 pt-4">
+    <div className="px-4 pt-4">
       <NearestSection
         ownerRef={ownerRef}
         nearest={items.nearest}

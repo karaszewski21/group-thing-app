@@ -1,11 +1,16 @@
 "use client";
 
+import { OwnerGallery } from "../../owner-page/OwnerGallery";
+import { useOwnerPageEditing } from "../../owner-page/ownerPageEditing";
 import { SafeImage } from "../../product/ItemGallery";
 import { usePartyProfilePage } from "../PartyProfileContext";
 
-/** The person's approved gallery photos under the bio; nothing without any. */
+/** The person's approved gallery photos under the bio; nothing without any.
+ * The person themself gets their own gallery with ＋ and the bins. */
 export function ProfileGallery() {
   const { gallery } = usePartyProfilePage().profile;
+  const owner = useOwnerPageEditing() !== null;
+  if (owner) return <OwnerGallery className="px-4" />;
   if (gallery.length === 0) return null;
   return (
     <section aria-label="Galeria" className="px-6">

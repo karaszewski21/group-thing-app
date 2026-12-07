@@ -12,8 +12,8 @@ const LABEL = "mb-1.5 block text-xs font-extrabold tracking-wide text-ink-soft";
 
 /** `/organization` (a panel view under Konto): founds the caller's
  * Organization. Its page starts with a copy of the profile's photos and
- * unlocks every layout. Once founded, the name is edited in the page's
- * "Wygląd strony", so an owner is sent there. */
+ * unlocks every layout. Once founded, the name is edited on the page
+ * itself, so an owner is sent there. */
 export function OrganizationFoundPage() {
   const myOrganization = useMyOrganization();
   const { create } = useCreateMyOrganization();
@@ -25,7 +25,7 @@ export function OrganizationFoundPage() {
 
   if (myOrganization.loading) return <p className="text-[12.5px] text-ink-soft">Wczytywanie…</p>;
   if (myOrganization.data && !saving) {
-    return <Navigate to={`/${myOrganization.data.slug}/appearance?tab=name`} replace />;
+    return <Navigate to={`/${myOrganization.data.slug}`} replace />;
   }
 
   async function handleSubmit(event: FormEvent) {

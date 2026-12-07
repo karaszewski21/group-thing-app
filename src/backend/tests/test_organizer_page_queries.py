@@ -35,6 +35,7 @@ LOGGED_IN_EXCHANGE_BUDGET = LAYOUT_BUDGETS["EXCHANGE"] + 3
 # Owner resolution (2), the group with its next term and scene, its terms and
 # their places.
 GROUP_TERMS_BUDGET = 5
+GROUPS_BUDGET = 4
 
 
 async def _statement_count(client: AsyncClient, engine: AsyncEngine, url: str) -> int:
@@ -217,3 +218,22 @@ async def test_getPublicCircle_listingWithApprovedPhoto_thumbUrlFilled(
     [listing] = response.json()["term"]["item_listings"]
     assert listing["item_id"] == str(item_id)
     assert listing["thumb_url"] == "https://cdn.test/tpq-public-0/w400.webp"
+
+
+async def test_getOrganizationGroups_oneVs6Groups_constantStatementCount(
+    client: AsyncClient, engine: AsyncEngine, db_session: AsyncSession
+) -> None:
+    await set_default(db_session, await create_template(db_session, "Scena listy grup"))
+    counts = []
+    for prefix, group_count in (("ogl-one", 1), ("ogl-six", 6)):
+        token, _ = await _register(client, "ORGANIZER", f"{prefix}.owner@example.com")
+        slug = await _organization_slug(client, token, f"Budżet listy {prefix}")
+        for index in range(group_count):
+            group_id = await _circle(client, token, f"Grupa {index}")
+            await _term(client, token, group_id, _in_days(index + 1))
+        counts.append(
+            await _statement_count(client, engine, f"/api/public/organizations/{slug}/groups")
+        )
+
+    assert counts[0] == counts[1], counts
+    assert counts[0] <= GROUPS_BUDGET, counts

@@ -2,7 +2,8 @@
 imports the groups vertical. It exposes, through the groups facade, the
 owner-page reads (the pending-proposals join and the paging and counting of the
 owner's listed items, the per-mode counts, public
-groups with their descriptions, upcoming public terms of a party or a group, the viewer's party and
+groups with their descriptions, upcoming public terms of a party or a group, the meetings page tiles
+(term scenes and attendance points, event banners), the viewer's party and
 the reservers' names, organizer slugs) and the upcoming-events reads groups
 keeps for the owner pages, plus the groups types the page schemas embed. It
 must not import `..schemas`."""
@@ -26,7 +27,9 @@ from app.groups.service import (
     list_owner_public_groups,
     list_upcoming_events_for_parties,
     list_upcoming_public_terms_for_party,
+    load_event_banner_keys,
     load_reserved_by_names,
+    load_term_tiles,
     owner_item_counts,
     resolve_organizer_slugs,
     resolve_viewer_party_id,
@@ -48,7 +51,9 @@ __all__ = [
     "list_owner_public_groups",
     "list_upcoming_events_for_parties",
     "list_upcoming_public_terms_for_party",
+    "load_event_banner_keys",
     "load_reserved_by_names",
+    "load_term_tiles",
     "owner_item_counts",
     "resolve_organizer_slugs",
     "resolve_viewer_party_id",

@@ -20,7 +20,7 @@ export function GroupTermsPage({ slug, groupId, children }: { slug: string; grou
     case "content":
       return (
         <GroupTermsPageContext.Provider value={view.page}>
-          <OrganizerThemeScope theme={view.organization}>
+          <OrganizerThemeScope theme={view.organization} fill>
             <GroupTermsFrame>{children}</GroupTermsFrame>
           </OrganizerThemeScope>
         </GroupTermsPageContext.Provider>

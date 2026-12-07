@@ -59,7 +59,7 @@ from .membership import active_membership_clause as active_membership_clause
 from .membership import group_ids_for as group_ids_for
 from .membership import holds_active_leadership as holds_active_leadership
 from .membership import live_group_clause
-from .scenes_acl import group_scene, join_scene, scene_columns
+from .scenes_acl import group_scene, join_scene, resolve_scene, scene_columns
 from .visibility import parties_share_group
 
 # --- Group -------------------------------------------------------------------
@@ -1439,6 +1439,24 @@ async def list_upcoming_public_terms_for_party(
         .limit(limit)
     )
     return result.all()
+
+
+async def load_term_tiles(db: AsyncSession, term_ids: Collection[uuid.UUID]) -> list[Row[Any]]:
+    """`(id, attendance_points, scene_<field>…)` of each term, its scene
+    resolved term → group → admin default (all NULL without one), in one
+    statement."""
+    if not term_ids:
+        return []
+    statement = (
+        select(Term.id, Term.attendance_points, *scene_columns())
+        .select_from(Term)
+        .join(Group, Group.id == Term.circle_group_id)
+        .where(Term.id.in_(term_ids))
+    )
+    result = await db.execute(
+        join_scene(statement, Group, resolve_scene(Term.scene_template_id, Group.scene_template_id))
+    )
+    return list(result.all())
 
 
 def _leads_term_circle(party_id: uuid.UUID) -> ColumnElement[bool]:

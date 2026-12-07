@@ -52,7 +52,9 @@ function OwnerMeetingsContent({
       const frame = <OwnerMeetingsFrame>{children}</OwnerMeetingsFrame>;
       return (
         <OwnerMeetingsPageContext.Provider value={{ owner: view.owner, meetings: view.meetings }}>
-          {view.organization ? <OrganizerThemeScope theme={view.organization}>{frame}</OrganizerThemeScope> : frame}
+          {view.organization ? <OrganizerThemeScope theme={view.organization} fill>
+              {frame}
+            </OrganizerThemeScope> : frame}
         </OwnerMeetingsPageContext.Provider>
       );
     }

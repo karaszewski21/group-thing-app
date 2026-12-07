@@ -7,7 +7,7 @@ import { useWants } from "../../hooks/useWants";
 import { pluralPl } from "../../utils/plural";
 import { ListCard } from "../../components/shared/appComponents";
 import { BuildingIcon, LogoutIcon } from "../../components/shared/appIcons";
-import { appearancePath, viewPath } from "../../routing/paths";
+import { designPath, viewPath } from "../../routing/paths";
 import { useAppData } from "../panel/appDataStore";
 import { PointsTiles } from "../points/PointsTiles";
 
@@ -115,8 +115,7 @@ export function AccountView() {
             </Link>
             <ListCard
               rows={[
-                { label: "Wygląd strony", to: appearancePath(organizationSlug) },
-                { label: "Nazwa organizacji", to: appearancePath(organizationSlug, "name") },
+                { label: "Zmień design", to: designPath(organizationSlug) },
               ]}
             />
           </div>

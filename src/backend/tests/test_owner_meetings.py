@@ -12,12 +12,19 @@ import uuid
 from typing import Any
 
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.groups.models import Term
+from app.moderation.status import ModerationStatus
 from tests.conftest import count_queries
+from tests.test_group_scenes import create_template, set_default
 from tests.test_organizer_page import _circle, _in_days, _organization_slug, _term
 from tests.test_owner_items_page import NEAREST_KEYS, OWNER_KEYS, _create_event
+from tests.test_search_scenes import CDN, _avatar, _background_key, _banner
 from tests.test_term_item_listings import _register
+
+MEETING_KEYS = NEAREST_KEYS | {"scene_avatar", "attendance_points", "banner_thumb_url"}
 
 
 async def _meetings(client: AsyncClient, path: str) -> dict[str, Any]:
@@ -28,7 +35,7 @@ async def _meetings(client: AsyncClient, path: str) -> dict[str, Any]:
     assert set(body) == {"owner", "meetings"}
     assert set(body["owner"]) == OWNER_KEYS
     for meeting in body["meetings"]:
-        assert set(meeting) == NEAREST_KEYS
+        assert set(meeting) == MEETING_KEYS
     return body
 
 
@@ -127,3 +134,31 @@ async def test_getOrganizationMeetings_moreMeetings_sameStatementCount(
 
     assert len(body["meetings"]) == 5
     assert len(more) == len(one_each)
+
+
+async def test_getOrganizationMeetings_tiles_termSceneAndPointsEventApprovedBanner(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    default_id = await create_template(db_session, "Om domyślna")
+    await set_default(db_session, default_id)
+    token, _ = await _register(client, "ORGANIZER", "om.tiles@example.com")
+    slug = await _organization_slug(client, token, "Kafelkowe Nutki")
+    group_id = await _circle(client, token, "Om kafelki")
+    term_id = await _term(client, token, group_id, _in_days(1))
+    await db_session.execute(update(Term).where(Term.id == term_id).values(attendance_points=10))
+    approved = await _create_event(client, token, "Om z banerem", _in_days(2))
+    pending = await _create_event(client, token, "Om z banerem w kolejce", _in_days(3))
+    approved_key = await _banner(db_session, approved, ModerationStatus.APPROVED)
+    await _banner(db_session, pending, ModerationStatus.PENDING)
+    await db_session.commit()
+
+    body = await _meetings(client, f"/api/public/organizers/{slug}/meetings")
+
+    term, with_banner, without_banner = body["meetings"]
+    assert term["id"] == str(term_id)
+    assert term["scene_avatar"] == _avatar(await _background_key(db_session, default_id))
+    assert (term["attendance_points"], term["banner_thumb_url"]) == (10, None)
+    assert with_banner["id"] == approved
+    assert with_banner["banner_thumb_url"] == f"{CDN}/{approved_key}/w400.webp"
+    assert (with_banner["scene_avatar"], with_banner["attendance_points"]) == (None, 0)
+    assert without_banner["banner_thumb_url"] is None

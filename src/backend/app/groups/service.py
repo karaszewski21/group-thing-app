@@ -120,6 +120,7 @@ from app.groups.infrastructure.events_acl import (
     author_slugs,
     count_upcoming_authored_events,
     list_upcoming_events_for_parties,
+    load_event_banner_keys,
 )
 from app.groups.infrastructure.locations_acl import (
     get_location,
@@ -145,6 +146,7 @@ from app.groups.infrastructure.repository import (
     list_owner_listed_items_page,
     list_owner_public_groups,
     list_upcoming_public_terms_for_party,
+    load_term_tiles,
     with_pending_proposals,
 )
 from app.groups.infrastructure.slug_resolver import (
@@ -244,6 +246,8 @@ __all__ = [
     "list_terms",
     "list_terms_for_moderation",
     "list_upcoming_events_for_parties",
+    "load_event_banner_keys",
+    "load_term_tiles",
     "list_upcoming_public_terms_for_party",
     "list_group_terms_page",
     "list_my_terms_page",

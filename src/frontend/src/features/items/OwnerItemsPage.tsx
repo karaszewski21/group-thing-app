@@ -65,7 +65,9 @@ function OwnerItemsContent({
       const frame = <OwnerItemsFrame>{children}</OwnerItemsFrame>;
       return (
         <OwnerItemsPageContext.Provider value={value}>
-          {view.organization ? <OrganizerThemeScope theme={view.organization}>{frame}</OrganizerThemeScope> : frame}
+          {view.organization ? <OrganizerThemeScope theme={view.organization} fill>
+              {frame}
+            </OrganizerThemeScope> : frame}
         </OwnerItemsPageContext.Provider>
       );
     }

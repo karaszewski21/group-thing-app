@@ -11,12 +11,12 @@ import OwnerMeetingsRoutePage from "../app/(public)/[slug]/meetings/page";
 import OwnerRouteError from "../app/(public)/[slug]/error";
 import OwnerRouteNotFound from "../app/(public)/[slug]/not-found";
 import OwnerRoutePage from "../app/(public)/[slug]/page";
-import AppearanceRouteError from "../app/(public)/[slug]/appearance/error";
-import AppearanceRouteNotFound from "../app/(public)/[slug]/appearance/not-found";
-import AppearanceRoutePage from "../app/(public)/[slug]/appearance/page";
 import GroupTermsRouteError from "../app/(public)/[slug]/group/[groupId]/terms/error";
 import GroupTermsRouteNotFound from "../app/(public)/[slug]/group/[groupId]/terms/not-found";
 import GroupTermsRoutePage from "../app/(public)/[slug]/group/[groupId]/terms/page";
+import OrganizationGroupsRouteError from "../app/(public)/[slug]/groups/error";
+import OrganizationGroupsRouteNotFound from "../app/(public)/[slug]/groups/not-found";
+import OrganizationGroupsRoutePage from "../app/(public)/[slug]/groups/page";
 import { RouteBoundary } from "./routeBoundary";
 
 /** `/:slug/product/:id` as Next renders it: the route's `page.tsx` block
@@ -54,6 +54,17 @@ export async function ownerMeetingsRouteElement(url: string): Promise<ReactEleme
   );
 }
 
+/** `/:slug/groups` as Next renders it, like `itemRouteElement`. */
+export async function organizationGroupsRouteElement(url: string): Promise<ReactElement> {
+  const [, slug = ""] = new URL(url, "http://localhost").pathname.split("/");
+  const page = await OrganizationGroupsRoutePage({ params: Promise.resolve({ slug }) });
+  return (
+    <RouteBoundary NotFound={OrganizationGroupsRouteNotFound} ErrorPage={OrganizationGroupsRouteError}>
+      {page}
+    </RouteBoundary>
+  );
+}
+
 /** `/:slug/group/:groupId/terms` as Next renders it, like `itemRouteElement`. */
 export async function groupTermsRouteElement(url: string): Promise<ReactElement> {
   const [, slug = "", , groupId = ""] = new URL(url, "http://localhost").pathname.split("/");
@@ -77,14 +88,3 @@ export async function ownerRouteElement(url: string): Promise<ReactElement> {
   );
 }
 
-/** `/:slug/appearance` (an Organization's or a person's "Wygląd strony") as
- * Next renders it, like `itemRouteElement`. */
-export async function appearanceRouteElement(url: string): Promise<ReactElement> {
-  const [, slug = ""] = new URL(url, "http://localhost").pathname.split("/");
-  const page = await AppearanceRoutePage({ params: Promise.resolve({ slug }) });
-  return (
-    <RouteBoundary NotFound={AppearanceRouteNotFound} ErrorPage={AppearanceRouteError}>
-      {page}
-    </RouteBoundary>
-  );
-}

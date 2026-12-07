@@ -21,11 +21,13 @@ export const SECTION_LABEL = "text-xs font-extrabold tracking-wide text-ink-soft
 interface ColorsTabProps {
   theme: OrganizerTheme;
   onChange: (theme: OrganizerTheme) => void;
+  /** Five smaller tiles a row, for the "Zmień design" sheet. */
+  compact?: boolean;
 }
 
 /** The palette tiles; "Mięta (domyślna)" restores the default theme. A theme
  * saved with custom colors earlier checks no tile until a preset is picked. */
-export function ColorsTab({ theme, onChange }: ColorsTabProps) {
+export function ColorsTab({ theme, onChange, compact = false }: ColorsTabProps) {
   const tileRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const selection = paletteSelection(theme);
 
@@ -49,7 +51,7 @@ export function ColorsTab({ theme, onChange }: ColorsTabProps) {
   return (
     <div className="flex flex-col font-sans">
       <p className={`${SECTION_LABEL} mb-2`}>Kolory</p>
-      <div role="radiogroup" aria-label="Paleta kolorów" className="grid grid-cols-4 gap-2">
+      <div role="radiogroup" aria-label="Paleta kolorów" className={`grid gap-2 ${compact ? "grid-cols-5" : "grid-cols-4"}`}>
         {TILES.map((tile, index) => {
           const selected = tile.key === selection;
           // With no tile checked, the first one keeps the group reachable by Tab.
@@ -72,12 +74,14 @@ export function ColorsTab({ theme, onChange }: ColorsTabProps) {
             >
               <span
                 aria-hidden="true"
-                className="h-9 w-9 rounded-full border border-line"
+                className={`rounded-full border border-line ${compact ? "h-[30px] w-[30px]" : "h-9 w-9"}`}
                 style={{
                   background: `linear-gradient(90deg, ${tile.vars["--color-primary"]} 50%, ${tile.vars["--color-accent"]} 50%)`,
                 }}
               />
-              <span className="text-center text-[11.5px] font-bold leading-tight text-ink">{tile.label}</span>
+              <span className={`text-center font-bold leading-tight text-ink ${compact ? "text-[10.5px]" : "text-[11.5px]"}`}>
+                {tile.label}
+              </span>
               {selected && (
                 <span
                   aria-hidden="true"

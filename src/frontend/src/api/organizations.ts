@@ -121,6 +121,23 @@ export function getOrganizationLayout(slug: string, layout: PageLayoutKey): Prom
   return api.get(`/public/organizations/${encodeURIComponent(slug)}/layout/${layout}`);
 }
 
+/** One card of `/<org-slug>/groups`: the group tile plus its description. */
+export interface OrganizationGroupCard extends OrganizationGroup {
+  description: string | null;
+}
+
+/** Mirrors `app.pages.schemas.OrganizationGroupsResponse`: every public group
+ * the Organization's owner leads, newest first, at most 100. */
+export interface OrganizationGroupsResponse {
+  owner: OwnerItemsPageResponse["owner"];
+  groups: OrganizationGroupCard[];
+}
+
+/** `/<org-slug>/groups`: 404 for an unknown Organization. */
+export function getOrganizationGroups(slug: string): Promise<OrganizationGroupsResponse> {
+  return api.get(`/public/organizations/${encodeURIComponent(slug)}/groups`);
+}
+
 export interface GroupTerm {
   id: string;
   occurs_on: string;

@@ -2,6 +2,7 @@ import { api } from "./client";
 import type { ExchangeMode, ReservedByResponse } from "./groups";
 import { pageParams } from "./pagination";
 import type { PublicMediaSet } from "./media";
+import type { SceneAvatarResponse } from "./scenes";
 
 /** Mirrors `app.groups.schemas.OwnerItemCardResponse`. */
 export interface OwnerItemCard {
@@ -111,12 +112,21 @@ export function getPartyProfile(partyId: string): Promise<PartyProfileResponse> 
   return api.get(`/public/parties/${encodeURIComponent(partyId)}`);
 }
 
+/** Mirrors `app.pages.schemas.OwnerMeetingResponse`: a date drawn like the
+ * search tiles — a term's scene avatar and attendance points, an event's
+ * banner thumbnail. */
+export interface OwnerMeeting extends OwnerNearestDate {
+  scene_avatar: SceneAvatarResponse | null;
+  attendance_points: number;
+  banner_thumb_url: string | null;
+}
+
 /** Mirrors `app.groups.schemas.OwnerMeetingsResponse`: the owner's upcoming
  * public terms and events, earliest first, at most 50. */
 export interface OwnerMeetingsResponse {
   /** `slug` set on a party URL means an Organization owner: redirect. */
   owner: OwnerItemsPageResponse["owner"];
-  meetings: OwnerNearestDate[];
+  meetings: OwnerMeeting[];
 }
 
 /** `/<org-slug>/meetings`. */

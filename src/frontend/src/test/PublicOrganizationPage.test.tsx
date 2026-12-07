@@ -1,13 +1,14 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { ApiError } from "../api/client";
+import * as mediaApi from "../api/media";
 import * as organizationsApi from "../api/organizations";
 import { buildOrgThemeVars } from "../theme/orgPalette";
 import { findPreset } from "../theme/palettes";
 import { ownerRouteElement } from "./itemRoute";
 import { classicLayout } from "./organizationLayoutFixtures";
 import { createQueryWrapper } from "./queryClient";
-import { renderWithRoute } from "./renderWithRoute";
+import { getTestLocation, renderWithRoute } from "./renderWithRoute";
 
 let mockAuth: { token: string | null };
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => mockAuth }));
@@ -17,6 +18,12 @@ vi.mock("../api/organizations", () => ({
   getMyOrganization: vi.fn(),
   updateOrganization: vi.fn(),
   getOrganizationLayout: vi.fn(),
+}));
+
+vi.mock("../api/media", () => ({
+  uploadMedia: vi.fn(),
+  deleteMedia: vi.fn(),
+  reorderGallery: vi.fn(),
 }));
 
 async function renderAt(path: string) {
@@ -198,18 +205,105 @@ describe("PublicOrganizationPage", () => {
     expect(screen.queryByText("Napisz kilka zdań o sobie i swoich zajęciach — odwiedzający zobaczą je tutaj. Widzisz to tylko Ty.")).not.toBeInTheDocument();
   });
 
-  it("shows the owner the ghost and the Ustawienia link to Wygląd strony", async () => {
+  it("gives the owner 📷, ✏️ and ＋ on the page itself and opens Zmień design through the URL", async () => {
     mockAuth = { token: "owner-token" };
     vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
     vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue(MY_ORGANIZATION);
 
     await renderAt("/muzyczne-skrzaty");
 
-    const settings = await screen.findByRole("link", { name: "Ustawienia" });
-    expect(screen.getByText("Napisz kilka zdań o sobie i swoich zajęciach — odwiedzający zobaczą je tutaj. Widzisz to tylko Ty.")).toBeInTheDocument();
-    const scope = themeScope(settings);
-    expect(scope).toContainElement(screen.getByText("Napisz kilka zdań o sobie i swoich zajęciach — odwiedzający zobaczą je tutaj. Widzisz to tylko Ty."));
-    expect(settings).toHaveAttribute("href", "/muzyczne-skrzaty/appearance");
+    const design = await screen.findByRole("button", { name: "Zmień design" });
+    expect(screen.queryByText(/To Twoja strona/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dodaj baner" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dodaj logo" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zmień nazwę organizacji" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dodaj opis" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Dodaj zdjęcie do galerii")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ustawienia" })).not.toBeInTheDocument();
+
+    fireEvent.click(design);
+
+    expect(await screen.findByRole("dialog", { name: "Zmień design" })).toBeInTheDocument();
+    expect(getTestLocation()).toEqual({ pathname: "/muzyczne-skrzaty", search: "?design=1" });
+  });
+
+  it("follows the chosen layout and palette live and saves only the changed design fields", async () => {
+    mockAuth = { token: "owner-token" };
+    vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
+    vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue(MY_ORGANIZATION);
+    vi.mocked(organizationsApi.updateOrganization).mockResolvedValue(MY_ORGANIZATION);
+    const ocean = findPreset("OCEAN")!;
+
+    await renderAt("/muzyczne-skrzaty?design=1");
+
+    const dialog = await screen.findByRole("dialog", { name: "Zmień design" });
+    expect(within(dialog).getByRole("button", { name: "Zapisz design" })).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Ocean" }));
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Wizytówka" }));
+
+    expect(themeScope(dialog).style.getPropertyValue("--color-primary")).toBe(ocean.vars["--color-primary"]);
+    await waitFor(() => expect(organizationsApi.getOrganizationLayout).toHaveBeenCalledWith("muzyczne-skrzaty", "LINKS"));
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Zapisz design" }));
+
+    await waitFor(() =>
+      expect(organizationsApi.updateOrganization).toHaveBeenCalledWith("org-1", {
+        page_layout: "LINKS",
+        palette_preset: "OCEAN",
+        primary_color: ocean.vars["--color-primary"],
+        accent_color: ocean.vars["--color-accent"],
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Zmień design" })).not.toBeInTheDocument());
+    expect(getTestLocation().search).toBe("");
+  });
+
+  it("edits the name in place and refuses an empty one", async () => {
+    mockAuth = { token: "owner-token" };
+    vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
+    vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue(MY_ORGANIZATION);
+    vi.mocked(organizationsApi.updateOrganization).mockResolvedValue(MY_ORGANIZATION);
+
+    await renderAt("/muzyczne-skrzaty");
+    fireEvent.click(await screen.findByRole("button", { name: "Zmień nazwę organizacji" }));
+
+    const field = screen.getByRole("textbox", { name: "Nazwa organizacji" });
+    fireEvent.change(field, { target: { value: "  " } });
+    expect(screen.getByRole("alert")).toHaveTextContent("Podaj nazwę.");
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+    expect(organizationsApi.updateOrganization).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: " Wesołe Nutki " } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+
+    await waitFor(() => expect(organizationsApi.updateOrganization).toHaveBeenCalledWith("org-1", { name: "Wesołe Nutki" }));
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Nazwa organizacji" })).not.toBeInTheDocument());
+  });
+
+  it("removes a gallery photo only after the confirmation", async () => {
+    mockAuth = { token: "owner-token" };
+    vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
+    vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue({
+      ...MY_ORGANIZATION,
+      media: [
+        { id: "m-1", kind: "GALLERY", status: "APPROVED", url: "https://cdn/g1.webp", thumb_url: "https://cdn/g1-t.webp", sort_order: 0 },
+        { id: "m-2", kind: "GALLERY", status: "PENDING", url: "https://cdn/g2.webp", thumb_url: "https://cdn/g2-t.webp", sort_order: 1 },
+      ],
+    });
+    vi.mocked(mediaApi.deleteMedia).mockResolvedValue(undefined);
+
+    await renderAt("/muzyczne-skrzaty");
+
+    expect(await screen.findByText("W weryfikacji")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Usuń zdjęcie 1" }));
+    const confirm = screen.getByRole("alertdialog", { name: "Usunąć to zdjęcie z galerii?" });
+    expect(mediaApi.deleteMedia).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirm).getByRole("button", { name: "Usuń" }));
+
+    await waitFor(() =>
+      expect(mediaApi.deleteMedia).toHaveBeenCalledWith({ kind: "organization", organizationId: "org-1" }, "m-1"),
+    );
   });
 
   it("keeps the hero and share when the layout request fails", async () => {

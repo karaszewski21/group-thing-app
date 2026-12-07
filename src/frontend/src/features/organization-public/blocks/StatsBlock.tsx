@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { OrganizationStats } from "../../../api/organizations";
 import { GroupsIcon, ProductsIcon, TermsIcon } from "../../../components/shared/Icons";
 import { Link } from "../../../routing/navigation";
+import { organizationGroupsPath } from "../../../routing/paths";
 import { pluralPl } from "../../../utils/plural";
 import type { BlockProps, OrganizerPageData } from "../layouts/types";
 
@@ -21,7 +22,7 @@ function statTiles(stats: OrganizationStats, slug: string): StatTile[] {
       Icon: GroupsIcon,
       value: stats.group_count,
       label: pluralPl(stats.group_count, "grupa", "grupy", "grup"),
-      to: `/${slug}/meetings`,
+      to: organizationGroupsPath(slug),
     },
     {
       key: "meetings",
@@ -46,8 +47,9 @@ export function isStatsEmpty(data: OrganizerPageData): boolean {
   return !data.directory || statTiles(data.directory.stats, data.organization.slug).length === 0;
 }
 
-/** Up to three count tiles (groups, upcoming meetings, available items),
- * each a link to the full list. */
+/** Up to three count tiles (groups, upcoming meetings, available items):
+ * a big number in the page's color on its soft tone, each a link to the
+ * full list (the arrow says so). */
 export function StatsBlock({ data }: BlockProps) {
   if (!data.directory) return null;
   const tiles = statTiles(data.directory.stats, data.organization.slug);
@@ -60,13 +62,18 @@ export function StatsBlock({ data }: BlockProps) {
           <li key={key}>
             <Link
               to={to}
-              className="flex min-h-[72px] flex-col gap-1 rounded-2xl border border-line bg-paper p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+              className="flex min-h-[100px] flex-col gap-0.5 rounded-[20px] bg-primary-soft px-2.5 pt-2.5 pb-2 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
             >
-              <span className="flex items-center justify-between gap-1">
-                <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-ink-soft" />
-                <span className="text-lg font-extrabold leading-none text-ink">{value}</span>
-              </span>{" "}
-              <span className="text-[12px] leading-tight text-ink-soft">{label}</span>
+              <span aria-hidden="true" className="flex h-[30px] w-[30px] items-center justify-center rounded-full bg-paper text-primary-fg">
+                <Icon className="h-4 w-4" strokeWidth={2.2} />
+              </span>
+              <span className="mt-1.5 font-serif text-[28px] leading-none font-extrabold text-primary-fg">{value}</span>{" "}
+              <span className="flex items-center justify-between gap-1 text-[13px] leading-tight font-extrabold">
+                {label}
+                <span aria-hidden="true" className="text-primary-fg">
+                  →
+                </span>
+              </span>
             </Link>
           </li>
         ))}

@@ -4,7 +4,7 @@ import { ShareButton } from "./ShareButton";
 /** CLASSIC share pill. */
 export function ShareBlock({ data }: BlockProps) {
   return (
-    <div className="px-6 pt-5">
+    <div className="px-6 pt-5 lg:pt-3">
       <ShareButton
         slug={data.organization.slug}
         name={data.organization.name}

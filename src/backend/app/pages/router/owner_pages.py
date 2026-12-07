@@ -84,21 +84,21 @@ async def get_party_profile(
 
 @router.get("/api/public/organizers/{slug}/meetings", response_model=OwnerMeetingsResponse)
 async def get_organization_owner_meetings(
-    slug: str, db: DbSession, response: Response
+    slug: str, db: DbSession, storage: Storage, response: Response
 ) -> OwnerMeetingsResponse:
     """Unauthenticated — matched by the organizers PUBLIC row in
     `AUTHORIZATION_MATRIX`. Not personalised, so the plain public header."""
-    meetings = await owner_pages.get_organization_owner_meetings(db, slug)
+    meetings = await owner_pages.get_organization_owner_meetings(db, slug, storage)
     response.headers["Cache-Control"] = PUBLIC_CACHE_CONTROL
     return meetings
 
 
 @router.get("/api/public/parties/{party_id}/meetings", response_model=OwnerMeetingsResponse)
 async def get_party_owner_meetings(
-    party_id: uuid.UUID, db: DbSession, response: Response
+    party_id: uuid.UUID, db: DbSession, storage: Storage, response: Response
 ) -> OwnerMeetingsResponse:
     """Unauthenticated — matched by the parties PUBLIC row in
     `AUTHORIZATION_MATRIX`. 404 as for `get_party_profile`."""
-    meetings = await owner_pages.get_party_owner_meetings(db, party_id)
+    meetings = await owner_pages.get_party_owner_meetings(db, party_id, storage)
     response.headers["Cache-Control"] = PUBLIC_CACHE_CONTROL
     return meetings

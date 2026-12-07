@@ -37,6 +37,7 @@ from ..infrastructure import (
     media_acl,
     organizations_acl,
     product_acl,
+    scenes_acl,
     users_acl,
 )
 from ..infrastructure.groups_acl import (
@@ -48,6 +49,7 @@ from ..schemas import (
     OrganizationLinkResponse,
     OwnerItemCardResponse,
     OwnerItemsPageResponse,
+    OwnerMeetingResponse,
     OwnerMeetingsResponse,
     OwnerNearestDateResponse,
     PartyProfileResponse,
@@ -324,22 +326,69 @@ async def get_party_profile(
     )
 
 
-async def get_organization_owner_meetings(db: AsyncSession, slug: str) -> OwnerMeetingsResponse:
+BANNER_THUMB_RENDITION = "w400.webp"
+
+
+async def _list_owner_meetings(
+    db: AsyncSession, party_id: uuid.UUID, storage: ObjectStorage | None
+) -> list[OwnerMeetingResponse]:
+    """`list_owner_dates` drawn as the search tiles: each term with its scene
+    avatar and attendance points, each event with its banner thumbnail. Two
+    statements on top, whatever the number of dates."""
+    dates = await list_owner_dates(db, party_id, OWNER_MEETINGS_LIMIT)
+    tiles = {
+        row.id: row
+        for row in await groups_acl.load_term_tiles(
+            db, {date.id for date in dates if date.kind == "TERM"}
+        )
+    }
+    banners = await groups_acl.load_event_banner_keys(
+        db, {date.id for date in dates if date.kind == "EVENT"}
+    )
+    meetings = []
+    for date in dates:
+        tile = tiles.get(date.id) if date.kind == "TERM" else None
+        banner = banners.get(date.id) if date.kind == "EVENT" else None
+        meetings.append(
+            OwnerMeetingResponse(
+                **date.model_dump(),
+                scene_avatar=None
+                if tile is None
+                else scenes_acl.scene_avatar(
+                    storage,
+                    tile.scene_avatar_media_key,
+                    tile.scene_background_media_key,
+                    tile.scene_background_fit,
+                ),
+                attendance_points=tile.attendance_points if tile is not None else 0,
+                banner_thumb_url=None
+                if banner is None or storage is None
+                else storage.public_url(f"{banner}/{BANNER_THUMB_RENDITION}"),
+            )
+        )
+    return meetings
+
+
+async def get_organization_owner_meetings(
+    db: AsyncSession, slug: str, storage: ObjectStorage | None
+) -> OwnerMeetingsResponse:
     """`/<org-slug>/meetings`; 404 as for the Organization's items page."""
     organization, owner_party_id = await resolve_organization_owner(db, slug)
     return OwnerMeetingsResponse(
         owner=OwnerSummaryResponse(
             party_id=owner_party_id, display_name=organization.name, slug=organization.slug
         ),
-        meetings=await list_owner_dates(db, owner_party_id, OWNER_MEETINGS_LIMIT),
+        meetings=await _list_owner_meetings(db, owner_party_id, storage),
     )
 
 
-async def get_party_owner_meetings(db: AsyncSession, party_id: uuid.UUID) -> OwnerMeetingsResponse:
+async def get_party_owner_meetings(
+    db: AsyncSession, party_id: uuid.UUID, storage: ObjectStorage | None
+) -> OwnerMeetingsResponse:
     """`/<party-id>/meetings`, public like the profile (`_account_profile`).
     The owner is the person (`person_summary`)."""
     profile = await _account_profile(db, party_id)
     return OwnerMeetingsResponse(
         owner=person_summary(profile),
-        meetings=await list_owner_dates(db, party_id, OWNER_MEETINGS_LIMIT),
+        meetings=await _list_owner_meetings(db, party_id, storage),
     )

@@ -432,3 +432,75 @@ async def test_getOrganizationGroupTerms_notOwnersPublicGroup_404_invalidId_400_
     empty = await _group_terms(client, slug, empty_id)
     assert empty["terms"] == []
     assert empty["group"]["next_term"] is None and empty["group"]["upcoming_term_count"] == 0
+
+
+async def _groups(client: AsyncClient, slug: str) -> dict[str, Any]:
+    response = await client.get(f"/api/public/organizations/{slug}/groups")
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "public, max-age=0, s-maxage=60"
+    body: dict[str, Any] = response.json()
+    return body
+
+
+async def test_getOrganizationGroups_ownPublicGroupsNewestFirst_withNextTermAndDescription(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner_token, owner_party_id = await _register(client, "ORGANIZER", "og.owner@example.com")
+    slug = await _organization_slug(client, owner_token, "Lista Grup")
+    older = await _circle(client, owner_token, "Starsza")
+    await _circle(client, owner_token, "Prywatna", "PRIVATE")
+    newer = await _circle(client, owner_token, "Nowsza")
+    await db_session.execute(
+        update(Group).where(Group.id == newer).values(description="Rytmika dla maluchów")
+    )
+    await db_session.commit()
+    next_on = _in_days(3)
+    next_term = await _term(client, owner_token, newer, next_on)
+    await _term(client, owner_token, newer, _in_days(8))
+    other_token, _ = await _register(client, "ORGANIZER", "og.other@example.com")
+    await _organization_slug(client, other_token, "Cudza Lista")
+    await _circle(client, other_token, "Cudza")
+
+    body = await _groups(client, slug)
+
+    assert set(body) == {"owner", "groups"}
+    assert body["owner"] == {
+        "party_id": str(owner_party_id),
+        "display_name": "Lista Grup",
+        "slug": slug,
+    }
+    assert body["groups"] == [
+        {
+            "id": str(newer),
+            "name": "Nowsza",
+            "description": "Rytmika dla maluchów",
+            "next_term": {
+                "id": str(next_term),
+                "occurs_on": next_on.isoformat(),
+                "attendee_count": 0,
+            },
+            "upcoming_term_count": 2,
+            "scene_avatar": None,
+        },
+        {
+            "id": str(older),
+            "name": "Starsza",
+            "description": None,
+            "next_term": None,
+            "upcoming_term_count": 0,
+            "scene_avatar": None,
+        },
+    ]
+    assert _keys(body["groups"]) & FORBIDDEN_KEYS == set()
+
+
+async def test_getOrganizationGroups_unknownSlug_404_noGroups_emptyList(
+    client: AsyncClient,
+) -> None:
+    owner_token, _ = await _register(client, "ORGANIZER", "og404.owner@example.com")
+    slug = await _organization_slug(client, owner_token, "Pusta Lista")
+
+    missing = await client.get("/api/public/organizations/nie-ma-takiej/groups")
+    assert missing.status_code == 404
+    assert "cache-control" not in missing.headers
+    assert (await _groups(client, slug))["groups"] == []

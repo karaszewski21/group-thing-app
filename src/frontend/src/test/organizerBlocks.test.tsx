@@ -69,7 +69,7 @@ describe("StatsBlock", () => {
     );
 
     expect(screen.getAllByRole("listitem")).toHaveLength(3);
-    expect(screen.getByRole("link", { name: "3 grupy" })).toHaveAttribute("href", `/${SLUG}/meetings`);
+    expect(screen.getByRole("link", { name: "3 grupy" })).toHaveAttribute("href", `/${SLUG}/groups`);
     expect(screen.getByRole("link", { name: "1 spotkanie" })).toHaveAttribute("href", `/${SLUG}/meetings`);
     expect(screen.getByRole("link", { name: "25 rzeczy" })).toHaveAttribute("href", `/${SLUG}/items`);
     cleanup();

@@ -22,11 +22,12 @@ export function BackButton({ className = BACK_BUTTON }: { className?: string }) 
   );
 }
 
-/** The profile's narrow column; the banner layout spans it edge to edge. */
+/** The profile's column: a phone's width, on a wide screen the app's; the
+ * banner layout spans it edge to edge. */
 export function PartyProfileColumn({ children }: { children: ReactNode }) {
   return (
     <PageFrame>
-      <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col pb-8">{children}</div>
+      <div className="mx-auto flex w-full max-w-[430px] flex-1 flex-col pb-8 lg:max-w-[1200px] lg:px-3">{children}</div>
     </PageFrame>
   );
 }

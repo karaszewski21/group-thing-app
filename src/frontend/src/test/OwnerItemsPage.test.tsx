@@ -119,7 +119,7 @@ describe("OwnerItemsPage", () => {
 
     const heading = await screen.findByRole("heading", { level: 1, name: "Rzeczy: Akademia Orlik" });
     expect(heading.closest("[data-organizer-theme]")).toHaveAttribute("data-organizer-theme", "custom");
-    expect(screen.getByRole("link", { name: "Akademia Orlik" })).toHaveAttribute("href", `/${SLUG}`);
+    expect(screen.getByRole("link", { name: /^Akademia Orlik/ })).toHaveAttribute("href", `/${SLUG}`);
     const nearest = screen.getByRole("region", { name: "Najbliższa okazja do odbioru" });
     const nearestLink = within(nearest).getByRole("link", { name: /Zobacz wydarzenie ›/ });
     expect(nearestLink).toHaveTextContent("Wydarzenie");
@@ -141,7 +141,12 @@ describe("OwnerItemsPage", () => {
     vi.mocked(ownerItemsApi.getOrganizationOwnerItems).mockResolvedValue(ownerPage());
     vi.mocked(ownerItemsApi.getOrganizationOwnerMeetings).mockResolvedValue({
       owner: { party_id: PARTY_ID, display_name: "Akademia Orlik", slug: SLUG },
-      meetings: [NEAREST_EVENT, LATER_TERM],
+      meetings: [NEAREST_EVENT, LATER_TERM].map((date) => ({
+        ...date,
+        scene_avatar: null,
+        attendance_points: 0,
+        banner_thumb_url: null,
+      })),
     });
 
     await renderAt(`/${SLUG}/items`);

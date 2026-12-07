@@ -1,8 +1,11 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { OwnerItemCard, OwnerItemsPageResponse, PartyProfileResponse } from "../api/ownerItems";
+import * as organizationsApi from "../api/organizations";
 import * as ownerItemsApi from "../api/ownerItems";
+import * as peopleApi from "../api/people";
+import type { MyProfileResponse } from "../api/people";
 import { findPreset } from "../theme/palettes";
 import { ownerRouteElement } from "./itemRoute";
 import { createQueryWrapper } from "./queryClient";
@@ -15,6 +18,16 @@ vi.mock("../api/ownerItems", () => ({
   getPartyProfile: vi.fn(),
   getPartyOwnerMeetings: vi.fn(),
   getPartyOwnerItems: vi.fn(),
+}));
+
+vi.mock("../api/people", () => ({
+  getMyProfile: vi.fn(),
+  updateMyProfile: vi.fn(),
+  updateMyProfileAppearance: vi.fn(),
+}));
+
+vi.mock("../api/organizations", () => ({
+  getMyOrganization: vi.fn(),
 }));
 
 const PARTY_ID = "0b6f3c1e-9a7d-4c2e-8f1a-2d3e4f5a6b7c";
@@ -69,6 +82,24 @@ function itemsPage(page: number, ids: string[], total: number): OwnerItemsPageRe
   };
 }
 
+const ME: MyProfileResponse = {
+  id: "profile-1",
+  party_id: PARTY_ID,
+  account_user_id: "user-1",
+  display_name: "Ania Kowalska",
+  email: null,
+  bio: "Oddaję ubranka po córce.",
+  created_at: "",
+  updated_at: "",
+  is_organizer: false,
+  page_layout: "BANNER",
+  palette_preset: null,
+  primary_color: null,
+  accent_color: null,
+  media: [],
+  email_verified: true,
+};
+
 const FIRST_PAGE = Array.from({ length: 20 }, (_, i) => `i${i + 1}`);
 
 async function renderAt(path: string) {
@@ -85,6 +116,8 @@ function itemsSection() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockAuth.token = null;
+  vi.mocked(organizationsApi.getMyOrganization).mockRejectedValue(new ApiError(404, "Not Found", null));
   vi.mocked(ownerItemsApi.getPartyOwnerMeetings).mockResolvedValue({ owner: OWNER, meetings: [] });
   vi.mocked(ownerItemsApi.getPartyOwnerItems).mockResolvedValue(itemsPage(1, ["i1", "i2"], 2));
 });
@@ -112,16 +145,62 @@ describe("PartyProfilePage", () => {
     expect(screen.queryByRole("button", { name: "Pokaż więcej" })).not.toBeInTheDocument();
   });
 
-  it("shows the person themself the settings gear to Wygląd strony and the organizer invite", async () => {
+  it("gives the person themself 📷, ✏️ and Zmień design on their profile, with the organizer invite", async () => {
+    mockAuth.token = "me-token";
     vi.mocked(ownerItemsApi.getPartyProfile).mockResolvedValue(profile({ is_me: true }));
+    vi.mocked(peopleApi.getMyProfile).mockResolvedValue(ME);
 
     await renderAt(`/${PARTY_ID}`);
 
-    expect(await screen.findByRole("link", { name: "Ustawienia" })).toHaveAttribute(
-      "href",
-      `/${PARTY_ID}/appearance`,
-    );
+    expect(await screen.findByRole("button", { name: "Zmień design" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dodaj baner" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Dodaj awatar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Zmień imię i nazwisko" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Dodaj zdjęcie do galerii")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ustawienia" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Załóż organizację" })).toHaveAttribute("href", "/organization");
+  });
+
+  it("shows the four Organization layouts locked in the design sheet, each inviting to found one", async () => {
+    mockAuth.token = "me-token";
+    vi.mocked(ownerItemsApi.getPartyProfile).mockResolvedValue(profile({ is_me: true }));
+    vi.mocked(peopleApi.getMyProfile).mockResolvedValue(ME);
+
+    await renderAt(`/${PARTY_ID}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Zmień design" }));
+
+    const sheet = await screen.findByRole("dialog", { name: "Zmień design" });
+    expect(
+      within(within(sheet).getByRole("radiogroup", { name: "Układ strony" }))
+        .getAllByRole("radio")
+        .map((radio) => radio.getAttribute("aria-label")),
+    ).toEqual(["Baner"]);
+    const locked = within(within(sheet).getByRole("list", { name: "Układy dla organizacji" })).getAllByRole("link");
+    expect(locked.map((card) => card.getAttribute("aria-label"))).toEqual([
+      "Klasyczny — dla organizacji",
+      "Wizytówka — dla organizacji",
+      "Spotkania — dla organizacji",
+      "Rzeczy — dla organizacji",
+    ]);
+    for (const card of locked) expect(card).toHaveAttribute("href", "/organization");
+    expect(within(sheet).getByRole("link", { name: "Załóż organizację →" })).toHaveAttribute("href", "/organization");
+  });
+
+  it("saves the bio edited in place without touching the name", async () => {
+    mockAuth.token = "me-token";
+    vi.mocked(ownerItemsApi.getPartyProfile).mockResolvedValue(profile({ is_me: true }));
+    vi.mocked(peopleApi.getMyProfile).mockResolvedValue(ME);
+    vi.mocked(peopleApi.updateMyProfileAppearance).mockResolvedValue(ME);
+
+    await renderAt(`/${PARTY_ID}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Zmień opis" }));
+    const field = screen.getByRole("textbox", { name: "O mnie" });
+    expect(field).toHaveValue("Oddaję ubranka po córce.");
+    fireEvent.change(field, { target: { value: "  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+
+    await waitFor(() => expect(peopleApi.updateMyProfileAppearance).toHaveBeenCalledWith({ bio: null }));
+    expect(peopleApi.updateMyProfile).not.toHaveBeenCalled();
   });
 
   it("paints the banner, avatar and gallery from the approved photos in the chosen colors", async () => {
