@@ -23,7 +23,7 @@ from typing import Any, cast
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.config import settings
@@ -56,6 +56,7 @@ from app.inventory.models import (
     ReservationStatus,
     ReservationType,
 )
+from app.users.models import UserProfile
 from tests.conftest import count_queries, create_location, leaf_category_ids
 from tests.ledger_assertions import assert_ledger_matches_projection, movements_for_item
 
@@ -2561,6 +2562,11 @@ async def test_swapOffers_oneVsThreeDistinctProposers_constantStatementsWithOffe
     }
     assert all(offer["occurs_at"] is not None for offer in offers_three)
     assert actions_three["my_proposal"] is None
+    assert [offer["proposer_display_name"] for offer in offers_three] == [
+        "Fundacja tilcq",
+        "Tilcq P1",
+        "Tilcq P2",
+    ]
 
 
 async def test_publicReads_anonymousWithPendingProposal_countOnlyNoProposerData(
@@ -2609,3 +2615,69 @@ async def test_publicReads_anonymousWithPendingProposal_countOnlyNoProposerData(
 
     assert await flags({}) == ((1, [], False), (1, False, None), (1, False, None))
     assert await flags(_auth(taker_token)) == ((1, [], True), (1, True, None), (1, True, None))
+
+
+async def _browse(client: AsyncClient, token: str, term_id: uuid.UUID, path: str) -> list[Any]:
+    response = await client.get(
+        f"/api/term-item-listings/{path}?term_id={term_id}", headers=_auth(token)
+    )
+    assert response.status_code == 200, response.text
+    body: list[Any] = response.json()
+    return body
+
+
+async def test_browseAndMine_listerWithOrganization_listerDisplayNameIsOrganization(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    org_token, _ = await _register(client, "ORGANIZER", "tilorg.org@example.com")
+    group_id, term_id = await _create_circle_and_term(client, org_token, "tilorg")
+    names = {}
+    for prefix, role in (("tilorg.a", "ORGANIZER"), ("tilorg.b", "GUEST")):
+        token, _ = await _register(client, role, f"{prefix}@example.com")
+        await _rsvp(client, token, group_id, term_id)
+        item_id = await _register_personal_item(client, token, f"Rzecz {prefix}")
+        await service.set_item_listing_preference(
+            db_session, _principal(token), item_id, ReservationType.GIFT
+        )
+        names[prefix] = (token, item_id)
+    founder, founder_item = names["tilorg.a"]
+    founded = await client.post(
+        "/api/organizations/mine", json={"name": "Rodzinny Grajdołek"}, headers=_auth(founder)
+    )
+    assert founded.status_code == 201, founded.text
+    viewer, _ = await _register(client, "GUEST", "tilorg.viewer@example.com")
+    await _rsvp(client, viewer, group_id, term_id)
+
+    browse = await _browse(client, viewer, term_id, "browse")
+    mine = await _browse(client, founder, term_id, "mine")
+
+    assert {row["item_id"]: row["lister_display_name"] for row in browse} == {
+        str(founder_item): "Rodzinny Grajdołek",
+        str(names["tilorg.b"][1]): "Tilorg B",
+    }
+    assert [row["lister_display_name"] for row in mine] == ["Rodzinny Grajdołek"]
+
+
+async def test_browse_listerWithoutProfile_skippedWith200(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    org_token, _ = await _register(client, "ORGANIZER", "tilnoprof.org@example.com")
+    group_id, term_id = await _create_circle_and_term(client, org_token, "tilnoprof")
+    listed = []
+    for prefix in ("tilnoprof.gone", "tilnoprof.kept"):
+        token, party_id = await _register(client, "GUEST", f"{prefix}@example.com")
+        await _rsvp(client, token, group_id, term_id)
+        item_id = await _register_personal_item(client, token, f"Rzecz {prefix}")
+        await service.set_item_listing_preference(
+            db_session, _principal(token), item_id, ReservationType.GIFT
+        )
+        listed.append((party_id, item_id))
+    (gone_party, _), (_, kept_item) = listed
+    viewer, _ = await _register(client, "GUEST", "tilnoprof.viewer@example.com")
+    await _rsvp(client, viewer, group_id, term_id)
+    await db_session.execute(delete(UserProfile).where(UserProfile.party_id == gone_party))
+    await db_session.commit()
+
+    browse = await _browse(client, viewer, term_id, "browse")
+
+    assert [row["item_id"] for row in browse] == [str(kept_item)]

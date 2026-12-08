@@ -1,9 +1,9 @@
 """Anti-corruption layer over `app.organizations`: the ONLY `app.groups`
-module that imports the organizations vertical. Used by `slug_resolver`
-and `application/public_view` to resolve a Circle organizer's owned
-`Organization`, and by `application/swap_offers` for the item-path
-prefixes of many parties at once, without a cross-boundary model or ORM
-relationship."""
+module that imports the organizations vertical. Resolves a party's own
+`Organization` (one or many at once) for Circle slugs, public URL prefixes
+and the Organization-first display names (`swap_offers.party_public_refs`
+for the swap proposer and the reservation owner, term listers, the personal
+pickup owner), without a cross-boundary model or ORM relationship."""
 
 from __future__ import annotations
 

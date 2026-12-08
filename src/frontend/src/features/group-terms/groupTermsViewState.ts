@@ -1,4 +1,5 @@
 import type { OrganizationGroupTermsResponse, PublicOrganizationResponse } from "../../api/organizations";
+import { groupTermsPath } from "../../routing/paths";
 
 export const GROUP_TERMS_LOAD_ERROR = "Nie udało się wczytać terminów grupy.";
 
@@ -6,7 +7,8 @@ export const GROUP_TERMS_LOAD_ERROR = "Nie udało się wczytać terminów grupy.
  * `error` are handed to the route's `not-found.tsx` and `error.tsx`. */
 export type GroupTermsView =
   | { kind: "loading" }
-  | { kind: "content"; organization: PublicOrganizationResponse; page: OrganizationGroupTermsResponse }
+  | { kind: "redirect"; to: string }
+  | { kind: "content"; organization: PublicOrganizationResponse | null; page: OrganizationGroupTermsResponse }
   | { kind: "notFound" }
   | { kind: "error"; message: string };
 
@@ -17,19 +19,29 @@ interface Read<T> {
   error: string | null;
 }
 
-/** First match wins: a 404 of either read, both loaded (a failed refresh
- * keeps them on screen), then a failed first read, else loading. */
+/** First match wins: a 404 of either read, a party URL whose owner has an
+ * Organization (to its group page, keeping the query), both loaded (a failed
+ * refresh keeps them on screen), then a failed first read, else loading. */
 export function resolveGroupTermsView({
   organization,
   group,
+  groupId,
+  search,
 }: {
-  organization: Read<PublicOrganizationResponse>;
+  /** The Organization read for an Organization slug; `null` for a party id. */
+  organization: Read<PublicOrganizationResponse> | null;
   group: Read<OrganizationGroupTermsResponse>;
+  groupId: string;
+  search: string;
 }): GroupTermsView {
-  if (organization.notFound || group.notFound) return { kind: "notFound" };
-  if (organization.data && group.data) {
-    return { kind: "content", organization: organization.data, page: group.data };
+  if (organization?.notFound || group.notFound) return { kind: "notFound" };
+  const ownerSlug = group.data?.owner.slug ?? null;
+  if (organization === null && ownerSlug !== null) {
+    return { kind: "redirect", to: groupTermsPath(ownerSlug, groupId) + search };
   }
-  if (organization.error || group.error) return { kind: "error", message: GROUP_TERMS_LOAD_ERROR };
+  if (group.data && (organization === null || organization.data)) {
+    return { kind: "content", organization: organization?.data ?? null, page: group.data };
+  }
+  if (organization?.error || group.error) return { kind: "error", message: GROUP_TERMS_LOAD_ERROR };
   return { kind: "loading" };
 }

@@ -39,8 +39,10 @@ export interface OwnerNearestDate {
   path: string;
 }
 
-/** Mirrors `app.groups.schemas.OwnerItemsPageResponse`. */
+/** Mirrors `app.pages.schemas.OwnerItemsPageResponse`. */
 export interface OwnerItemsPageResponse {
+  /** Organization-first: a party URL of a person who owns an Organization
+   * returns the Organization (`slug` set), the signal to redirect there. */
   owner: {
     party_id: string;
     /** The owner's Organization name when they have one, else their profile name. */
@@ -88,9 +90,10 @@ export interface OrganizationLink {
   slug: string;
 }
 
-/** Mirrors `app.groups.schemas.PartyProfileResponse`: a person's public
+/** Mirrors `app.pages.schemas.PartyProfileResponse`: a person's public
  * profile behind `/<party-id>`, always the person (`owner.slug` is `null`);
- * an Organization they own is linked through `organization`. */
+ * an Organization they own is linked through `organization`, where visitors
+ * are redirected. */
 export interface PartyProfileResponse extends PublicMediaSet {
   owner: OwnerItemsPageResponse["owner"];
   organization: OrganizationLink | null;
@@ -121,7 +124,7 @@ export interface OwnerMeeting extends OwnerNearestDate {
   banner_thumb_url: string | null;
 }
 
-/** Mirrors `app.groups.schemas.OwnerMeetingsResponse`: the owner's upcoming
+/** Mirrors `app.pages.schemas.OwnerMeetingsResponse`: the owner's upcoming
  * public terms and events, earliest first, at most 50. */
 export interface OwnerMeetingsResponse {
   /** `slug` set on a party URL means an Organization owner: redirect. */

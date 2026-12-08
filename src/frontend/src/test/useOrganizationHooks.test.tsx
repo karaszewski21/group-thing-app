@@ -4,13 +4,20 @@ import { ApiError } from "../api/client";
 import * as mediaApi from "../api/media";
 import type { MediaOwner, OwnerMedia } from "../api/media";
 import * as organizationsApi from "../api/organizations";
-import type { MyOrganizationResponse } from "../api/organizations";
+import type {
+  MyOrganizationResponse,
+  OrganizationGroupsResponse,
+  OrganizationGroupTermsResponse,
+} from "../api/organizations";
 import { useMediaActions } from "../hooks/useMediaActions";
 import { MY_ORGANIZATION_KEY, useMyOrganization } from "../hooks/useMyOrganization";
 import { MY_PROFILE_KEY } from "../hooks/useMyProfile";
+import { ORGANIZATION_GROUP_TERMS_KEY, useOrganizationGroupTerms } from "../hooks/useOrganizationGroupTerms";
+import { ORGANIZATION_GROUPS_KEY, useOrganizationGroups } from "../hooks/useOrganizationGroups";
 import { OWNER_ITEMS_KEY } from "../hooks/useOwnerItems";
 import { PUBLIC_ORGANIZATION_KEY } from "../hooks/usePublicOrganization";
 import { useUpdateOrganization } from "../hooks/useUpdateOrganization";
+import { layoutGroup } from "./organizationLayoutFixtures";
 import { createQueryWrapper, createTestQueryClient } from "./queryClient";
 
 let mockAuth: { token: string | null };
@@ -19,6 +26,10 @@ vi.mock("../auth/AuthContext", () => ({ useAuth: () => mockAuth }));
 vi.mock("../api/organizations", () => ({
   getMyOrganization: vi.fn(),
   updateOrganization: vi.fn(),
+  getOrganizationGroups: vi.fn(),
+  getPartyGroups: vi.fn(),
+  getOrganizationGroupTerms: vi.fn(),
+  getPartyGroupTerms: vi.fn(),
 }));
 
 vi.mock("../api/media", () => ({
@@ -294,5 +305,58 @@ describe("useMediaActions", () => {
       "Nie udało się zmienić kolejności. Spróbuj ponownie.",
     );
     expect(invalidatedPrefixes(invalidate).filter((p) => p === MY_PROFILE_KEY)).toHaveLength(3);
+  });
+});
+
+const PARTY_ID = "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b";
+const GROUPS: OrganizationGroupsResponse = {
+  owner: { party_id: PARTY_ID, display_name: "Ania Kowalska", slug: null },
+  groups: [],
+};
+const GROUP_TERMS: OrganizationGroupTermsResponse = {
+  owner: { party_id: PARTY_ID, display_name: "Ania Kowalska", slug: null },
+  group: layoutGroup("g-1"),
+  description: null,
+  terms: [],
+};
+
+describe("owner group reads", () => {
+  it("read an Organization by slug or a person by party id, keyed under their prefixes first", async () => {
+    vi.mocked(organizationsApi.getOrganizationGroups).mockResolvedValue(GROUPS);
+    vi.mocked(organizationsApi.getPartyGroups).mockResolvedValue(GROUPS);
+    vi.mocked(organizationsApi.getOrganizationGroupTerms).mockResolvedValue(GROUP_TERMS);
+    vi.mocked(organizationsApi.getPartyGroupTerms).mockResolvedValue(GROUP_TERMS);
+    const client = createTestQueryClient();
+    const wrapper = createQueryWrapper(client);
+
+    const organization = { kind: "organization", slug: "orlik" } as const;
+    const party = { kind: "party", partyId: PARTY_ID } as const;
+    const hooks = [
+      renderHook(() => useOrganizationGroups(organization), { wrapper }),
+      renderHook(() => useOrganizationGroups(party), { wrapper }),
+    ];
+    const termHooks = [
+      renderHook(() => useOrganizationGroupTerms(organization, "g-1"), { wrapper }),
+      renderHook(() => useOrganizationGroupTerms(party, "g-1"), { wrapper }),
+    ];
+    for (const hook of hooks) await waitFor(() => expect(hook.result.current.data).toEqual(GROUPS));
+    for (const hook of termHooks) await waitFor(() => expect(hook.result.current.data).toEqual(GROUP_TERMS));
+
+    expect(organizationsApi.getOrganizationGroups).toHaveBeenCalledWith("orlik");
+    expect(organizationsApi.getPartyGroups).toHaveBeenCalledWith(PARTY_ID);
+    expect(organizationsApi.getOrganizationGroupTerms).toHaveBeenCalledWith("orlik", "g-1");
+    expect(organizationsApi.getPartyGroupTerms).toHaveBeenCalledWith(PARTY_ID, "g-1");
+    const keys = client
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.queryKey);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        [ORGANIZATION_GROUPS_KEY, organization],
+        [ORGANIZATION_GROUPS_KEY, party],
+        [ORGANIZATION_GROUP_TERMS_KEY, organization, "g-1"],
+        [ORGANIZATION_GROUP_TERMS_KEY, party, "g-1"],
+      ]),
+    );
   });
 });

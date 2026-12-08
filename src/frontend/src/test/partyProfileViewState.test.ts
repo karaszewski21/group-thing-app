@@ -28,9 +28,10 @@ function profile(slug: string | null = null): PartyProfileResponse {
 
 type Input = Parameters<typeof resolvePartyProfileView>[0];
 
-const BASE: Input = { data: null, loading: false, notFound: false, error: null };
+const BASE: Input = { data: null, loading: false, notFound: false, error: null, search: "?x=1" };
 const person = profile();
-const owner = profile("akademia-orlik");
+const visited = profile("akademia-orlik");
+const owner: PartyProfileResponse = { ...visited, is_me: true };
 const active: PartyProfileResponse = {
   ...person,
   counts: { GIFT: 0, SWAP: 2, POINTS: 0 },
@@ -50,9 +51,19 @@ describe("resolvePartyProfileView", () => {
     { name: "first read pending", input: { loading: true }, expected: { kind: "loading" } },
     { name: "404 wins over data", input: { notFound: true, data: person }, expected: { kind: "notFound" } },
     {
-      name: "Organization owner keeps their profile",
+      name: "Organization owner keeps their own profile",
       input: { data: owner },
       expected: { kind: "content", profile: owner, hasTerms: false, hasItems: false },
+    },
+    {
+      name: "a visitor goes to the owned Organization with the query",
+      input: { data: visited },
+      expected: { kind: "redirect", to: "/akademia-orlik?x=1" },
+    },
+    {
+      name: "404 wins over the redirect",
+      input: { notFound: true, data: visited },
+      expected: { kind: "notFound" },
     },
     {
       name: "loaded profile with nothing yet",

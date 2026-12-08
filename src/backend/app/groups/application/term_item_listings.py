@@ -58,6 +58,7 @@ from ..domain import confirm_race_rules
 from ..infrastructure import (
     inventory_bridge,
     notifications_bridge,
+    organizations_acl,
     points_acl,
     product_bridge,
     repository,
@@ -594,16 +595,26 @@ async def _resolve_item_display_info(
     return info
 
 
+async def _organization_names(db: AsyncSession, party_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """The active Organization name of each lister that has one, in one
+    statement (none for an empty set)."""
+    organizations = await organizations_acl.get_own_organizations_by_party_ids(db, party_ids)
+    return {party_id: organization.name for party_id, organization in organizations.items()}
+
+
 async def _resolve_lister_display_names(
     db: AsyncSession, party_ids: set[uuid.UUID]
 ) -> dict[uuid.UUID, str]:
-    """`party_id -> display_name`, resolved once per DISTINCT lister in a
-    result set — same bounded-loop precedent as `_resolve_item_display_info`."""
-    names: dict[uuid.UUID, str] = {}
-    for party_id in party_ids:
-        profile = await get_profile_by_party(db, party_id)
-        names[party_id] = profile.display_name
-    return names
+    """`party_id -> display_name`: the lister's Organization name, else the
+    profile name, in two statements. A lister without a profile is absent."""
+    if not party_ids:
+        return {}
+    names = {
+        party_id: name
+        for party_id, name in await repository.list_profile_names_by_party_ids(db, list(party_ids))
+    }
+    organization_names = await _organization_names(db, set(names))
+    return {party_id: organization_names.get(party_id, name) for party_id, name in names.items()}
 
 
 async def _build_listing_views(
@@ -622,6 +633,9 @@ async def _build_listing_views(
             # since become unresolvable, or this is the `list_my_...` path
             # which never filters by availability at all — skip rather
             # than KeyError.
+            continue
+        if pref.owner_party_id not in lister_names:
+            # The lister has no profile: skip, as the public list does.
             continue
         product_name, condition = item_info[pref.item_id]
         resolved_reservation_id, taken_by_party_id = await _resolve_listing_status(db, pref.item_id)
@@ -779,7 +793,8 @@ async def list_public_term_item_listings(
     One statement for the listings (preferences joined to the listed items
     with their pending swap proposal count and whether the viewer made one),
     then one profile lookup by party id (listers) and one by account user id
-    (reservers), however many listings there are."""
+    (reservers), and one Organization lookup for the listers' names, however
+    many listings there are. Reservers stay persons."""
     term = await get_term(db, term_id)
 
     eligible_party_ids = await _list_eligible_lister_party_ids(db, term)
@@ -794,6 +809,7 @@ async def list_public_term_item_listings(
     names = await load_reserved_by_names(
         db, rows, viewer_party_id, extra_party_ids={row.owner_party_id for row in rows}
     )
+    organization_names = await _organization_names(db, {row.owner_party_id for row in rows})
     return [
         PublicTermListing(
             listing=PublicItemListingResponse(
@@ -803,7 +819,9 @@ async def list_public_term_item_listings(
                 condition=row.condition,
                 offered_types=[row.mode],
                 lister_party_id=row.owner_party_id,
-                lister_display_name=names.party_names[row.owner_party_id],
+                lister_display_name=organization_names.get(
+                    row.owner_party_id, names.party_names[row.owner_party_id]
+                ),
                 is_featured=row.featured_at is not None,
                 added_at=row.created_at,
                 reservation=names.row_reservation(row),

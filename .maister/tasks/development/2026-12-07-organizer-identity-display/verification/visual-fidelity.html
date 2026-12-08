@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visual Fidelity Report — organizer-identity-display</title><style>:root{--bg:#f6f7f9;--surface:#fff;--border:#e2e5ea;--text:#1a1d23;--dim:#6b7280;--accent:#4f46e5;--accent-soft:#eef2ff;--ok:#16a34a;--ok-soft:#ecfdf3;--warn:#d97706;--warn-soft:#fffbeb;--crit:#dc2626;--crit-soft:#fef2f2;--info:#2563eb;--info-soft:#eff6ff;--radius:10px}
+@media (prefers-color-scheme: dark){:root{--bg:#111418;--surface:#1a1f26;--border:#2e3640;--text:#e6e9ee;--dim:#9aa4b2;--accent:#818cf8;--accent-soft:#26294a;--ok:#4ade80;--ok-soft:#11291a;--warn:#fbbf24;--warn-soft:#2e2410;--crit:#f87171;--crit-soft:#321616;--info:#60a5fa;--info-soft:#15233a}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1100px;padding:24px 20px 64px;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+h1{font-size:22px;letter-spacing:-.01em}h2{font-size:16px;margin-top:28px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin:14px 0}
+.badge{display:inline-block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.sev{display:inline-block;font-size:10.5px;font-weight:700;text-transform:uppercase;padding:1.5px 7px;border-radius:99px;margin-right:6px}
+.sev.critical{background:var(--crit-soft);color:var(--crit)}.sev.warning{background:var(--warn-soft);color:var(--warn)}.sev.info{background:var(--info-soft);color:var(--info)}
+.pass{color:var(--ok);font-weight:600}.fail{color:var(--crit);font-weight:600}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:var(--accent-soft);padding:1px 5px;border-radius:4px}
+img.shot{max-width:100%;border:1px solid var(--border);border-radius:var(--radius)}
+details>summary{cursor:pointer;font-weight:600}
+.crumbs{display:flex;gap:14px;font-size:13px;margin-bottom:18px;flex-wrap:wrap}.crumbs a.md{margin-left:auto;color:var(--dim)}.crumbs .here{font-weight:650;color:var(--text)}
+.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.tile{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;text-align:center;min-width:90px}.tile b{display:block;font-size:20px;letter-spacing:-.01em}.tile span{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+.verdict{background:var(--ok-soft);border-color:var(--ok);font-size:16px}
+.shots{display:flex;gap:10px;flex-wrap:wrap}.shots figure{margin:0;width:200px}.shots figcaption{font-size:11.5px;color:var(--dim)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}.pair iframe{width:100%;height:560px;border:1px solid var(--border);border-radius:var(--radius);background:#fff}</style></head><body>
+<nav class="crumbs"><a href="../dashboard.html">← Dashboard</a><a href="../implementation/spec.html">Spec</a><a href="../implementation/implementation-plan.html">Plan</a><a href="implementation-verification.html">Verification</a><a href="e2e-verification-report.html">E2E</a><span class="here">Visual fidelity</span><a href="visual-fidelity.md" target="_blank" rel="noopener" class="md">md twin ↗</a></nav>
+<header><h1>Visual Fidelity Report</h1><span class="badge">visual-fidelity</span> <span style="color:var(--dim)">Report-only, does not gate · LLM-judged structural match · 2026-12-08</span></header>
+<div class="tiles"><div class="tile"><b>4</b><span>compared</span></div><div class="tile"><b class="pass">3</b><span>match ✓</span></div><div class="tile"><b style="color:var(--warn)">1</b><span>minor ⚠</span></div><div class="tile"><b>0</b><span>drift ✗</span></div></div>
+<section class="tldr card verdict">High fidelity: 3 matches, 1 minor coverage gap, no drift. The person groups and group-terms pages follow their mockups. The redirect skeleton, the Organization meetings and the owner card match the redirect mockup. On name spots, only N1 was captured.</section>
+<section class="card"><b>Key Decisions</b><ul><li>Captured with a 390×844 viewport to match the phone-first mockups.</li><li>The test data has no group descriptions and one term per group, so optional blocks are noted, not counted.</li></ul><b>Open Questions / Risks</b><ul><li>N2–N5 of the name-spots mockup were not captured.</li></ul></section>
+<main>
+<h2>screen:person-groups <span class="pass">✓ Match</span></h2>
+<div class="card"><div class="pair"><iframe src="../analysis/design-context/mockups/grupy-osoby-bez-organizacji-id-osoby-groups.html" title="mockup"></iframe><div class="shots"><img class="shot" style="width:48%" src="screenshots/01-person-a-groups.png" alt="groups"><img class="shot" style="width:48%" src="screenshots/13-person-groups-empty-state.png" alt="empty"></div></div>
+<ul><li>Person strip (initials, name, „← Profil”) → „Grupy” + count → cards: matches.</li><li>The description line is absent only because the seeded group has none.</li><li>Empty-state copy is identical.</li></ul></div>
+<h2>screen:person-group-terms <span class="pass">✓ Match</span></h2>
+<div class="card"><div class="pair"><iframe src="../analysis/design-context/mockups/terminy-grupy-osoby-bez-organizacji-id-osoby-group-id-terms.html" title="mockup"></iframe><div><img class="shot" style="width:60%" src="screenshots/02-person-a-group-terms.png" alt="terms"></div></div>
+<ul><li>Person strip → „← Wszystkie grupy” → hero with „Grupa” badge → „Najbliższy termin” card: matches.</li><li>The CTA reads „Zobacz i zapisz się →” vs the mockup's „Zobacz termin i zapisz się”. This is existing reused copy, so it is not counted as drift.</li><li>„Kolejne terminy” was not rendered (single-term group).</li></ul></div>
+<h2>screen:redirect-states <span class="pass">✓ Match</span></h2>
+<div class="card"><div class="pair"><iframe src="../analysis/design-context/mockups/przekierowanie-osoby-z-organizacj-i-wyj-tek-w-a-ciciela.html" title="mockup"></iframe><div class="shots"><img class="shot" style="width:31%" src="screenshots/08-redirect-skeleton-meetings.png" alt="skeleton"><img class="shot" style="width:31%" src="screenshots/05-anon-meetings-redirected-own-dates-only.png" alt="org meetings"><img class="shot" style="width:31%" src="screenshots/09-owner-profile-stays-with-org-card.png" alt="owner"></div></div>
+<ul><li>The existing skeleton is shown during the hop, with no new UI.</li><li>Organization meetings: „← Strona organizacji”, own dates only.</li><li>The owner card copy is identical to the mockup.</li></ul></div>
+<h2>component:name-spots <span style="color:var(--warn);font-weight:600">⚠ Minor deviation (partial coverage)</span></h2>
+<div class="card"><div class="pair"><iframe src="../analysis/design-context/mockups/nazwy-wystawiasz-organizacja-go-osoba-przed-po.html" title="mockup"></iframe><div><img class="shot" style="width:60%" src="screenshots/12-moje-rezerwacje-owner-org-name.png" alt="N1"></div></div>
+<ul><li>N1 „od E2E Org B 722501” matches the „Po” column.</li><li>The reserver stays the person („przez E2E Osobac 722501”).</li><li><span class="sev warning">coverage</span> N2–N5 were not captured; capture them in a later pass if visual proof is wanted.</li></ul></div>
+</main></body></html>

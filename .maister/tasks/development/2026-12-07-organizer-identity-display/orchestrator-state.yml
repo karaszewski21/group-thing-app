@@ -1,0 +1,177 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases: [phase-1, phase-2, phase-4, phase-5, phase-6, phase-7, phase-8, phase-10, phase-11, phase-12, phase-13, phase-14]
+  failed_phases: []
+  auto_fix_attempts: {}
+  options:
+    sequential: false
+    html_output: true
+    mockup_format: html
+    spec_audit_enabled: true
+    skip_test_suite: false
+    e2e_enabled: true
+    user_docs_enabled: true
+    code_review_enabled: true
+    pragmatic_review_enabled: true
+    reality_check_enabled: true
+    production_check_enabled: true
+  created: "2026-12-07T18:13:49Z"
+  updated: "2026-12-08T09:48:03Z"
+  task_path: .maister/tasks/development/2026-12-07-organizer-identity-display
+  task_ids: {}
+
+task:
+  title: "Organizer identity: organization when organizing or listing, person when attending"
+  description: >-
+    Unify the public presentation of an organizer by the user's rule "organizujesz lub
+    wystawiasz, więc jesteś organizacją; przychodzisz jako gość, więc jesteś osobą"
+    (Organization name and slug resolved live via get_own_organization, so a suspended
+    Organization falls back to the person). Scope: (1) /<org-slug>/meetings and the nearest
+    date on /<org-slug>/items list only meetings the Organization leads or authored
+    (app/pages/application/owner_pages.py list_owner_dates without own_only in
+    _list_owner_meetings and get_owner_nearest, while the organization page uses
+    own_only=True); (2) the person profile /<party-id>, /<party-id>/items and
+    /<party-id>/meetings of a person with an active Organization redirect to the
+    Organization (proposal, to confirm); (3) on an event the author carries the
+    Organization name but "Pokaż więcej" in the participant list
+    (components/shared/ParticipantItemsPreview.tsx) links /<party-id>/items instead of
+    /<org-slug>/items; guests on others' meetings stay persons (profile name), optionally
+    with an organization line. Already done this session: organizer_display_name on the
+    group term page and in Moje zapisy = Organization name else profile
+    (app/groups/application/public_view.py + test in tests/test_public_term.py). After
+    implementation propose adding the rule to standards (/maister:standards-update).
+  status: completed
+  tags: [organization, owner-pages, naming]
+  priority: medium
+
+task_context:
+  design_resources:
+    ran: true
+    found_any: true
+  risk_level: medium
+  clarifications_resolved: true
+  scope_expanded: true
+  architecture_decision: "Client-side redirect view states; party endpoints return the Organization owner; person group endpoints reuse the organization builders"
+  project_context:
+    project_doc_paths:
+      - .maister/docs/project/architecture.md
+      - .maister/docs/project/tech-stack.md
+  task_characteristics:
+    has_reproducible_defect: false
+    modifies_existing_code: true
+    creates_new_entities: false
+    involves_data_operations: true
+    ui_heavy: true
+  research_reference:
+    path: null
+    research_question: null
+    research_type: null
+    confidence_level: null
+  design_reference:
+    source: phase-4-mockup-studio
+    product_design_path: null
+    mockup_count: 4
+    has_brief: false
+    index_path: analysis/design-context/INDEX.md
+  phase_summaries:
+    codebase_analysis:
+      summary: "Links already follow Organization-else-person; org meetings and nearest leak attended dates (own_only never passed in owner_pages.py); party-URL redirect needs Organization data the party endpoints do not send yet."
+      key_files:
+        - src/backend/app/pages/application/owner_pages.py
+        - src/backend/app/pages/application/organization_page.py
+        - src/backend/app/events/page.py
+        - src/backend/app/groups/application/public_view.py
+        - src/frontend/src/features/profile-public/partyProfileViewState.ts
+        - src/frontend/src/api/ownerItems.ts
+      primary_language: python+typescript
+      decisions: []
+      risks:
+        - "is_me profile editor exists only at /<party-id>; redirect must exempt the owner"
+        - "Statement-count tests pin the party endpoints; Organization lookup must not add statements per row"
+      artifacts:
+        - {path: analysis/codebase-analysis.md, label: Codebase analysis, html: null}
+        - {path: analysis/clarifications.md, label: Clarifications, html: null}
+    clarifications:
+      - "Redirect visitors of /<party-id>, /items, /meetings to the Organization; owner keeps the editor"
+      - "Guest with an Organization keeps profile name; item links go to the Organization; no extra line"
+      - "/<party-id>/groups and group terms redirect in this task"
+      - "Organization name for Moje rezerwacje owner, term lister, item chat owner, swap proposer"
+    gap_analysis:
+      summary: "Org date lists include attended dates, no person URL redirects yet, /<party-id>/groups and group terms 404 for every person, five listing name spots still show the profile name; no schema change."
+      integration_points:
+        - src/backend/app/pages/application/owner_pages.py
+        - src/backend/app/groups/application/swap_offers.py
+        - src/backend/app/groups/application/term_item_listings.py
+        - src/backend/app/groups/application/reservation_context.py
+        - src/backend/app/messaging/application/conversations.py
+        - src/frontend/src/features/profile-public/partyProfileViewState.ts
+      decisions: []
+      risks:
+        - "A GroupsView terms link to a PRIVATE group 404s even with an Organization; the redirect does not fix it"
+        - "After the redirect a person's attended dates are public nowhere; only the owner sees them on their profile"
+      artifacts:
+        - {path: analysis/gap-analysis.md, label: Gap analysis, html: null}
+    scope_clarifications:
+      summary: "All recommendations taken: new person group endpoints, Organization-as-owner signal on party URLs, client redirects for everyone (profile owner exempt), guest links via redirect, chat senders and old messages unchanged."
+      scope_expanded: true
+      decisions:
+        - {decision: "C1 new public person group/terms endpoints in app/pages", rationale: "user choice"}
+        - {decision: "I1 party URLs return Organization owner; slug set means redirect", rationale: "user choice"}
+        - {decision: "I2 redirect everyone on items/meetings/groups", rationale: "user choice"}
+        - {decision: "I3 client-side redirect view state", rationale: "user choice"}
+        - {decision: "I4 guest links via redirect", rationale: "user choice"}
+        - {decision: "I5 chat sender stays person; counterpart owner becomes Organization", rationale: "user choice"}
+        - {decision: "I6 owner nearest unchanged", rationale: "user choice"}
+        - {decision: "I7 stored messages unchanged", rationale: "user choice"}
+      risks: []
+      artifacts:
+        - {path: analysis/scope-clarifications.md, label: Scope clarifications, html: null}
+    ui_mockups:
+      summary: "Four HTML mockups: person groups list, person group terms, redirect states with the owner exception, and before/after name spots."
+      components_designed: [screen:person-groups, screen:person-group-terms, screen:redirect-states, component:name-spots]
+      format_used: html
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: analysis/design-context/INDEX.md, label: Design index, html: null}
+        - {path: analysis/design-context/design-resources.md, label: Design resources, html: null}
+    design:
+      summary: "Mockups bind to globals.css tokens and reuse OwnerPageHeader, GroupListCard and group-terms blocks."
+      screen_count: 3
+      component_count: 1
+      index_path: analysis/design-context/INDEX.md
+      decisions: []
+      risks: []
+      artifacts: []
+    implementation:
+      summary: "8 groups in 4 waves: own-only dates and Organization-first owner on party URLs, two PUBLIC person group reads, five Organization name spots, client redirects (owner exempt on /<party-id>), person group pages, docs. Backend 222 tests and frontend 192 feature tests pass; ruff 31, mypy 15, tsc 0, eslint 40 (extra finding outside this task)."
+      decisions:
+        - {decision: "N3 propose path not a gap: owner name used only in take messages", rationale: "group 8 review"}
+      risks:
+        - "eslint 40 vs baseline 39 (EventShowcase.tsx:23 from an earlier commit, outside this task)"
+        - "OwnerItemsSkeleton reads „Ładowanie…” not „Wczytywanie…”; two small mockup copy differences in shared components"
+        - "Full backend suite not yet run (Phase 11)"
+      artifacts:
+        - {path: implementation/work-log.md, label: Work log, html: null}
+    specification:
+      summary: "Nine requirements: own dates on Organization pages, Organization owner on party URLs, client redirects, new person group endpoints and pages, five name spots, comment and doc fixes."
+      decisions: []
+      risks:
+        - "A person's attended dates are no longer public anywhere once they own an Organization (accepted)"
+        - "Up to ~60 s shared-cache delay before a newly founded Organization's party URLs redirect anonymous visitors"
+        - "Client redirect shows the skeleton briefly; no server redirect or SEO handling"
+      artifacts:
+        - {path: implementation/spec.md, label: Specification, html: implementation/spec.html}
+        - {path: analysis/requirements.md, label: Requirements, html: null}
+
+verification_context:
+  last_status: passed_with_issues
+  issues_found: [W1, W2, W3, W4, W5, W6, W7]
+  fixes_applied:
+    - "W1 account_profile made public"
+    - "W2 list_party_slugs renamed list_party_labels"
+    - "W4 profile JSON own-only dates for visitors of an Organization owner (+test)"
+    - "W5 get_own_organization earliest active OWNER membership wins (+test)"
+  decisions_made:
+    - "User chose to fix W1, W2, W4, W5; W3, W6, W7 left as follow-ups"
+  reverify_count: 1

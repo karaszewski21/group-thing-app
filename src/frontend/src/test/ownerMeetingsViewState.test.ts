@@ -78,7 +78,28 @@ describe("resolveOwnerMeetingsView", () => {
       meetingsRead({ meetings: [] }),
       { kind: "content", owner: PERSON, meetings: [], organization: null },
     ],
+    [
+      "party URL of an Organization owner redirects with the query",
+      PARTY_REF,
+      null,
+      meetingsRead({ owner: ORG_OWNER }),
+      { kind: "redirect", to: "/orlik/meetings?x=1" },
+    ],
+    [
+      "party URL 404 wins over the redirect",
+      PARTY_REF,
+      null,
+      meetingsRead({ owner: ORG_OWNER, notFound: true }),
+      { kind: "notFound" },
+    ],
+    [
+      "party URL error wins over the redirect",
+      PARTY_REF,
+      null,
+      meetingsRead({ owner: ORG_OWNER, error: "boom" }),
+      { kind: "error", message: OWNER_MEETINGS_LOAD_ERROR },
+    ],
   ])("%s", (_name, _ownerRef, organization, meetings, expected) => {
-    expect(resolveOwnerMeetingsView({ organization, meetings })).toEqual(expected);
+    expect(resolveOwnerMeetingsView({ organization, meetings, search: "?x=1" })).toEqual(expected);
   });
 });

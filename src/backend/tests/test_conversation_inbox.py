@@ -257,3 +257,28 @@ async def test_inboxRow_termWithGuestAttendee_exactShapeAndParticipantCount(
     assert row["last_message"]["body"] == "Do zobaczenia"
     assert row["last_message"]["is_mine"] is False
     assert row["last_message"]["sender_is_organizer"] is True
+
+
+async def test_inboxRow_itemOwnerOwnsOrganization_counterpartIsOrganizationSenderIsPerson(
+    client: AsyncClient,
+) -> None:
+    asker_token, _ = await _register(client, "ci.org.asker@example.com")
+    owner_token, _ = await _register(client, "ci.org.owner@example.com")
+    founded = await client.post(
+        "/api/organizations/mine", json={"name": "Fundacja Ci Skrzynka"}, headers=_auth(owner_token)
+    )
+    assert founded.status_code == 201, founded.text
+    owner_profile = await client.get("/api/people/me", headers=_auth(owner_token))
+    item_id = await _create_item(
+        client, owner_token, await _create_inventory(client, owner_token), "Ci czajnik"
+    )
+    conversation_id = await _open(client, asker_token, "item", item_id)
+    await _send(client, owner_token, conversation_id, "Jest dostępny")
+
+    inbox = (await client.get("/api/conversations", headers=_auth(asker_token))).json()
+
+    assert len(inbox) == 1
+    row = inbox[0]
+    assert row["counterpart_name"] == "Fundacja Ci Skrzynka"
+    assert row["last_message"]["sender_name"] == owner_profile.json()["display_name"]
+    assert row["last_message"]["sender_name"] != "Fundacja Ci Skrzynka"

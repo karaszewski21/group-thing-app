@@ -1,0 +1,61 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Verification — Organizer identity display</title><style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+
+.crumbs{display:flex;gap:14px;font-size:13px;margin-bottom:18px;flex-wrap:wrap}.crumbs a.md{margin-left:auto;color:var(--dim)}.crumbs .here{font-weight:650}
+.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.tile{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;text-align:center;min-width:90px}.tile b{display:block;font-size:20px}.tile span{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+.banner{background:var(--warn-soft);color:var(--warn);border-radius:var(--radius);padding:12px 16px;font-weight:650}</style></head><body>
+<nav class="crumbs"><a href="../dashboard.html">← Dashboard</a><a href="../implementation/spec.html">Spec</a><a href="../implementation/implementation-plan.html">Plan</a><span class="here">Verification</span><a href="implementation-verification.md" target="_blank" rel="noopener" class="md">md twin ↗</a></nav>
+<header><h1>Implementation Verification — Organizer identity display</h1><span class="badge">verification</span> generated 2026-12-07</header>
+<div class="banner">⚠️ Passed with Issues — 0 critical · 3 warning open (4 fixed) · 9 info · production readiness GO</div>
+<div class="tiles"><div class="tile"><b>53/53</b><span>plan steps</span></div><div class="tile"><b>2325/2326</b><span>backend tests</span></div><div class="tile"><b>2561/2587</b><span>frontend tests</span></div><div class="tile"><b>0</b><span>regressions</span></div><div class="tile"><b>0 / 7 / 9</b><span>crit / warn / info</span></div></div>
+<section class="tldr card"><h2>TL;DR</h2><p>The rule "organizujesz lub wystawiasz → organizacja; przychodzisz jako gość → osoba" holds on every scoped entry path and name spot N1–N5. The one medium gap is outside scope: new swap bell/e-mail texts still name the proposer as a person. All test failures are pre-existing baseline failures.</p>
+<h2>Key Decisions</h2><ul><li>Pre-existing uncommitted work not counted against the task.</li><li>User-accepted trade-offs (owner redirected on items/meetings/groups, chat senders as persons, old event/term links, ≤60 s cache lag, client-only redirect) not reported as defects.</li></ul>
+<h2>Open Questions / Risks</h2><ul><li>W3 swap notification texts name the person.</li><li>W4 profile JSON exposes an Organization owner's attended dates to visitors.</li><li>W5 duplicate active OWNER memberships would 500 on more public pages.</li><li>CDN in front of nginx? Only then the ≤60 s lag applies.</li><li>Redirects proven only in vitest — E2E next.</li></ul></section>
+<h2>Per-check status</h2><div class="card"><table><tr><th>Check</th><th>Status</th><th>Report</th></tr>
+<tr><td>Completeness</td><td class="pass">100 % · mostly compliant</td><td><a href="completeness-report.md" target="_blank" rel="noopener">completeness-report.md</a></td></tr>
+<tr><td>Test suite</td><td class="pass">0 regressions</td><td><a href="test-suite-results.md" target="_blank" rel="noopener">test-suite-results.md</a></td></tr>
+<tr><td>Code review</td><td class="pass">clean (7 info)</td><td><a href="code-review-report.md" target="_blank" rel="noopener">code-review-report.md</a></td></tr>
+<tr><td>Pragmatic review</td><td class="pass">appropriate (2 medium)</td><td><a href="pragmatic-review.md" target="_blank" rel="noopener">pragmatic-review.md</a></td></tr>
+<tr><td>Production readiness</td><td class="pass">GO with concerns</td><td><a href="production-readiness-report.md" target="_blank" rel="noopener">production-readiness-report.md</a></td></tr>
+<tr><td>Reality check</td><td class="pass">ships with follow-ups</td><td><a href="reality-check.md" target="_blank" rel="noopener">reality-check.md</a></td></tr></table></div>
+<h2>Findings</h2><div class="card"><table><tr><th>#</th><th>Sev</th><th>Source</th><th>Issue</th><th>Location</th><th>Fixable</th></tr><tr style='opacity:.55'><td>W1 ✓ fixed</td><td><span class='sev warning'>warning</span></td><td>completeness, code, pragmatic</td><td>Private `owner_pages._account_profile` called from another module</td><td><code>app/pages/application/organization_page.py:232</code></td><td>yes — make it public</td></tr><tr style='opacity:.55'><td>W2 ✓ fixed</td><td><span class='sev warning'>warning</span></td><td>completeness, code, pragmatic</td><td>`list_party_slugs` now returns `PartyLabel`; name stale</td><td><code>app/messaging/infrastructure/organizations_acl.py:24</code></td><td>yes — rename `list_party_labels`</td></tr><tr><td>W3</td><td><span class='sev warning'>warning</span></td><td>reality</td><td>New swap bell/e-mail texts name the proposer as a person</td><td><code>app/groups/application/term_item_listings.py:1136, :1477</code></td><td>yes — small, but outside the agreed five spots</td></tr><tr style='opacity:.55'><td>W4 ✓ fixed</td><td><span class='sev warning'>warning</span></td><td>code (I-1)</td><td>Profile JSON still exposes an Organization owner&#x27;s attended dates to visitors</td><td><code>app/pages/application/owner_pages.py:347</code></td><td>yes — `own_only` for non-`is_me` viewers when an Organization exists</td></tr><tr style='opacity:.55'><td>W5 ✓ fixed</td><td><span class='sev warning'>warning</span></td><td>code (I-2), production</td><td>`get_own_organization` 500s on duplicate active OWNER memberships</td><td><code>app/organizations/service.py:97-107</code></td><td>yes — order + `limit(1)` like `get_owner_party_id`</td></tr><tr><td>W6</td><td><span class='sev warning'>warning</span></td><td>pragmatic (M2)</td><td>Organization-name rule spelled three ways inside `app.groups`</td><td><code>term_item_listings._organization_names`, `reservation_context.py:287`, `swap_offers.party_public_refs</code></td><td>yes — refactor</td></tr><tr><td>W7</td><td><span class='sev warning'>warning</span></td><td>production</td><td>No `limit_req` on the new PUBLIC party group routes (same as existing party routes)</td><td><code>src/frontend/nginx.conf` `/api/</code></td><td>platform-wide, not this task</td></tr><tr><td>I1</td><td><span class='sev info'>info</span></td><td>code (I-7)</td><td>Eager dict default may `KeyError` for a profile-less lister with an Organization (unchanged behaviour)</td><td><code>term_item_listings.py:822-824</code></td><td>yes</td></tr><tr><td>I2</td><td><span class='sev info'>info</span></td><td>code (I-5)</td><td>Personal context reads the owner profile even when the Organization name is used (also the 404 guard)</td><td><code>reservation_context.py:287</code></td><td>optional</td></tr><tr><td>I3</td><td><span class='sev info'>info</span></td><td>code (I-4)</td><td>Items gate on any profile, meetings/groups require an account (pre-existing)</td><td><code>owner_pages.py:301</code></td><td>follow-up</td></tr><tr><td>I4</td><td><span class='sev info'>info</span></td><td>completeness, reality</td><td>No suspended-Organization test for messaging N4, meetings, N1/N3/N5</td><td><code>tests</code></td><td>yes</td></tr><tr><td>I5</td><td><span class='sev info'>info</span></td><td>completeness</td><td>Redirect skeleton copy „Ładowanie…” vs „Wczytywanie…”</td><td><code>BlockSkeleton</code></td><td>yes</td></tr><tr><td>I6</td><td><span class='sev info'>info</span></td><td>pragmatic (L2, L3)</td><td>Organization owner summary built 4×; redirect URLs from strings vs `routing/paths` helpers</td><td><code>pages, view states</code></td><td>optional</td></tr><tr><td>I7</td><td><span class='sev info'>info</span></td><td>completeness</td><td>Pre-existing doc drift (POINTS counts, organization groups route)</td><td><code>architecture.md</code></td><td>yes</td></tr><tr><td>I8</td><td><span class='sev info'>info</span></td><td>completeness</td><td>eslint 40 vs 39 from `EventShowcase.tsx:23` (earlier commit)</td><td><code>frontend</code></td><td>separate</td></tr><tr><td>I9</td><td><span class='sev info'>info</span></td><td>reality (G4)</td><td>~14 unrelated uncommitted frontend files in the tree — commit only this task&#x27;s files</td><td><code>working tree</code></td><td>process</td></tr></table></div>
+<h2>Fix &amp; Re-Verification History</h2><div class="card"><p><strong>Cycle 1 — 2026-12-08</strong> (user chose W1, W2, W4, W5; light refresh)</p><table><tr><th>#</th><th>Fix</th><th>Evidence</th></tr>
+<tr><td>W1</td><td><code>owner_pages.account_profile</code> made public</td><td>no <code>_account_profile</code> left</td></tr>
+<tr><td>W2</td><td><code>list_party_slugs</code> → <code>list_party_labels</code></td><td>inbox + item conversation tests pass</td></tr>
+<tr><td>W4</td><td>visitors of an Organization owner get own dates only</td><td>new test, visitor vs owner nearest</td></tr>
+<tr><td>W5</td><td>earliest active OWNER membership wins</td><td>new test, two memberships → 200</td></tr></table>
+<p>80 tests passed in the touched areas; ruff 31, mypy 15 (baselines). Full suites not re-run. Open: W3, W6, W7, I1–I9.</p></div></body></html>

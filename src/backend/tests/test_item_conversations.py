@@ -292,3 +292,57 @@ async def test_openItemConversation_atNewConversationLimit_newIs429AndReopenIs20
     assert limited.json()["message"].startswith("Za dużo nowych rozmów")
     assert "Retry-After" in limited.headers
     assert reopened_status == 200 and reopened["id"] == first["id"]
+
+
+async def _create_organization(client: AsyncClient, token: str, name: str) -> None:
+    response = await client.post(
+        "/api/organizations/mine", json={"name": name}, headers=_auth(token)
+    )
+    assert response.status_code == 201, response.text
+
+
+async def test_itemConversation_ownerOwnsOrganization_askerSeesOrganizationNameSenderStaysPerson(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner_token, owner_party_id = await _register(client, "ic.org.owner@example.com")
+    asker_token, _ = await _register(client, "ic.org.asker@example.com")
+    await _create_organization(client, owner_token, "Fundacja Ic Rozmowa")
+    item_id = await _create_item(
+        client, owner_token, await _create_inventory(client, owner_token), "Ic rower"
+    )
+    _, created = await _open(client, asker_token, item_id)
+    sent = await client.post(
+        f"/api/conversations/{created['id']}/messages",
+        json={"body": "Dzień dobry"},
+        headers=_auth(owner_token),
+    )
+    assert sent.status_code == 201, sent.text
+
+    by_asker = await client.get(f"/api/conversations/{created['id']}", headers=_auth(asker_token))
+    messages = await client.get(
+        f"/api/conversations/{created['id']}/messages", headers=_auth(asker_token)
+    )
+
+    assert created["counterpart_name"] == "Fundacja Ic Rozmowa"
+    assert by_asker.json()["counterpart_name"] == "Fundacja Ic Rozmowa"
+    assert messages.status_code == 200, messages.text
+    assert [m["sender_name"] for m in messages.json()["items"]] == [
+        await _display_name(db_session, owner_party_id)
+    ]
+
+
+async def test_itemConversation_askerOwnsOrganization_ownerSeesAskerProfileName(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner_token, _ = await _register(client, "ic.orgasker.owner@example.com")
+    asker_token, asker_party_id = await _register(client, "ic.orgasker.asker@example.com")
+    await _create_organization(client, asker_token, "Fundacja Ic Pytająca")
+    item_id = await _create_item(
+        client, owner_token, await _create_inventory(client, owner_token), "Ic lampa"
+    )
+    _, created = await _open(client, asker_token, item_id)
+
+    by_owner = await client.get(f"/api/conversations/{created['id']}", headers=_auth(owner_token))
+
+    assert by_owner.status_code == 200, by_owner.text
+    assert by_owner.json()["counterpart_name"] == await _display_name(db_session, asker_party_id)

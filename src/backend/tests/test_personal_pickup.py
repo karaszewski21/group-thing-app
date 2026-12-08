@@ -253,6 +253,27 @@ async def test_takeItem_personal_notificationCopyForOwnerAndTaker(
     )
 
 
+async def test_takeItem_personal_ownerWithOrganization_takerCopyNamesOrganization(
+    client: AsyncClient,
+) -> None:
+    owner_token, _ = await _register(client, "GUEST", "pp7.owner@example.com")
+    (item_id,) = await _listed_items(client, owner_token, ("Hulajnoga pp7", "GIFT"))
+    founded = await client.post(
+        "/api/organizations/mine", json={"name": "Rodzinny Grajdołek"}, headers=_auth(owner_token)
+    )
+    assert founded.status_code == 201, founded.text
+    taker, _ = await _register(client, "GUEST", "pp7.taker@example.com")
+
+    status, body = await _take(client, item_id, taker)
+    assert status == 200, body
+
+    (reserved,) = await _notifications(client, taker, "ITEM_RESERVED_FOR_PICKUP")
+    assert reserved["message"] == (
+        "Zarezerwowano „Hulajnoga pp7” — odbiór osobisty, ustal szczegóły z Rodzinny Grajdołek"
+        " na czacie. Gdy odbierzesz rzecz, potwierdź to na stronie przedmiotu."
+    )
+
+
 async def test_termEndScan_personalReservation_sendsNoPrompt(
     client: AsyncClient, db_session: AsyncSession, freeze_local_now: Callable[[datetime], None]
 ) -> None:

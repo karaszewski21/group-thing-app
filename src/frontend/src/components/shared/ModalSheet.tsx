@@ -18,7 +18,8 @@ import { trapFocus } from "./trapFocus";
  * `size="side"` is the default sheet that on a wide screen becomes a full-height
  * panel on the right over an undimmed page, for choices the page previews live.
  * `subtitle` sits under the title and `headerActions` before ✕. The dialog
- * is named by `ariaLabel`, else by its title heading.
+ * is named by `ariaLabel`, else by its title heading. Text starts left even
+ * when the sheet is opened from a centered block.
  */
 export function ModalSheet({
   title,
@@ -99,8 +100,8 @@ export function ModalSheet({
         onKeyDown={handleKeyDown}
         className={
           wide
-            ? "flex h-dvh w-full flex-col bg-paper outline-none min-[520px]:h-[90vh] min-[520px]:max-w-[1100px] min-[520px]:rounded-[24px]"
-            : `max-h-[88vh] w-full max-w-[430px] overflow-y-auto rounded-t-[24px] bg-paper p-5 outline-none min-[520px]:max-h-[80vh] min-[520px]:rounded-[24px] ${
+            ? "flex h-dvh w-full flex-col bg-paper text-left outline-none min-[520px]:h-[90vh] min-[520px]:max-w-[1100px] min-[520px]:rounded-[24px]"
+            : `max-h-[88vh] w-full max-w-[430px] overflow-y-auto rounded-t-[24px] bg-paper p-5 text-left outline-none min-[520px]:max-h-[80vh] min-[520px]:rounded-[24px] ${
                 side
                   ? "lg:h-dvh lg:max-h-none lg:max-w-[420px] lg:rounded-none lg:border-l lg:border-line lg:p-6 lg:pb-0 lg:shadow-[-24px_0_48px_-28px_var(--color-scrim)]"
                   : ""

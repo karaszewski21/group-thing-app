@@ -14,7 +14,7 @@ import { OrganizerThemeScope } from "../../theme/OrganizerThemeScope";
 import type { DraftChanges } from "../editor/draft";
 import type { LayoutOption } from "../editor/LayoutTab";
 import { LAYOUT_REGISTRY } from "../organization-public/layouts/registry";
-import { DesignSheet, OwnerPageNote } from "../owner-page/DesignSheet";
+import { DesignSheet } from "../owner-page/DesignSheet";
 import { OwnerPageEditingContext, type OwnerPageEditing } from "../owner-page/ownerPageEditing";
 import { useDesignSheet } from "../owner-page/useDesignSheet";
 import { PROFILE_LAYOUT_REGISTRY, resolveProfileLayout } from "./layouts/registry";
@@ -100,7 +100,6 @@ export function ProfileOwnerPage({ me, children }: ProfileOwnerPageProps) {
   return (
     <OwnerPageEditingContext.Provider value={editing}>
       <OrganizerThemeScope theme={design.current.theme}>
-        <OwnerPageNote />
         {children}
         {design.open && (
           <DesignSheet

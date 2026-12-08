@@ -3,8 +3,9 @@
 pages behind `/<org-slug>/meetings` and `/<party-id>/meetings`. Covers the
 response contract, terms and events merged earliest first, PRIVATE circles
 left out, the 404 for an unknown party and the empty list of an account
-with nothing public, the person (not their Organization) as the owner of the
-party page, and a statement count that does not grow with the list."""
+with nothing public, the Organization as the owner of its owner's party page,
+only the owner's own dates for an Organization (attended ones too for a person
+without one), and a statement count that does not grow with the list."""
 
 from __future__ import annotations
 
@@ -22,7 +23,7 @@ from tests.test_group_scenes import create_template, set_default
 from tests.test_organizer_page import _circle, _in_days, _organization_slug, _term
 from tests.test_owner_items_page import NEAREST_KEYS, OWNER_KEYS, _create_event
 from tests.test_search_scenes import CDN, _avatar, _background_key, _banner
-from tests.test_term_item_listings import _register
+from tests.test_term_item_listings import _auth, _register, _rsvp
 
 MEETING_KEYS = NEAREST_KEYS | {"scene_avatar", "attendance_points", "banner_thumb_url"}
 
@@ -99,41 +100,82 @@ async def test_getPartyMeetings_personWithoutOrganization_listsLedTermsAndEvents
     ]
 
 
-async def test_getPartyMeetings_organizationOwner_staysThePerson(
+async def test_getPartyMeetings_organizationOwner_isTheOrganization(
     client: AsyncClient,
 ) -> None:
     token, party_id = await _register(client, "ORGANIZER", "om.redirect@example.com")
     slug = await _organization_slug(client, token, "Om Przekierowanie")
-    await _create_event(client, token, "Om wydarzenie", _in_days(2))
+    event_id = await _create_event(client, token, "Om wydarzenie", _in_days(2))
 
     body = await _meetings(client, f"/api/public/parties/{party_id}/meetings")
 
-    assert body["owner"]["slug"] is None
-    assert body["owner"]["display_name"] != "Om Przekierowanie"
-    assert slug
+    assert body["owner"] == {
+        "party_id": str(party_id),
+        "display_name": "Om Przekierowanie",
+        "slug": slug,
+    }
+    assert [(m["kind"], m["id"]) for m in body["meetings"]] == [("EVENT", event_id)]
+
+
+async def test_getMeetings_foreignAttendedDates_onlyOnPersonWithoutOrganization(
+    client: AsyncClient,
+) -> None:
+    host_token, _ = await _register(client, "ORGANIZER", "om.own.host@example.com")
+    foreign_group = await _circle(client, host_token, "Om cudzy krąg")
+    foreign_term = await _term(client, host_token, foreign_group, _in_days(1))
+    foreign_event = await _create_event(client, host_token, "Om cudze wydarzenie", _in_days(2))
+
+    async def attend_both(token: str) -> None:
+        await _rsvp(client, token, foreign_group, foreign_term)
+        signed_up = await client.post(
+            f"/api/events/{foreign_event}/attendances", json={}, headers=_auth(token)
+        )
+        assert signed_up.status_code == 201, signed_up.text
+
+    owner_token, owner_party_id = await _register(client, "ORGANIZER", "om.own.owner@example.com")
+    slug = await _organization_slug(client, owner_token, "Om Własne")
+    await attend_both(owner_token)
+    own_event = await _create_event(client, owner_token, "Om własne wydarzenie", _in_days(3))
+    person_token, person_party_id = await _register(client, "GUEST", "om.own.person@example.com")
+    await attend_both(person_token)
+
+    for path in (
+        f"/api/public/organizers/{slug}/meetings",
+        f"/api/public/parties/{owner_party_id}/meetings",
+    ):
+        body = await _meetings(client, path)
+        assert [(m["kind"], m["id"]) for m in body["meetings"]] == [("EVENT", own_event)], path
+    person = await _meetings(client, f"/api/public/parties/{person_party_id}/meetings")
+    assert [(m["kind"], m["id"]) for m in person["meetings"]] == [
+        ("TERM", str(foreign_term)),
+        ("EVENT", foreign_event),
+    ]
 
 
 async def test_getOrganizationMeetings_moreMeetings_sameStatementCount(
     client: AsyncClient, engine: AsyncEngine
 ) -> None:
-    token, _ = await _register(client, "ORGANIZER", "om.count@example.com")
+    token, party_id = await _register(client, "ORGANIZER", "om.count@example.com")
     slug = await _organization_slug(client, token, "Liczone Nutki")
     group_id = await _circle(client, token, "Om liczony")
     await _term(client, token, group_id, _in_days(2))
     await _create_event(client, token, "Om liczone 1", _in_days(3))
-    path = f"/api/public/organizers/{slug}/meetings"
+    paths = (f"/api/public/organizers/{slug}/meetings", f"/api/public/parties/{party_id}/meetings")
 
-    with count_queries(engine) as one_each:
-        await _meetings(client, path)
+    one_each = []
+    for path in paths:
+        with count_queries(engine) as statements:
+            await _meetings(client, path)
+        one_each.append(len(statements))
     other_circle = await _circle(client, token, "Om liczony 2")
     await _term(client, token, other_circle, _in_days(4))
     await _term(client, token, group_id, _in_days(5))
     await _create_event(client, token, "Om liczone 2", _in_days(6))
-    with count_queries(engine) as more:
-        body = await _meetings(client, path)
-
-    assert len(body["meetings"]) == 5
-    assert len(more) == len(one_each)
+    for path, before in zip(paths, one_each, strict=True):
+        with count_queries(engine) as more:
+            body = await _meetings(client, path)
+        assert len(body["meetings"]) == 5
+        assert len(more) == before, path
 
 
 async def test_getOrganizationMeetings_tiles_termSceneAndPointsEventApprovedBanner(

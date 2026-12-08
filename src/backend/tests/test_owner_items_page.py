@@ -2,8 +2,10 @@
 `GET /api/public/parties/{party_id}/items`: the anonymous owner items
 page. Covers the response contract, the 404s, mode filtering, ordering and
 pagination, the owner's nearest public date (terms and events, private
-circles excluded), the constant statement count, and the slug guard that
-keeps Organization slugs from looking like party ids."""
+circles excluded; only the owner's own dates for an Organization, attended
+ones too for a person without one), the Organization as the owner of a party
+URL, the constant statement count, and the slug guard that keeps
+Organization slugs from looking like party ids."""
 
 from __future__ import annotations
 
@@ -15,10 +17,16 @@ from httpx import AsyncClient
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core import clock
 from app.groups.models import ItemListingPreference
 from app.inventory.models import BalanceStatus
 from app.moderation.status import ModerationStatus
-from app.organizations.models import Organization
+from app.organizations.models import (
+    Organization,
+    OrganizationMembership,
+    OrganizationRole,
+    OrganizationRoleType,
+)
 from tests.conftest import count_queries, create_location
 from tests.test_organizer_bridges import _item, _photo, _set_balance, _uploader_id
 from tests.test_organizer_page import _circle, _in_days, _listed_items, _organization_slug, _term
@@ -158,7 +166,7 @@ async def test_getOwnerItems_organizationSlug_exactShapeNewestFirstModeFilterAnd
     assert (second["total"], second["page"], second["size"]) == (4, 2, 1)
 
 
-async def test_getOwnerItems_unknownPseudoProfilelessOrNothingListed_returns404ElsePartyVariant(
+async def test_getOwnerItems_unknownPseudoProfilelessOrGuestNothingListed_returns404ElseOwner(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     for slug in ("nie-ma-takiej", "k-0123456789ab"):
@@ -175,11 +183,21 @@ async def test_getOwnerItems_unknownPseudoProfilelessOrNothingListed_returns404E
     profileless = await client.get(f"/api/public/parties/{organization_party_id}/items")
     assert profileless.status_code == 404
 
-    await _listed_items(client, org_token, ("Oi organizacji", "GIFT"))
-    by_party = await _items_page(client, f"/api/public/parties/{org_owner_party_id}/items")
-    # The person's own page: their name, not the Organization's.
-    assert by_party["owner"]["slug"] is None
-    assert by_party["owner"]["display_name"] != "Profilowe Nutki"
+    organization_owner = {
+        "party_id": str(org_owner_party_id),
+        "display_name": "Profilowe Nutki",
+        "slug": slug,
+    }
+    party_path = f"/api/public/parties/{org_owner_party_id}/items"
+    # An Organization owner's party URL answers with the Organization, also
+    # with nothing listed, so the client can redirect to its page.
+    nothing_yet = await _items_page(client, party_path)
+    assert nothing_yet["owner"] == organization_owner
+    assert (nothing_yet["items"], nothing_yet["total"]) == ([], 0)
+    [org_item] = await _listed_items(client, org_token, ("Oi organizacji", "GIFT"))
+    by_party = await _items_page(client, party_path)
+    assert by_party["owner"] == organization_owner
+    assert [i["item_id"] for i in by_party["items"]] == [str(org_item)]
 
     guest_token, guest_party_id = await _register(client, "GUEST", "oi.404.guest@example.com")
     nothing_listed = await client.get(f"/api/public/parties/{guest_party_id}/items")
@@ -208,12 +226,14 @@ async def test_getOwnerItems_nearest_privateCircleTermExcludedPublicTermWithPath
 
     nearest = (await _items_page(client, f"/api/public/organizers/{slug}/items"))["nearest"]
 
+    # `_term` saves a place for every term, so the label is always set.
+    assert nearest["location_name"]
     assert nearest == {
         "kind": "TERM",
         "id": str(public_term),
         "name": "Oi publiczny",
         "starts_at": public_on.isoformat(),
-        "location_name": None,
+        "location_name": nearest["location_name"],
         "attendee_count": 0,
         "path": f"/{slug}/group/{public_id}/term/{public_term}",
     }
@@ -259,10 +279,10 @@ async def test_getOwnerItems_nearest_earliestOfAttendedTermAndEvent(
 
 async def _owner_with_items(
     client: AsyncClient, db_session: AsyncSession, prefix: str, item_count: int
-) -> str:
-    """An Organization owner with a public term, an upcoming event and
-    `item_count` listed items, each with an APPROVED photo."""
-    token, _ = await _register(client, "ORGANIZER", f"{prefix}@example.com")
+) -> tuple[str, uuid.UUID]:
+    """An Organization owner (slug, party id) with a public term, an upcoming
+    event and `item_count` listed items, each with an APPROVED photo."""
+    token, party_id = await _register(client, "ORGANIZER", f"{prefix}@example.com")
     slug = await _organization_slug(client, token, f"Oi {prefix}")
     group_id = await _circle(client, token, f"Oi krąg {prefix}")
     await _term(client, token, group_id, _in_days(3))
@@ -277,24 +297,28 @@ async def _owner_with_items(
             _photo(product_id, uploader, f"{prefix}-{item_id}", ModerationStatus.APPROVED, 0)
         )
     await db_session.commit()
-    return slug
+    return slug, party_id
 
 
 async def test_getOwnerItems_oneVsFiveItems_queryCountConstant(
     client: AsyncClient, engine: AsyncEngine, db_session: AsyncSession
 ) -> None:
-    one = await _owner_with_items(client, db_session, "oi-budget-one", 1)
-    five = await _owner_with_items(client, db_session, "oi-budget-five", 5)
+    one_slug, one_party = await _owner_with_items(client, db_session, "oi-budget-one", 1)
+    five_slug, five_party = await _owner_with_items(client, db_session, "oi-budget-five", 5)
 
-    with count_queries(engine) as one_statements:
-        one_body = await _items_page(client, f"/api/public/organizers/{one}/items")
-    with count_queries(engine) as five_statements:
-        five_body = await _items_page(client, f"/api/public/organizers/{five}/items")
+    for one_path, five_path in (
+        (f"/api/public/organizers/{one_slug}/items", f"/api/public/organizers/{five_slug}/items"),
+        (f"/api/public/parties/{one_party}/items", f"/api/public/parties/{five_party}/items"),
+    ):
+        with count_queries(engine) as one_statements:
+            one_body = await _items_page(client, one_path)
+        with count_queries(engine) as five_statements:
+            five_body = await _items_page(client, five_path)
 
-    assert (len(one_body["items"]), len(five_body["items"])) == (1, 5)
-    assert all(item["thumb_url"] for item in five_body["items"])
-    assert one_body["nearest"]["kind"] == five_body["nearest"]["kind"] == "TERM"
-    assert len(one_statements) == len(five_statements), (one_statements, five_statements)
+        assert (len(one_body["items"]), len(five_body["items"])) == (1, 5)
+        assert all(item["thumb_url"] for item in five_body["items"])
+        assert one_body["nearest"]["kind"] == five_body["nearest"]["kind"] == "TERM"
+        assert len(one_statements) == len(five_statements), (one_statements, five_statements)
 
 
 async def test_createOrganization_uuidShapedName_getsNonUuidSlug(client: AsyncClient) -> None:
@@ -330,3 +354,70 @@ async def test_getOwnerItems_nearest_attendedEventUntilWithdrawn(client: AsyncCl
         1,
     )
     assert after_withdraw is None
+
+
+async def _end_ownership(db_session: AsyncSession, party_id: uuid.UUID) -> None:
+    """Suspend the party's OWNER membership, so it owns no active
+    Organization any more."""
+    await db_session.execute(
+        update(OrganizationMembership)
+        .where(
+            OrganizationMembership.from_role_id.in_(
+                select(OrganizationRole.id).where(
+                    OrganizationRole.party_id == party_id,
+                    OrganizationRole.role_type == OrganizationRoleType.OWNER,
+                )
+            )
+        )
+        .values(valid_to=clock.local_now().date())
+    )
+    await db_session.commit()
+
+
+async def test_getOwnerItems_organizationNearest_excludesForeignAttendedTermAndEvent(
+    client: AsyncClient,
+) -> None:
+    host_token, _ = await _register(client, "ORGANIZER", "oi.own.host@example.com")
+    foreign_group = await _circle(client, host_token, "Oi cudzy krąg własny")
+    foreign_term = await _term(client, host_token, foreign_group, _in_days(1))
+    foreign_event = await _create_event(client, host_token, "Oi cudze wydarzenie 2", _in_days(2))
+    owner_token, owner_party_id = await _register(client, "ORGANIZER", "oi.own.owner@example.com")
+    slug = await _organization_slug(client, owner_token, "Własne Nutki")
+    await _listed_items(client, owner_token, ("Oi własne", "GIFT"))
+    await _rsvp(client, owner_token, foreign_group, foreign_term)
+    signed_up = await client.post(
+        f"/api/events/{foreign_event}/attendances", json={}, headers=_auth(owner_token)
+    )
+    assert signed_up.status_code == 201, signed_up.text
+    own_event = await _create_event(client, owner_token, "Oi własne wydarzenie", _in_days(5))
+
+    for path in (
+        f"/api/public/organizers/{slug}/items",
+        f"/api/public/parties/{owner_party_id}/items",
+    ):
+        nearest = (await _items_page(client, path))["nearest"]
+        assert (nearest["kind"], nearest["id"]) == ("EVENT", own_event), path
+
+    person_token, person_party_id = await _register(client, "GUEST", "oi.own.person@example.com")
+    await _listed_items(client, person_token, ("Oi osoby", "GIFT"))
+    await _rsvp(client, person_token, foreign_group, foreign_term)
+    person = await _items_page(client, f"/api/public/parties/{person_party_id}/items")
+    assert (person["nearest"]["kind"], person["nearest"]["id"]) == ("TERM", str(foreign_term))
+
+
+async def test_getPartyOwnerPages_suspendedOwnership_fallsBackToThePerson(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, party_id = await _register(client, "ORGANIZER", "oi.suspended@example.com")
+    await _organization_slug(client, token, "Zawieszone Nutki")
+    await _listed_items(client, token, ("Oi zawieszony", "GIFT"))
+    await _end_ownership(db_session, party_id)
+
+    items = await _items_page(client, f"/api/public/parties/{party_id}/items")
+    meetings = await client.get(f"/api/public/parties/{party_id}/meetings")
+
+    assert meetings.status_code == 200, meetings.text
+    for owner in (items["owner"], meetings.json()["owner"]):
+        assert owner["party_id"] == str(party_id)
+        assert owner["slug"] is None
+        assert owner["display_name"] not in ("", "Zawieszone Nutki")

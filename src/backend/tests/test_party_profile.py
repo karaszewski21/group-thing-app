@@ -13,10 +13,11 @@ from typing import Any
 import pytest
 from httpx import AsyncClient
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.organizations.models import OrganizationRole, OrganizationRoleType
 from app.pages.domain.page_content import PROFILE_RECENT_ITEMS
 from app.users.models import UserProfile
 from tests.test_organizer_page import _circle, _in_days, _listed_items, _organization_slug, _term
@@ -187,6 +188,54 @@ async def test_getPartyProfile_organizationOwner_staysThePersonWithOrganizationL
         "slug": None,
     }
     assert body["organization"] == {"name": "Pp Organizacja", "slug": slug}
+
+
+async def test_getPartyProfile_organizationOwnerAttendedDate_hiddenFromVisitorsShownToOwner(
+    client: AsyncClient,
+) -> None:
+    host_token, _ = await _register(client, "ORGANIZER", "pp.attend.host@example.com")
+    foreign_event = await _create_event(client, host_token, "Pp cudze wydarzenie", _in_days(1))
+    token, party_id = await _register(client, "ORGANIZER", "pp.attend.owner@example.com")
+    await _organization_slug(client, token, "Pp Chodzi")
+    signed_up = await client.post(
+        f"/api/events/{foreign_event}/attendances", json={}, headers=_auth(token)
+    )
+    assert signed_up.status_code == 201, signed_up.text
+
+    visitor = await _profile(client, party_id)
+    own = await client.get(f"/api/public/parties/{party_id}", headers=_auth(token))
+
+    assert visitor["nearest"] is None
+    assert own.status_code == 200, own.text
+    assert (own.json()["nearest"]["kind"], own.json()["nearest"]["id"]) == (
+        "EVENT",
+        foreign_event,
+    )
+
+
+async def test_getPartyProfile_twoActiveOwnerMemberships_earliestOrganizationWins(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, party_id = await _register(client, "ORGANIZER", "pp.two.first@example.com")
+    first_slug = await _organization_slug(client, token, "Pp Pierwsza")
+    other_token, other_party_id = await _register(client, "ORGANIZER", "pp.two.second@example.com")
+    await _organization_slug(client, other_token, "Pp Druga")
+    await db_session.execute(
+        update(OrganizationRole)
+        .where(
+            OrganizationRole.party_id == other_party_id,
+            OrganizationRole.role_type == OrganizationRoleType.OWNER,
+        )
+        .values(party_id=party_id)
+    )
+    await db_session.commit()
+
+    body = await _profile(client, party_id)
+    meetings = await client.get(f"/api/public/parties/{party_id}/meetings")
+
+    assert body["organization"] == {"name": "Pp Pierwsza", "slug": first_slug}
+    assert meetings.status_code == 200, meetings.text
+    assert meetings.json()["owner"]["slug"] == first_slug
 
 
 async def test_getPublicCircle_organizerPartyId_linksPersonProfile(client: AsyncClient) -> None:

@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { OrganizationGroupTermsResponse, PublicOrganizationResponse } from "../api/organizations";
@@ -6,14 +6,16 @@ import * as organizationsApi from "../api/organizations";
 import { groupTermsRouteElement } from "./itemRoute";
 import { layoutGroup } from "./organizationLayoutFixtures";
 import { createQueryWrapper } from "./queryClient";
-import { renderWithRoute } from "./renderWithRoute";
+import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
 
 vi.mock("../api/organizations", () => ({
   getPublicOrganization: vi.fn(),
   getOrganizationGroupTerms: vi.fn(),
+  getPartyGroupTerms: vi.fn(),
 }));
 
 const SLUG = "rodzinny-grajdolek";
+const PARTY_ID = "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b";
 const GROUP_ID = "g-1";
 
 const ORGANIZATION: PublicOrganizationResponse = {
@@ -169,5 +171,39 @@ describe("GroupTermsPage", () => {
 
     expect(await screen.findByText(/Nie udało się wczytać terminów grupy\./)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Spróbuj ponownie" })).toBeInTheDocument();
+  });
+
+  it("shows a person's group under the person strip, without a theme, with the way back to their groups", async () => {
+    const page = groupTerms({ owner: { party_id: PARTY_ID, display_name: "Ania Kowalska", slug: null } });
+    vi.mocked(organizationsApi.getPartyGroupTerms).mockResolvedValue({
+      ...page,
+      terms: page.terms.map((term) => ({ ...term, path: `/${PARTY_ID}/group/${GROUP_ID}/term/${term.id}` })),
+    });
+
+    await renderAt(`/${PARTY_ID}/group/${GROUP_ID}/terms`);
+
+    const heading = await screen.findByRole("heading", { level: 1, name: "Zajęcia Pomelody" });
+    expect(organizationsApi.getPartyGroupTerms).toHaveBeenCalledWith(PARTY_ID, GROUP_ID);
+    expect(organizationsApi.getPublicOrganization).not.toHaveBeenCalled();
+    expect(heading.closest("[data-organizer-theme]")).toBeNull();
+    const strip = screen.getByRole("link", { name: /^Ania Kowalska/ });
+    expect(strip).toHaveAttribute("href", `/${PARTY_ID}`);
+    expect(strip).toHaveTextContent("← Profil");
+    expect(screen.getByRole("link", { name: "← Wszystkie grupy" })).toHaveAttribute("href", `/${PARTY_ID}/groups`);
+    const list = screen.getByRole("region", { name: "Kolejne terminy" });
+    expect(within(list).getByRole("link")).toHaveAttribute("href", `/${PARTY_ID}/group/${GROUP_ID}/term/t2`);
+  });
+
+  it("sends a party URL of an Organization owner to the Organization's group page, keeping the query", async () => {
+    vi.mocked(organizationsApi.getPartyGroupTerms).mockResolvedValue(
+      groupTerms({ owner: { party_id: PARTY_ID, display_name: "Rodzinny Grajdołek", slug: SLUG } }),
+    );
+
+    await renderAt(`/${PARTY_ID}/group/${GROUP_ID}/terms?x=1`);
+
+    await waitFor(() =>
+      expect(getTestLocation()).toEqual({ pathname: `/${SLUG}/group/${GROUP_ID}/terms`, search: "?x=1" }),
+    );
+    expect(getTestRouter().calls.at(-1)).toMatchObject({ method: "replace" });
   });
 });

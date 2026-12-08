@@ -211,17 +211,22 @@ async def _to_response(
             conversation.item_id
         ]
         assert conversation.owner_party_id is not None
-        owner_slugs = await organizations_acl.list_party_slugs(db, [conversation.owner_party_id])
+        owner = (await organizations_acl.list_party_labels(db, [conversation.owner_party_id]))[
+            conversation.owner_party_id
+        ]
         item = ConversationItemRef(
             id=conversation.item_id,
             name=name,
             deleted=deleted_at is not None,
-            owner_slug=owner_slugs[conversation.owner_party_id],
+            owner_slug=owner.slug,
         )
         title = name
         counterpart = item_counterpart(conversation, me)
-        profiles = await users_acl.list_chat_profiles_by_party_ids(db, [counterpart])
-        counterpart_name = profiles[counterpart][0] if counterpart in profiles else None
+        if counterpart == conversation.owner_party_id and owner.organization_name is not None:
+            counterpart_name = owner.organization_name
+        else:
+            profiles = await users_acl.list_chat_profiles_by_party_ids(db, [counterpart])
+            counterpart_name = profiles[counterpart][0] if counterpart in profiles else None
     elif conversation.kind == ConversationKind.EVENT:
         assert access.event is not None
         title = access.event.name

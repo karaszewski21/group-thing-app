@@ -18,9 +18,9 @@ __all__ = ["resolve_organizer_slug", "resolve_organizer_slugs"]
 
 async def resolve_organizer_slug(db: AsyncSession, group_id: uuid.UUID) -> str:
     """The Circle's public-URL slug: the organizer's own `Organization` slug
-    when they have one, otherwise a stable hash (`derive_organizer_slug`)
-    so an organizer who does not want an Organization can still share
-    per-term links. Never `None` — every Circle always has a usable slug.
+    when they have one, else the organizer's party id; a stable `k-<hash>`
+    (`derive_organizer_slug`) only for a Circle without an organizer.
+    Never `None` — every Circle always has a usable slug.
 
     Cross-bounded-context read via a plain function call into
     `app.organizations.service` + FK-id chaining (active `Leadership` ->

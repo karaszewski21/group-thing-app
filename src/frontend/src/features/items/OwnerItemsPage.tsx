@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useOwnerItems, type OwnerRef } from "../../hooks/useOwnerItems";
 import { usePublicOrganization } from "../../hooks/usePublicOrganization";
-import { notFound } from "../../routing/navigation";
+import { Navigate, notFound, useAppSearch } from "../../routing/navigation";
 import { isPartyId } from "../../routing/paths";
 import { OrganizerThemeScope } from "../../theme/OrganizerThemeScope";
 import {
@@ -51,7 +51,8 @@ function OwnerItemsContent({
 }) {
   const [filter, setFilter] = useState<OwnerItemsFilter>("ALL");
   const items = useOwnerItems(ownerRef, filter === "ALL" ? undefined : filter);
-  const view = resolveOwnerItemsView({ organization, items });
+  const search = useAppSearch();
+  const view = resolveOwnerItemsView({ organization, items, search });
   switch (view.kind) {
     case "content": {
       const value: OwnerItemsPageValue = {
@@ -75,6 +76,13 @@ function OwnerItemsContent({
       return notFound();
     case "error":
       throw new OwnerItemsLoadError(view.message);
+    case "redirect":
+      return (
+        <>
+          <OwnerItemsSkeleton />
+          <Navigate to={view.to} replace />
+        </>
+      );
     case "loading":
       return <OwnerItemsSkeleton />;
   }

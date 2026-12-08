@@ -261,6 +261,8 @@ export interface PublicCircleOrganization extends OrganizerTheme {
 export interface PublicCircleResponse {
   id: string;
   name: string;
+  /** The organizer's Organization name, else their profile name (as on
+   * events and search tiles); `null` without a leadership. */
   organizer_display_name: string | null;
   organizer_slug: string | null;
   /** The organizer's person profile (`/<party-id>`), for a circle whose

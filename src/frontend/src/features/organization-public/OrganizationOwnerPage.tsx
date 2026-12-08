@@ -9,7 +9,7 @@ import { useMyOrganization } from "../../hooks/useMyOrganization";
 import { useOrganizationLayout } from "../../hooks/useOrganizationLayout";
 import { useUpdateOrganization } from "../../hooks/useUpdateOrganization";
 import type { LayoutOption } from "../editor/LayoutTab";
-import { DesignSheet, OwnerPageNote } from "../owner-page/DesignSheet";
+import { DesignSheet } from "../owner-page/DesignSheet";
 import { OwnerPageEditingContext, type OwnerPageEditing } from "../owner-page/ownerPageEditing";
 import { useDesignSheet } from "../owner-page/useDesignSheet";
 import { isRecommended, LAYOUT_REGISTRY, resolveLayout } from "./layouts/registry";
@@ -78,7 +78,6 @@ export function OrganizationOwnerPage({ organization, owner: initialOwner }: Org
         layout={layout}
         theme={design.current.theme}
         mode="owner-edit"
-        before={<OwnerPageNote />}
       >
         {design.open && (
           <DesignSheet

@@ -135,17 +135,22 @@ class OrganizationGroupCardResponse(OrganizationGroupResponse):
 
 
 class OrganizationGroupsResponse(BaseModel):
-    """The group list behind `/<org-slug>/groups`: every PUBLIC group the
-    owner leads, newest first, at most `ORGANIZATION_GROUPS_LIMIT`."""
+    """The group list behind `/<org-slug>/groups` and `/<party-id>/groups`:
+    every PUBLIC group the owner leads, newest first, at most
+    `ORGANIZATION_GROUPS_LIMIT`. On a party URL `owner` is the person's
+    Organization when they own an active one (its slug set), else the person."""
 
     owner: OwnerSummaryResponse
     groups: list[OrganizationGroupCardResponse]
 
 
 class OrganizationGroupTermsResponse(BaseModel):
-    """The group page behind `/<org-slug>/group/<group-id>/terms`: the group
-    tile, the group's description (kept off the tile, which the layouts share)
-    and its upcoming terms, earliest first, at most `GROUP_TERMS_LIMIT`."""
+    """The group page behind `/<org-slug>/group/<group-id>/terms` and
+    `/<party-id>/group/<group-id>/terms`: the group tile, the group's
+    description (kept off the tile, which the layouts share) and its upcoming
+    terms, earliest first, at most `GROUP_TERMS_LIMIT`. `owner` as in
+    `OrganizationGroupsResponse`; term paths start with its slug, else the
+    party id."""
 
     owner: OwnerSummaryResponse
     group: OrganizationGroupResponse
@@ -183,7 +188,8 @@ class OwnerMeetingResponse(OwnerNearestDateResponse):
 class OwnerMeetingsResponse(BaseModel):
     """The owner meetings page (`/<org-slug>/meetings`, `/<party-id>/meetings`):
     the owner's upcoming public terms and events, earliest first, at most
-    `OWNER_MEETINGS_LIMIT`."""
+    `OWNER_MEETINGS_LIMIT`. On a party URL `owner` is the person's Organization
+    when they own an active one (its slug set), else the person."""
 
     owner: OwnerSummaryResponse
     meetings: list[OwnerMeetingResponse]

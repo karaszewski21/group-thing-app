@@ -63,8 +63,10 @@ async def _resolve_organizer(db: AsyncSession, group_id: uuid.UUID) -> tuple[str
     `resolve_organizer_slug` each re-running that chain per circle in
     `list_my_attendances`.
 
-    `display_name` is `None` when the Circle has no active `Leadership` OR the
-    organizer party has no `UserProfile` — a missing organizer profile must
+    `display_name` is the organizer's Organization name, else their profile
+    name — the label events and search use too. It is `None` when the Circle
+    has no active `Leadership` OR the organizer party has neither an
+    Organization nor a `UserProfile` — a missing organizer profile must
     degrade gracefully, not 500 the whole attendances response (mirrors how
     `create_rsvp` catches `EntityNotFoundException` for
     `get_profile_by_principal`). `slug` is never `None` (`derive_organizer_slug`).
@@ -77,14 +79,17 @@ async def _resolve_organizer(db: AsyncSession, group_id: uuid.UUID) -> tuple[str
 
     organizer_party_id = await _group_role_party_id(db, leadership.from_role_id)
 
-    display_name: str | None = None
-    try:
-        organizer_profile = await get_profile_by_party(db, organizer_party_id)
-        display_name = organizer_profile.display_name
-    except EntityNotFoundException:
-        display_name = None
-
     organization = await organizations_acl.get_own_organization(db, organizer_party_id)
+    display_name: str | None = None
+    if organization is not None:
+        display_name = organization.name
+    else:
+        try:
+            organizer_profile = await get_profile_by_party(db, organizer_party_id)
+            display_name = organizer_profile.display_name
+        except EntityNotFoundException:
+            display_name = None
+
     slug = derive_organizer_slug(
         group_id, organizer_party_id, organization.slug if organization is not None else None
     )
@@ -200,10 +205,11 @@ async def get_public_circle_view(
     viewer_party_id: uuid.UUID | None = None,
 ) -> PublicCircleResponse:
     """Unauthenticated read assembled server-side in one call: organizer
-    name (via the active `Leadership`, `None` if the Circle currently has
-    no organizer), the organizer's organization slug, one Term, its needed
-    items, and the RSVP'd guardians' display names. Never reads or returns
-    anything about children beyond each guardian's own aggregate
+    name (via the active `Leadership`: their Organization's name, else their
+    profile name; `None` if the Circle currently has no organizer), the
+    organizer's organization slug, one Term, its needed items, and the
+    RSVP'd guardians' display names. Never reads or returns anything about
+    children beyond each guardian's own aggregate
     `child_count` — there is no per-attendee child data anywhere in the
     schema to leak.
 
@@ -230,9 +236,12 @@ async def get_public_circle_view(
     leadership = await get_current_leadership(db, group_id)
     if leadership is not None:
         organizer_party_id = await _group_role_party_id(db, leadership.from_role_id)
-        organizer_profile = await get_profile_by_party(db, organizer_party_id)
-        organizer_display_name = organizer_profile.display_name
         organization = await organizations_acl.get_own_organization(db, organizer_party_id)
+        if organization is not None:
+            organizer_display_name = organization.name
+        else:
+            organizer_profile = await get_profile_by_party(db, organizer_party_id)
+            organizer_display_name = organizer_profile.display_name
     organizer_slug = derive_organizer_slug(
         group_id, organizer_party_id, organization.slug if organization is not None else None
     )

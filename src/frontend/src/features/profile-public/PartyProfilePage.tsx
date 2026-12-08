@@ -2,7 +2,7 @@
 
 import { useMyProfile } from "../../hooks/useMyProfile";
 import { usePartyProfile } from "../../hooks/usePartyProfile";
-import { notFound } from "../../routing/navigation";
+import { Navigate, notFound, useAppSearch } from "../../routing/navigation";
 import { OrganizerThemeScope } from "../../theme/OrganizerThemeScope";
 import { ProfileLayoutRenderer } from "./layouts/ProfileLayoutRenderer";
 import { PartyProfileLoadError, PartyProfilePageContext } from "./PartyProfileContext";
@@ -13,18 +13,26 @@ import { resolvePartyProfileView } from "./partyProfileViewState";
 /** `/:partyId`: a person's public profile in the layout and colors they
  * chose. Shows exactly one screen per `resolvePartyProfileView` state and
  * gives the layout's blocks their data through `PartyProfilePageContext`.
- * It stays the person's page when they also own an Organization. The
- * person themself gets their own controls on it (`ProfileOwnerPage`) once
- * their own profile has loaded. */
+ * Visitors of a person who owns an Organization are redirected to it; the
+ * person themself stays and gets their own controls (`ProfileOwnerPage`)
+ * once their own profile has loaded. */
 export function PartyProfilePage({ partyId }: { partyId: string }) {
   const profile = usePartyProfile(partyId);
-  const view = resolvePartyProfileView(profile);
+  const search = useAppSearch();
+  const view = resolvePartyProfileView({ ...profile, search });
   const isMe = view.kind === "content" && view.profile.is_me;
   // Re-read while photos await moderation, so their badges clear on their own.
   const me = useMyProfile({ enabled: isMe, pollPendingMedia: true });
   switch (view.kind) {
     case "loading":
       return <PartyProfileSkeleton />;
+    case "redirect":
+      return (
+        <>
+          <PartyProfileSkeleton />
+          <Navigate to={view.to} replace />
+        </>
+      );
     case "notFound":
       return notFound();
     case "error":

@@ -11,13 +11,13 @@ import { ORGANIZATION_GROUPS_LOAD_ERROR } from "./organizationGroupsViewState";
 const RETRY_BUTTON =
   "min-h-[44px] font-bold text-primary-fg underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
-/** The route's `not-found.tsx`: an unknown Organization. */
+/** The route's `not-found.tsx`: an unknown Organization or party. */
 export function OrganizationGroupsNotFound() {
-  return <NotFoundFrame message="Ta organizacja nie istnieje." />;
+  return <NotFoundFrame message="Ta strona nie istnieje albo nie jest publiczna." />;
 }
 
-/** The route's `error.tsx`. "Spróbuj ponownie" clears the failed reads
- * before re-rendering the page, so they fetch again. */
+/** The route's `error.tsx`. "Spróbuj ponownie" clears the failed reads of
+ * every owner (by prefix) before re-rendering the page, so they fetch again. */
 export function OrganizationGroupsError({ error, reset }: { error: Error; reset: () => void }) {
   const queryClient = useQueryClient();
   const message = error instanceof OrganizationGroupsLoadError ? error.message : ORGANIZATION_GROUPS_LOAD_ERROR;

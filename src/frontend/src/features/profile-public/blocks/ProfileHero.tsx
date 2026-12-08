@@ -1,6 +1,7 @@
 "use client";
 
 import { familyInitials, familyTone } from "../../../components/shared/Avatar";
+import { DesignButton } from "../../owner-page/DesignSheet";
 import { PhotoSlotButton } from "../../owner-page/PhotoSlotButton";
 import { SafeImage } from "../../product/ItemGallery";
 import { usePartyProfilePage } from "../PartyProfileContext";
@@ -10,7 +11,8 @@ const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus
 const PILL = `flex min-h-10 items-center rounded-full bg-paper/95 px-3.5 text-[13.5px] font-extrabold text-ink shadow-md hover:bg-paper ${FOCUS_RING}`;
 
 /** The banner (the cover photo, else the page's colors) as a rounded card
- * with "Wróć" and, for the person themself, 📷 over it, and the avatar (else
+ * with "Wróć" and, for the person themself, 🎨 "Zmień design" beside it
+ * (top left) and 📷 "Zmień baner" top right, and the avatar (else
  * initials, with the person's own 📷) overlapping its lower-left edge. */
 export function ProfileHero() {
   const { profile } = usePartyProfilePage();
@@ -21,8 +23,11 @@ export function ProfileHero() {
         {profile.cover && (
           <SafeImage src={profile.cover.url} alt="" className="absolute inset-0 block h-full w-full object-cover" placeholderSize={32} />
         )}
-        <BackButton className={`absolute top-2.5 left-2.5 gap-1.5 ${PILL}`} />
-        <PhotoSlotButton kind="COVER" look="pill" className="absolute right-2.5 bottom-2.5" />
+        <div className="absolute top-2.5 left-2.5 z-[2] flex items-center gap-2 lg:top-4 lg:left-4">
+          <BackButton className={`gap-1.5 ${PILL}`} />
+          <DesignButton className="relative" />
+        </div>
+        <PhotoSlotButton kind="COVER" look="pill" className="absolute top-2.5 right-2.5 lg:top-4 lg:right-4" />
       </div>
       <div className="relative z-[1] -mt-[46px] ml-3.5 w-fit lg:-mt-[70px] lg:ml-7">
         {profile.avatar ? (

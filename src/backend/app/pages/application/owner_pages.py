@@ -6,6 +6,13 @@ the person profile behind `/<party-id>` and the owner meetings lists behind
 (`list_owner_dates`) and the recent items also feed the organization page
 layouts.
 
+Organization URLs list only the owner's own dates (terms of circles it leads,
+events it authored). A party URL answers with the Organization-first owner
+(`party_owner_summary`): the Organization's name and slug when the person owns
+an active one, so the client redirects to its page, and then also only own
+dates; a person without one keeps the dates they attend too. The person
+profile always shows the person.
+
 Each read is a fixed number of statements, independent of the number of
 items or dates. The listed items are inventory's listed-items select (through
 `inventory_acl`) joined with groups' pending swap proposals; groups SQL, the
@@ -190,10 +197,10 @@ async def list_owner_dates(
 
 
 async def get_owner_nearest(
-    db: AsyncSession, party_id: uuid.UUID
+    db: AsyncSession, party_id: uuid.UUID, *, own_only: bool = False
 ) -> OwnerNearestDateResponse | None:
     """The first of `list_owner_dates`."""
-    dates = await list_owner_dates(db, party_id, 1)
+    dates = await list_owner_dates(db, party_id, 1, own_only=own_only)
     return dates[0] if dates else None
 
 
@@ -208,11 +215,25 @@ async def _organization_link(
 
 
 def person_summary(profile: users_acl.UserProfile) -> OwnerSummaryResponse:
-    """The person themself, on their own pages (`/<party-id>…`): always their
-    profile name and no slug, even when they also own an Organization — the
-    person and the Organization are separate."""
+    """The person themself, on the person profile (`/<party-id>`): always
+    their profile name and no slug, even when they also own an Organization
+    (the profile links to it through `organization`)."""
     return OwnerSummaryResponse(
         party_id=profile.party_id, display_name=profile.display_name, slug=None
+    )
+
+
+async def party_owner_summary(
+    db: AsyncSession, profile: users_acl.UserProfile
+) -> OwnerSummaryResponse:
+    """The owner of a party URL's items, meetings and group pages: the
+    Organization's name and slug when the person owns an active one, else the
+    person (`person_summary`). A set slug tells the client to redirect."""
+    organization = await organizations_acl.get_own_organization(db, profile.party_id)
+    if organization is None:
+        return person_summary(profile)
+    return OwnerSummaryResponse(
+        party_id=profile.party_id, display_name=organization.name, slug=organization.slug
     )
 
 
@@ -224,6 +245,8 @@ async def _build_page(
     mode: ExchangeMode | None,
     storage: ObjectStorage | None,
     principal: Principal | None,
+    *,
+    own_only: bool,
 ) -> OwnerItemsPageResponse:
     total = counts.GIFT + counts.SWAP + counts.POINTS if mode is None else getattr(counts, mode)
     items = await _list_owner_items(
@@ -237,7 +260,7 @@ async def _build_page(
     )
     return OwnerItemsPageResponse(
         owner=owner,
-        nearest=await get_owner_nearest(db, owner.party_id),
+        nearest=await get_owner_nearest(db, owner.party_id, own_only=own_only),
         counts=counts,
         items=items,
         total=total,
@@ -259,7 +282,7 @@ async def get_organization_owner_items(
         party_id=owner_party_id, display_name=organization.name, slug=organization.slug
     )
     counts = await groups_acl.owner_item_counts(db, owner_party_id)
-    return await _build_page(db, owner, counts, params, mode, storage, principal)
+    return await _build_page(db, owner, counts, params, mode, storage, principal, own_only=True)
 
 
 async def get_party_owner_items(
@@ -271,17 +294,21 @@ async def get_party_owner_items(
     principal: Principal | None = None,
 ) -> OwnerItemsPageResponse:
     """404 when the party has no user profile (e.g. an Organization's own
-    party) or no listed item at all, so a bare party id does not reveal a
-    private person's name. The owner is the person (`person_summary`)."""
+    party), or when a person without an Organization has no listed item at
+    all, so a bare party id does not reveal a private person's name. An
+    Organization owner gets the Organization as the owner
+    (`party_owner_summary`) even with nothing listed, and only own dates."""
     profile = await users_acl.get_profile_by_party(db, party_id)
+    owner = await party_owner_summary(db, profile)
     counts = await groups_acl.owner_item_counts(db, party_id)
-    if counts.GIFT + counts.SWAP + counts.POINTS == 0:
+    if owner.slug is None and counts.GIFT + counts.SWAP + counts.POINTS == 0:
         raise EntityNotFoundException("Party", party_id)
-    owner = person_summary(profile)
-    return await _build_page(db, owner, counts, params, mode, storage, principal)
+    return await _build_page(
+        db, owner, counts, params, mode, storage, principal, own_only=owner.slug is not None
+    )
 
 
-async def _account_profile(db: AsyncSession, party_id: uuid.UUID) -> users_acl.UserProfile:
+async def account_profile(db: AsyncSession, party_id: uuid.UUID) -> users_acl.UserProfile:
     """The person's profile when it belongs to an account; a family member
     added without one (e.g. a child) has no public page, so it 404s like an
     unknown party."""
@@ -299,15 +326,19 @@ async def get_party_profile(
 ) -> PartyProfileResponse:
     """Every account's profile is public, also with nothing listed or
     planned yet (the page then shows empty boxes); 404 for a party without an
-    account profile (`_account_profile`). Exposed: the bio the person wrote
-    for others, approved media, public dates and listed items."""
-    profile = await _account_profile(db, party_id)
+    account profile (`account_profile`). Exposed: the bio the person wrote
+    for others, approved media, public dates and listed items. An
+    Organization owner's visitors get only own dates, as on the
+    Organization's pages; the owner still sees the attended ones."""
+    profile = await account_profile(db, party_id)
     counts = await groups_acl.owner_item_counts(db, party_id)
     viewer_party_id = await groups_acl.resolve_viewer_party_id(db, principal)
     public_media = await media_acl.load_public_media(db, storage, party_id)
+    organization = await _organization_link(db, party_id)
+    is_me = viewer_party_id == party_id
     return PartyProfileResponse(
         owner=person_summary(profile),
-        organization=await _organization_link(db, party_id),
+        organization=organization,
         bio=profile.bio,
         logo=public_media.logo,
         avatar=public_media.avatar,
@@ -317,12 +348,14 @@ async def get_party_profile(
         palette_preset=profile.palette_preset,
         primary_color=profile.primary_color,
         accent_color=profile.accent_color,
-        nearest=await get_owner_nearest(db, party_id),
+        nearest=await get_owner_nearest(
+            db, party_id, own_only=organization is not None and not is_me
+        ),
         counts=counts,
         recent_items=await list_owner_recent_items(
             db, party_id, PROFILE_RECENT_ITEMS, storage, viewer_party_id
         ),
-        is_me=viewer_party_id == party_id,
+        is_me=is_me,
     )
 
 
@@ -330,12 +363,12 @@ BANNER_THUMB_RENDITION = "w400.webp"
 
 
 async def _list_owner_meetings(
-    db: AsyncSession, party_id: uuid.UUID, storage: ObjectStorage | None
+    db: AsyncSession, party_id: uuid.UUID, storage: ObjectStorage | None, *, own_only: bool
 ) -> list[OwnerMeetingResponse]:
     """`list_owner_dates` drawn as the search tiles: each term with its scene
     avatar and attendance points, each event with its banner thumbnail. Two
     statements on top, whatever the number of dates."""
-    dates = await list_owner_dates(db, party_id, OWNER_MEETINGS_LIMIT)
+    dates = await list_owner_dates(db, party_id, OWNER_MEETINGS_LIMIT, own_only=own_only)
     tiles = {
         row.id: row
         for row in await groups_acl.load_term_tiles(
@@ -378,17 +411,19 @@ async def get_organization_owner_meetings(
         owner=OwnerSummaryResponse(
             party_id=owner_party_id, display_name=organization.name, slug=organization.slug
         ),
-        meetings=await _list_owner_meetings(db, owner_party_id, storage),
+        meetings=await _list_owner_meetings(db, owner_party_id, storage, own_only=True),
     )
 
 
 async def get_party_owner_meetings(
     db: AsyncSession, party_id: uuid.UUID, storage: ObjectStorage | None
 ) -> OwnerMeetingsResponse:
-    """`/<party-id>/meetings`, public like the profile (`_account_profile`).
-    The owner is the person (`person_summary`)."""
-    profile = await _account_profile(db, party_id)
+    """`/<party-id>/meetings`, public like the profile (`account_profile`).
+    The owner is Organization-first (`party_owner_summary`); an Organization
+    owner gets only own dates, as on the Organization's URL."""
+    profile = await account_profile(db, party_id)
+    owner = await party_owner_summary(db, profile)
     return OwnerMeetingsResponse(
-        owner=person_summary(profile),
-        meetings=await _list_owner_meetings(db, party_id, storage),
+        owner=owner,
+        meetings=await _list_owner_meetings(db, party_id, storage, own_only=owner.slug is not None),
     )

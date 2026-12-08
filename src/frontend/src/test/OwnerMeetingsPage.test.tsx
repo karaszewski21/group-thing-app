@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { PublicOrganizationResponse } from "../api/organizations";
@@ -7,7 +7,7 @@ import type { OwnerMeeting, OwnerMeetingsResponse } from "../api/ownerItems";
 import * as ownerItemsApi from "../api/ownerItems";
 import { ownerMeetingsRouteElement } from "./itemRoute";
 import { createQueryWrapper } from "./queryClient";
-import { getTestRouter, renderWithRoute } from "./renderWithRoute";
+import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
 
 vi.mock("../api/organizations", () => ({
   getPublicOrganization: vi.fn(),
@@ -156,6 +156,27 @@ describe("OwnerMeetingsPage", () => {
     await renderAt(`/${PARTY_ID}/meetings?x=1`);
 
     expect(await screen.findByText("Ania nie ma teraz zaplanowanych spotkań")).toBeInTheDocument();
+    expect(getTestRouter().calls).toEqual([]);
+  });
+
+  it("sends a party URL of an Organization owner to the Organization's meetings, keeping the query", async () => {
+    vi.mocked(ownerItemsApi.getPartyOwnerMeetings).mockResolvedValue(meetings());
+    vi.mocked(ownerItemsApi.getOrganizationOwnerMeetings).mockResolvedValue(meetings());
+
+    await renderAt(`/${PARTY_ID}/meetings?x=1`);
+
+    await waitFor(() => expect(getTestLocation().pathname).toBe(`/${SLUG}/meetings`));
+    expect(getTestLocation().search).toBe("?x=1");
+    expect(getTestRouter().calls).toEqual([{ method: "replace", url: `/${SLUG}/meetings?x=1`, scroll: true }]);
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it("never redirects from the Organization's own URL", async () => {
+    vi.mocked(ownerItemsApi.getOrganizationOwnerMeetings).mockResolvedValue(meetings());
+
+    await renderAt(`/${SLUG}/meetings?x=1`);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Spotkania: Akademia Orlik" })).toBeInTheDocument();
     expect(getTestRouter().calls).toEqual([]);
   });
 

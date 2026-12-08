@@ -66,7 +66,28 @@ describe("resolveOwnerItemsView", () => {
       itemsRead({ owner: ORG_OWNER }),
       { kind: "content", owner: ORG_OWNER, counts: COUNTS, organization: ORGANIZATION },
     ],
+    [
+      "party URL of an Organization owner redirects with the query",
+      PARTY_REF,
+      null,
+      itemsRead({ owner: ORG_OWNER }),
+      { kind: "redirect", to: "/orlik/items?event=e9" },
+    ],
+    [
+      "party URL 404 wins over the redirect",
+      PARTY_REF,
+      null,
+      itemsRead({ owner: ORG_OWNER, notFound: true }),
+      { kind: "notFound" },
+    ],
+    [
+      "party URL error wins over the redirect",
+      PARTY_REF,
+      null,
+      itemsRead({ owner: ORG_OWNER, error: "boom" }),
+      { kind: "error", message: OWNER_ITEMS_LOAD_ERROR },
+    ],
   ])("%s", (_name, _ownerRef, organization, items, expected) => {
-    expect(resolveOwnerItemsView({ organization, items })).toEqual(expected);
+    expect(resolveOwnerItemsView({ organization, items, search: "?event=e9" })).toEqual(expected);
   });
 });

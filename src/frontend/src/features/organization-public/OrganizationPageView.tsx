@@ -15,8 +15,6 @@ interface OrganizationPageViewProps {
   layout: PageLayoutDefinition;
   theme: OrganizerTheme;
   mode: RenderMode;
-  /** Above the layout, e.g. the owner's note. */
-  before?: ReactNode;
   /** Inside the page's colors, after it: the owner's sheets and messages. */
   children?: ReactNode;
 }
@@ -27,7 +25,6 @@ export function OrganizationPageView({
   layout,
   theme,
   mode,
-  before,
   children,
 }: OrganizationPageViewProps) {
   const directory = useOrganizationLayout(organization.slug, layout.key);
@@ -41,7 +38,6 @@ export function OrganizationPageView({
   return (
     <OrganizerThemeScope theme={theme} fill>
       <PageFrame>
-        {before}
         <LayoutRenderer layout={layout} data={pageData} mode={mode} />
       </PageFrame>
       {children}

@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { BlockSkeleton } from "../../components/shared/BlockSkeleton";
 import { PageFrame } from "../../components/shared/PageFrame";
 import { Skeleton } from "../../components/shared/Skeleton";
 import { useAppNavigate, useHasInAppHistory } from "../../routing/navigation";
@@ -45,18 +44,50 @@ export function PartyProfileFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** The route's `loading.tsx` and the page before the profile loads: the
- * banner, the avatar and the item grid. */
+/** One item card's shape: the square photo and the name's two lines. */
+function ItemCardSkeleton() {
+  return (
+    <div className="flex flex-col rounded-[20px] border border-line bg-paper p-2 md:rounded-[22px] md:p-2.5">
+      <Skeleton className="aspect-square w-full rounded-[14px] md:rounded-2xl" />
+      <Skeleton className="mt-2.5 h-3.5 w-4/5 rounded-md" />
+      <Skeleton className="mt-1.5 mb-1 h-3 w-1/2 rounded-md" />
+    </div>
+  );
+}
+
+/** The route's `loading.tsx` and the page before the profile loads, laid
+ * out like the BANNER layout: the rounded banner, the avatar overlapping its
+ * lower-left edge, the name, the bio, the count pill and the item grid. */
 export function PartyProfileSkeleton() {
   return (
     <PartyProfileColumn>
-      <div aria-busy="true" className="flex flex-col">
+      <div aria-busy="true" className="flex flex-col gap-6 lg:gap-8">
         <span className="sr-only">Wczytywanie…</span>
-        <Skeleton className="h-36 w-full" />
-        <Skeleton className="mx-auto -mt-10 size-20 rounded-full border-[3px] border-paper" />
-        <div className="flex flex-col gap-5 px-6 pt-4">
-          <Skeleton className="mx-auto h-7 w-48 rounded-xl" />
-          <BlockSkeleton shape="grid" />
+        <div className="flex flex-col">
+          <div className="px-3 pt-2.5">
+            <div className="relative h-[150px] rounded-[22px] bg-line/60 lg:aspect-[366/150] lg:h-auto lg:rounded-[28px]">
+              <Skeleton className="absolute top-2.5 left-2.5 h-10 w-20 rounded-full" tone="paper" />
+            </div>
+            <div className="relative z-[1] -mt-[46px] ml-3.5 w-fit lg:-mt-[70px] lg:ml-7">
+              <span className="block size-[92px] rounded-full border-4 border-paper bg-paper lg:size-[140px] lg:border-[5px]">
+                <Skeleton className="size-full rounded-full" />
+              </span>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2.5 px-4 pt-3 lg:-mt-[66px] lg:max-w-[780px] lg:pt-0 lg:pr-7 lg:pl-[196px]">
+            <Skeleton className="h-7 w-52 rounded-xl lg:h-9 lg:w-72" />
+            <Skeleton className="h-3.5 w-[90%] rounded-md" />
+            <Skeleton className="h-3.5 w-3/5 rounded-md" />
+            <Skeleton className="h-6 w-56 rounded-full" />
+          </div>
+        </div>
+        <div className="flex flex-col gap-3 px-6 lg:max-w-[calc(100%-376px)]">
+          <Skeleton className="h-6 w-48 rounded-lg" />
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
+            {[0, 1, 2, 3].map((index) => (
+              <ItemCardSkeleton key={index} />
+            ))}
+          </div>
         </div>
       </div>
     </PartyProfileColumn>

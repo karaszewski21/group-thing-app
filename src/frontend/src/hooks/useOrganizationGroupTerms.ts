@@ -1,7 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { getOrganizationGroupTerms, type OrganizationGroupTermsResponse } from "../api/organizations";
+import {
+  getOrganizationGroupTerms,
+  getPartyGroupTerms,
+  type OrganizationGroupTermsResponse,
+} from "../api/organizations";
 import { extractProblemMessage, hasStatus } from "../api/problem";
+import type { OwnerRef } from "./useOwnerItems";
 
 export const ORGANIZATION_GROUP_TERMS_KEY = "organizationGroupTerms";
 
@@ -13,13 +18,16 @@ interface UseOrganizationGroupTermsResult {
   refetch: () => Promise<void>;
 }
 
-/** One group of the Organization with its upcoming terms, behind
- * `/:slug/group/:groupId/terms`. Not personalised, so the viewer is not in
- * the key. */
-export function useOrganizationGroupTerms(slug: string, groupId: string): UseOrganizationGroupTermsResult {
+/** One public group of the owner with its upcoming terms, behind
+ * `/:slug/group/:groupId/terms` (an Organization or, by party id, a person).
+ * Not personalised, so the viewer is not in the key. */
+export function useOrganizationGroupTerms(owner: OwnerRef, groupId: string): UseOrganizationGroupTermsResult {
   const query = useQuery({
-    queryKey: [ORGANIZATION_GROUP_TERMS_KEY, slug, groupId],
-    queryFn: () => getOrganizationGroupTerms(slug, groupId),
+    queryKey: [ORGANIZATION_GROUP_TERMS_KEY, owner, groupId],
+    queryFn: () =>
+      owner.kind === "organization"
+        ? getOrganizationGroupTerms(owner.slug, groupId)
+        : getPartyGroupTerms(owner.partyId, groupId),
   });
   const { refetch: refetchQuery } = query;
   const refetch = useCallback(async () => {

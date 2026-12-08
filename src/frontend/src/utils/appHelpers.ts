@@ -273,8 +273,8 @@ export function initials(name: string): string {
 }
 
 /** Public per-term URL. `group.organizer_slug` is always set by the backend
- * (the organizer's Organization slug, or a stable `k-<hash>` when they have
- * no Organization) — the `?? "krag"` only guards the `GET /api/groups` list
+ * (the organizer's Organization slug, else the organizer's party id; a stable
+ * `k-<hash>` only for a Circle without an organizer) — the `?? "krag"` only guards the `GET /api/groups` list
  * response, which the Panel never uses to build these links. */
 export function termPublicPath(group: GroupResponse, termId: string): string {
   return circleTermPath(group.organizer_slug ?? "krag", group.id, termId);

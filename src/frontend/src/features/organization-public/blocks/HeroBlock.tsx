@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { PublicMedia } from "../../../api/media";
 import { familyInitials } from "../../../components/shared/Avatar";
 import { isValidImageUrl } from "../../../utils/url";
+import { DesignButton } from "../../owner-page/DesignSheet";
 import { EditableName } from "../../owner-page/EditableText";
 import { PhotoSlotButton } from "../../owner-page/PhotoSlotButton";
 import type { BlockProps } from "../layouts/types";
@@ -59,7 +60,7 @@ function HeroLogo({
           {initials}
         </span>
       )}
-      <PhotoSlotButton kind="LOGO" look="badge" className="absolute -right-2 -bottom-1.5" />
+      <PhotoSlotButton kind="LOGO" look="badge" className="absolute -right-1.5 -bottom-1" />
     </span>
   );
 }
@@ -69,7 +70,8 @@ function HeroLogo({
  * colors) with the logo and name in its lower corner; `centered` is the LINKS
  * hero on the primary page, its banner fading into that color; `compact` is a
  * rounded banner strip that the logo and name overlap, with the share action.
- * The owner's 📷 sits on the banner and the logo, ✏️ next to the name. */
+ * On every banner the owner's 🎨 "Zmień design" sits top left and 📷 "Zmień
+ * baner" top right; 📷 also on the logo, ✏️ next to the name. */
 export function HeroBlock({ data, variant }: BlockProps) {
   const { name, slug, logo, cover } = data.organization;
   const initials = familyInitials(name);
@@ -85,7 +87,8 @@ export function HeroBlock({ data, variant }: BlockProps) {
       <header className="px-3 pt-3">
         <div className={`relative h-30 overflow-hidden rounded-[20px] lg:aspect-[366/120] lg:h-auto lg:rounded-[28px] ${overCover ? "bg-primary" : COLOR_BAND}`}>
           {coverPhoto("absolute inset-0 block h-full w-full object-cover")}
-          <PhotoSlotButton kind="COVER" look="pill" className="absolute right-2.5 bottom-2.5" />
+          <DesignButton className="absolute top-2.5 left-2.5 lg:top-4 lg:left-4" />
+          <PhotoSlotButton kind="COVER" look="pill" className="absolute top-2.5 right-2.5 lg:top-4 lg:right-4" />
         </div>
         <div className="relative flex items-start gap-3 px-1.5 lg:gap-5 lg:px-7">
           <HeroLogo
@@ -127,7 +130,8 @@ export function HeroBlock({ data, variant }: BlockProps) {
               <span aria-hidden="true" className={CENTERED_SCRIM} />
             </>
           )}
-          <PhotoSlotButton kind="COVER" look="pill" className="absolute top-2.5 right-2.5" />
+          <DesignButton className="absolute top-2.5 left-2.5 lg:top-4 lg:left-4" />
+          <PhotoSlotButton kind="COVER" look="pill" className="absolute top-2.5 right-2.5 lg:top-4 lg:right-4" />
         </div>
         <div className="relative -mt-12 flex flex-col items-center lg:-mt-16">
           <HeroLogo
@@ -162,6 +166,7 @@ export function HeroBlock({ data, variant }: BlockProps) {
             <span aria-hidden="true" className={COVER_SCRIM} />
           </>
         )}
+        <DesignButton className="absolute top-2.5 left-2.5 lg:top-4 lg:left-4" />
         <PhotoSlotButton kind="COVER" look="pill" className="absolute top-2.5 right-2.5 lg:top-4 lg:right-4" />
         <div className="absolute inset-x-3.5 bottom-3.5 flex items-end gap-3 lg:inset-x-6 lg:bottom-6 lg:gap-4">
           <HeroLogo

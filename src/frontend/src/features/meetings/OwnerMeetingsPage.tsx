@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { OwnerRef } from "../../hooks/useOwnerItems";
 import { useOwnerMeetings } from "../../hooks/useOwnerMeetings";
 import { usePublicOrganization } from "../../hooks/usePublicOrganization";
-import { notFound } from "../../routing/navigation";
+import { Navigate, notFound, useAppSearch } from "../../routing/navigation";
 import { isPartyId } from "../../routing/paths";
 import { OrganizerThemeScope } from "../../theme/OrganizerThemeScope";
 import { OwnerMeetingsLoadError, OwnerMeetingsPageContext } from "./OwnerMeetingsContext";
@@ -46,7 +46,8 @@ function OwnerMeetingsContent({
   children: ReactNode;
 }) {
   const meetings = useOwnerMeetings(ownerRef);
-  const view = resolveOwnerMeetingsView({ organization, meetings });
+  const search = useAppSearch();
+  const view = resolveOwnerMeetingsView({ organization, meetings, search });
   switch (view.kind) {
     case "content": {
       const frame = <OwnerMeetingsFrame>{children}</OwnerMeetingsFrame>;
@@ -62,6 +63,13 @@ function OwnerMeetingsContent({
       return notFound();
     case "error":
       throw new OwnerMeetingsLoadError(view.message);
+    case "redirect":
+      return (
+        <>
+          <OwnerMeetingsSkeleton />
+          <Navigate to={view.to} replace />
+        </>
+      );
     case "loading":
       return <OwnerMeetingsSkeleton />;
   }

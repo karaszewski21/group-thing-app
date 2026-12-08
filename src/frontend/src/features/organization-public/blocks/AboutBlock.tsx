@@ -11,7 +11,7 @@ export function isAboutEmpty(data: OrganizerPageData): boolean {
 
 /** The organization's description with its formatting (`RichText`), its
  * first four lines with "Czytaj więcej" when it is longer. `on-primary` is for the
- * primary-colored LINKS page. The owner edits it in place (the pencil), or adds
+ * primary-colored LINKS page. The owner edits it in a sheet (the pencil), or adds
  * one ("Dodaj opis") when there is none. */
 export function AboutBlock({ data, variant }: BlockProps) {
   const onPrimary = variant === "on-primary";

@@ -7,7 +7,9 @@ their badge, whose reserver name only a logged-in viewer gets, so the router
 never lets a shared cache keep a personalised response.
 
 `get_organization_group_terms` builds one group's page with its upcoming
-terms. Each read is a fixed number of statements, every list capped in SQL.
+terms. `get_party_groups` / `get_party_group_terms` serve the same two pages
+on `/<party-id>/…`, with the Organization as the owner when the person owns
+one. Each read is a fixed number of statements, every list capped in SQL.
 Groups SQL and the upcoming-events reads come through `groups_acl`, places
 through `locations_acl`; the owner, the recent items and the upcoming dates
 come from `owner_pages`."""
@@ -167,19 +169,14 @@ async def get_organization_layout(
     )
 
 
-async def get_organization_groups(
-    db: AsyncSession, slug: str, storage: ObjectStorage | None
+async def _owner_groups(
+    db: AsyncSession, owner: OwnerSummaryResponse, storage: ObjectStorage | None
 ) -> OrganizationGroupsResponse:
-    """Every PUBLIC group the owner leads, newest first, each with its next
-    term and description. 404 as for the layouts."""
-    organization, owner_party_id = await owner_pages.resolve_organization_owner(db, slug)
     rows = await groups_acl.list_owner_public_groups(
-        db, owner_party_id, clock.local_now(), ORGANIZATION_GROUPS_LIMIT
+        db, owner.party_id, clock.local_now(), ORGANIZATION_GROUPS_LIMIT
     )
     return OrganizationGroupsResponse(
-        owner=OwnerSummaryResponse(
-            party_id=owner_party_id, display_name=organization.name, slug=organization.slug
-        ),
+        owner=owner,
         groups=[
             OrganizationGroupCardResponse(
                 **_group_tile(row, storage).model_dump(), description=row.description
@@ -189,15 +186,15 @@ async def get_organization_groups(
     )
 
 
-async def get_organization_group_terms(
-    db: AsyncSession, slug: str, group_id: uuid.UUID, storage: ObjectStorage | None
+async def _owner_group_terms(
+    db: AsyncSession,
+    owner: OwnerSummaryResponse,
+    group_id: uuid.UUID,
+    storage: ObjectStorage | None,
 ) -> OrganizationGroupTermsResponse:
-    """404 as for the layouts, and when the group is not one of the owner's
-    PUBLIC, non-deleted groups."""
-    organization, owner_party_id = await owner_pages.resolve_organization_owner(db, slug)
     now = clock.local_now()
     groups = await groups_acl.list_owner_public_groups(
-        db, owner_party_id, now, 1, group_id=group_id
+        db, owner.party_id, now, 1, group_id=group_id
     )
     if not groups:
         raise EntityNotFoundException("Group", group_id)
@@ -205,10 +202,9 @@ async def get_organization_group_terms(
     locations = await locations_acl.get_locations_by_ids(
         db, {row.location_id for row in rows if row.location_id is not None}
     )
+    prefix = owner.slug or str(owner.party_id)
     return OrganizationGroupTermsResponse(
-        owner=OwnerSummaryResponse(
-            party_id=owner_party_id, display_name=organization.name, slug=organization.slug
-        ),
+        owner=owner,
         group=_group_tile(groups[0], storage),
         description=groups[0].description,
         terms=[
@@ -218,8 +214,55 @@ async def get_organization_group_terms(
                 description=description,
                 location_name=locations[location_id].label if location_id in locations else None,
                 attendee_count=attendee_count,
-                path=term_path(organization.slug, group_id, term_id),
+                path=term_path(prefix, group_id, term_id),
             )
             for term_id, occurs_on, description, location_id, attendee_count in rows
         ],
     )
+
+
+async def _organization_owner(db: AsyncSession, slug: str) -> OwnerSummaryResponse:
+    organization, owner_party_id = await owner_pages.resolve_organization_owner(db, slug)
+    return OwnerSummaryResponse(
+        party_id=owner_party_id, display_name=organization.name, slug=organization.slug
+    )
+
+
+async def _party_owner(db: AsyncSession, party_id: uuid.UUID) -> OwnerSummaryResponse:
+    profile = await owner_pages.account_profile(db, party_id)
+    return await owner_pages.party_owner_summary(db, profile)
+
+
+async def get_organization_groups(
+    db: AsyncSession, slug: str, storage: ObjectStorage | None
+) -> OrganizationGroupsResponse:
+    """Every PUBLIC group the owner leads, newest first, each with its next
+    term and description. 404 as for the layouts."""
+    return await _owner_groups(db, await _organization_owner(db, slug), storage)
+
+
+async def get_organization_group_terms(
+    db: AsyncSession, slug: str, group_id: uuid.UUID, storage: ObjectStorage | None
+) -> OrganizationGroupTermsResponse:
+    """404 as for the layouts, and when the group is not one of the owner's
+    PUBLIC, non-deleted groups."""
+    return await _owner_group_terms(db, await _organization_owner(db, slug), group_id, storage)
+
+
+async def get_party_groups(
+    db: AsyncSession, party_id: uuid.UUID, storage: ObjectStorage | None
+) -> OrganizationGroupsResponse:
+    """`get_organization_groups` for `/<party-id>/groups`, with the
+    Organization as the owner when the person owns an active one. 404 for a
+    party without an account profile."""
+    return await _owner_groups(db, await _party_owner(db, party_id), storage)
+
+
+async def get_party_group_terms(
+    db: AsyncSession, party_id: uuid.UUID, group_id: uuid.UUID, storage: ObjectStorage | None
+) -> OrganizationGroupTermsResponse:
+    """`get_organization_group_terms` for `/<party-id>/group/<group-id>/terms`:
+    the owner as in `get_party_groups`, term paths under the owner's slug, else
+    the party id. 404 as there, and when the group is not one of the party's
+    PUBLIC, non-deleted groups."""
+    return await _owner_group_terms(db, await _party_owner(db, party_id), group_id, storage)

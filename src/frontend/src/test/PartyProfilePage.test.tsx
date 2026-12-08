@@ -9,7 +9,7 @@ import type { MyProfileResponse } from "../api/people";
 import { findPreset } from "../theme/palettes";
 import { ownerRouteElement } from "./itemRoute";
 import { createQueryWrapper } from "./queryClient";
-import { getTestLocation, renderWithRoute } from "./renderWithRoute";
+import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
 
 const mockAuth: { token: string | null; username: string | null } = { token: null, username: null };
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => mockAuth }));
@@ -194,12 +194,15 @@ describe("PartyProfilePage", () => {
 
     await renderAt(`/${PARTY_ID}`);
     fireEvent.click(await screen.findByRole("button", { name: "Zmień opis" }));
-    const field = screen.getByRole("textbox", { name: "O mnie" });
+    const sheet = screen.getByRole("dialog", { name: "O mnie" });
+    const field = within(sheet).getByRole("textbox", { name: "O mnie" });
     expect(field).toHaveValue("Oddaję ubranka po córce.");
+    expect(within(sheet).getByRole("toolbar", { name: "Formatowanie opisu" })).toBeInTheDocument();
     fireEvent.change(field, { target: { value: "  " } });
     fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
 
     await waitFor(() => expect(peopleApi.updateMyProfileAppearance).toHaveBeenCalledWith({ bio: null }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "O mnie" })).not.toBeInTheDocument());
     expect(peopleApi.updateMyProfile).not.toHaveBeenCalled();
   });
 
@@ -308,17 +311,35 @@ describe("PartyProfilePage", () => {
     expect(screen.queryByRole("link", { name: "Dodaj termin" })).not.toBeInTheDocument();
   });
 
-  it("keeps an Organization owner on their own profile, linking the owner to the Organization's page", async () => {
+  it("keeps an Organization owner on their own profile, telling them visitors go to the Organization", async () => {
+    mockAuth.token = "me-token";
     vi.mocked(ownerItemsApi.getPartyProfile).mockResolvedValue(
       profile({ organization: { name: "Akademia Orlik", slug: "akademia-orlik" }, is_me: true }),
     );
+    vi.mocked(peopleApi.getMyProfile).mockResolvedValue(ME);
 
-    await renderAt(`/${PARTY_ID}`);
+    await renderAt(`/${PARTY_ID}?x=1`);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Ania Kowalska" })).toBeInTheDocument();
-    expect(getTestLocation().pathname).toBe(`/${PARTY_ID}`);
-    expect(screen.getByRole("link", { name: "Przejdź do strony organizacji „Akademia Orlik”" })).toHaveAttribute("href", "/akademia-orlik");
+    expect(await screen.findByRole("button", { name: "Zmień design" })).toBeInTheDocument();
+    const card = within(screen.getByRole("region", { name: "Prowadzisz organizację Akademia Orlik" }));
+    expect(card.getByText("Odwiedzający ten adres trafiają na stronę organizacji.")).toBeInTheDocument();
+    expect(card.getByRole("link", { name: "Przejdź do strony organizacji" })).toHaveAttribute("href", "/akademia-orlik");
+    expect(screen.getByRole("heading", { level: 1, name: "Ania Kowalska" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Załóż organizację" })).not.toBeInTheDocument();
+    expect(getTestLocation().pathname).toBe(`/${PARTY_ID}`);
+    expect(getTestRouter().calls).toEqual([]);
+  });
+
+  it("sends a visitor of an Organization owner's profile to the Organization, keeping the query", async () => {
+    vi.mocked(ownerItemsApi.getPartyProfile).mockResolvedValue(
+      profile({ organization: { name: "Akademia Orlik", slug: "akademia-orlik" } }),
+    );
+
+    await renderAt(`/${PARTY_ID}?x=1`);
+
+    await waitFor(() => expect(getTestLocation().pathname).toBe("/akademia-orlik"));
+    expect(getTestLocation().search).toBe("?x=1");
+    expect(getTestRouter().calls).toEqual([{ method: "replace", url: "/akademia-orlik?x=1", scroll: true }]);
   });
 
   it("a person with nothing public is not found", async () => {

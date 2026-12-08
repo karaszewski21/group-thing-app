@@ -5,6 +5,7 @@ import type { PublicMedia } from "../../api/media";
 import type { OwnerItemsPageResponse } from "../../api/ownerItems";
 import { usePublicOrganization } from "../../hooks/usePublicOrganization";
 import { Link } from "../../routing/navigation";
+import { Skeleton } from "./Skeleton";
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
@@ -83,6 +84,33 @@ function OrganizationBanner({ owner, slug }: { owner: Owner; slug: string }) {
       cover={data?.cover ?? null}
       round={false}
     />
+  );
+}
+
+/** The banner strip while the sub-page loads: the strip's shape with the
+ * logo square and the name's two bars. */
+export function OwnerPageHeaderSkeleton() {
+  return (
+    <div className="px-3 pt-3">
+      <div className="flex h-[84px] items-center gap-3 rounded-[22px] bg-line/60 px-3.5 lg:h-24">
+        <Skeleton className="size-[54px] flex-none rounded-2xl" tone="paper" />
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-40 rounded-md" tone="paper" />
+          <Skeleton className="h-3 w-28 rounded-md" tone="paper" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A sub-page's heading row while it loads: the known title and a bar where
+ * the count goes. */
+export function OwnerPageTitleSkeleton({ title }: { title: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 px-4 pt-5">
+      <span className="font-serif text-[26px] leading-tight font-extrabold text-ink">{title}</span>
+      <Skeleton className="h-3.5 w-28 rounded-md" />
+    </div>
   );
 }
 

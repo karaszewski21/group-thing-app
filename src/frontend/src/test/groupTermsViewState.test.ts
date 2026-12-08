@@ -23,6 +23,16 @@ const PAGE: OrganizationGroupTermsResponse = {
   terms: [],
 };
 
+const PARTY_ID = "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b";
+const PERSON_PAGE: OrganizationGroupTermsResponse = {
+  ...PAGE,
+  owner: { party_id: PARTY_ID, display_name: "Ania Kowalska", slug: null },
+};
+const PERSON_WITH_ORGANIZATION_PAGE: OrganizationGroupTermsResponse = {
+  ...PAGE,
+  owner: { party_id: PARTY_ID, display_name: "Orlik", slug: "orlik" },
+};
+
 const idle = { data: null, loading: false, notFound: false, error: null };
 const orgRead = (overrides = {}) => ({ ...idle, data: ORGANIZATION, ...overrides });
 const groupRead = (overrides = {}) => ({ ...idle, data: PAGE, ...overrides });
@@ -48,6 +58,27 @@ describe("resolveGroupTermsView", () => {
     ],
     ["both loaded", orgRead(), groupRead(), { kind: "content", organization: ORGANIZATION, page: PAGE }],
   ])("%s", (_name, organization, group, expected) => {
-    expect(resolveGroupTermsView({ organization, group })).toEqual(expected);
+    expect(resolveGroupTermsView({ organization, group, groupId: "g-1", search: "" })).toEqual(expected);
+  });
+
+  it.each([
+    ["party loading", groupRead({ data: null, loading: true }), { kind: "loading" }],
+    ["party 404", groupRead({ data: null, notFound: true }), { kind: "notFound" }],
+    ["party content", groupRead({ data: PERSON_PAGE }), { kind: "content", organization: null, page: PERSON_PAGE }],
+    [
+      "party URL of an Organization owner redirects, keeping the query",
+      groupRead({ data: PERSON_WITH_ORGANIZATION_PAGE }),
+      { kind: "redirect", to: "/orlik/group/g-1/terms?x=1" },
+    ],
+  ])("on a party URL: %s", (_name, group, expected) => {
+    expect(resolveGroupTermsView({ organization: null, group, groupId: "g-1", search: "?x=1" })).toEqual(expected);
+  });
+
+  it("never redirects from an Organization URL, even when the owner has a slug", () => {
+    expect(resolveGroupTermsView({ organization: orgRead(), group: groupRead(), groupId: "g-1", search: "?x=1" })).toEqual({
+      kind: "content",
+      organization: ORGANIZATION,
+      page: PAGE,
+    });
   });
 });

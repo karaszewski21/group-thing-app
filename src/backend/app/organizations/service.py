@@ -93,7 +93,8 @@ async def get_organization_by_slug(db: AsyncSession, slug: str) -> Organization 
 async def get_own_organization(db: AsyncSession, owner_party_id: uuid.UUID) -> Organization | None:
     """`None` (not an exception) when the caller has no Organization yet —
     callers decide whether that's a 404 (`GET /me`) or a "go ahead and
-    create one" signal (`POST /mine`)."""
+    create one" signal (`POST /mine`). Should a party ever hold several
+    active OWNER memberships, the earliest wins rather than a 500."""
     membership = (
         await db.execute(
             select(OrganizationMembership)
@@ -103,6 +104,8 @@ async def get_own_organization(db: AsyncSession, owner_party_id: uuid.UUID) -> O
                 OrganizationRole.role_type == OrganizationRoleType.OWNER,
                 OrganizationMembership.valid_to.is_(None),
             )
+            .order_by(OrganizationMembership.created_at, OrganizationMembership.id)
+            .limit(1)
         )
     ).scalar_one_or_none()
     if membership is None:
@@ -114,7 +117,8 @@ async def get_own_organizations_by_party_ids(
     db: AsyncSession, party_ids: Collection[uuid.UUID]
 ) -> dict[uuid.UUID, Organization]:
     """`get_own_organization` for many owners in one statement; a party
-    without an Organization is simply absent from the result."""
+    without an Organization is simply absent from the result, and the
+    earliest active membership wins as there."""
     if not party_ids:
         return {}
     rows = await db.execute(
@@ -126,6 +130,7 @@ async def get_own_organizations_by_party_ids(
             OrganizationRole.role_type == OrganizationRoleType.OWNER,
             OrganizationMembership.valid_to.is_(None),
         )
+        .order_by(OrganizationMembership.created_at.desc(), OrganizationMembership.id.desc())
     )
     return {party_id: organization for party_id, organization in rows.tuples()}
 

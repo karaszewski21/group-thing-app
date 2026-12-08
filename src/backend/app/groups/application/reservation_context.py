@@ -28,7 +28,7 @@ from app.core.errors import (
 )
 from app.users.service import get_profile_by_party
 
-from ..infrastructure import events_acl, inventory_bridge, repository
+from ..infrastructure import events_acl, inventory_bridge, organizations_acl, repository
 from ..infrastructure.slug_resolver import resolve_organizer_slug
 from ..models import GroupVisibility, ItemListingPreference, ItemVisibility, Term
 from ..schemas import ItemContextResponse, ReservationContextRef
@@ -276,7 +276,8 @@ async def lock_event_context(db: AsyncSession, event_id: uuid.UUID) -> EventCont
 
 async def load_personal_context(db: AsyncSession, item_id: uuid.UUID) -> PersonalContext:
     """404 when the item is not listed; 409 while the item has no live
-    location."""
+    location. The owner is named by their active Organization, else the
+    profile name."""
     preference = await repository.get_item_listing_preference(db, item_id)
     if preference is None:
         raise EntityNotFoundException("ItemListingPreference", item_id)
@@ -284,9 +285,10 @@ async def load_personal_context(db: AsyncSession, item_id: uuid.UUID) -> Persona
     if await inventory_bridge.get_item_live_location_id(db, item_id) is None:
         raise BusinessConflictException("Właściciel nie ustawił lokalizacji przedmiotu")
     owner = await get_profile_by_party(db, owner_party_id)
+    organization = await organizations_acl.get_own_organization(db, owner_party_id)
     return PersonalContext(
         owner_party_id=owner_party_id,
-        owner_display_name=owner.display_name,
+        owner_display_name=organization.name if organization else owner.display_name,
         item_visibility=preference.visibility,
     )
 

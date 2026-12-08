@@ -606,7 +606,8 @@ class MyReservationResponse(BaseModel):
 
 class OwnerSummaryResponse(BaseModel):
     party_id: uuid.UUID
-    # The owner's Organization name when they have one, else their profile name.
+    # Organization name and slug when the owner has an active one, else the
+    # profile name and no slug. The person profile's `owner` is always the person.
     display_name: str
     slug: str | None
 

@@ -357,6 +357,28 @@ async def test_getEvent_withAttendees_authorFirstThenSignUpOrder_isMeAndIsAuthor
     assert [p["is_me"] for p in as_author["participants"]] == [True, False, False, False]
 
 
+async def test_getEvent_attendeeOwningOrganization_keepsProfileName(
+    client: AsyncClient,
+) -> None:
+    """A guest comes as a person: an attendee's own Organization never
+    renames them on someone else's event."""
+    author = await _register(client, "page.orgguest.author@example.com")
+    guest, guest_party = await _register_with_party(
+        client, "page.orgguest.guest@example.com", "ORGANIZER"
+    )
+    founded = await client.post(
+        "/api/organizations/mine", json={"name": "Fundacja Gościnna"}, headers=_auth(guest)
+    )
+    assert founded.status_code == 201, founded.text
+    event_id = await _create_event(client, author)
+    await _attend(client, event_id, guest)
+
+    page = await _page(client, event_id)
+
+    [attendee] = [p for p in page["participants"] if p["party_id"] == guest_party]
+    assert attendee["display_name"] == "Page Orgguest Guest"
+
+
 async def test_getEvent_afterLoggedInWithdraw_attendeeLeavesListAndIsAttendingFalse(
     client: AsyncClient,
 ) -> None:

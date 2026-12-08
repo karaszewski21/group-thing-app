@@ -127,7 +127,9 @@ export interface OrganizationGroupCard extends OrganizationGroup {
 }
 
 /** Mirrors `app.pages.schemas.OrganizationGroupsResponse`: every public group
- * the Organization's owner leads, newest first, at most 100. */
+ * the owner leads, newest first, at most 100. On a party URL `owner` is the
+ * person's Organization when they own one (`slug` set: the client redirects),
+ * else the person. */
 export interface OrganizationGroupsResponse {
   owner: OwnerItemsPageResponse["owner"];
   groups: OrganizationGroupCard[];
@@ -136,6 +138,11 @@ export interface OrganizationGroupsResponse {
 /** `/<org-slug>/groups`: 404 for an unknown Organization. */
 export function getOrganizationGroups(slug: string): Promise<OrganizationGroupsResponse> {
   return api.get(`/public/organizations/${encodeURIComponent(slug)}/groups`);
+}
+
+/** `/<party-id>/groups`: 404 for an unknown party or one without an account. */
+export function getPartyGroups(partyId: string): Promise<OrganizationGroupsResponse> {
+  return api.get(`/public/parties/${encodeURIComponent(partyId)}/groups`);
 }
 
 export interface GroupTerm {
@@ -147,8 +154,9 @@ export interface GroupTerm {
   path: string;
 }
 
-/** Mirrors `app.groups.schemas.OrganizationGroupTermsResponse`: one group of
- * the Organization and its upcoming terms, earliest first, at most 50. */
+/** Mirrors `app.pages.schemas.OrganizationGroupTermsResponse`: one public
+ * group of the owner and its upcoming terms, earliest first, at most 50.
+ * `owner` follows the same rule as in `OrganizationGroupsResponse`. */
 export interface OrganizationGroupTermsResponse {
   owner: OwnerItemsPageResponse["owner"];
   group: OrganizationGroup;
@@ -161,4 +169,10 @@ export interface OrganizationGroupTermsResponse {
  * the Organization's public groups. */
 export function getOrganizationGroupTerms(slug: string, groupId: string): Promise<OrganizationGroupTermsResponse> {
   return api.get(`/public/organizations/${encodeURIComponent(slug)}/groups/${encodeURIComponent(groupId)}/terms`);
+}
+
+/** `/<party-id>/group/<group-id>/terms`: 404 for a group that is not one of
+ * the person's public groups. */
+export function getPartyGroupTerms(partyId: string, groupId: string): Promise<OrganizationGroupTermsResponse> {
+  return api.get(`/public/parties/${encodeURIComponent(partyId)}/groups/${encodeURIComponent(groupId)}/terms`);
 }

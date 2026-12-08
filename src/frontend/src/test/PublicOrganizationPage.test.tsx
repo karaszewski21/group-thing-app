@@ -213,6 +213,8 @@ describe("PublicOrganizationPage", () => {
     await renderAt("/muzyczne-skrzaty");
 
     const design = await screen.findByRole("button", { name: "Zmień design" });
+    // On the banner next to its 📷, not in a bar above the page.
+    expect(design.closest("header")).toContainElement(screen.getByRole("button", { name: "Dodaj baner" }));
     expect(screen.queryByText(/To Twoja strona/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Dodaj baner" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Dodaj logo" })).toBeInTheDocument();
@@ -267,7 +269,10 @@ describe("PublicOrganizationPage", () => {
     await renderAt("/muzyczne-skrzaty");
     fireEvent.click(await screen.findByRole("button", { name: "Zmień nazwę organizacji" }));
 
-    const field = screen.getByRole("textbox", { name: "Nazwa organizacji" });
+    const sheet = screen.getByRole("dialog", { name: "Nazwa organizacji" });
+    const field = within(sheet).getByRole("textbox", { name: "Nazwa organizacji" });
+    // The heading stays on the page under the sheet.
+    expect(screen.getByRole("heading", { level: 1, name: "Muzyczne Skrzaty" })).toBeInTheDocument();
     fireEvent.change(field, { target: { value: "  " } });
     expect(screen.getByRole("alert")).toHaveTextContent("Podaj nazwę.");
     fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
@@ -277,7 +282,7 @@ describe("PublicOrganizationPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
 
     await waitFor(() => expect(organizationsApi.updateOrganization).toHaveBeenCalledWith("org-1", { name: "Wesołe Nutki" }));
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Nazwa organizacji" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Nazwa organizacji" })).not.toBeInTheDocument());
   });
 
   it("removes a gallery photo only after the confirmation", async () => {

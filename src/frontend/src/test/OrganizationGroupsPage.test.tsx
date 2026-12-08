@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import type { OrganizationGroupsResponse, PublicOrganizationResponse } from "../api/organizations";
@@ -6,14 +6,16 @@ import * as organizationsApi from "../api/organizations";
 import { organizationGroupsRouteElement } from "./itemRoute";
 import { layoutGroup } from "./organizationLayoutFixtures";
 import { createQueryWrapper } from "./queryClient";
-import { renderWithRoute } from "./renderWithRoute";
+import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
 
 vi.mock("../api/organizations", () => ({
   getPublicOrganization: vi.fn(),
   getOrganizationGroups: vi.fn(),
+  getPartyGroups: vi.fn(),
 }));
 
 const SLUG = "rodzinny-grajdolek";
+const PARTY_ID = "3f2b8c1e-5a4d-4e6f-9b7a-0c1d2e3f4a5b";
 
 const ORGANIZATION: PublicOrganizationResponse = {
   slug: SLUG,
@@ -113,12 +115,54 @@ describe("OrganizationGroupsPage", () => {
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
-  it("shows not found for an unknown organization", async () => {
+  it("shows the neutral not-found copy for an unknown organization", async () => {
     vi.mocked(organizationsApi.getOrganizationGroups).mockRejectedValue(new ApiError(404, "Not Found", null));
 
     await renderAt(`/${SLUG}/groups`);
 
-    expect(await screen.findByText("Ta organizacja nie istnieje.")).toBeInTheDocument();
+    expect(await screen.findByText("Ta strona nie istnieje albo nie jest publiczna.")).toBeInTheDocument();
+  });
+
+  it("lists a person's groups under the person strip, without a theme, linking under the party id", async () => {
+    vi.mocked(organizationsApi.getPartyGroups).mockResolvedValue(
+      groups({ owner: { party_id: PARTY_ID, display_name: "Ania Kowalska", slug: null } }),
+    );
+
+    await renderAt(`/${PARTY_ID}/groups`);
+
+    const heading = await screen.findByRole("heading", { level: 1, name: "Grupy" });
+    expect(organizationsApi.getPartyGroups).toHaveBeenCalledWith(PARTY_ID);
+    expect(organizationsApi.getOrganizationGroups).not.toHaveBeenCalled();
+    expect(organizationsApi.getPublicOrganization).not.toHaveBeenCalled();
+    expect(heading.closest("[data-organizer-theme]")).toBeNull();
+
+    const strip = screen.getByRole("link", { name: /^Ania Kowalska/ });
+    expect(strip).toHaveAttribute("href", `/${PARTY_ID}`);
+    expect(strip).toHaveTextContent("AK");
+    expect(strip).toHaveTextContent("← Profil");
+
+    const cards = screen.getAllByRole("listitem");
+    expect(within(cards[0]).getByRole("link")).toHaveAttribute("href", `/${PARTY_ID}/group/g-1/terms`);
+    expect(within(cards[1]).getByRole("link")).toHaveAttribute("href", `/${PARTY_ID}/group/g-2/terms`);
+  });
+
+  it("sends a party URL of an Organization owner to the Organization's groups, keeping the query", async () => {
+    vi.mocked(organizationsApi.getPartyGroups).mockResolvedValue(
+      groups({ owner: { party_id: PARTY_ID, display_name: "Rodzinny Grajdołek", slug: SLUG } }),
+    );
+
+    await renderAt(`/${PARTY_ID}/groups?x=1`);
+
+    await waitFor(() => expect(getTestLocation()).toEqual({ pathname: `/${SLUG}/groups`, search: "?x=1" }));
+    expect(getTestRouter().calls.at(-1)).toMatchObject({ method: "replace" });
+  });
+
+  it("shows the neutral not-found copy for an unknown party", async () => {
+    vi.mocked(organizationsApi.getPartyGroups).mockRejectedValue(new ApiError(404, "Not Found", null));
+
+    await renderAt(`/${PARTY_ID}/groups`);
+
+    expect(await screen.findByText("Ta strona nie istnieje albo nie jest publiczna.")).toBeInTheDocument();
   });
 
   it("shows the error with a retry that reads the groups again", async () => {

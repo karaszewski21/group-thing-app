@@ -11,22 +11,21 @@ import type { Design } from "./useDesignSheet";
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 const SAVE_FALLBACK = "Nie udało się zapisać. Spróbuj ponownie.";
 
-/** The owner's bar above the page: only "Zmień design", right-aligned. */
-export function OwnerPageNote() {
+/** The owner's "Zmień design" on the banner's top-right corner (`className`
+ * places it); nothing for a visitor. Small, with a 44 px hit area. */
+export function DesignButton({ className = "" }: { className?: string }) {
   const editing = useOwnerPageEditing();
   if (!editing) return null;
   return (
-    <div className="mx-auto flex w-full max-w-[430px] justify-end px-3 pt-2 lg:max-w-[1200px]">
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={editing.openDesign}
-        className={`flex min-h-9 flex-none items-center gap-1.5 rounded-full bg-primary px-3 text-[12.5px] font-extrabold text-on-primary shadow-sm lg:min-h-10 lg:px-3.5 lg:text-[13.5px] ${FOCUS_RING}`}
-      >
-        <Palette aria-hidden="true" className="h-3.5 w-3.5 lg:h-4 lg:w-4" strokeWidth={2.2} />
-        Zmień design
-      </button>
-    </div>
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={editing.openDesign}
+      className={`z-[2] flex min-h-8 items-center gap-1 rounded-full bg-paper/95 px-2.5 text-[12px] font-extrabold text-ink shadow-md after:absolute after:-inset-1.5 after:content-[''] hover:bg-paper lg:min-h-9 lg:px-3 lg:text-[13px] ${FOCUS_RING} ${className}`}
+    >
+      <Palette aria-hidden="true" className="h-3.5 w-3.5 text-primary-fg" strokeWidth={2.2} />
+      Zmień design
+    </button>
   );
 }
 

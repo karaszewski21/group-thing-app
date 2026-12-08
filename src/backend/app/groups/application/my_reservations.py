@@ -4,7 +4,8 @@ still awaiting the owner. An unpaired SWAP leg reserved by the caller is an
 offer made TO them on their own listing, so it is left out.
 
 The statement count does not depend on the number of rows: reservations,
-proposals with their proposer legs, products, owners, their Organizations,
+proposals with their proposer legs, products, owners, their Organizations
+(an owner is shown by their active Organization's name, else the profile name),
 terms, circles, events, POINTS holds and thumbnails are one statement each
 (the holds none without a POINTS row); the prefix and context lookups are
 shared with `swap_offers`."""
@@ -24,7 +25,7 @@ from app.users.service import get_profile_by_principal
 
 from ..infrastructure import inventory_bridge, points_acl, product_bridge, repository
 from ..schemas import ExchangeMode, MyReservationResponse
-from .swap_offers import load_contexts, party_path_prefixes
+from .swap_offers import load_contexts, party_public_refs
 
 _MODES: dict[inventory_bridge.ReservationType, ExchangeMode] = {
     inventory_bridge.ReservationType.GIFT: "GIFT",
@@ -136,7 +137,7 @@ async def _build_responses(
         party_id = cast(uuid.UUID, row.owner_party_id)
         return party_id, by_party[party_id]
 
-    prefixes = await party_path_prefixes(db, {owner(row)[0] for row in rows})
+    refs = await party_public_refs(db, {owner(row)[0] for row in rows})
     contexts = await load_contexts(
         db,
         {row.term_id for row in rows if row.term_id is not None},
@@ -167,15 +168,16 @@ async def _build_responses(
     responses = []
     for row in rows:
         product_id, product_name = products[row.item_id]
-        owner_party_id, owner_name = owner(row)
+        owner_party_id, profile_name = owner(row)
+        ref = refs[owner_party_id]
         context = contexts.resolve(row.term_id, row.event_id)
         responses.append(
             MyReservationResponse(
                 item_id=row.item_id,
                 product_name=product_name,
                 thumb_url=thumb_url(product_id),
-                item_path=f"/{prefixes[owner_party_id]}/product/{row.item_id}",
-                owner_name=owner_name,
+                item_path=f"/{ref.prefix}/product/{row.item_id}",
+                owner_name=ref.organization_name or profile_name,
                 mode=row.mode,
                 status=row.status,
                 reservation_id=row.reservation_id,

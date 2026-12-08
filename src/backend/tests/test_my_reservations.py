@@ -5,7 +5,7 @@ offers — never an offer made to them on their own listing."""
 from __future__ import annotations
 
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from tests.conftest import count_queries
 from tests.test_event_item_reservations import (
@@ -16,6 +16,7 @@ from tests.test_event_item_reservations import (
     _sign_up,
 )
 from tests.test_personal_pickup import _owner, _propose, _take
+from tests.test_public_term import _suspend_organization
 from tests.test_term_item_listings import _auth, _item_link, _register
 
 MINE = "/api/reservations/mine"
@@ -123,6 +124,28 @@ async def test_listMyReservations_eventTake_carriesEventNameAndDate(
 
     assert (row["context_kind"], row["context_name"]) == ("EVENT", EVENT_NAME)
     assert row["occurs_at"] == starts_at.isoformat()
+
+
+async def test_listMyReservations_ownerWithOrganization_ownerNameIsOrganizationUntilSuspended(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner, item_id = await _owner(client, "mr6")
+    founded = await client.post(
+        "/api/organizations/mine", json={"name": "Fundacja mr6"}, headers=_auth(owner)
+    )
+    assert founded.status_code == 201, founded.text
+    taker, _ = await _register(client, "GUEST", "mr6.taker@example.com")
+    status, body = await _take(client, item_id, taker)
+    assert status == 200, body
+
+    (row,) = await _mine(client, taker)
+    assert row["owner_name"] == "Fundacja mr6"
+    assert row["item_path"] == f"/{founded.json()['slug']}/product/{item_id}"
+
+    owner_party = (await client.get("/api/people/me", headers=_auth(owner))).json()["party_id"]
+    await _suspend_organization(db_session, owner_party)
+    (suspended,) = await _mine(client, taker)
+    assert suspended["owner_name"] == "Mr6 Owner"
 
 
 async def test_listMyReservations_queryCountDoesNotGrowWithRows(

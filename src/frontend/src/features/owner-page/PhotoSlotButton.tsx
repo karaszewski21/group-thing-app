@@ -104,8 +104,9 @@ export function PhotoPick({
 
 interface PhotoSlotButtonProps {
   kind: SlotKind;
-  /** `pill`: "Zmień baner" with a camera over the banner; `badge`: a round
-   * camera in the page's color on the logo or avatar. */
+  /** `pill`: a small "Zmień baner" with a camera over the banner; `badge`: a
+   * small round camera in the page's color on the logo or avatar. Both keep a
+   * 44 px hit area. */
   look: "pill" | "badge";
   className?: string;
 }
@@ -127,11 +128,17 @@ export function PhotoSlotButton({ kind, look, className = "" }: PhotoSlotButtonP
           type="button"
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
-          className={`z-[2] flex min-h-10 items-center gap-1.5 rounded-full bg-paper/95 px-3.5 text-[13.5px] font-extrabold text-ink shadow-md hover:bg-paper ${FOCUS_RING} ${className}`}
+          className={`z-[2] flex min-h-8 items-center gap-1 rounded-full bg-paper/95 px-2.5 text-[12px] font-extrabold text-ink shadow-md after:absolute after:-inset-1.5 after:content-[''] hover:bg-paper lg:min-h-9 lg:px-3 lg:text-[13px] ${FOCUS_RING} ${className}`}
         >
-          <Camera aria-hidden="true" className="h-[17px] w-[17px] text-primary-fg" strokeWidth={2.2} />
+          <Camera aria-hidden="true" className="h-3.5 w-3.5 text-primary-fg" strokeWidth={2.2} />
           {label}
-          {pending && <span className="text-[12px] font-extrabold text-accent-fg"> · w weryfikacji</span>}
+          {pending && (
+            <>
+              {/* On a phone a dot, so the pill fits beside "Zmień design" on the banner. */}
+              <span aria-hidden="true" className="size-2 rounded-full bg-accent sm:hidden" />
+              <span className="sr-only text-[11px] font-extrabold text-accent-fg sm:not-sr-only"> · w weryfikacji</span>
+            </>
+          )}
         </button>
       ) : (
         <button
@@ -139,9 +146,9 @@ export function PhotoSlotButton({ kind, look, className = "" }: PhotoSlotButtonP
           aria-haspopup="dialog"
           aria-label={label}
           onClick={() => setOpen(true)}
-          className={`flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-paper bg-primary text-on-primary shadow-md ${FOCUS_RING} ${className}`}
+          className={`flex h-8 w-8 items-center justify-center rounded-full border-2 border-paper bg-primary text-on-primary shadow-md after:absolute after:-inset-1.5 after:content-[''] ${FOCUS_RING} ${className}`}
         >
-          <Camera aria-hidden="true" className="h-4 w-4" strokeWidth={2.2} />
+          <Camera aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.2} />
         </button>
       )}
       {open && <PhotoSlotSheet kind={kind} onClose={() => setOpen(false)} />}

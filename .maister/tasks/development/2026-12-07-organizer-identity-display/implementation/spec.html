@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specification — Organizer identity display</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:760px){ .grid2 { grid-template-columns:1fr; } }
+.stories { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+.story { background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:var(--radius); padding:10px 12px; font-size:13px; }
+.in h3 { color:var(--ok); } .out h3 { color:var(--crit); }
+h3 { font-size:13.5px; margin:0 0 8px; }
+ul { padding-left:18px; margin:6px 0; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Spec</span>
+  <a href="implementation-plan.html">Plan</a>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Specification</span>
+  <h1>Organizer identity display</h1>
+  <div style="color:var(--dim);font-size:12.5px">Generated 2026-12-07 · twin of <a href="spec.md" target="_blank" rel="noopener">spec.md</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>9</b><span>requirements</span></div>
+  <div class="tile"><b>5</b><span>name spots</span></div>
+  <div class="tile"><b>2</b><span>new endpoints</span></div>
+  <div class="tile"><b>~16 / 4</b><span>reuse / new</span></div>
+  <div class="tile"><b>medium</b><span>risk</span></div>
+</div>
+
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <p>The rule is „organizujesz lub wystawiasz, więc jesteś organizacją; przychodzisz jako gość, więc jesteś osobą”. Organization pages list only the Organization's own dates (<code>own_only=True</code>). The party items, meetings and new party groups reads return the Organization as <code>owner</code> when the person owns an active one, and the client then redirects <code>/&lt;party-id&gt;/…</code> to <code>/&lt;org-slug&gt;/…</code>. The profile redirects visitors only; the owner (<code>is_me</code>) stays. New <code>GET /api/public/parties/{id}/groups[/{group_id}/terms]</code> endpoints give people without an Organization working group pages. Five name spots switch to the Organization name through batched lookups costing +0 to +2 constant statements per read. There is no schema change.</p>
+  <h3>Key Decisions</h3>
+  <ul>
+    <li><b>The Organization is always resolved live</b> (<code>get_own_organization</code> / <code>get_own_organizations_by_party_ids</code>, the OWNER membership with <code>valid_to IS NULL</code>), so a suspended Organization falls back to the person at once.</li>
+    <li><b>The redirect signal is <code>owner.slug !== null</code> on a party URL.</b> The profile keeps <code>owner</code> = person and uses its <code>organization</code> link. No new fields, and the key sets are unchanged.</li>
+    <li><b>With an Organization, the party items read skips the "nothing listed" 404</b>, so the client can redirect.</li>
+    <li><b>A party URL of an Organization owner is built like the Organization's response</b> (own dates only). Attended dates stay only for a person without an Organization.</li>
+    <li><b>Client redirects</b> use <code>{kind:"redirect"}</code>, rendered as the skeleton plus <code>&lt;Navigate replace&gt;</code>, keeping <code>?query</code>. They apply to every viewer, except <code>is_me</code> on <code>/&lt;party-id&gt;</code>.</li>
+    <li><b>The person group pages reuse the builders, response models and blocks</b>, with no theme on party URLs.</li>
+    <li><b>The name spots use the batched Organization lookups</b> already behind the link prefixes (<code>party_path_prefixes</code>, <code>list_party_slugs</code>).</li>
+    <li><b>No new authorization matrix row</b>: <code>GET ^/api/public/.*$</code> PUBLIC covers the new routes, with <code>PUBLIC_CACHE_CONTROL</code>.</li>
+    <li><b>The party group entry points live in <code>organization_page.py</code></b> next to the shared builders; routes in <code>router/owner_pages.py</code>. The dependency stays one-way (<code>organization_page → owner_pages</code>), so no import cycle.</li>
+    <li><b>A browse/mine lister without a profile is skipped</b>, like the public path (<code>:818</code>); never a <code>KeyError</code>/500.</li>
+    <li><b>Old term and event links under a party prefix are not redirected</b>: the content already shows the Organization and the backend ignores that segment.</li>
+  </ul>
+  <h3>Open Questions / Risks</h3>
+  <ul>
+    <li><span class="sev info">info</span>A person's attended dates are no longer public anywhere once they own an Organization. This is accepted.</li>
+    <li><span class="sev info">info</span>The owner's <code>ProfileNearest</code> link can hop to an own-only list that lacks the attended date shown (I6). This is accepted.</li>
+    <li><span class="sev warning">warning</span>Up to about 60 s of shared-cache delay before a newly founded Organization's party URLs redirect anonymous visitors.</li>
+    <li><span class="sev info">info</span>The client redirect shows the skeleton briefly. There is no server redirect or SEO handling.</li>
+    <li><span class="sev info">info</span>A PRIVATE-group terms link from <code>GroupsView</code> still 404s (existing).</li>
+    <li><span class="sev warning">warning</span>The group routes' <code>not-found.tsx</code> copy must become owner-neutral (R9).</li>
+    <li><span class="sev info">info</span>For an Organization owner the party group reads build the full page only so the client can redirect; constant cost, accepted.</li>
+  </ul>
+</section>
+
+<div class="grid2">
+  <div class="card in"><h3>In scope</h3><ul>
+    <li>Own-only dates on Organization meetings and the <code>nearest</code> date</li>
+    <li>An Organization-first <code>owner</code> on party items, meetings and groups</li>
+    <li>Client redirects on 5 party routes (<code>is_me</code> exception)</li>
+    <li>Person group pages and 2 new public endpoints</li>
+    <li>Name spots N1–N5</li>
+    <li>Owner card copy (R8), neutral not-found copy (R9)</li>
+    <li>Comment and doc fixes, including <code>architecture.md</code></li>
+    <li>Backend and frontend tests</li>
+  </ul></div>
+  <div class="card out"><h3>Out of scope</h3><ul>
+    <li>A suspend-Organization feature</li>
+    <li>Server-side redirects and SEO</li>
+    <li>New links or menu items</li>
+    <li>Chat sender names and message bubbles</li>
+    <li>Backfilling stored messages</li>
+    <li>The PRIVATE-group terms link 404</li>
+    <li>The search group tile's person fallback</li>
+    <li>Admin screens</li>
+    <li>Profile <code>nearest</code> changes; Organization info in participant payloads</li>
+    <li><code>k-&lt;hash&gt;</code> group terms URLs</li>
+    <li>Redirecting old <code>/&lt;party-id&gt;/event/&lt;id&gt;</code> and <code>/&lt;party-id&gt;/group/&lt;gid&gt;/term/&lt;tid&gt;</code> links (user decision: content already shows the Organization; the backend ignores the segment)</li>
+    <li>Other per-item reads on the browse/mine listings path</li>
+  </ul></div>
+</div>
+
+<p style="font-size:13px">Contents: <a href="#goal">Goal</a> · <a href="#stories">User Stories</a> · <a href="#requirements">Requirements</a> · <a href="#names">Name spots</a> · <a href="#visual">Visual Design</a> · <a href="#reuse">Reuse</a> · <a href="#tech">Technical</a> · <a href="#tests">Tests</a> · <a href="#success">Success</a> · <a href="#history">Revision history</a></p>
+
+<main>
+<h2 id="goal">Goal</h2>
+<div class="card">Show every organizer in public under one rule: organizing or listing appears as the Organization, attending as a guest appears as the person. A person's pages lead visitors to their Organization when one exists, and work for people without one.</div>
+
+<h2 id="stories">User Stories</h2>
+<div class="stories">
+  <div class="story">As a <b>visitor</b> on <code>/&lt;org-slug&gt;/meetings</code> or <code>/items</code>, I see only dates the Organization runs.</div>
+  <div class="story">As a <b>visitor</b> with an old <code>/&lt;party-id&gt;…</code> link, I land on the Organization's equivalent page.</div>
+  <div class="story">As an <b>Organization owner</b>, I keep my profile editor at <code>/&lt;party-id&gt;</code>.</div>
+  <div class="story">As an <b>organizer without an Organization</b>, my „Moje grupy” and „Inne terminy grupy” links open working pages.</div>
+  <div class="story">As a <b>taker, chat partner or swap owner</b>, I see the Organization's name where the other side lists the item.</div>
+</div>
+
+<h2 id="requirements">Requirements</h2>
+<div class="card"><table>
+  <tr><th>ID</th><th>Requirement</th><th>Priority</th></tr>
+  <tr><td>R1</td><td>Organization URLs (<code>nearest</code> and meetings) use <code>own_only=True</code>. A party URL of a person without an Organization keeps attended dates; a party URL of an Organization owner uses own-only. The profile <code>nearest</code> is unchanged.</td><td>must</td></tr>
+  <tr><td>R2</td><td>Party items, meetings and groups return the Organization-first <code>owner</code>. Party items with nothing listed return 200 when an Organization exists. The profile is unchanged (<code>organization</code> + <code>is_me</code>).</td><td>must</td></tr>
+  <tr><td>R3</td><td><code>GET /api/public/parties/{id}/groups</code> → <code>OrganizationGroupsResponse</code>; <code>…/groups/{group_id}/terms</code> → <code>OrganizationGroupTermsResponse</code>. 404 via <code>_account_profile</code>; a PRIVATE or foreign group 404s; a bad id is 400; <code>PUBLIC_CACHE_CONTROL</code>.</td><td>must</td></tr>
+  <tr><td>R4</td><td>Client redirects keep <code>?query</code> and use replace: items, meetings, groups and group terms when <code>owner.slug</code> is set; <code>/&lt;party-id&gt;</code> when <code>organization &amp;&amp; !is_me</code>. Only party URLs redirect, so there are no loops.</td><td>must</td></tr>
+  <tr><td>R5</td><td>Person group pages built from the existing blocks with the person strip „← Profil”. This fixes <code>GroupsView.tsx:33</code> and <code>TermSignUp.tsx:86</code>.</td><td>must</td></tr>
+  <tr><td>R6</td><td>Five name spots show the Organization name. Reservers, guests, pledgers and chat senders stay persons.</td><td>must</td></tr>
+  <tr><td>R7</td><td>Comment and doc fixes: <code>OwnerSummaryResponse</code>, <code>owner_pages</code>, the page schemas and router docstrings, <code>ownerItems.ts:127</code>, <code>appHelpers.ts:275-277</code>, <code>slug_resolver.py:20-23</code>, <code>api/organizations.ts:150</code>, <code>swap_offers.py:9</code>, the profile docstrings, <code>architecture.md</code>.</td><td>should</td></tr>
+  <tr><td>R8</td><td>Owner card on the own profile: „Prowadzisz organizację {name}” (no inner quotes, per the mockup) / „Odwiedzający ten adres trafiają na stronę organizacji.” / „Przejdź do strony organizacji”.</td><td>must</td></tr>
+  <tr><td>R9</td><td>The groups route not-found copy becomes „Ta strona nie istnieje albo nie jest publiczna.”</td><td>should</td></tr>
+</table></div>
+
+<h2 id="names">Name spots (R6)</h2>
+<div class="card"><table>
+  <tr><th>#</th><th>Spot</th><th>Field</th><th>Source</th><th>Statements</th></tr>
+  <tr><td>N1</td><td>Moje rezerwacje „od …”</td><td><code>owner_name</code></td><td><code>my_reservations._build_responses</code></td><td>+0</td></tr>
+  <tr><td>N2</td><td>Term items „wystawia …”</td><td><code>lister_display_name</code></td><td><code>list_public_term_item_listings</code>, <code>_resolve_lister_display_names</code></td><td>+1 public; browse lister names 1+N → 2</td></tr>
+  <tr><td>N3</td><td>„ustal szczegóły z …”</td><td><code>PersonalContext.owner_display_name</code></td><td><code>reservation_context.load_personal_context</code></td><td>≤ +2 (PERSONAL take and propose)</td></tr>
+  <tr><td>N4</td><td>„Rozmowa z: …” (owner counterpart only)</td><td><code>counterpart_name</code></td><td><code>conversations._to_response</code>, <code>inbox._to_row</code></td><td>+0</td></tr>
+  <tr><td>N5</td><td>Swap proposer</td><td><code>proposer_display_name</code></td><td><code>swap_offers.build_swap_offers</code></td><td>+0</td></tr>
+</table>
+<p style="font-size:13px;color:var(--dim)">These stay the person: <code>by_name</code>, attendees and guardians, pledgers, <code>claimed_by_name</code>, <code>sender_name</code>, and <code>counterpart_name</code> when the counterpart is the asker. Stored texts are unchanged.</p></div>
+
+<h2 id="visual">Visual Design</h2>
+<div class="card">
+<p>The mockups in <code>analysis/design-context/</code> are binding inputs. The implementation-planner will attach <code>Visual References</code> to the UI task groups.</p>
+<table>
+  <tr><th>ID</th><th>Mockup</th><th>Maps to</th></tr>
+  <tr><td><code>screen:person-groups</code></td><td><a href="../analysis/design-context/mockups/grupy-osoby-bez-organizacji-id-osoby-groups.html">grupy-osoby-bez-organizacji…</a></td><td>The <code>OwnerPageHeader</code> person branch, <code>OrganizationGroupsHeader</code>, <code>OrganizationGroupsList</code> → <code>GroupListCard</code>, the empty state</td></tr>
+  <tr><td><code>screen:person-group-terms</code></td><td><a href="../analysis/design-context/mockups/terminy-grupy-osoby-bez-organizacji-id-osoby-group-id-terms.html">terminy-grupy-osoby…</a></td><td>The person strip, <code>GroupTermsHero</code> („← Wszystkie grupy”, next-term card), <code>GroupTermsList</code></td></tr>
+  <tr><td><code>screen:redirect-states</code></td><td><a href="../analysis/design-context/mockups/przekierowanie-osoby-z-organizacj-i-wyj-tek-w-a-ciciela.html">przekierowanie-osoby…</a></td><td>The existing skeleton plus <code>&lt;Navigate replace&gt;</code>; Organization meetings own-only; the owner's <code>ProfileOwnerPage</code> with the R8 card</td></tr>
+  <tr><td><code>component:name-spots</code></td><td><a href="../analysis/design-context/mockups/nazwy-wystawiasz-organizacja-go-osoba-przed-po.html">nazwy-wystawiasz…</a></td><td>N1–N5 before and after; the attendee list stays the person (backend-only change)</td></tr>
+</table></div>
+
+<h2 id="reuse">Reusable vs New Components</h2>
+<div class="card"><table>
+  <tr><th>Kind</th><th>Component</th><th>Use</th></tr>
+  <tr><td class="pass">reuse</td><td><code>owner_pages.list_owner_dates(own_only=)</code>, <code>_account_profile</code>, <code>_build_page</code>, <code>_list_owner_meetings</code></td><td>Thread <code>own_only</code>; party 404 rules</td></tr>
+  <tr><td class="pass">reuse</td><td><code>organization_page.get_organization_groups</code> / <code>…_group_terms</code>, <code>_group_tile</code></td><td>Split into owner-keyed builders</td></tr>
+  <tr><td class="pass">reuse</td><td><code>pages/infrastructure/organizations_acl.get_own_organization</code>, <code>groups_acl.list_owner_public_groups</code>, <code>list_group_upcoming_terms</code></td><td>No new ACL imports</td></tr>
+  <tr><td class="pass">reuse</td><td><code>groups/application/owner_items.owner_summary</code></td><td>Reference rule (not importable from pages)</td></tr>
+  <tr><td class="pass">reuse</td><td><code>swap_offers.party_path_prefixes</code>, <code>messaging/…/organizations_acl.list_party_slugs</code></td><td>Also return the Organization name</td></tr>
+  <tr><td class="pass">reuse</td><td><code>repository.list_profile_names_by_party_ids</code></td><td>Replaces the per-lister loop</td></tr>
+  <tr><td class="pass">reuse</td><td><code>itemPageViewState</code> redirect, <code>Navigate</code>, <code>useAppSearch</code>, <code>isPartyId</code>, <code>groupTermsPath</code></td><td>Redirect pattern</td></tr>
+  <tr><td class="pass">reuse</td><td><code>OwnerItemsPage</code> / <code>OwnerMeetingsPage</code> party split, <code>OwnerRef</code></td><td>Template for the group pages</td></tr>
+  <tr><td class="pass">reuse</td><td><code>OwnerPageHeader</code>, group and group-terms blocks, skeletons</td><td>Already use <code>owner.slug ?? owner.party_id</code></td></tr>
+  <tr><td class="fail">new</td><td><code>get_party_groups</code>, <code>get_party_group_terms</code> in <code>organization_page.py</code> + 2 routes in <code>router/owner_pages.py</code></td><td>The Organization routes resolve by slug only</td></tr>
+  <tr><td class="fail">new</td><td>Pages party-owner helper (Organization-first)</td><td><code>owner_summary</code> is behind the groups facade</td></tr>
+  <tr><td class="fail">new</td><td><code>getPartyGroups</code>, <code>getPartyGroupTerms</code>; <code>OwnerRef</code> on the 2 group hooks</td><td>Key prefixes kept</td></tr>
+  <tr><td class="fail">new</td><td>A <code>redirect</code> kind in 5 view states</td><td>No new modules</td></tr>
+</table></div>
+
+<h2 id="tech">Technical Approach</h2>
+<details class="card"><summary>Backend: app/pages</summary>
+<ul>
+  <li><code>own_only</code> through <code>get_owner_nearest</code>, <code>_build_page</code> and <code>_list_owner_meetings</code>: Organization entry points <code>True</code>, party entry points <code>owner.slug is not None</code>, profile <code>False</code>.</li>
+  <li><code>get_party_owner_items</code>: profile → Organization → counts → 404 only if there is nothing listed and no Organization.</li>
+  <li><code>get_party_owner_meetings</code> (in <code>owner_pages.py</code>): <code>_account_profile</code> → helper → meetings. <code>owner_pages.py</code> never imports <code>organization_page</code>.</li>
+  <li><code>get_party_groups</code>, <code>get_party_group_terms</code> in <code>organization_page.py</code>: <code>owner_pages._account_profile</code> → the <code>owner_pages</code> party-owner helper → shared builders (term path prefix <code>owner.slug or party_id</code>); one-way dependency, as already at <code>organization_page.py:59</code>.</li>
+  <li>Routes in <code>router/owner_pages.py</code>; <code>PUBLIC_CACHE_CONTROL</code> on success; the PUBLIC matrix row <code>GET ^/api/public/.*$</code>; the boundary test stays green.</li>
+  <li>Party items and the profile keep <code>set_personalised_cache_headers</code> (they depend on the viewer: reserver names, <code>is_me</code>); the new Organization-first <code>owner</code> does not depend on the viewer.</li>
+</ul></details>
+<details class="card"><summary>Backend: groups and messaging names</summary>
+<ul>
+  <li>The prefix lookups return <code>(prefix, organization_name)</code> in one statement; callers pick the Organization name, else the profile name.</li>
+  <li>The public term listing adds one batched Organization lookup for listers only; <code>load_reserved_by_names</code> is untouched.</li>
+  <li>The browse lister names become 2 batched statements. A lister without a profile is skipped (<code>continue</code> in <code>_build_listing_views</code>), mirroring the public path; today's per-lister 404 goes away; never a <code>KeyError</code>/500. The other per-item reads (<code>:570-594</code>, <code>:626</code>) are unchanged.</li>
+  <li><code>load_personal_context</code>: Organization name, else the profile name; reached by both PERSONAL take and propose.</li>
+  <li>Messaging: <code>counterpart_name</code> uses the Organization name only when the counterpart is the item owner.</li>
+</ul></details>
+<details class="card"><summary>Statement budgets</summary>
+<p style="font-size:13px">Every "+2" Organization lookup is an upper bound (1 statement without an Organization; the second may come from the identity map). Count tests are relative (1 vs N), never absolute, and never compare an Organization owner with a person without one.</p>
+<table>
+  <tr><th>Read</th><th>Change</th></tr>
+  <tr><td>party items / meetings</td><td>≤ +2</td></tr>
+  <tr><td>party groups</td><td>1 + ≤2 + 1</td></tr>
+  <tr><td>party group terms</td><td>1 + ≤2 + 1 + 1 + ≤1</td></tr>
+  <tr><td>organizers items / meetings</td><td>unchanged</td></tr>
+  <tr><td>public term listings</td><td>+1 (pinned by <code>tests/test_reserved_listings.py:507</code>, 1 vs 5)</td></tr>
+  <tr><td>browse / mine listings, lister-name part only</td><td>1+N → 2; the rest of the path is not constant</td></tr>
+  <tr><td>reservations, swap offers, inbox, conversation</td><td>+0</td></tr>
+  <tr><td>PERSONAL take and propose</td><td>≤ +2</td></tr>
+</table>
+<p style="font-size:13px">Constant in row count: party items, meetings, groups and group terms; public term listings; reservations; swap offers; inbox; conversation.</p></details>
+<details class="card"><summary>Frontend</summary>
+<ul>
+  <li>API: <code>getPartyGroups</code>, <code>getPartyGroupTerms</code> in <code>src/api/organizations.ts</code>.</li>
+  <li>Hooks: <code>useOrganizationGroups(owner: OwnerRef)</code>, <code>useOrganizationGroupTerms(owner, groupId)</code>; keys <code>[PREFIX, owner, …]</code>.</li>
+  <li>View states take <code>search</code>. Order per module: items, meetings, profile: notFound / error → <b>redirect</b> → content; groups views: notFound → <b>redirect</b> (data loaded) → content → error → loading. The groups and group-terms <code>organization</code> read becomes nullable on party URLs.</li>
+  <li>Pages: <code>isPartyId</code> split for the group pages; <code>case "redirect"</code> = skeleton + <code>&lt;Navigate to replace /&gt;</code>.</li>
+  <li><code>ProfileOrganizerInvite</code> R8 copy; <code>OrganizationGroupsRouteStates</code> R9 copy.</li>
+  <li>Untouched: <code>ProfileNearest</code>, <code>ParticipantItemsPreview</code>, the view models, <code>GroupsView</code>, <code>TermSignUp</code>.</li>
+</ul></details>
+
+<h2 id="tests">Tests (2–8 per step group)</h2>
+<div class="grid2">
+  <div class="card"><h3>Backend</h3><ul>
+    <li><b>Rewrite:</b> <code>test_owner_meetings.py:102</code> (Organization owner), <code>test_owner_items_page.py:161</code> (Organization owner; 200 with nothing listed when an Organization exists); check <code>:222</code>/<code>:309</code>; keep <code>test_party_profile.py:174</code>.</li>
+    <li><b>Add:</b> Organization meetings / <code>nearest</code> exclude attended dates (party URL keeps them); the suspended fallback via SQL <code>valid_to</code>; new <code>test_party_groups.py</code> (404s, PRIVATE, 400, key sets, cache header, constant statements); N1–N5 with reservers and senders staying persons (N2 browse also: a lister without a profile is skipped, 200; N3 in <code>tests/test_personal_pickup.py</code>); the public term +1 pinned by <code>test_reserved_listings.py:507</code>; an event attendee with an Organization keeps the profile name.</li>
+  </ul></div>
+  <div class="card"><h3>Frontend</h3><ul>
+    <li><b>Rewrite:</b> <code>partyProfileViewState.test.ts:48</code> (<code>is_me</code> vs visitor rows), <code>PartyProfilePage.test.tsx:314</code> (owner stays with the R8 card; a visitor redirects; the owner is never redirected — <code>getTestRouter().calls</code> does not grow).</li>
+    <li><b>Add:</b> redirect rows in the items, meetings and group-terms view-state tests; a new <code>organizationGroupsViewState.test.ts</code>; redirect cases in <code>OwnerItemsPage</code>/<code>OwnerMeetingsPage</code> tests (neutral query such as <code>?event=e9</code>; the items filter is not a URL param); party URL cases in <code>OrganizationGroupsPage</code>/<code>GroupTermsPage</code> tests.</li>
+  </ul></div>
+</div>
+<details class="card"><summary>Standards compliance</summary>
+<ul>
+  <li>backend api, security (PUBLIC row, cache headers), queries (batched, constant counts), models (ACL boundaries), time (<code>clock.local_now()</code>)</li>
+  <li>testing backend (exact key sets, <code>count_queries</code>) and frontend (<code>renderWithRoute</code>, typed fixtures)</li>
+  <li>frontend components (view state, routing facade), data-fetching (hooks, keys), accessibility (<code>aria-busy</code> skeleton)</li>
+  <li>global minimal-implementation</li>
+</ul></details>
+
+<h2 id="success">Success Criteria</h2>
+<div class="card"><ul>
+  <li>Organization meetings and the <code>nearest</code> date never include dates the owner only attends; party URLs of people without an Organization still do.</li>
+  <li>Every party URL of a person with an Organization ends on the Organization's equivalent with the query kept; the owner's <code>/&lt;party-id&gt;</code> stays on the editor with the R8 card.</li>
+  <li>The person group pages render; the „Moje grupy” and „Inne terminy grupy” links work for PUBLIC groups.</li>
+  <li>N1–N5 show the Organization name; reservers, guests and senders stay persons.</li>
+  <li>The named reads stay constant in row count within the budget (relative tests); on browse/mine only the lister-name part drops from N to 2; a lister without a profile is skipped, never a 500. The boundary, clock and existing count tests pass.</li>
+  <li>Ending the OWNER membership falls back to the person everywhere.</li>
+  <li>The changed and new tests pass; ruff, mypy, eslint and <code>tsc</code> show no new findings over the baseline.</li>
+</ul></div>
+
+<h2 id="history">Revision history</h2>
+<details class="card"><summary>2026-12-07 — audit fixes from <a href="../verification/spec-audit.md" target="_blank" rel="noopener">spec-audit.md</a></summary>
+<ul>
+  <li>M1: party group entry points in <code>organization_page.py</code>; routes in <code>router/owner_pages.py</code>.</li>
+  <li>M2: constant-statements criterion scoped to named reads; browse/mine lister-name part only; public term +1 pinned by <code>test_reserved_listings.py:507</code>.</li>
+  <li>M3: browse/mine lister without a profile skipped, never a 500; test added.</li>
+  <li>L1 view-state order per module; L2 R8 heading without inner quotes; L3 TL;DR cost "+0 to +2"; L4 viewer-dependence wording; L5 <code>list_public_term_item_listings</code>; L6 N3 test file; L7 N3 cost on take and propose; L8 "+2" upper bound; L9 two stale comments added to R7; L10 owner no-redirect test; L11 neutral items query.</li>
+  <li>User decision: old party-prefixed term and event links are not redirected (Out of scope).</li>
+</ul></details>
+</main>
+</body>
+</html>

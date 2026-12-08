@@ -1,6 +1,6 @@
 """Batched reads shared by the swap-offer lists and "Moje rezerwacje"
-(`my_reservations`): the item-path prefixes of many parties and the TERM/EVENT/PERSONAL context of
-many reservation legs, each in a constant number of statements.
+(`my_reservations`): the item-path prefixes and Organization names of many parties and the
+TERM/EVENT/PERSONAL context of many reservation legs, each in a constant number of statements.
 
 `build_swap_offers` turns pending `SwapProposal`s into
 `SwapProposalOfferResponse` rows for the owner's `/actions.proposals`, the
@@ -8,7 +8,8 @@ proposer's `/actions.my_proposal` and
 `GET /api/term-item-listings/{item_id}/swap-proposals`: proposer legs,
 proposer names, their Organizations, offered products, terms, circles and
 events are one statement each (none for an empty set), whatever the number
-of proposals or distinct proposers."""
+of proposals or distinct proposers. A proposer is shown by their active
+Organization's name, else their profile name."""
 
 from __future__ import annotations
 
@@ -28,19 +29,28 @@ from ..schemas import SwapProposalOfferResponse
 ContextKind = Literal["TERM", "EVENT", "PERSONAL"]
 
 
-async def party_path_prefixes(
+@dataclass(frozen=True)
+class PartyRef:
+    # Public-URL prefix (`derive_party_slug`).
+    prefix: str
+    # The party's active Organization name, else `None`.
+    organization_name: str | None
+
+
+async def party_public_refs(
     db: AsyncSession, party_ids: Collection[uuid.UUID]
-) -> dict[uuid.UUID, str]:
-    """Each party's public-URL prefix (`derive_party_slug`), with one
+) -> dict[uuid.UUID, PartyRef]:
+    """Each party's public-URL prefix and Organization name, with one
     Organization lookup for all of them."""
     organizations = await organizations_acl.get_own_organizations_by_party_ids(db, party_ids)
-    return {
-        party_id: derive_party_slug(
-            party_id,
-            organizations[party_id].slug if party_id in organizations else None,
+    refs = {}
+    for party_id in party_ids:
+        organization = organizations.get(party_id)
+        refs[party_id] = PartyRef(
+            derive_party_slug(party_id, organization.slug if organization else None),
+            organization.name if organization else None,
         )
-        for party_id in party_ids
-    }
+    return refs
 
 
 @dataclass(frozen=True)
@@ -105,7 +115,7 @@ async def build_swap_offers(
             db, list(proposer_ids)
         )
     }
-    prefixes = await party_path_prefixes(db, proposer_ids)
+    refs = await party_public_refs(db, proposer_ids)
     products = await inventory_bridge.list_item_products(
         db, {proposal.offered_item_id for proposal in proposals}
     )
@@ -123,11 +133,14 @@ async def build_swap_offers(
             SwapProposalOfferResponse(
                 id=cast(uuid.UUID, proposal.id),
                 proposer_party_id=proposal.proposer_party_id,
-                proposer_display_name=names[proposal.proposer_party_id],
+                proposer_display_name=(
+                    refs[proposal.proposer_party_id].organization_name
+                    or names[proposal.proposer_party_id]
+                ),
                 offered_item_id=proposal.offered_item_id,
                 offered_product_name=products[proposal.offered_item_id][1],
                 offered_item_path=(
-                    f"/{prefixes[proposal.proposer_party_id]}/product/{proposal.offered_item_id}"
+                    f"/{refs[proposal.proposer_party_id].prefix}/product/{proposal.offered_item_id}"
                 ),
                 context_kind=context.kind,
                 context_name=context.name,

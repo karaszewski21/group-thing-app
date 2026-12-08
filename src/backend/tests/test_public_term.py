@@ -17,12 +17,17 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import clock
 from app.groups.models import ItemListingPreference, Leadership, NeededItem, Term
-from app.organizations.models import Organization
+from app.organizations.models import (
+    Organization,
+    OrganizationMembership,
+    OrganizationRole,
+    OrganizationRoleType,
+)
 from tests.conftest import create_location, leaf_category_ids, seed_legacy_guest
 from tests.test_term_item_listings import _rsvp
 
@@ -459,6 +464,23 @@ async def test_getPublicCircle_organization_carriesPalettePreset_whenOrgHasPrese
     }
 
 
+async def test_getPublicCircle_organizerDisplayName_isOrgNameWhenOrgExists_elseProfileName(
+    client: AsyncClient,
+) -> None:
+    token = await _register_organizer(client, "pt.orgname1@example.com")
+    group_id = await _create_circle(client, token, "Krąg z nazwą organizacji")
+    url = f"/api/public/groups/{group_id}"
+    profile_name = (await client.get(url)).json()["organizer_display_name"]
+    assert profile_name is not None
+
+    await _create_organization(client, token, "Śpiewające Skrzaty")
+
+    response = await client.get(url)
+    assert response.status_code == 200
+    assert response.json()["organizer_display_name"] == "Śpiewające Skrzaty"
+    assert profile_name != "Śpiewające Skrzaty"
+
+
 async def test_getPublicCircle_organization_isNull_whenOrganizerHasNoOrganization(
     client: AsyncClient,
 ) -> None:
@@ -737,3 +759,64 @@ async def test_getPublicCircle_itemListing_carriesAddedAtAsNaiveUtcPreferenceCre
     assert set(listing) == PUBLIC_ITEM_LISTING_KEYS
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?", listing["added_at"])
     assert datetime.fromisoformat(listing["added_at"]) == created_at
+
+
+async def _suspend_organization(db_session: AsyncSession, party_id: object) -> None:
+    """End the party's OWNER membership by SQL, as a suspension would."""
+    owner_roles = select(OrganizationRole.id).where(
+        OrganizationRole.party_id == uuid.UUID(str(party_id)),
+        OrganizationRole.role_type == OrganizationRoleType.OWNER,
+    )
+    await db_session.execute(
+        update(OrganizationMembership)
+        .where(
+            OrganizationMembership.from_role_id.in_(owner_roles),
+            OrganizationMembership.valid_to.is_(None),
+        )
+        .values(valid_to=clock.local_now().date())
+    )
+    await db_session.commit()
+
+
+async def test_getPublicCircleAccess_listerWithOrganization_listerIsOrganizationReserverStaysPerson(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    org_token = await _register_organizer(client, "pt.orglister.org@example.com")
+    me = await client.get("/api/people/me", headers=_auth_headers(org_token))
+    lister_party_id = me.json()["party_id"]
+    group_id = await _create_circle(client, org_token, "Krąg wystawcy")
+    term_id = await _create_term(
+        client, org_token, group_id, clock.local_now().date() + timedelta(days=7)
+    )
+    item_id = await _register_personal_item(client, org_token, "Książeczki")
+    await _set_preference(client, org_token, item_id, "GIFT")
+    await _create_organization(client, org_token, "Rodzinny Grajdołek")
+    taker_token = await _register_organizer(client, "pt.orglister.taker@example.com")
+    await _create_organization(client, taker_token, "Fundacja Biorcy")
+    rsvp = await client.post(
+        f"/api/groups/{group_id}/rsvp",
+        json={"term_id": term_id, "guardian_name": "ignored", "child_count": 0},
+        headers=_auth_headers(taker_token),
+    )
+    assert rsvp.status_code == 201, rsvp.text
+    take = await client.post(
+        f"/api/items/{item_id}/take",
+        json={"context": {"kind": "TERM", "id": term_id}, "reservation_type": "GIFT"},
+        headers=_auth_headers(taker_token),
+    )
+    assert take.status_code == 200, take.text
+    viewer_token, _ = await _register_guest(client, "pt.orglister.viewer@example.com")
+    url = f"/api/public/groups/{group_id}/access?term_id={term_id}"
+
+    async def listing() -> dict[str, object]:
+        response = await client.get(url, headers=_auth_headers(viewer_token))
+        assert response.status_code == 200, response.text
+        [row] = response.json()["group"]["term"]["item_listings"]
+        return dict(row)
+
+    before = await listing()
+    assert before["lister_display_name"] == "Rodzinny Grajdołek"
+    assert before["reservation"] == {"by_name": "Pt Orglister Taker", "by_me": False}
+
+    await _suspend_organization(db_session, lister_party_id)
+    assert (await listing())["lister_display_name"] == "Pt Orglister Org"

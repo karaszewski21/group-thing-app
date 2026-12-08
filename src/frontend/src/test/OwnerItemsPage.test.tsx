@@ -8,7 +8,7 @@ import * as ownerItemsApi from "../api/ownerItems";
 import { useOwnerItems } from "../hooks/useOwnerItems";
 import { ownerItemsRouteElement } from "./itemRoute";
 import { createQueryWrapper } from "./queryClient";
-import { getTestRouter, renderWithRoute } from "./renderWithRoute";
+import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
 
 const mockAuth: { token: string | null; username: string | null } = { token: null, username: null };
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => mockAuth }));
@@ -269,6 +269,27 @@ describe("OwnerItemsPage", () => {
     await renderAt(`/${PARTY_ID}/items?event=e9`);
 
     expect(await screen.findByRole("link", { name: "Rzecz i2" })).toHaveAttribute("href", `/${PARTY_ID}/product/i2`);
+    expect(getTestRouter().calls).toEqual([]);
+  });
+
+  it("sends a party URL of an Organization owner to the Organization's items, keeping the query", async () => {
+    vi.mocked(ownerItemsApi.getPartyOwnerItems).mockResolvedValue(ownerPage());
+    vi.mocked(ownerItemsApi.getOrganizationOwnerItems).mockResolvedValue(ownerPage());
+
+    await renderAt(`/${PARTY_ID}/items?event=e9`);
+
+    await waitFor(() => expect(getTestLocation().pathname).toBe(`/${SLUG}/items`));
+    expect(getTestLocation().search).toBe("?event=e9");
+    expect(getTestRouter().calls).toEqual([{ method: "replace", url: `/${SLUG}/items?event=e9`, scroll: true }]);
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it("never redirects from the Organization's own URL", async () => {
+    vi.mocked(ownerItemsApi.getOrganizationOwnerItems).mockResolvedValue(ownerPage());
+
+    await renderAt(`/${SLUG}/items?event=e9`);
+
+    expect(await screen.findByRole("link", { name: "Rzecz i2" })).toBeInTheDocument();
     expect(getTestRouter().calls).toEqual([]);
   });
 
