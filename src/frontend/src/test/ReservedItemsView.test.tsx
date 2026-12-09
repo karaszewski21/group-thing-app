@@ -46,7 +46,7 @@ describe("ReservedItemsView", () => {
     vi.resetAllMocks();
   });
 
-  it("lists each reserved item linking to its page with pickup and status", async () => {
+  it("lists pickups and swap offers in their own sections, each linking to its page with pickup and status", async () => {
     vi.mocked(getMyReservations).mockResolvedValue([
       reservation(),
       reservation({
@@ -71,7 +71,12 @@ describe("ReservedItemsView", () => {
     const sled = screen.getByRole("link", { name: /^Sanki/ });
     expect(sled).toHaveAttribute("href", "/klub/product/item-2");
     expect(sled).toHaveTextContent("Piknik wymiany · sob 14 lis, 11:00");
-    expect(sled).toHaveTextContent("Propozycja zamiany czeka na odpowiedź");
+    expect(screen.getByRole("heading", { level: 1, name: "Zarezerwowane" })).toBeInTheDocument();
+    const pickups = screen.getByRole("region", { name: "Do odbioru · 1" });
+    expect(pickups).toContainElement(bike);
+    const offers = screen.getByRole("region", { name: "Propozycje zamiany · 1" });
+    expect(offers).toContainElement(sled);
+    expect(offers).toHaveTextContent("Właściciel jeszcze nie odpowiedział");
   });
 
   it("withdraws a pending swap proposal after confirming and shows the success line", async () => {
@@ -136,7 +141,8 @@ describe("ReservedItemsView", () => {
 
     renderView();
 
-    expect(await screen.findByText("Nic nie rezerwujesz")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nic nie rezerwujesz" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Szukaj rzeczy" })).toHaveAttribute("href", "/search");
   });
 
   it("shows the server error", async () => {

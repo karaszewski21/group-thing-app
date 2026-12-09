@@ -1,12 +1,14 @@
 import { useAppNavigate, useAppSearchParams } from "../../routing/navigation";
 import { useAppData } from "../panel/appDataStore";
-import { LocationAddForm, PLACE_TITLE_CLASS } from "../../components/shared/LocationAddForm";
+import { LocationAddForm } from "../../components/shared/LocationAddForm";
+import { AccountSubPageHeader } from "../account/AccountSubPageHeader";
 import { useMyLocations } from "../../hooks/useMyLocations";
 import { type PickedLocationState } from "../../utils/appHelpers";
 import { viewPath } from "../../routing/paths";
 import { isSafeReturnPath } from "../../utils/url";
 
 const TITLE = "Nowe miejsce";
+const INTRO = "Wystarczy miejscowość. Adres dodaj, jeśli robisz tu spotkania albo wydarzenia.";
 
 /** `/places/new[?returnTo=…&picker=…]`: saves one place, then goes back with
  * a toast — to "Moje miejsca", or, when opened from a form's place picker
@@ -32,21 +34,27 @@ export function PlaceCreateView() {
   }
 
   return (
-    <section aria-labelledby="miejsca-tytul" className="flex flex-col gap-3">
-      <h1 id="miejsca-tytul" className={PLACE_TITLE_CLASS}>
-        {TITLE}
-      </h1>
-      <div className="rounded-[22px] border border-line bg-paper p-5">
-        <LocationAddForm
-          idPrefix="miejsca"
-          submit={create}
-          onSaved={(location) => {
-            showToast(`Dodano miejsce „${location.locality.name}”`);
-            leave(location.id);
-          }}
-          onCancel={() => leave(null)}
-        />
-      </div>
+    <section aria-labelledby="miejsca-tytul">
+      <AccountSubPageHeader
+        title={TITLE}
+        titleId="miejsca-tytul"
+        intro={INTRO}
+        back={
+          returnTo
+            ? { label: "‹ Wróć do formularza", onClick: () => leave(null) }
+            : { label: "‹ Moje lokalizacje", to: viewPath("places") }
+        }
+      />
+      <LocationAddForm
+        idPrefix="miejsca"
+        submit={create}
+        saveLabel="Zapisz miejsce"
+        onSaved={(location) => {
+          showToast(`Dodano miejsce „${location.locality.name}”`);
+          leave(location.id);
+        }}
+        onCancel={() => leave(null)}
+      />
     </section>
   );
 }

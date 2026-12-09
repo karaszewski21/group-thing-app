@@ -46,7 +46,7 @@ function renderCreate(url: string) {
 async function pickKetyAndSave() {
   fireEvent.change(screen.getByRole("combobox", { name: "Miejscowość" }), { target: { value: "Kę" } });
   fireEvent.click(await screen.findByRole("option", { name: /Kęty/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
+  fireEvent.click(screen.getByRole("button", { name: "Zapisz miejsce" }));
 }
 
 beforeEach(() => {
@@ -80,6 +80,18 @@ describe("PlaceCreateView", () => {
     expect(await screen.findByText("picked:null")).toBeInTheDocument();
     expect(getTestRouter().calls.at(-1)).toEqual({ method: "replace", url: "/items/item-1/edit", scroll: true });
     expect(locationsApi.createLocation).not.toHaveBeenCalled();
+  });
+
+  it("„‹ Wróć do formularza” leaves like Anuluj; without returnTo the way back is „‹ Moje lokalizacje”", async () => {
+    const { unmount } = renderCreate(RETURN_URL);
+    expect(screen.getByRole("heading", { level: 1, name: "Nowe miejsce" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "‹ Wróć do formularza" }));
+    expect(await screen.findByText("picked:null")).toBeInTheDocument();
+    expect(getTestRouter().calls.at(-1)).toEqual({ method: "replace", url: "/items/item-1/edit", scroll: true });
+    unmount();
+
+    renderCreate("/places/new");
+    expect(screen.getByRole("link", { name: "‹ Moje lokalizacje" })).toHaveAttribute("href", "/places");
   });
 
   it("without returnTo, save and cancel push /places", async () => {

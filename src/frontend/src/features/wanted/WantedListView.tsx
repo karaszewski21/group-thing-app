@@ -1,6 +1,7 @@
+import { ChevronRight, Search } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import type { WantResponse } from "../../api/wants";
-import { BellIcon, SearchIcon } from "../../components/shared/appIcons";
+import { BellIcon } from "../../components/shared/appIcons";
 import { FOCUS_CLASS } from "../../components/shared/chipStyles";
 import { useWants } from "../../hooks/useWants";
 import { Link } from "../../routing/navigation";
@@ -17,11 +18,14 @@ import {
 } from "./wantText";
 import { MatchingBadge } from "./MatchingStatus";
 import { resolveWantedListView } from "./wantedListViewState";
+import { AccountAddLink, AccountEmptyState, AccountSubPageHeader } from "../account/AccountSubPageHeader";
+import { ACCOUNT_PRIMARY_BUTTON, ACCOUNT_SECTION_LABEL } from "../account/accountPageStyles";
 
 /** "Przedłuż" appears on a want with this many days left, or fewer. */
 const EXTEND_OFFER_DAYS = 7;
 
-const PRIMARY_LINK = `flex items-center justify-center rounded-full bg-primary font-extrabold text-on-primary ${FOCUS_CLASS}`;
+const INTRO = "Zapisz, czego potrzebujesz. Damy znać, gdy ktoś doda pasującą rzecz.";
+const EXAMPLES = ["fotelik samochodowy", "kurtka zimowa 122", "rowerek biegowy"];
 const GHOST_BUTTON = `flex min-h-10 flex-none items-center justify-center rounded-full border-[1.5px] border-line bg-paper px-3.5 text-sm font-extrabold text-ink hover:bg-cream disabled:opacity-60 ${FOCUS_CLASS}`;
 const PILL = "flex-none rounded-full px-2.5 py-0.5 text-xs font-extrabold";
 const META = "text-[13px] text-ink-soft";
@@ -68,15 +72,7 @@ export function WantedListView() {
               {view.refreshError}
             </p>
           )}
-          <ul className="flex flex-col gap-3">
-            {view.wants.map((want) =>
-              want.status === "ACTIVE" ? (
-                <ActiveWantCard key={want.id} want={want} extend={extend} />
-              ) : (
-                <ClosedWantCard key={want.id} want={want} resume={resume} />
-              ),
-            )}
-          </ul>
+          <WantSections wants={view.wants} extend={extend} resume={resume} />
         </WantedListFrame>
       );
   }
@@ -85,23 +81,11 @@ export function WantedListView() {
 function WantedListFrame({ withAddLink = false, children }: { withAddLink?: boolean; children: ReactNode }) {
   return (
     <>
-      <Link
-        to={viewPath("account")}
-        className={`mb-3.5 inline-block rounded-md text-sm font-bold text-primary-fg ${FOCUS_CLASS}`}
-      >
-        ‹ Konto
-      </Link>
-      <div className="mb-2 flex items-center justify-between gap-2.5">
-        <h1 className="font-serif text-[26px] leading-tight font-extrabold tracking-tight text-ink">Szukam</h1>
-        {withAddLink && (
-          <Link to={viewPath("add/wanted")} className={`${PRIMARY_LINK} min-h-10 flex-none px-3.5 text-sm`}>
-            + Dodaj
-          </Link>
-        )}
-      </div>
-      <p className="mb-3.5 text-[15px] leading-snug text-ink-soft">
-        Zapisz, czego potrzebujesz. Damy znać, gdy ktoś doda pasującą rzecz.
-      </p>
+      <AccountSubPageHeader
+        title="Szukam"
+        intro={INTRO}
+        action={withAddLink && <AccountAddLink to={viewPath("add/wanted")} />}
+      />
       {children}
     </>
   );
@@ -109,20 +93,56 @@ function WantedListFrame({ withAddLink = false, children }: { withAddLink?: bool
 
 function EmptyWants() {
   return (
-    <div className="flex flex-col items-center gap-2.5 rounded-[28px] border-[1.5px] border-dashed border-line-strong bg-paper px-5 py-7 text-center">
-      <span
-        aria-hidden="true"
-        className="flex h-16 w-16 items-center justify-center rounded-3xl bg-accent-soft text-accent-fg"
-      >
-        <SearchIcon c="currentColor" />
-      </span>
-      <p className="font-serif text-[22px] font-extrabold text-ink">Czego potrzebujesz?</p>
-      <p className="max-w-70 text-[15px] leading-snug text-ink-soft">
-        Dodaj rzecz, której szukasz, np. fotelik albo kurtkę na zimę.
+    <AccountEmptyState
+      icon={<Search className="h-[30px] w-[30px]" strokeWidth={2.2} />}
+      tone="accent"
+      title="Czego potrzebujesz?"
+      text="Zapisz rzecz, której szukasz. Gdy ktoś ją doda, dostaniesz powiadomienie."
+    >
+      <p className="flex flex-wrap justify-center gap-1.5">
+        {EXAMPLES.map((example) => (
+          <span key={example} className="rounded-full bg-cream px-3 py-1.5 text-[13px] font-extrabold text-ink">
+            {example}
+          </span>
+        ))}
       </p>
-      <Link to={viewPath("add/wanted")} className={`${PRIMARY_LINK} mt-1.5 min-h-12 px-5 text-[15px]`}>
+      <Link to={viewPath("add/wanted")} className={ACCOUNT_PRIMARY_BUTTON}>
         + Dodaj poszukiwanie
       </Link>
+    </AccountEmptyState>
+  );
+}
+
+/** Active wants first, as cards; the expired and fulfilled ones in one card below. */
+function WantSections({ wants, extend, resume }: { wants: WantResponse[]; extend: WantAction; resume: WantAction }) {
+  const active = wants.filter((want) => want.status === "ACTIVE");
+  const closed = wants.filter((want) => want.status !== "ACTIVE");
+  return (
+    <div className="flex flex-col gap-4">
+      {active.length > 0 && (
+        <section aria-labelledby="wants-active">
+          <h2 id="wants-active" className={ACCOUNT_SECTION_LABEL}>
+            Aktywne · {active.length}
+          </h2>
+          <ul aria-label="Aktywne poszukiwania" className="flex flex-col gap-2.5">
+            {active.map((want) => (
+              <ActiveWantCard key={want.id} want={want} extend={extend} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {closed.length > 0 && (
+        <section aria-labelledby="wants-closed">
+          <h2 id="wants-closed" className={ACCOUNT_SECTION_LABEL}>
+            Zakończone · {closed.length}
+          </h2>
+          <ul aria-label="Zakończone poszukiwania" className="overflow-hidden rounded-[22px] border border-line bg-paper">
+            {closed.map((want) => (
+              <ClosedWantRow key={want.id} want={want} resume={resume} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
@@ -151,11 +171,11 @@ function WantCardHeader({ want, summary, pill }: { want: WantResponse; summary: 
   return (
     <div className="flex items-start justify-between gap-2.5">
       <div className="min-w-0 flex-1">
-        <h2 className="text-base font-bold wrap-break-word text-ink">
+        <h3 className="text-[16.5px] font-extrabold wrap-break-word text-ink">
           <Link to={wantPath(want.id)} className={`rounded-md ${FOCUS_CLASS}`}>
             {want.name}
           </Link>
-        </h2>
+        </h3>
         <p className={META}>{summary}</p>
       </div>
       {pill}
@@ -182,7 +202,9 @@ function ActiveWantCard({ want, extend }: { want: WantResponse; extend: WantActi
       />
       <MatchBand want={want} />
       <div className={`flex flex-wrap items-center gap-x-1.5 ${META}`}>
-        <p>Ważne jeszcze {daysLabel(daysLeft)}</p>
+        <p className={daysLeft <= EXTEND_OFFER_DAYS ? "font-bold text-danger" : undefined}>
+          Ważne jeszcze {daysLabel(daysLeft)}
+        </p>
         {daysLeft <= EXTEND_OFFER_DAYS && (
           <>
             <span aria-hidden="true">·</span>
@@ -190,11 +212,11 @@ function ActiveWantCard({ want, extend }: { want: WantResponse; extend: WantActi
               type="button"
               disabled={busy}
               onClick={() => void run()}
-              aria-label={`Przedłuż: ${want.name}`}
+              aria-label={`Przedłuż na 90 dni: ${want.name}`}
               aria-describedby={error ? errorId : undefined}
               className={`-my-2 rounded-md py-2 text-sm font-extrabold text-primary-fg disabled:opacity-60 ${FOCUS_CLASS}`}
             >
-              Przedłuż
+              Przedłuż na 90 dni
             </button>
           </>
         )}
@@ -214,9 +236,13 @@ function MatchBand({ want }: { want: WantResponse }) {
   if (want.matching) return <MatchingBadge />;
   if (want.match_count > 0) {
     return (
-      <p className="rounded-2xl bg-primary-soft px-3 py-2.5 text-sm font-extrabold text-primary-fg">
+      <Link
+        to={wantPath(want.id)}
+        className={`flex min-h-11 items-center justify-between gap-2 rounded-2xl bg-primary-soft px-3 text-[14.5px] font-extrabold text-primary-fg hover:brightness-97 ${FOCUS_CLASS}`}
+      >
         {matchCountLabel(want.match_count)}
-      </p>
+        <ChevronRight aria-hidden="true" className="h-[18px] w-[18px] flex-none" strokeWidth={2.2} />
+      </Link>
     );
   }
   return (
@@ -227,8 +253,9 @@ function MatchBand({ want }: { want: WantResponse }) {
   );
 }
 
-/** An expired or fulfilled want; both come back through resume. */
-function ClosedWantCard({ want, resume }: { want: WantResponse; resume: WantAction }) {
+/** An expired or fulfilled want, a row of the „Zakończone” card; both come
+ * back through resume. */
+function ClosedWantRow({ want, resume }: { want: WantResponse; resume: WantAction }) {
   const { busy, error, run } = useWantAction(resume, want.id);
   const errorId = useId();
   const fulfilled = want.status === "FULFILLED";
@@ -236,27 +263,32 @@ function ClosedWantCard({ want, resume }: { want: WantResponse; resume: WantActi
   const actionLabel = fulfilled ? "Szukam znowu" : "Wznów";
 
   return (
-    <li className="flex flex-col gap-2.5 rounded-[22px] border border-line bg-paper p-3.5">
-      <WantCardHeader
-        want={want}
-        summary={`${fulfilled ? "Znalezione" : "Wygasło"} ${agoLabel(closedAt)}`}
-        pill={
-          fulfilled ? (
-            <span className={`${PILL} bg-primary-soft text-primary-fg`}>Znalezione</span>
-          ) : (
-            <span className={`${PILL} bg-danger-soft text-danger`}>Wygasło</span>
-          )
-        }
-      />
-      <div className="flex items-center justify-between gap-2.5">
-        <p className={META}>Zniknie z listy za {daysLabel(daysUntilRemoval(closedAt))}</p>
+    <li className="flex flex-col gap-2 border-t border-line py-3 pr-3 pl-3.5 first:border-t-0">
+      <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 className="text-[15.5px] font-extrabold wrap-break-word text-ink-soft">
+            <Link to={wantPath(want.id)} className={`rounded-md ${FOCUS_CLASS}`}>
+              {want.name}
+            </Link>
+          </h3>
+          <p className={`flex flex-wrap items-center gap-x-1.5 ${META}`}>
+            {fulfilled ? (
+              <span className={`${PILL} bg-primary-soft text-primary-fg`}>Znalezione</span>
+            ) : (
+              <span className={`${PILL} bg-cream text-ink-soft`}>Wygasło</span>
+            )}{" "}
+            <span>{agoLabel(closedAt)}</span>
+            <span aria-hidden="true">·</span>
+            <span>zniknie za {daysLabel(daysUntilRemoval(closedAt))}</span>
+          </p>
+        </div>
         <button
           type="button"
           disabled={busy}
           onClick={() => void run()}
           aria-label={`${actionLabel}: ${want.name}`}
           aria-describedby={error ? errorId : undefined}
-          className={GHOST_BUTTON}
+          className={`${GHOST_BUTTON} min-h-10 px-3 text-[13.5px]`}
         >
           {actionLabel}
         </button>

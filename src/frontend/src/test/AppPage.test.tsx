@@ -952,7 +952,8 @@ describe("AppPage — Moje miejsca section", () => {
     vi.mocked(locationsApi.getMyLocations).mockResolvedValue([]);
     renderPanel("/places");
 
-    expect(await screen.findByText("Nie masz jeszcze zapisanych miejsc.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Moje lokalizacje" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Skąd oddajesz rzeczy?" })).toBeInTheDocument();
   });
 });
 
@@ -1000,14 +1001,20 @@ describe("AppPage — Mój dom (family list and its pages)", () => {
     await screen.findByRole("link", { name: "Zmień nazwę rodziny" });
   }
 
-  it("/family renders the family list with role labels (Ty / opiekun / dziecko, no avatars)", async () => {
+  it("/family renders the family in one card with role lines (Ty / Opiekun / Dziecko) and the two add links", async () => {
     await openFamily();
 
-    expect(screen.getByText("Jan Kowalski", { selector: "h3" })).toHaveTextContent("Jan Kowalski(Ty)");
-    expect(screen.getByText("Marek Kowalski", { selector: "h3" })).toHaveTextContent("Marek Kowalski(opiekun)");
-    expect(screen.getByText("Zosia Kowalska", { selector: "h3" })).toHaveTextContent("Zosia Kowalska(dziecko)");
-    expect(screen.getAllByText("(opiekun)")).toHaveLength(1);
-    expect(screen.getByText(`rocznik 2018 · ${formatApproxAge(approxAge(2018))}`)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Mój dom" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Kowalscy" })).toBeInTheDocument();
+    const members = within(screen.getByRole("list", { name: "Członkowie rodziny" })).getAllByRole("listitem");
+    expect(members.map((member) => within(member).getByRole("heading", { level: 3 }).textContent)).toEqual([
+      "Jan Kowalski",
+      "Marek Kowalski",
+      "Zosia Kowalska",
+    ]);
+    expect(members[0]).toHaveTextContent("Ty · opiekun");
+    expect(members[1]).toHaveTextContent("Opiekun");
+    expect(members[2]).toHaveTextContent(`Dziecko · rocznik 2018 · ${formatApproxAge(approxAge(2018))}`);
     expect(screen.queryAllByRole("img")).toHaveLength(0);
     // only a child has something to edit (its birth year)
     expect(screen.getByRole("link", { name: "Edytuj członka rodziny Zosia Kowalska" })).toHaveAttribute(
@@ -1015,6 +1022,9 @@ describe("AppPage — Mój dom (family list and its pages)", () => {
       "/family/members/3/edit",
     );
     expect(screen.queryByRole("link", { name: "Edytuj członka rodziny Marek Kowalski" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Usuń członka rodziny Jan Kowalski" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "+ Dziecko" })).toHaveAttribute("href", "/family/members/new?role=CHILD");
+    expect(screen.getByRole("link", { name: "+ Opiekun" })).toHaveAttribute("href", "/family/members/new?role=GUARDIAN");
   });
 
   it("without a family, 'Załóż rodzinę' leads to /family/new, which creates it and returns to the list with returnTo kept", async () => {
@@ -1022,8 +1032,8 @@ describe("AppPage — Mój dom (family list and its pages)", () => {
     vi.mocked(familiesApi.createOwnFamily).mockResolvedValue(mockFamily);
     renderPanel(`/family?returnTo=${encodeURIComponent(RETURN_PATH)}`);
 
-    expect(await screen.findByText("Nie masz jeszcze rodziny")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Wróć do terminu" })).toHaveAttribute("href", RETURN_PATH);
+    expect(await screen.findByRole("heading", { name: "Nie masz jeszcze rodziny" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "‹ Wróć do terminu" })).toHaveAttribute("href", RETURN_PATH);
     fireEvent.click(screen.getByRole("link", { name: "Załóż rodzinę" }));
 
     const page = await screen.findByRole("region", { name: "Nowa rodzina" });
@@ -1036,8 +1046,8 @@ describe("AppPage — Mój dom (family list and its pages)", () => {
     fireEvent.click(submit);
 
     await waitFor(() => expect(familiesApi.createOwnFamily).toHaveBeenCalledWith("Kowalscy"));
-    expect(await screen.findByText("Kowalscy", { selector: "h3" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Wróć do terminu" })).toHaveAttribute("href", RETURN_PATH);
+    expect(await screen.findByRole("heading", { level: 2, name: "Kowalscy" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "‹ Wróć do terminu" })).toHaveAttribute("href", RETURN_PATH);
     expect(screen.getByRole("status")).toHaveTextContent("Rodzina utworzona");
   });
 
@@ -1060,7 +1070,7 @@ describe("AppPage — Mój dom (family list and its pages)", () => {
     fireEvent.click(within(page).getByRole("button", { name: "Zapisz" }));
 
     await waitFor(() => expect(familiesApi.renameFamily).toHaveBeenLastCalledWith("10", "Nowakowie"));
-    expect(await screen.findByText("Nowakowie", { selector: "h3" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Nowakowie" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Edytuj rodzinę" })).not.toBeInTheDocument();
   });
 
@@ -1068,7 +1078,7 @@ describe("AppPage — Mój dom (family list and its pages)", () => {
     vi.mocked(familiesApi.createLightweightMembers).mockResolvedValue({ family: mockFamily, guardians: mockGuardians });
     await openFamily();
 
-    fireEvent.click(screen.getByRole("link", { name: "+ Dodaj członka" }));
+    fireEvent.click(screen.getByRole("link", { name: "+ Opiekun" }));
     const page = await screen.findByRole("region", { name: "Nowy członek rodziny" });
     expect(within(page).queryByLabelText("Rok urodzenia")).not.toBeInTheDocument();
 
@@ -1101,13 +1111,33 @@ describe("AppPage — Mój dom (family list and its pages)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Dodano członka rodziny");
   });
 
+  it("„+ Dziecko” opens the add-member page with Dziecko picked and returns to /family without the role", async () => {
+    vi.mocked(familiesApi.createLightweightMembers).mockResolvedValue({ family: mockFamily, guardians: mockGuardians });
+    await openFamily();
+
+    fireEvent.click(screen.getByRole("link", { name: "+ Dziecko" }));
+    const page = await screen.findByRole("region", { name: "Nowy członek rodziny" });
+    expect(within(page).getByRole("button", { name: "Dziecko" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.change(within(page).getByLabelText("Rok urodzenia"), { target: { value: "2020" } });
+    fireEvent.change(within(page).getByLabelText("Imię i nazwisko"), { target: { value: "Ola Kowalska" } });
+    fireEvent.click(within(page).getByRole("button", { name: "Dodaj" }));
+
+    await waitFor(() =>
+      expect(familiesApi.createLightweightMembers).toHaveBeenCalledWith([
+        { name: "Ola Kowalska", role_type: "CHILD", birth_year: 2020 },
+      ]),
+    );
+    expect(await screen.findByRole("link", { name: "Zmień nazwę rodziny" })).toBeInTheDocument();
+    expect(getTestLocation().search).toBe("");
+  });
+
   it("an add-member server error is shown verbatim and the page stays", async () => {
     vi.mocked(familiesApi.createLightweightMembers).mockRejectedValue(
       new ApiError(400, "Bad Request", { message: "Rok urodzenia można ustawić tylko dziecku" }),
     );
     await openFamily();
 
-    fireEvent.click(screen.getByRole("link", { name: "+ Dodaj członka" }));
+    fireEvent.click(screen.getByRole("link", { name: "+ Opiekun" }));
     const page = await screen.findByRole("region", { name: "Nowy członek rodziny" });
     fireEvent.change(within(page).getByLabelText("Imię i nazwisko"), { target: { value: "Ola Kowalska" } });
     fireEvent.click(within(page).getByRole("button", { name: "Dodaj" }));
@@ -1157,7 +1187,7 @@ describe("AppPage — Mój dom (family list and its pages)", () => {
 
   it("an unsafe returnTo (//evil.com) renders no return link", async () => {
     await openFamily(`/family?returnTo=${encodeURIComponent("//evil.com")}`);
-    expect(screen.queryByRole("link", { name: "Wróć do terminu" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "‹ Wróć do terminu" })).not.toBeInTheDocument();
   });
 });
 
@@ -2825,7 +2855,7 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
     const placePage = await screen.findByRole("region", { name: "Nowe miejsce" });
     fireEvent.change(within(placePage).getByRole("combobox", { name: "Miejscowość" }), { target: { value: "Kę" } });
     fireEvent.click(await within(placePage).findByRole("option", { name: /Kęty/ }));
-    fireEvent.click(within(placePage).getByRole("button", { name: "Zapisz" }));
+    fireEvent.click(within(placePage).getByRole("button", { name: "Zapisz miejsce" }));
 
     page = await screen.findByRole("region", { name: "Nowa grupa" });
     expect(within(page).getByPlaceholderText("np. Nutki dla starszaków")).toHaveValue("Rytmika");

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAppSearchParams } from "../../routing/navigation";
 import { useAppData } from "../panel/appDataStore";
 import { Field, INPUT_CLASS } from "../../components/shared/appComponents";
 import { birthYearError } from "../../utils/age";
@@ -14,12 +15,16 @@ const ROLES: { id: NewFamilyMember["roleType"]; label: string }[] = [
 ];
 
 /** `/family/members/new`: a guardian or a child (with an optional birth year)
- * added to the caller's family. */
+ * added to the caller's family. `?role=CHILD` (from „+ Dziecko”) picks the
+ * role up front; it stays switchable. */
 export function FamilyMemberCreateView() {
   const { family, busy, handleAddFamilyMember } = useAppData();
   const { backToFamily } = useBackToFamily();
+  const [searchParams] = useAppSearchParams();
   const [name, setName] = useState("");
-  const [roleType, setRoleType] = useState<NewFamilyMember["roleType"]>("GUARDIAN");
+  const [roleType, setRoleType] = useState<NewFamilyMember["roleType"]>(() =>
+    searchParams.get("role") === "CHILD" ? "CHILD" : "GUARDIAN",
+  );
   // Raw input text; only sent (as a number) for a CHILD.
   const [birthYear, setBirthYear] = useState("");
   const [error, setError] = useState<string | null>(null);

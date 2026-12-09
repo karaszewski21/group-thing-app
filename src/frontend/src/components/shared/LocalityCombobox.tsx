@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { MapPin } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { LocalitySearchResult } from "../../api/localities";
 import type { Locality } from "../../api/locations";
 import { useLocalitySearch } from "../../hooks/useLocalitySearch";
@@ -28,7 +29,9 @@ function toLocality({ id, name, kind, gmina, powiat, voivodeship }: LocalitySear
  * asks for the pick error (a save attempted without a locality). Typed text
  * left without a pick shows the same error once the field loses focus.
  * `required={false}` (a filter) drops the required mark; `labelClassName`
- * matches the label to the host form's other labels. */
+ * matches the label to the host form's other labels, `labelPrefix` goes in
+ * front of the label text (the place form's step number). `variant="card"`
+ * shows the pick as a larger card with a „Zmień” button (the place form). */
 export function LocalityCombobox({
   idPrefix,
   value,
@@ -37,6 +40,8 @@ export function LocalityCombobox({
   required = true,
   placeholder = "Nazwa lub kod pocztowy",
   labelClassName = LOCATION_LABEL_CLASS,
+  labelPrefix,
+  variant = "chip",
 }: {
   idPrefix: string;
   value: Locality | null;
@@ -45,6 +50,8 @@ export function LocalityCombobox({
   required?: boolean;
   placeholder?: string;
   labelClassName?: string;
+  labelPrefix?: ReactNode;
+  variant?: "chip" | "card";
 }) {
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
@@ -127,6 +134,7 @@ export function LocalityCombobox({
   return (
     <div className="flex flex-col gap-1.5">
       <label id={labelId} htmlFor={inputId} className={labelClassName}>
+        {labelPrefix}
         Miejscowość
         {required && (
           <>
@@ -137,7 +145,32 @@ export function LocalityCombobox({
           </>
         )}
       </label>
-      {value ? (
+      {value && variant === "card" ? (
+        <div
+          role="group"
+          aria-labelledby={labelId}
+          className="flex items-center gap-3 rounded-2xl border-[1.5px] border-primary bg-primary-soft py-2.5 pr-2 pl-3"
+        >
+          <span
+            aria-hidden="true"
+            className="flex h-[38px] w-[38px] flex-none items-center justify-center rounded-[11px] bg-primary text-on-primary"
+          >
+            <MapPin className="h-[19px] w-[19px]" strokeWidth={2.2} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <span className="block text-base font-extrabold text-ink">{value.name}</span>
+            <span className="block text-[12.5px] text-ink-soft">{localityDetail(value)}</span>
+          </div>
+          <button
+            type="button"
+            onClick={change}
+            aria-label={`Zmień miejscowość ${value.name}`}
+            className="flex min-h-10 flex-none items-center rounded-full border-[1.5px] border-primary/40 bg-paper px-3.5 text-[13.5px] font-extrabold text-primary-fg hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          >
+            Zmień
+          </button>
+        </div>
+      ) : value ? (
         <div
           role="group"
           aria-labelledby={labelId}

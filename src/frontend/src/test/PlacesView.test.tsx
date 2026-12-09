@@ -105,11 +105,29 @@ describe("Moje miejsca — list and edit page", () => {
     expect(address).toHaveValue("Klub Sąsiedzki, ul. Długa 5");
 
     fireEvent.change(address, { target: { value: "" } });
-    fireEvent.click(within(page).getByRole("button", { name: "Zapisz" }));
+    fireEvent.click(within(page).getByRole("button", { name: "Zapisz zmiany" }));
     await waitFor(() => expect(locationsApi.updateLocation).toHaveBeenCalledWith("loc-2", { locality_id: "0950463" }));
     expect(await screen.findByRole("list", { name: "Moje miejsca" })).toBeInTheDocument();
     expect(onPlacesChanged).toHaveBeenCalledTimes(1);
     expect(showToast).toHaveBeenCalledWith("Zapisano miejsce");
+  });
+
+  it("edit page: „Usuń to miejsce” asks, DELETEs and goes back to the list", async () => {
+    vi.mocked(locationsApi.getMyLocations).mockResolvedValueOnce([KETY, KRAKOW]).mockResolvedValue([KRAKOW]);
+    vi.mocked(locationsApi.deleteLocation).mockResolvedValue(undefined);
+    renderView("/places/loc-1/edit");
+
+    const page = await screen.findByRole("region", { name: "Edytuj miejsce" });
+    expect(within(page).getByRole("link", { name: "‹ Moje lokalizacje" })).toHaveAttribute("href", "/places");
+    fireEvent.click(within(page).getByRole("button", { name: "Usuń to miejsce" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Usunąć miejsce „Kęty, małopolskie”?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Usuń miejsce" }));
+
+    await waitFor(() => expect(locationsApi.deleteLocation).toHaveBeenCalledWith("loc-1"));
+    expect(await screen.findByRole("list", { name: "Moje miejsca" })).toBeInTheDocument();
+    expect(screen.queryByText("Nie znaleziono tego miejsca wśród Twoich miejsc.")).not.toBeInTheDocument();
+    expect(showToast).toHaveBeenCalledWith("Usunięto miejsce");
+    expect(onPlacesChanged).toHaveBeenCalledTimes(1);
   });
 
   it("edit page: an unknown id shows a not-found note", async () => {

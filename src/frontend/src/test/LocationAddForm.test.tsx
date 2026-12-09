@@ -123,13 +123,18 @@ describe("LocationAddForm", () => {
     const blocked = addressField();
     expect(blocked).toHaveAttribute("aria-disabled", "true");
     expect(blocked).toHaveAttribute("placeholder", "Najpierw wybierz miejscowość");
-    expect(
-      screen.getByText("Potrzebny głównie dla terminów i wydarzeń. Przy przedmiotach widzisz go tylko Ty."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Najpierw wybierz miejscowość.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Kto co zobaczy" })).not.toBeInTheDocument();
 
     await pickLocality("Kę", "Kęty");
     expect(addressField()).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByText("Potrzebny do spotkań i wydarzeń. Rzeczom wystarczy miejscowość.")).toBeInTheDocument();
+    const preview = screen.getByRole("region", { name: "Kto co zobaczy" });
+    expect(preview).toHaveTextContent("Przy Twoich rzeczachKęty");
+    expect(preview).toHaveTextContent("Na spotkaniach i wydarzeniachKęty, małopolskie");
     fireEvent.change(addressField(), { target: { value: "ul. Sobieskiego 1" } });
+    expect(preview).toHaveTextContent("Na spotkaniach i wydarzeniachKęty — ul. Sobieskiego 1");
+    expect(preview).toHaveTextContent("Dokładny adres przy rzeczach widzisz tylko Ty.");
 
     fireEvent.click(screen.getByRole("button", { name: "Zmień miejscowość Kęty" }));
     expect(addressField()).toHaveAttribute("aria-disabled", "true");
@@ -178,7 +183,7 @@ describe("LocationAddForm", () => {
 
     expect(screen.getByRole("group", { name: "Miejscowość" })).toHaveTextContent("Kęty");
     expect(addressField()).toHaveValue("Jana III Sobieskiego 1, 32-650 Kęty");
-    expect(screen.getByText("Dokładne położenie zaznaczone.")).toBeInTheDocument();
+    expect(screen.getByText("Dokładne położenie zaznaczone")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() =>
       expect(submit).toHaveBeenLastCalledWith({
@@ -192,7 +197,7 @@ describe("LocationAddForm", () => {
     );
 
     fireEvent.change(addressField(), { target: { value: "Długa 3" } });
-    expect(screen.queryByText("Dokładne położenie zaznaczone.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Dokładne położenie zaznaczone")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));
     await waitFor(() =>
       expect(submit).toHaveBeenLastCalledWith({
@@ -307,7 +312,7 @@ describe("LocationAddForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Wskaż na mapie" }));
     fireEvent.click(screen.getByRole("button", { name: "kliknij mapę" }));
     expect(addressField()).toHaveValue("sala przy remizie");
-    expect(screen.getByText("Dokładne położenie zaznaczone.")).toBeInTheDocument();
+    expect(screen.getByText("Dokładne położenie zaznaczone")).toBeInTheDocument();
 
     fireEvent.change(addressField(), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Zapisz" }));

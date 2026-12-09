@@ -1,10 +1,11 @@
+import { Info, Mail } from "lucide-react";
 import type { ReactNode } from "react";
 import type { EmailCategory, EmailPreferencesResponse } from "../../api/email";
 import { FOCUS_CLASS } from "../../components/shared/chipStyles";
 import { useEmailPreferences } from "../../hooks/useEmailPreferences";
 import { useEmailVerificationRequest } from "../../hooks/useEmailVerificationRequest";
-import { Link } from "../../routing/navigation";
-import { viewPath } from "../../routing/paths";
+import { AccountSubPageHeader } from "../account/AccountSubPageHeader";
+import { ACCOUNT_SECTION_LABEL } from "../account/accountPageStyles";
 import { EmailCategoryToggle } from "./EmailCategoryToggle";
 import { EMAIL_CATEGORY_LABELS } from "./unsubscribeToken";
 import {
@@ -12,6 +13,13 @@ import {
   type EmailAddressState,
   type EmailSettingsView as View,
 } from "./emailSettingsViewState";
+
+const INTRO = "Wybierz, o czym chcesz dostawać maile. Powiadomienia w aplikacji działają zawsze.";
+
+const CATEGORY_ICONS: Record<EmailCategory, { glyph: string; tone: string }> = {
+  RESERVATIONS: { glyph: "🔁", tone: "bg-primary-soft" },
+  WANTS: { glyph: "🔎", tone: "bg-accent-soft" },
+};
 
 const CATEGORY_HINTS: Record<EmailCategory, string> = {
   RESERVATIONS: "Ktoś wziął Twoją rzecz, propozycje wymian, potwierdzenie po terminie",
@@ -29,8 +37,8 @@ const BADGES: Partial<Record<EmailAddressState, { label: string; tone: string }>
   complaint: { label: "Wstrzymane", tone: "bg-danger-soft text-danger" },
 };
 
-const SECTION_HEADING = "mx-1 mt-[18px] mb-2 text-xs font-extrabold tracking-[.06em] text-ink-soft uppercase";
-const CARD = "rounded-3xl border border-line bg-paper px-4 py-1";
+const SECTION_HEADING = ACCOUNT_SECTION_LABEL;
+const CARD = "rounded-[22px] border border-line bg-paper px-3.5 py-1";
 const BUTTON = `inline-flex min-h-10 items-center justify-center rounded-full bg-primary px-3.5 text-[13px] font-extrabold text-on-primary disabled:opacity-60 aria-disabled:opacity-60 ${FOCUS_CLASS}`;
 const NOTE = "my-2.5 rounded-2xl px-3.5 py-2.5 text-[13px]";
 
@@ -48,18 +56,7 @@ export function EmailSettingsView() {
 
   return (
     <div>
-      <Link
-        to={viewPath("account")}
-        className={`mb-1.5 inline-block rounded-md text-sm font-extrabold text-primary-fg ${FOCUS_CLASS}`}
-      >
-        ‹ Konto
-      </Link>
-      <h1 className="mt-1 mb-1 font-serif text-[26px] leading-tight font-extrabold tracking-tight text-ink">
-        Powiadomienia e-mail
-      </h1>
-      <p className="mb-3.5 text-[15px] text-ink-soft">
-        Wybierz, o czym chcesz dostawać maile. Powiadomienia w aplikacji działają zawsze.
-      </p>
+      <AccountSubPageHeader title="Powiadomienia e-mail" intro={INTRO} />
       <Body view={view} refetch={refetch} update={update} verification={verification} />
     </div>
   );
@@ -116,7 +113,7 @@ function AddressCard({
     case "unverified":
       detail = (
         <ResendBlock verification={verification}>
-          <p className="mb-2.5 text-[13px] text-ink-soft">
+          <p className="mb-2.5 text-[14px] leading-snug text-ink">
             Potwierdź adres, żeby maile zaczęły przychodzić. Do tego czasu nic nie wysyłamy.
           </p>
         </ResendBlock>
@@ -155,23 +152,27 @@ function AddressCard({
   }
 
   return (
-    <section aria-labelledby="email-address-heading">
-      <h2 id="email-address-heading" className={SECTION_HEADING}>
-        Twój adres
-      </h2>
-      <div className={CARD}>
-        <div className="flex items-center gap-2.5 py-3.5">
-          <span className="min-w-0 text-[15px] font-bold break-all text-ink">
-            {preferences.email ?? "Brak adresu e-mail"}
-          </span>
-          {badge && (
-            <span className={`flex-none rounded-full px-2.5 py-0.5 text-xs font-extrabold ${badge.tone}`}>
-              {badge.label}
-            </span>
-          )}
+    <section aria-labelledby="email-address-heading" className={CARD}>
+      <div className="flex items-center gap-3 py-3.5">
+        <span
+          aria-hidden="true"
+          className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-primary-soft text-primary-fg"
+        >
+          <Mail className="h-5 w-5" strokeWidth={2.2} />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <h2 id="email-address-heading" className="text-[12.5px] font-extrabold text-ink-soft">
+            Maile wysyłamy na
+          </h2>
+          <span className="text-base font-extrabold break-all text-ink">{preferences.email ?? "Brak adresu e-mail"}</span>
         </div>
-        {detail}
+        {badge && (
+          <span className={`flex-none rounded-full px-2.5 py-0.5 text-xs font-extrabold ${badge.tone}`}>
+            {badge.label}
+          </span>
+        )}
       </div>
+      {detail}
     </section>
   );
 }
@@ -225,45 +226,61 @@ function Switches({
   disabled: boolean;
   update: ReturnType<typeof useEmailPreferences>["update"];
 }) {
+  const allOn = preferences.all_enabled;
   return (
-    <section aria-labelledby="email-notifications-heading">
-      <h2 id="email-notifications-heading" className={SECTION_HEADING}>
-        Powiadomienia
-      </h2>
+    <>
       {!preferences.notifications_live && (
-        <p role="status" className={`${NOTE} mt-0 bg-stage text-ink`}>
+        <p role="status" className={`${NOTE} flex gap-2 bg-cream text-[13.5px] leading-snug text-ink-soft`}>
+          <Info aria-hidden="true" className="mt-px h-[17px] w-[17px] flex-none" strokeWidth={2.2} />
           Powiadomienia e-mail ruszają wkrótce. Twoje ustawienia zapiszemy już teraz.
         </p>
       )}
-      <div className={CARD}>
+      <section aria-label="Wszystkie powiadomienia e-mail" className={`${CARD} mt-3.5`}>
         <EmailCategoryToggle
+          main
           label="Wszystkie powiadomienia e-mail"
-          hint="Wyłącza każdą kategorię poniżej"
-          checked={preferences.all_enabled}
+          hint={
+            allOn
+              ? "Wyłącz, żeby nie dostawać żadnych maili z powiadomieniami"
+              : "Wyłączone — nie wyślemy żadnego maila z powiadomieniem"
+          }
+          checked={allOn}
           disabled={disabled}
           onSave={(enabled) => update("ALL", enabled)}
         />
-        {preferences.categories.map(({ category, enabled }) => (
-          <EmailCategoryToggle
-            key={category}
-            label={EMAIL_CATEGORY_LABELS[category]}
-            hint={CATEGORY_HINTS[category]}
-            checked={preferences.all_enabled && enabled}
-            disabled={disabled || !preferences.all_enabled}
-            onSave={(enabled) => update(category, enabled)}
-          />
-        ))}
-        <div className="flex items-center justify-between gap-3 border-t border-line py-3.5">
-          <div>
-            <strong className="block text-sm text-ink">Wiadomości o koncie</strong>
-            <small className="mt-0.5 block text-xs text-ink-soft">Weryfikacja adresu, reset i zmiana hasła</small>
+      </section>
+      <section aria-labelledby="email-notifications-heading" className="mt-4">
+        <h2 id="email-notifications-heading" className={SECTION_HEADING}>
+          O czym piszemy
+        </h2>
+        <div className={CARD}>
+          {preferences.categories.map(({ category, enabled }) => (
+            <div key={category} className={`border-t border-line first:border-t-0 ${allOn ? "" : "opacity-60"}`}>
+              <EmailCategoryToggle
+                icon={<span className={`flex h-10 w-10 items-center justify-center rounded-xl ${CATEGORY_ICONS[category].tone}`}>{CATEGORY_ICONS[category].glyph}</span>}
+                label={EMAIL_CATEGORY_LABELS[category]}
+                hint={CATEGORY_HINTS[category]}
+                checked={allOn && enabled}
+                disabled={disabled || !allOn}
+                onSave={(on) => update(category, on)}
+              />
+            </div>
+          ))}
+          <div className="flex items-center gap-3 border-t border-line py-3.5">
+            <span aria-hidden="true" className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-cream text-lg">
+              🔐
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <strong className="text-[15.5px] font-extrabold text-ink">Wiadomości o koncie</strong>
+              <small className="text-[13px] leading-snug text-ink-soft">Weryfikacja adresu, reset i zmiana hasła</small>
+            </div>
+            <span className="flex-none rounded-full bg-cream px-2.5 py-1 text-xs font-extrabold text-ink-soft">
+              Zawsze włączone
+            </span>
           </div>
-          <span className="flex-none rounded-full bg-stage px-2.5 py-1 text-xs font-extrabold text-ink-soft">
-            Zawsze włączone
-          </span>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }
 

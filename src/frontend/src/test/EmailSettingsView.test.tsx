@@ -139,6 +139,7 @@ describe("EmailSettingsView", () => {
     });
     expect(all).toHaveAttribute("aria-checked", "false");
     expect(all).toBeEnabled();
+    expect(screen.getByText("Wyłączone — nie wyślemy żadnego maila z powiadomieniem")).toBeInTheDocument();
     for (const name of ["Rezerwacje i wymiany", "Szukam"]) {
       const toggle = screen.getByRole("switch", { name });
       expect(toggle).toHaveAttribute("aria-checked", "false");

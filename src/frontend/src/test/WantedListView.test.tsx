@@ -107,10 +107,10 @@ describe("WantedListView", () => {
 
     const card = await findCard("Rowerek biegowy");
     expect(within(card).getByRole("link", { name: "Rowerek biegowy" })).toHaveAttribute("href", "/wanted/want-bike");
-    expect(within(card).getByRole("heading", { level: 2, name: "Rowerek biegowy" })).toBeInTheDocument();
+    expect(within(card).getByRole("heading", { level: 3, name: "Rowerek biegowy" })).toBeInTheDocument();
     expect(within(card).getByText("Pojazdy dla dzieci · Oddam · Kęty +10 km")).toBeInTheDocument();
     expect(within(card).getByText("2 nowe")).toBeInTheDocument();
-    expect(within(card).getByText("5 pasujących rzeczy")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "5 pasujących rzeczy" })).toHaveAttribute("href", "/wanted/want-bike");
     expect(within(card).getByText("Ważne jeszcze 74 dni")).toBeInTheDocument();
     expect(within(card).queryByRole("button", { name: /Przedłuż/ })).not.toBeInTheDocument();
   });
@@ -136,7 +136,7 @@ describe("WantedListView", () => {
     const card = await findCard("Kurtka zimowa 110");
     expect(within(card).getByText(/Ważne jeszcze 6 dni/)).toBeInTheDocument();
     vi.mocked(wantsApi.getMyWants).mockResolvedValue([{ ...JACKET, expires_at: "2027-02-13T12:00:00" }]);
-    fireEvent.click(within(card).getByRole("button", { name: "Przedłuż: Kurtka zimowa 110" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Przedłuż na 90 dni: Kurtka zimowa 110" }));
 
     await waitFor(() => expect(wantsApi.extendWant).toHaveBeenCalledWith("want-jacket"));
     expect(await within(card).findByText("Ważne jeszcze 90 dni")).toBeInTheDocument();
@@ -148,14 +148,15 @@ describe("WantedListView", () => {
     renderList([SLED, COT]);
 
     const sled = await findCard("Sanki drewniane");
-    expect(within(sled).getByText("Wygasło 3 dni temu")).toBeInTheDocument();
     expect(within(sled).getByText("Wygasło")).toBeInTheDocument();
-    expect(within(sled).getByText("Zniknie z listy za 27 dni")).toBeInTheDocument();
+    expect(within(sled).getByText("3 dni temu")).toBeInTheDocument();
+    expect(within(sled).getByText("zniknie za 27 dni")).toBeInTheDocument();
 
     const cot = await findCard("Łóżeczko turystyczne");
-    expect(within(cot).getByText("Znalezione 12 dni temu")).toBeInTheDocument();
     expect(within(cot).getByText("Znalezione")).toBeInTheDocument();
-    expect(within(cot).getByText("Zniknie z listy za 18 dni")).toBeInTheDocument();
+    expect(within(cot).getByText("12 dni temu")).toBeInTheDocument();
+    expect(within(cot).getByText("zniknie za 18 dni")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Zakończone · 2" })).toContainElement(cot);
     expect(within(cot).getByRole("button", { name: "Szukam znowu: Łóżeczko turystyczne" })).toBeInTheDocument();
 
     fireEvent.click(within(sled).getByRole("button", { name: "Wznów: Sanki drewniane" }));
@@ -168,8 +169,8 @@ describe("WantedListView", () => {
       { ...COT, closed_at: "2026-11-14T13:00:00" },
     ]);
 
-    expect(within(await findCard("Sanki drewniane")).getByText("Wygasło dzisiaj")).toBeInTheDocument();
-    expect(within(await findCard("Łóżeczko turystyczne")).getByText("Znalezione dzisiaj")).toBeInTheDocument();
+    expect(within(await findCard("Sanki drewniane")).getByText("dzisiaj")).toBeInTheDocument();
+    expect(within(await findCard("Łóżeczko turystyczne")).getByText("dzisiaj")).toBeInTheDocument();
   });
 
   it("shows a 409 on resume verbatim in an inline alert by the action that failed", async () => {
@@ -187,8 +188,10 @@ describe("WantedListView", () => {
   it("shows the empty state with the one add link", async () => {
     renderList([]);
 
-    expect(await screen.findByText("Czego potrzebujesz?")).toBeInTheDocument();
-    expect(screen.getByText("Dodaj rzecz, której szukasz, np. fotelik albo kurtkę na zimę.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Czego potrzebujesz?" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Zapisz rzecz, której szukasz. Gdy ktoś ją doda, dostaniesz powiadomienie."),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "+ Dodaj poszukiwanie" })).toHaveAttribute("href", "/add/wanted");
     expect(screen.queryByRole("link", { name: "+ Dodaj" })).not.toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();

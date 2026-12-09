@@ -3,19 +3,43 @@ import { Link } from "../../routing/navigation";
 import { viewPath } from "../../routing/paths";
 import { FOCUS_RING } from "./accountPageStyles";
 
-/** The top of a Konto sub-page: „‹ Konto”, the title with an optional action
- * beside it (such as „+ Dodaj”), and one line on what the page is for. */
-export function AccountSubPageHeader({ title, intro, action }: { title: string; intro: string; action?: ReactNode }) {
+const BACK_CLASS = `self-start rounded-md text-sm font-extrabold text-primary-fg ${FOCUS_RING}`;
+
+/** The way back of a sub-page: a link, or a button where leaving needs more
+ * than a navigation (the place form opened from another form). */
+export type SubPageBack = { label: string; to: string } | { label: string; onClick: () => void };
+
+/** The top of a Konto sub-page: the way back („‹ Konto” unless `back` says
+ * otherwise), the title with an optional action beside it (such as
+ * „+ Dodaj”), and one line on what the page is for. */
+export function AccountSubPageHeader({
+  title,
+  intro,
+  action,
+  back = { label: "‹ Konto", to: viewPath("account") },
+  titleId,
+}: {
+  title: string;
+  intro: string;
+  action?: ReactNode;
+  back?: SubPageBack;
+  titleId?: string;
+}) {
   return (
     <div className="mb-3.5 flex flex-col gap-1">
-      <Link
-        to={viewPath("account")}
-        className={`self-start rounded-md text-sm font-extrabold text-primary-fg ${FOCUS_RING}`}
-      >
-        ‹ Konto
-      </Link>
+      {"to" in back ? (
+        <Link to={back.to} className={BACK_CLASS}>
+          {back.label}
+        </Link>
+      ) : (
+        <button type="button" onClick={back.onClick} className={BACK_CLASS}>
+          {back.label}
+        </button>
+      )}
       <div className="flex items-center justify-between gap-2.5">
-        <h1 className="font-serif text-[28px] leading-tight font-extrabold tracking-tight text-ink">{title}</h1>
+        <h1 id={titleId} className="font-serif text-[28px] leading-tight font-extrabold tracking-tight text-ink">
+          {title}
+        </h1>
         {action}
       </div>
       <p className="text-[15px] leading-snug text-ink-soft">{intro}</p>
