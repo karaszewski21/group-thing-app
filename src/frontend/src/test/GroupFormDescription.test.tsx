@@ -157,7 +157,7 @@ describe("Group form — Scena spotkań", () => {
 
     vi.mocked(groupsApi.updateGroup).mockResolvedValue(group);
     renderEdit();
-    expect(await screen.findByRole("radio", { name: "Domyślna scena (Ognisko)" })).toHaveAttribute("aria-checked", "true");
+    expect(await screen.findByRole("radio", { name: "Domyślna" })).toHaveAttribute("aria-checked", "true");
     // Where the layout select was: after Opis, before Widoczność grupy.
     const picker = screen.getByRole("radiogroup", { name: "Scena spotkań" });
     const follows = Node.DOCUMENT_POSITION_FOLLOWING;

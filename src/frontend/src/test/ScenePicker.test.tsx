@@ -300,8 +300,7 @@ describe("ScenePicker — group variant", () => {
     const own = await screen.findByRole("radiogroup", { name: "Scena spotkań" });
     expect(screen.getByText("Scena pokazuje się na stronie terminu i na kaflach w wyszukiwarce.")).toBeInTheDocument();
     const first = within(own).getAllByRole("radio")[0];
-    expect(first).toHaveAccessibleName("Domyślna scena (Ognisko)");
-    expect(first).toHaveAccessibleDescription("Ustawiona przez administratora. Zmieni się, gdy admin wybierze inną.");
+    expect(first).toHaveAccessibleName("Domyślna");
     expect(first).toHaveAttribute("aria-checked", "true");
     expect(within(own).getAllByRole("radio").slice(1).map((r) => r.textContent)).toEqual([
       expect.stringContaining("Boisko piłkarskie"),
@@ -325,7 +324,7 @@ describe("ScenePicker — group variant", () => {
     expect(onChangeSpy).toHaveBeenLastCalledWith("s-boisko");
     expect(screen.getByRole("radio", { name: "Boisko piłkarskie" })).toHaveAttribute("aria-checked", "true");
 
-    fireEvent.click(screen.getByRole("radio", { name: "Domyślna scena (Ognisko)" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Domyślna" }));
     expect(onChangeSpy).toHaveBeenLastCalledWith(null);
     // Every option is a plain button, so none of them submits the host form.
     screen.getAllByRole("radio").forEach((radio) => expect(radio).toHaveAttribute("type", "button"));

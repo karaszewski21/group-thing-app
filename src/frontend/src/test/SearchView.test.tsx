@@ -226,7 +226,8 @@ describe("SearchView", () => {
     vi.mocked(searchApi.searchPublic).mockResolvedValue(page([product("p1", "Klocki")], 3));
     renderSearch("/search");
 
-    expect(await screen.findByText("Ostatnio dodane przedmioty")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Klocki" })).toBeInTheDocument();
+    expect(screen.queryByText("Ostatnio dodane przedmioty")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Zobacz 3 spotkania" })).toBeInTheDocument();
     expect(vi.mocked(searchApi.searchPublic).mock.calls[0][0].q).toBe("");
   });
@@ -290,7 +291,7 @@ describe("SearchView", () => {
     expect(screen.getByText("Zarezerwowana")).toBeInTheDocument();
     expect(screen.getAllByText(/Zarezerwowana/)).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Klocki drewniane" })).toHaveAttribute("href", "/zielony-krag/product/c");
-    expect(screen.getByText("3 przedmioty dla „dziecięce”")).toBeInTheDocument();
+    expect(screen.queryByText(/przedmioty dla/)).not.toBeInTheDocument();
   });
 
   it("restores the URL state on mount and renders meetings by kind", async () => {
@@ -468,7 +469,6 @@ describe("SearchView", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(TIMEOUT_MESSAGE);
     expect(screen.getByRole("link", { name: "Klocki drewniane" })).toBeInTheDocument();
-    expect(screen.getByText("1 przedmiot dla „klocki”")).toBeInTheDocument();
   });
 
   it("lets a guest pick a category from the public tree", async () => {

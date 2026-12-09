@@ -1306,7 +1306,7 @@ describe("AppPage — edit group page (name/layout/visibility/default place and 
   async function openEditDialog() {
     fireEvent.click(await screen.findByRole("link", { name: "Spotkania" }));
     fireEvent.click(await screen.findByRole("link", { name: "Moje grupy" }));
-    await screen.findByRole("heading", { name: "Prowadzę" });
+    await screen.findByRole("heading", { level: 1, name: "Moje grupy" });
     fireEvent.click(await screen.findByRole("button", { name: "Więcej: Nowa grupa" }));
     fireEvent.click(screen.getByRole("link", { name: "Edytuj grupę Nowa grupa" }));
     await screen.findByRole("region", { name: "Edytuj grupę" });
@@ -1378,9 +1378,12 @@ describe("AppPage — edit group page (name/layout/visibility/default place and 
     await waitFor(() =>
       expect(groupsApi.updateGroup).toHaveBeenCalledWith(GROUP_ID, {
         name: "Nowa grupa",
+        description: null,
         visibility: "PUBLIC",
         default_location_id: null,
         default_capacity: null,
+        default_price: null,
+        default_payment_url: null,
         scene_template_id: null,
       }),
     );
@@ -1405,9 +1408,12 @@ describe("AppPage — edit group page (name/layout/visibility/default place and 
     await waitFor(() =>
       expect(groupsApi.updateGroup).toHaveBeenCalledWith(GROUP_ID, {
         name: "Nutki",
+        description: null,
         visibility: "PUBLIC",
         default_location_id: null,
         default_capacity: null,
+        default_price: null,
+        default_payment_url: null,
         scene_template_id: null,
       }),
     );
@@ -1596,8 +1602,9 @@ describe("AppPage — Spotkania list links to the public circle page", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Moje grupy" }));
 
     await screen.findByText("Nowa grupa", { selector: "h3" });
-    const led = screen.getByRole("heading", { name: "Prowadzę" }).closest("section")!;
-    expect(within(led).queryByText(/Nutki dla starszaków/)).not.toBeInTheDocument();
+    // Moje grupy lists only the led groups' cards, one „⋯” each.
+    expect(screen.getAllByRole("button", { name: /^Więcej: / })).toHaveLength(1);
+    expect(screen.queryByText(/Nutki dla starszaków/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "Spotkania" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Biorę udział" }));
     const saved = await screen.findByRole("tabpanel", { name: "Biorę udział" });
@@ -2991,7 +2998,7 @@ describe("AppPage — delete group (soft delete)", () => {
     expect(groupsApi.deleteGroup).toHaveBeenCalledWith(OTHER_GROUP_ID);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.queryByRole("button", { name: "Usuń grupę Rytmika" })).not.toBeInTheDocument());
-    expect(screen.getByText("· 1")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Więcej: / })).toHaveLength(1);
   });
 
   it("confirm refreshes silently, keeping the busy dialog mounted until the reload settles", async () => {
@@ -3068,7 +3075,8 @@ describe("AppPage — delete group (soft delete)", () => {
     fireEvent.click(await screen.findByRole("link", { name: "Moje grupy" }));
 
     expect(await screen.findByRole("button", { name: "Więcej: Nowa grupa" })).toBeInTheDocument();
-    expect(screen.getByText("· 2")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Więcej: / })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Więcej: Rytmika" })).toBeInTheDocument();
     expect(groupsApi.getGroup).toHaveBeenCalledWith(THIRD_GROUP_ID);
   });
 });

@@ -2,8 +2,9 @@
 
 import { ConfirmDeleteDialog } from "../../../components/shared/ConfirmDeleteDialog";
 import { SignUpFooter } from "../../../components/shared/SignUpFooter";
-import { Link } from "../../../routing/navigation";
+import { Link, useAppNavigate } from "../../../routing/navigation";
 import { eventEditPath, viewPath } from "../../../routing/paths";
+import { EventDeleteButton } from "../components/EventDeleteButton";
 import { useEventPage } from "../EventPageContext";
 import { eventOrganizerSegment } from "../eventViewModel";
 import { useEventSignUp } from "../hooks/useEventSignUp";
@@ -13,13 +14,14 @@ const STATUS = "mt-4 rounded-2xl px-3.5 py-2.5 text-sm font-extrabold";
 const LINK_OUTLINE = `flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full border-[1.5px] border-line bg-paper px-3 text-[13.5px] font-extrabold text-ink hover:border-line-strong ${FOCUS}`;
 
 /** The booking card's main action, by who is looking: the author's open
- * reservations and the edit form, an attendee's way to add an item to
+ * reservations, the edit form and the guarded delete, an attendee's way to add an item to
  * exchange (withdrawing as a quiet link behind a confirmation), a visitor's
  * "Zapisz się"; once the event has ended, only a notice and the organizer's
  * page. */
 export function EventSignUp() {
   const { view, actions, isLoggedIn, showToast } = useEventPage();
   const signUp = useEventSignUp({ signUp: actions.signUp, withdraw: actions.withdraw, showToast });
+  const navigate = useAppNavigate();
   if (view.kind === "refreshing") return null;
   const { event } = view;
 
@@ -54,6 +56,13 @@ export function EventSignUp() {
         <Link to={eventEditPath(event.id)} className={`mt-2.5 ${LINK_OUTLINE}`}>
           <span aria-hidden="true">✏️</span> Edytuj wydarzenie
         </Link>
+        <EventDeleteButton
+          event={event}
+          onDelete={async () => {
+            await actions.remove();
+            navigate(viewPath("meetings"));
+          }}
+        />
       </>
     );
   }

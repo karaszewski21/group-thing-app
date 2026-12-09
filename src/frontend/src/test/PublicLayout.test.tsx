@@ -126,7 +126,7 @@ describe("PublicLayout", () => {
     renderPublicPage("/messages/7");
 
     expect(screen.getByRole("navigation", { name: "Menu konta" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Szukaj rzeczy i spotkań" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Szukaj" })).not.toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Nawigacja główna" })).toBeInTheDocument();
   });
 
@@ -160,18 +160,18 @@ describe("PublicLayout", () => {
   it("the top bar's search field leads to /search on every page", () => {
     renderPublicPage();
 
-    expect(screen.getByRole("link", { name: "Szukaj rzeczy i spotkań" })).toHaveAttribute("href", "/search");
+    expect(screen.getByRole("link", { name: "Szukaj" })).toHaveAttribute("href", "/search");
   });
 
   it("anonymous: the search field opens /search inside both global bars, whose top bar drops the field", () => {
     renderPublicPage();
 
-    fireEvent.click(screen.getByRole("link", { name: "Szukaj rzeczy i spotkań" }));
+    fireEvent.click(screen.getByRole("link", { name: "Szukaj" }));
 
     expect(getTestLocation()).toEqual({ pathname: "/search", search: "" });
     expect(screen.getByRole("searchbox")).toBeInTheDocument();
     const bar = screen.getByRole("navigation", { name: "Menu konta" });
-    expect(within(bar).queryByRole("link", { name: "Szukaj rzeczy i spotkań" })).not.toBeInTheDocument();
+    expect(within(bar).queryByRole("link", { name: "Szukaj" })).not.toBeInTheDocument();
     expect(within(bar).getByRole("link", { name: "Gooo — Start" })).toHaveAttribute("href", "/");
     expect(within(bar).getByRole("link", { name: "Powiadomienia" })).toHaveAttribute("href", "/login?returnTo=%2Fsearch");
     expect(screen.getByRole("navigation", { name: "Nawigacja główna" })).toBeInTheDocument();

@@ -54,10 +54,10 @@ describe("Frontend Foundation", () => {
     );
     // Sidebar nav is hidden at base breakpoint (mobile-first) but present in DOM
     expect(screen.getByRole("navigation", { name: "Main navigation", hidden: true })).toBeInTheDocument();
-    expect(screen.getByText("Tomorrow")).toBeInTheDocument();
-    expect(screen.getByText("Commerce")).toBeInTheDocument();
+    expect(screen.getByText("Gooo")).toBeInTheDocument();
+    expect(screen.getByText("Panel admina")).toBeInTheDocument();
     expect(screen.getByText("Products")).toBeInTheDocument();
-    expect(screen.getByText("Krąg grupy")).toBeInTheDocument();
+    expect(screen.getByText("Panel")).toBeInTheDocument();
     expect(screen.getByText("page content")).toBeInTheDocument();
   });
 

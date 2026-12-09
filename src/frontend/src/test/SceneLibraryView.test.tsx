@@ -57,20 +57,15 @@ beforeEach(() => {
 });
 
 describe("SceneLibraryView (/scenes)", () => {
-  it("renders header, Moje sceny counter and Systemowe sections", async () => {
+  it("renders the Moje sceny counter and the Domyślne section", async () => {
     renderView();
-    expect(screen.getByRole("link", { name: "‹ Konto" })).toHaveAttribute("href", "/account");
-    expect(screen.getByRole("heading", { level: 1, name: "Sceny" })).toBeInTheDocument();
-    expect(screen.getByText("Twoje sceny możesz wybrać w każdej swojej grupie i terminie.")).toBeInTheDocument();
     // No limit state while the list is loading.
     expect(screen.queryByText(/to limit|wyłączone/)).not.toBeInTheDocument();
 
     expect(await screen.findByText("3 z 20")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Moje sceny" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Systemowe" })).toBeInTheDocument();
-    expect(
-      screen.getByText("Sceny przygotowane przez administratora. Możesz je wybrać w grupie."),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Moje sceny" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Domyślne" })).toBeInTheDocument();
 
     const own = screen.getByRole("list", { name: "Moje sceny" });
     const links = within(own).getAllByRole("link");
@@ -139,7 +134,7 @@ describe("SceneLibraryView (/scenes)", () => {
     expect(screen.getByRole("button", { name: "Utwórz nową scenę" })).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("Systemowe groups published templates by category in label order", async () => {
+  it("Domyślne groups published templates by category in label order", async () => {
     vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(
       makeSceneList([
         makeScene({ id: "t-tree", name: "Choinka", category: "HOLIDAYS" }),
@@ -148,7 +143,7 @@ describe("SceneLibraryView (/scenes)", () => {
       ]),
     );
     renderView();
-    const system = await screen.findByRole("region", { name: "Systemowe" });
+    const system = await screen.findByRole("region", { name: "Domyślne" });
     await within(system).findByText("Choinka");
     const headings = within(system)
       .getAllByRole("heading", { level: 3 })

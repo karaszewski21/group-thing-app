@@ -1,3 +1,4 @@
+import { Info, MapPin, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "../../routing/navigation";
 import type { LocationResponse } from "../../api/locations";
@@ -7,6 +8,8 @@ import { useMyLocations } from "../../hooks/useMyLocations";
 import { placeEditPath, viewPath } from "../../routing/paths";
 import { localityDetail } from "../../utils/locationLabel";
 import { usePanelReload } from "../panel/appDataStore";
+import { AccountAddLink, AccountEmptyState, AccountSubPageHeader } from "../account/AccountSubPageHeader";
+import { ACCOUNT_ICON_BUTTON, ACCOUNT_PRIMARY_BUTTON } from "../account/accountPageStyles";
 
 /* ------------------------------------------------------------------ */
 /*  "Moje miejsca" (/places): the caller's saved places, deleted here; */
@@ -20,8 +23,7 @@ function placeSecondLine({ locality, formatted_address }: LocationResponse): str
   return formatted_address ? `${formatted_address} · ${locality.voivodeship}` : localityDetail(locality);
 }
 
-const rowBtn =
-  "flex-none rounded-[9px] px-2.5 py-1.5 text-[11.5px] font-extrabold text-ink-soft transition-colors";
+const PILL = "self-start rounded-full px-2.5 py-0.5 text-xs font-extrabold";
 
 /** `onPlacesChanged` (the panel reload) lets the panel refresh the group tiles and term cards
  * that show a place's locality and address. */
@@ -60,8 +62,14 @@ export function PlacesView() {
     onPlacesChanged();
   }
 
+  const hasList = !loading && locations.length > 0;
   return (
     <>
+      <AccountSubPageHeader
+        title="Moje lokalizacje"
+        intro="Miejsca, z których oddajesz rzeczy i w których robisz spotkania."
+        action={hasList && <AccountAddLink to={viewPath("places/new")} ref={focusRef("add")} />}
+      />
       {error && (
         <p role="alert" className={`${LOCATION_ERROR_CLASS} mb-3`}>
           {error}
@@ -70,48 +78,62 @@ export function PlacesView() {
       {loading ? (
         <p className="text-[13px] text-ink-soft">Ładowanie miejsc…</p>
       ) : locations.length === 0 ? (
-        !error && <p className="text-[13px] text-ink-soft">Nie masz jeszcze zapisanych miejsc.</p>
+        !error && (
+          <AccountEmptyState
+            icon={<MapPin className="h-[30px] w-[30px]" strokeWidth={2.2} />}
+            tone="primary"
+            title="Skąd oddajesz rzeczy?"
+            text="Dodaj miejsce — wystarczy miejscowość. Adres przyda się, gdy zrobisz spotkanie albo wydarzenie."
+          >
+            <Link ref={focusRef("add")} to={viewPath("places/new")} className={ACCOUNT_PRIMARY_BUTTON}>
+              + Dodaj miejsce
+            </Link>
+          </AccountEmptyState>
+        )
       ) : (
-        <ul aria-label="Moje miejsca" className="flex flex-col rounded-[22px] border border-line bg-paper">
-          {locations.map((location) => (
-            <li key={location.id} className="flex items-start gap-1 border-t border-line/60 p-3.5 first:border-t-0">
-              <div className="flex min-w-0 flex-1 flex-col text-[13px]">
-                <span className="font-bold text-ink">{location.locality.name}</span>
-                <span className="text-ink-soft">{placeSecondLine(location)}</span>
-              </div>
-              <Link
-                ref={focusRef(`edit:${location.id}`)}
-                to={placeEditPath(location.id)}
-                aria-label={`Edytuj miejsce ${location.label}`}
-                className={`${rowBtn} hover:bg-cream hover:text-ink`}
-              >
-                Edytuj
-              </Link>
-              <button
-                type="button"
-                onClick={() => setDeleting(location)}
-                aria-label={`Usuń miejsce ${location.label}`}
-                className={`${rowBtn} hover:bg-danger-soft hover:text-danger`}
-              >
-                Usuń
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!loading && (
-        <Link
-          ref={focusRef("add")}
-          to={viewPath("places/new")}
-          className="mt-3.5 flex min-h-[44px] items-center justify-center rounded-[13px] border-[1.5px] border-line px-5 py-2.5 text-[13px] font-extrabold text-ink-soft transition-colors hover:border-mint hover:text-mint"
-        >
-          + Dodaj miejsce
-        </Link>
-      )}
-      {!loading && (
-        <p className="mt-3 text-[12.5px] text-ink-soft">
-          Miejsca bez adresu wystarczą dla przedmiotów. Dla terminów i wydarzeń dodaj adres.
-        </p>
+        <>
+          <ul aria-label="Moje miejsca" className="overflow-hidden rounded-[22px] border border-line bg-paper">
+            {locations.map((location) => (
+              <li key={location.id} className="flex items-center gap-3 border-t border-line py-3 pr-1.5 pl-3.5 first:border-t-0">
+                <span
+                  aria-hidden="true"
+                  className={`flex h-[42px] w-[42px] flex-none items-center justify-center rounded-[13px] text-primary-fg ${location.formatted_address ? "bg-primary-soft" : "bg-cream"}`}
+                >
+                  <MapPin className="h-5 w-5" strokeWidth={2.2} />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="text-base font-extrabold text-ink">{location.locality.name}</span>{" "}
+                  <span className="text-[13.5px] leading-snug text-ink-soft">{placeSecondLine(location)}</span>{" "}
+                  {location.formatted_address ? (
+                    <span className={`${PILL} mt-1 bg-primary-soft text-primary-fg`}>Z adresem · rzeczy i spotkania</span>
+                  ) : (
+                    <span className={`${PILL} mt-1 bg-cream text-ink-soft`}>Bez adresu · tylko rzeczy</span>
+                  )}
+                </span>
+                <Link
+                  ref={focusRef(`edit:${location.id}`)}
+                  to={placeEditPath(location.id)}
+                  aria-label={`Edytuj miejsce ${location.label}`}
+                  className={ACCOUNT_ICON_BUTTON}
+                >
+                  <Pencil aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2.2} />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setDeleting(location)}
+                  aria-label={`Usuń miejsce ${location.label}`}
+                  className={`${ACCOUNT_ICON_BUTTON} hover:bg-danger-soft hover:text-danger`}
+                >
+                  <Trash2 aria-hidden="true" className="h-[18px] w-[18px]" strokeWidth={2.2} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3.5 flex gap-2 rounded-2xl bg-cream px-3.5 py-3 text-[13.5px] leading-snug text-ink-soft">
+            <Info aria-hidden="true" className="mt-px h-[17px] w-[17px] flex-none" strokeWidth={2.2} />
+            Do oddawania rzeczy wystarczy sama miejscowość. Na spotkania i wydarzenia potrzebny jest adres.
+          </p>
+        </>
       )}
       {deleting && (
         <DeleteLocationDialog

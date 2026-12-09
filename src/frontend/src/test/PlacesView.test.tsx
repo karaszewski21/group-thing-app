@@ -58,15 +58,15 @@ afterEach(() => {
 });
 
 describe("Moje miejsca — list and edit page", () => {
-  it("rows show the locality first, then the address · voivodeship or the detail line, plus Edytuj/Usuń", async () => {
+  it("rows show the locality first, then the address · voivodeship or the detail line, what the place serves, plus Edytuj/Usuń", async () => {
     vi.mocked(locationsApi.getMyLocations).mockResolvedValue([KETY, KRAKOW]);
     renderView();
 
     const list = await screen.findByRole("list", { name: "Moje miejsca" });
     const rows = within(list).getAllByRole("listitem");
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent(/^Kętygm\. Kęty, pow\. oświęcimski, małopolskie/);
-    expect(rows[1]).toHaveTextContent(/^KrakówKlub Sąsiedzki, ul\. Długa 5 · małopolskie/);
+    expect(rows[0]).toHaveTextContent(/^Kęty gm\. Kęty, pow\. oświęcimski, małopolskie/);
+    expect(rows[1]).toHaveTextContent(/^Kraków Klub Sąsiedzki, ul\. Długa 5 · małopolskie/);
     expect(within(rows[0]).getByRole("link", { name: "Edytuj miejsce Kęty, małopolskie" })).toHaveAttribute(
       "href",
       "/places/loc-1/edit",
@@ -74,17 +74,23 @@ describe("Moje miejsca — list and edit page", () => {
     expect(
       within(rows[1]).getByRole("button", { name: "Usuń miejsce Kraków — Klub Sąsiedzki, ul. Długa 5" }),
     ).toBeInTheDocument();
+    expect(rows[0]).toHaveTextContent("Bez adresu · tylko rzeczy");
+    expect(rows[1]).toHaveTextContent("Z adresem · rzeczy i spotkania");
     expect(
-      screen.getByText("Miejsca bez adresu wystarczą dla przedmiotów. Dla terminów i wydarzeń dodaj adres."),
+      screen.getByText("Do oddawania rzeczy wystarczy sama miejscowość. Na spotkania i wydarzenia potrzebny jest adres."),
     ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Moje lokalizacje" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "‹ Konto" })).toHaveAttribute("href", "/account");
+    expect(screen.getByRole("link", { name: "+ Dodaj" })).toHaveAttribute("href", "/places/new");
   });
 
   it("empty state shows the copy and a link to the add page", async () => {
     vi.mocked(locationsApi.getMyLocations).mockResolvedValue([]);
     renderView();
 
-    expect(await screen.findByText("Nie masz jeszcze zapisanych miejsc.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Skąd oddajesz rzeczy?" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "+ Dodaj miejsce" })).toHaveAttribute("href", "/places/new");
+    expect(screen.queryByRole("link", { name: "+ Dodaj" })).not.toBeInTheDocument();
   });
 
   it("edit page: prefilled 2-field form PUTs the locality and address, then goes back to the list", async () => {

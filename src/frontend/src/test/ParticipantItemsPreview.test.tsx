@@ -40,7 +40,7 @@ describe("ParticipantItemsPreview", () => {
     vi.useRealTimers();
   });
 
-  it("renders at most 3 rows, each with its intent pill and how long ago it was added (UTC)", () => {
+  it("renders at most 3 rows, each with its intent pill and no added date", () => {
     renderWithProviders(
       <ParticipantItemsPreview
         items={[...NEWEST, item("it-4", "Klocki", "2026-10-01T09:00:00")]}
@@ -53,10 +53,8 @@ describe("ParticipantItemsPreview", () => {
     expect(links).toHaveLength(3);
     expect(links[0]).toHaveTextContent("Kurtka przeciwdeszczowa");
     expect(within(links[0]).getByText("Chcę oddać")).toHaveClass("bg-primary-soft");
-    expect(links[0]).toHaveTextContent("dodano wczoraj");
+    expect(links[0]).not.toHaveTextContent(/dodano|temu/);
     expect(within(links[1]).getByText("Chcę się zamienić")).toHaveClass("bg-accent-soft");
-    expect(links[1]).toHaveTextContent("3 dni temu");
-    expect(links[2]).toHaveTextContent("tydzień temu");
     expect(screen.queryByText("Klocki")).not.toBeInTheDocument();
   });
 

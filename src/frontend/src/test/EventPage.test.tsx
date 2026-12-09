@@ -233,8 +233,11 @@ describe("EventPage", () => {
     expect(within(sheet).queryByLabelText("Twoje imię")).not.toBeInTheDocument();
 
     fireEvent.click(within(sheet).getByRole("tab", { name: "Załóż konto" }));
-    expect(within(sheet).getByRole("button", { name: "Organizator" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("tabpanel", { name: "Załóż konto" })).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Załóż konto" })).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Organizator" })).not.toBeInTheDocument();
     expect(eventsApi.signUpForEvent).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Piknik w parku", level: 1 })).toBeInTheDocument();
   });
 
   it("shows the toast handed over in router state once and clears the state", async () => {

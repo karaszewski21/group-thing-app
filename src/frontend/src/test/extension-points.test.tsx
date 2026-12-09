@@ -58,7 +58,7 @@ const mockPlugins: PluginResponse[] = [
     extensionPoints: [
       { type: MENU_MAIN, label: "Warehouse", path: "/warehouse", priority: 100 },
       { type: PRODUCT_DETAIL_TABS, label: "Stock", path: "/stock", priority: 50 },
-      { type: PRODUCT_LIST_FILTERS, label: "Warehouse Filter", path: "/filters", priority: 10 },
+      { type: PRODUCT_LIST_FILTERS, label: "Warehouse Filter", path: "/filters", priority: 10, filterKey: "zone", filterType: "string" },
     ],
   },
   {
@@ -132,7 +132,7 @@ describe("Sidebar with plugin menu items", () => {
 
     // Hardcoded items should be present immediately
     expect(screen.getByText("Products")).toBeInTheDocument();
-    expect(screen.getByText("Krąg grupy")).toBeInTheDocument();
+    expect(screen.getByText("Panel")).toBeInTheDocument();
     expect(screen.getByText("Plugins")).toBeInTheDocument();
 
     // Plugin-contributed menu items appear after loading
@@ -174,7 +174,7 @@ describe("ProductDetailPage", () => {
 });
 
 describe("ProductListPage with plugin filters", () => {
-  it("renders plugin filter iframes in filter bar", async () => {
+  it("renders plugin filter controls in the filter bar", async () => {
     const { PluginProvider } = await import("../plugins/host/PluginHost");
     const { ProductListPage } = await import("../features/admin/ProductListPage");
 
@@ -187,9 +187,8 @@ describe("ProductListPage with plugin filters", () => {
     // Product data loads
     expect(await screen.findByText("Wireless Headphones Pro")).toBeInTheDocument();
 
-    // Plugin filter iframes should be rendered
-    const iframes = document.querySelectorAll("iframe");
-    expect(iframes.length).toBeGreaterThanOrEqual(1);
+    // Plugin filters are native controls built from filterKey/filterType
+    expect(await screen.findByPlaceholderText("Warehouse Filter")).toBeInTheDocument();
 
     // Product rows should link to detail page
     const productLinks = screen.getAllByRole("link", { name: /wireless headphones pro/i });

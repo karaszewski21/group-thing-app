@@ -98,7 +98,9 @@ function OwnScenes() {
   return (
     <section aria-labelledby={headingId} className="mb-5">
       <div className={SECTION_HEAD}>
-        <h2 className={H2}>Moje sceny</h2>
+        <h2 id={headingId} className={H2}>
+          Moje sceny
+        </h2>
         {counter && <span className="text-[13px] text-ink-soft">{counter}</span>}
       </div>
       {body}

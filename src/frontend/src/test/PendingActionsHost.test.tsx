@@ -482,27 +482,22 @@ describe("PendingActionsHost — confirm flow", () => {
     );
   });
 
-  it("resolves a GIFT reservation id for the owner/lister side directly, post-term-end", async () => {
+  it("never confirms a GIFT from the owner/lister side: only its recipient may, post-term-end", async () => {
     vi.mocked(notificationsApi.getMyNotifications).mockResolvedValue([confirmNotif()]);
     vi.mocked(termItemListingsApi.getMyTakenTermItemListings).mockResolvedValue([]);
     vi.mocked(termItemListingsApi.getMyTermItemListings).mockResolvedValue([
       browseListing({ id: "9", lister_party_id: mockProfile.party_id, resolved_reservation_id: "55" }),
     ]);
     vi.mocked(reservationsApi.getReservation).mockResolvedValue(reservation({ id: "55", reserved_by_user_id: "2" }));
-    vi.mocked(reservationsApi.confirmTransaction).mockResolvedValue({
-      reservation_id: "55",
-      status: "FULFILLED",
-      already_resolved: false,
-    });
     renderHost();
 
-    fireEvent.click(
-      within(await screen.findByRole("dialog", { name: "Potwierdź przekazanie" })).getByRole("button", {
-        name: "Potwierdź",
-      }),
-    );
+    const dialog = await screen.findByRole("dialog", { name: "Potwierdź przekazanie" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Potwierdź" }));
 
-    await waitFor(() => expect(reservationsApi.confirmTransaction).toHaveBeenCalledWith("55"));
+    expect(
+      await within(dialog).findByText("Transakcja została już rozstrzygnięta przez drugą stronę."),
+    ).toBeInTheDocument();
+    expect(reservationsApi.confirmTransaction).not.toHaveBeenCalled();
   });
 
   it("still resolves the SWAP paired-leg reservation id for the owner side", async () => {
