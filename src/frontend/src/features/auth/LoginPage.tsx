@@ -1,21 +1,19 @@
+import { Lock } from "lucide-react";
 import { useAppSearchParams } from "../../routing/navigation";
 import { AuthGuard } from "../../auth/AuthGuard";
 import { AUTH_TAB_PARAM, REGISTER_TAB_VALUE, type AuthTab } from "../../auth/authPaths";
-import { AuthLayout } from "./AuthLayout";
 import { AuthTabs } from "./AuthTabs";
-
-const HEADINGS: Record<AuthTab, { title: string; subtitle: string }> = {
-  login: { title: "Witaj w kręgu", subtitle: "Zaloguj się, żeby zobaczyć swoje rzeczy i spotkania." },
-  register: { title: "Dołącz do kręgu", subtitle: "Załóż konto — zajmie to minutę." },
-};
+import { LoginLayout } from "./LoginLayout";
 
 /** `/login`: logging in and registering on one page, as two tabs. The tab
  * lives in `?mode=register` so links (and a refresh) can open "Załóż
- * konto" directly; `?returnTo=` survives switching tabs. A logged-in visitor
- * is sent on by AuthGuard: to `returnTo`, or to their role's home. */
+ * konto" directly; `?returnTo=` survives switching tabs and, when present,
+ * says the visitor came from a page that needs an account. A logged-in
+ * visitor is sent on by AuthGuard: to `returnTo`, or to their role's home. */
 export function LoginPage() {
   const [searchParams, setSearchParams] = useAppSearchParams();
   const tab: AuthTab = searchParams.get(AUTH_TAB_PARAM) === REGISTER_TAB_VALUE ? "register" : "login";
+  const returning = Boolean(searchParams.get("returnTo"));
 
   function selectTab(next: AuthTab) {
     setSearchParams(
@@ -30,9 +28,22 @@ export function LoginPage() {
 
   return (
     <AuthGuard requireAuth={false}>
-      <AuthLayout title={HEADINGS[tab].title} subtitle={HEADINGS[tab].subtitle}>
+      <LoginLayout>
+        {returning && (
+          <p className="mb-4 flex items-center gap-2.5 rounded-2xl bg-accent-soft px-3 py-2.5 text-sm leading-snug">
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 flex-none items-center justify-center rounded-[10px] bg-paper"
+            >
+              <Lock className="h-4 w-4 text-accent-fg" />
+            </span>
+            <span>
+              <b>Ta strona wymaga konta.</b> Po zalogowaniu od razu tam wrócisz.
+            </span>
+          </p>
+        )}
         <AuthTabs tab={tab} onSelect={selectTab} />
-      </AuthLayout>
+      </LoginLayout>
     </AuthGuard>
   );
 }

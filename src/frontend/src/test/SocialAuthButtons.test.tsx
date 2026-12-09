@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { StrictMode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as authApi from "../api/auth";
@@ -174,7 +174,7 @@ describe("SocialAuthButtons", () => {
     expect(alert).toHaveClass("mt-2", "rounded-2xl", "bg-danger-soft", "px-3.5", "py-2.5", "text-sm", "text-danger");
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Zaloguj się" }));
+    fireEvent.click(within(alert).getByRole("button", { name: "Zaloguj się" }));
     expect(screen.getByRole("tab", { name: "Zaloguj się" })).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 

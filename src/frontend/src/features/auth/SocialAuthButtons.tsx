@@ -27,7 +27,7 @@ export function SocialAuthButtons({ tab, onSwitchToLogin }: { tab: AuthTab; onSw
   if (status === "hidden") return <div className="mb-4">{alert}</div>;
 
   return (
-    <div className="mb-4">
+    <div className="mb-2.5">
       <div className="flex min-h-11 justify-center">
         {status === "loading" ? (
           <div aria-hidden="true" className="h-11 w-full max-w-[400px] animate-pulse rounded-full bg-line" />
@@ -35,7 +35,7 @@ export function SocialAuthButtons({ tab, onSwitchToLogin }: { tab: AuthTab; onSw
           <div ref={slotRef} className="flex w-full justify-center" />
         )}
       </div>
-      {alert || <p role="status" className="mt-2 min-h-4.5 text-center text-xs text-ink-soft" />}
+      {alert || <p role="status" className="mt-1 min-h-1 text-center text-xs text-ink-soft" />}
       <div className="mt-1 flex items-center gap-2.5 text-[13px] font-bold text-ink-soft">
         <span className="h-px flex-1 bg-line" />
         lub emailem

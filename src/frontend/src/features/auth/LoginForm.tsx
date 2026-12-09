@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { Link } from "../../routing/navigation";
-import { AUTH_INPUT, AUTH_LABEL, AUTH_LINK, AUTH_SUBMIT } from "./authStyles";
+import { EmailInput, PasswordInput } from "./AuthInputs";
+import { LOGIN_LABEL, AUTH_LINK, LOGIN_SUBMIT } from "./authStyles";
 
 /** Email + password login. On success the session token changes in place;
  * the host (`/login`'s AuthGuard, or the page under `AuthSheet`) reacts.
@@ -30,47 +31,45 @@ export function LoginForm({ onNavigateAway }: { onNavigateAway?: () => void } = 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
       <div>
-        <label htmlFor={`${id}-email`} className={AUTH_LABEL}>
+        <label htmlFor={`${id}-email`} className={LOGIN_LABEL}>
           Email
         </label>
-        <input
+        <EmailInput
           id={`${id}-email`}
-          type="email"
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="ty@przyklad.pl"
-          className={AUTH_INPUT}
         />
       </div>
 
       <div>
-        <label htmlFor={`${id}-password`} className={AUTH_LABEL}>
-          Hasło
-        </label>
-        <input
+        <div className="flex items-baseline justify-between gap-2">
+          <label htmlFor={`${id}-password`} className={LOGIN_LABEL}>
+            Hasło
+          </label>
+          <Link to="/reset-password" className={`text-xs md:text-[13.5px] ${AUTH_LINK}`} onClick={onNavigateAway}>
+            Nie pamiętasz hasła?
+          </Link>
+        </div>
+        <PasswordInput
           id={`${id}-password`}
-          type="password"
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="Wpisz hasło"
-          className={AUTH_INPUT}
+          invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
         />
-        <p className="mt-2 text-right text-sm">
-          <Link to="/reset-password" className={AUTH_LINK} onClick={onNavigateAway}>
-            Nie pamiętasz hasła?
-          </Link>
-        </p>
       </div>
 
       {error && (
-        <div role="alert" className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+        <div id={`${id}-error`} role="alert" className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
           {error}
         </div>
       )}
 
-      <button type="submit" disabled={loading || !email || !password} className={`mt-1 ${AUTH_SUBMIT}`}>
+      <button type="submit" disabled={loading || !email || !password} className={`mt-1 ${LOGIN_SUBMIT}`}>
         {loading ? "Logowanie…" : "Zaloguj się"}
       </button>
     </form>

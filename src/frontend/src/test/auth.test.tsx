@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { ApiError } from "../api/client";
 import { getQueryClient } from "../api/queryClient";
@@ -16,7 +16,7 @@ const mockFetch = vi.fn();
 vi.stubGlobal("fetch", mockFetch);
 
 // Mock window.location
-const mockLocation = { href: "", pathname: "/" };
+const mockLocation = { href: "http://localhost/", pathname: "/" };
 Object.defineProperty(window, "location", {
   value: mockLocation,
   writable: true,
@@ -88,7 +88,7 @@ function renderWithProviders(ui: React.ReactElement, initialRoute = "/") {
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
-  mockLocation.href = "";
+  mockLocation.href = "http://localhost/";
   mockLocation.pathname = "/";
   // Restore default useAuth mock
   mockUseAuth.mockReturnValue({
@@ -165,10 +165,10 @@ describe("LoginPage", () => {
     renderWithProviders(<LoginPage />);
 
     expect(screen.getByLabelText(/^email$/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/hasło/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^hasło$/i)).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: "admin@example.com" } });
-    fireEvent.change(screen.getByLabelText(/hasło/i), { target: { value: "pass123" } });
+    fireEvent.change(screen.getByLabelText(/^hasło$/i), { target: { value: "pass123" } });
     fireEvent.click(screen.getByRole("button", { name: /zaloguj się/i }));
 
     await waitFor(() => {
@@ -197,21 +197,61 @@ describe("LoginPage", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Zaloguj się" }));
 
     expect(screen.getByRole("tab", { name: "Zaloguj się" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.queryByRole("button", { name: "Załóż konto" })).not.toBeInTheDocument();
-    expect(screen.getByRole("tabpanel")).toContainElement(screen.getByLabelText(/hasło/i));
+    expect(within(screen.getByRole("tabpanel")).queryByRole("button", { name: "Załóż konto" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tabpanel")).toContainElement(screen.getByLabelText(/^hasło$/i));
+
+    fireEvent.click(screen.getByRole("button", { name: "Załóż konto" }));
+    expect(registerTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Masz już konto?")).toBeInTheDocument();
+    expect(screen.getByText("Ta strona wymaga konta.")).toBeInTheDocument();
+  });
+
+  it("shows no account-needed note without a returnTo", async () => {
+    mockUseAuth.mockReturnValue({
+      token: null as string | null,
+      username: null as string | null,
+      displayName: null as string | null,
+      permissions: [],
+      login: vi.fn(),
+      register: vi.fn(),
+      loginWithGoogle: vi.fn(),
+      logout: vi.fn(),
+    });
+    const { LoginPage } = await import("../features/auth/LoginPage");
+    renderWithProviders(<LoginPage />, "/login");
+
+    expect(screen.getByRole("heading", { level: 1, name: "Oddawaj, zamieniaj, spotykaj się" })).toBeInTheDocument();
+    expect(screen.getByText("Pierwszy raz tutaj?")).toBeInTheDocument();
+    expect(screen.queryByText("Ta strona wymaga konta.")).not.toBeInTheDocument();
+  });
+});
+
+describe("Password field", () => {
+  it("shows and hides the password with the eye button", async () => {
+    const { LoginForm } = await import("../features/auth/LoginForm");
+    renderWithProviders(<LoginForm />, "/login");
+
+    const password = screen.getByLabelText(/^hasło$/i);
+    const toggle = screen.getByRole("button", { name: "Pokaż hasło" });
+    expect(password).toHaveAttribute("type", "password");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(toggle);
+    expect(password).toHaveAttribute("type", "text");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
   });
 });
 
 describe("Forgot password link", () => {
-  it("sits under the password field and points to /reset-password", async () => {
+  it("sits by the password label, before the field, and points to /reset-password", async () => {
     const { LoginForm } = await import("../features/auth/LoginForm");
     renderWithProviders(<LoginForm />, "/login");
 
     const link = screen.getByRole("link", { name: "Nie pamiętasz hasła?" });
     expect(link).toHaveAttribute("href", "/reset-password");
-    const password = screen.getByLabelText(/hasło/i);
+    const password = screen.getByLabelText(/^hasło$/i);
     const submit = screen.getByRole("button", { name: /zaloguj się/i });
-    expect(password.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(link.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(link.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -248,7 +288,7 @@ describe("RegisterForm", () => {
     expect(screen.queryByRole("button", { name: "Organizator" })).not.toBeInTheDocument();
     expect(screen.queryByText("Kim jesteś?")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: "new@example.com" } });
-    fireEvent.change(screen.getByLabelText(/hasło/i), { target: { value: "pass123" } });
+    fireEvent.change(screen.getByLabelText(/^hasło$/i), { target: { value: "pass123" } });
     fireEvent.click(screen.getByRole("button", { name: /załóż konto/i }));
 
     await waitFor(() => {
@@ -276,7 +316,7 @@ describe("RegisterForm", () => {
     renderWithProviders(<RegisterForm onSwitchToLogin={onSwitchToLogin} />);
 
     fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: "dup@example.com" } });
-    fireEvent.change(screen.getByLabelText(/hasło/i), { target: { value: "pass123" } });
+    fireEvent.change(screen.getByLabelText(/^hasło$/i), { target: { value: "pass123" } });
     fireEvent.click(screen.getByRole("button", { name: /załóż konto/i }));
 
     await waitFor(() => {
@@ -304,7 +344,7 @@ describe("RegisterForm", () => {
     renderWithProviders(<RegisterForm onSwitchToLogin={onSwitchToLogin} />);
 
     fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: "new@example.com" } });
-    fireEvent.change(screen.getByLabelText(/hasło/i), { target: { value: "pass123" } });
+    fireEvent.change(screen.getByLabelText(/^hasło$/i), { target: { value: "pass123" } });
     fireEvent.click(screen.getByRole("button", { name: /załóż konto/i }));
 
     await waitFor(() => {
@@ -332,7 +372,7 @@ describe("RegisterForm", () => {
     );
 
     fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: "new@example.com" } });
-    fireEvent.change(screen.getByLabelText(/hasło/i), { target: { value: "pass123" } });
+    fireEvent.change(screen.getByLabelText(/^hasło$/i), { target: { value: "pass123" } });
     fireEvent.click(screen.getByRole("button", { name: /załóż konto/i }));
 
     // A full page load, not a client navigation: the router may hold the

@@ -36,7 +36,7 @@ export function AuthTabs({
 
   return (
     <>
-      <div role="tablist" aria-label="Konto" className="relative mb-4 flex gap-1 rounded-full bg-line p-1">
+      <div role="tablist" aria-label="Konto" className="relative mb-3 flex gap-1 rounded-full bg-line p-1">
         {TAB_ORDER.map((key) => {
           const on = key === tab;
           return (
@@ -68,6 +68,16 @@ export function AuthTabs({
         <SocialAuthButtons tab={tab} onSwitchToLogin={() => onSelect("login")} />
         {tab === "login" ? <LoginForm onNavigateAway={onNavigateAway} /> : <RegisterForm onSwitchToLogin={() => onSelect("login")} />}
       </div>
+      <p className="mt-3 text-center text-[13px] text-ink-soft md:mt-4 md:text-[14.5px]">
+        {tab === "login" ? "Pierwszy raz tutaj?" : "Masz już konto?"}{" "}
+        <button
+          type="button"
+          onClick={() => onSelect(tab === "login" ? "register" : "login")}
+          className="font-extrabold text-primary-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+        >
+          {tab === "login" ? "Załóż konto" : "Zaloguj się"}
+        </button>
+      </p>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { useAuth } from "../../auth/AuthContext";
-import { AUTH_INPUT, AUTH_LABEL, AUTH_SUBMIT } from "./authStyles";
+import { EmailInput, PasswordInput } from "./AuthInputs";
+import { LOGIN_LABEL, LOGIN_SUBMIT } from "./authStyles";
 
 const DUPLICATE_EMAIL_MESSAGE = "Ten email jest już zarejestrowany, zaloguj się";
 
@@ -16,6 +17,7 @@ export function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void 
   const id = useId();
 
   const canSubmit = Boolean(email && password && !loading);
+  const duplicate = error === DUPLICATE_EMAIL_MESSAGE;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -33,40 +35,38 @@ export function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void 
   return (
     <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-3">
       <div>
-        <label htmlFor={`${id}-email`} className={AUTH_LABEL}>
+        <label htmlFor={`${id}-email`} className={LOGIN_LABEL}>
           Email
         </label>
-        <input
+        <EmailInput
           id={`${id}-email`}
-          type="email"
           required
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder="ty@przyklad.pl"
-          className={AUTH_INPUT}
+          invalid={duplicate}
+          aria-describedby={duplicate ? `${id}-error` : undefined}
         />
       </div>
 
       <div>
-        <label htmlFor={`${id}-password`} className={AUTH_LABEL}>
+        <label htmlFor={`${id}-password`} className={LOGIN_LABEL}>
           Hasło
         </label>
-        <input
+        <PasswordInput
           id={`${id}-password`}
-          type="password"
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          placeholder="Wpisz hasło"
-          className={AUTH_INPUT}
+          placeholder="Wymyśl hasło"
         />
       </div>
 
       {error && (
-        <div role="alert" className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+        <div id={`${id}-error`} role="alert" className="rounded-2xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
           {error}
-          {error === DUPLICATE_EMAIL_MESSAGE && (
+          {duplicate && (
             <>
               {" "}
               <button type="button" onClick={onSwitchToLogin} className="font-semibold underline">
@@ -77,7 +77,7 @@ export function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void 
         </div>
       )}
 
-      <button type="submit" disabled={!canSubmit} className={`mt-1 ${AUTH_SUBMIT}`}>
+      <button type="submit" disabled={!canSubmit} className={`mt-1 ${LOGIN_SUBMIT}`}>
         {loading ? "Zakładanie konta…" : "Załóż konto"}
       </button>
     </form>
