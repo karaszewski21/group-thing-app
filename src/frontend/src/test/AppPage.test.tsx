@@ -29,7 +29,8 @@ import { emitPendingActionResolved } from "../components/layout/pending/pendingA
 import { ApiError } from "../api/client";
 import { makeLocality, makeLocalitySearchResult, makeLocationRef, makeLocationResponse, makePublicLocation } from "./fixtures/locations";
 import { makeWant } from "./fixtures/wants";
-import { createQueryWrapper } from "./queryClient";
+import { createQueryWrapper, createTestQueryClient } from "./queryClient";
+import { MY_PLAN_KEY } from "../hooks/myPlanKey";
 import { BottomNav } from "../components/layout/BottomNav";
 import { approxAge, formatApproxAge } from "../utils/age";
 
@@ -155,6 +156,17 @@ vi.mock("../api/scenes", () => ({
   getMyScenes: () => Promise.resolve({ scenes: [], max_scenes: 10 }),
 }));
 vi.mock("../api/search", () => ({ searchPublic: vi.fn() }));
+// A plain function, so it survives `vi.resetAllMocks()`: a USER plan under its group limit.
+vi.mock("../api/plans", () => ({
+  getMyPlan: () =>
+    Promise.resolve({
+      plan: "USER",
+      name: "Użytkownik",
+      limits: { groups: 3, featured: 3, scenes: 3 },
+      usage: { groups: 1, featured: 0, scenes: 0 },
+      upgrade: { plan: "ORGANIZATION_BASIC", name: "Organizacja Basic", limits: { groups: 10, featured: 5, scenes: 10 } },
+    }),
+}));
 
 vi.mock("../api/events", () => ({
   createEvent: vi.fn(),
@@ -182,6 +194,8 @@ vi.mock("../api/wants", () => ({
 vi.mock("../api/organizations", () => ({
   getMyOrganization: vi.fn(),
   createMyOrganization: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
 }));
 
 vi.mock("../api/pledges", () => ({
@@ -441,7 +455,7 @@ function appRoutes(page: (element: ReactNode) => ReactNode): Record<string, Reac
   };
 }
 
-function renderPanel(initialEntry = "/") {
+function renderPanel(initialEntry = "/", client = createTestQueryClient()) {
   const page = (element: ReactNode) => (
     <>
       {element}
@@ -453,7 +467,7 @@ function renderPanel(initialEntry = "/") {
     url: initialEntry,
     pattern: "/",
     routes: appRoutes(page),
-    wrapper: createQueryWrapper(),
+    wrapper: createQueryWrapper(client),
   });
 }
 
@@ -643,6 +657,39 @@ describe("AppPage — Załóż grupę (first group)", () => {
 
     expect(await within(page).findByRole("alert")).toHaveTextContent("Nie udało się dodać grupy");
     expect(within(page).getByLabelText("Nazwa grupy")).toHaveValue("Nutki");
+  });
+
+  it("re-reads the plan when creating the group hits the plan limit (409), so the limit hint is current", async () => {
+    mockGuestDefaults();
+    const limit = "Masz już 3 z 3 grup — to limit planu Użytkownik.";
+    vi.mocked(groupsApi.createAdditionalMyCircle).mockRejectedValue(new ApiError(409, "Conflict", { message: limit }));
+    const client = createTestQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderPanel("/groups/new", client);
+
+    const form = await screen.findByRole("region", { name: "Nowa grupa" });
+    fireEvent.change(within(form).getByLabelText("Nazwa grupy"), { target: { value: "Nutki" } });
+    invalidate.mockClear();
+    fireEvent.click(within(form).getByRole("button", { name: "Dodaj grupę" }));
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent(limit);
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: [MY_PLAN_KEY] }));
+  });
+
+  it("does not re-read the plan when creating the group fails for another reason", async () => {
+    mockGuestDefaults();
+    vi.mocked(groupsApi.createAdditionalMyCircle).mockRejectedValue(new Error("network error"));
+    const client = createTestQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderPanel("/groups/new", client);
+
+    const form = await screen.findByRole("region", { name: "Nowa grupa" });
+    fireEvent.change(within(form).getByLabelText("Nazwa grupy"), { target: { value: "Nutki" } });
+    invalidate.mockClear();
+    fireEvent.click(within(form).getByRole("button", { name: "Dodaj grupę" }));
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent("Nie udało się dodać grupy");
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: [MY_PLAN_KEY] });
   });
 
   it("the leader-with-zero-terms home hint opens the 1-step FirstTermStepperOrganizer", async () => {
@@ -3050,7 +3097,7 @@ describe("AppPage — redesigned navigation and pages", () => {
     expect(within(nav).getByRole("button", { name: "Start" })).toHaveAttribute("aria-current", "true");
   });
 
-  it("Konto without an organization offers to create one and links the item sub-pages", async () => {
+  it("Konto without an organization links the profile and founding one under Profil, then the item sub-pages", async () => {
     mockGuestDefaults();
     vi.mocked(reservationsApi.getMyReservations).mockResolvedValue([
       {
@@ -3072,15 +3119,16 @@ describe("AppPage — redesigned navigation and pages", () => {
     ]);
     renderPanel("/account");
 
-    expect(await screen.findByText("Nie masz jeszcze organizacji")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Załóż organizację" })).toHaveAttribute("href", "/organization");
+    const profile = await screen.findByRole("region", { name: "Profil" });
+    expect(within(profile).getByRole("link", { name: "Załóż organizację" })).toHaveAttribute("href", "/organization");
     expect(await screen.findByRole("link", { name: /^Zarezerwowane\s*1/ })).toHaveAttribute("href", "/items/reserved");
+    expect(within(profile).getByRole("link", { name: "Mój profil: Jan Kowalski" })).toHaveAttribute("href", "/1");
     const rows = screen
       .getAllByRole("list")
-      .flatMap((list) => within(list).getAllByRole("link"))
+      .flatMap((list) => within(list).queryAllByRole("link"))
       .map((link) => [link.textContent, link.getAttribute("href")]);
     expect(rows).toEqual([
-      ["Mój profil", "/1"],
+      [expect.stringMatching(/^Mój plan/), "/plan"],
       ["Moje lokalizacje", "/places"],
       ["Mój dom", "/family"],
       ["Moje grupybrak", "/groups"],
@@ -3095,7 +3143,7 @@ describe("AppPage — redesigned navigation and pages", () => {
     expect(screen.getByRole("button", { name: "Wyloguj się" })).toBeInTheDocument();
   });
 
-  it("Konto with an organization keeps Moje grupy (with the count) and Moje terminy out of the organization section", async () => {
+  it("Konto with an organization shows its card with both names under Profil, Moje grupy and Moje terminy outside", async () => {
     mockOrganizerDefaults();
     vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue({
       id: "1",
@@ -3116,15 +3164,16 @@ describe("AppPage — redesigned navigation and pages", () => {
     expect(await screen.findByRole("link", { name: /^Moje grupy/ })).toHaveAttribute("href", "/groups");
     expect(screen.getByRole("link", { name: /^Moje grupy/ })).toHaveTextContent("1");
     expect(screen.getByRole("link", { name: "Moje terminy" })).toHaveAttribute("href", "/meetings");
-    const organization = screen.getByRole("region", { name: "Moja organizacja" });
+    const organization = screen.getByRole("region", { name: "Profil" });
+    // The Organization's name arrives with its own read, after the panel.
+    await within(organization).findByRole("button", { name: /^Nazwa organizacji/ });
     expect(within(organization).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Muzyczne SkrzatyZobacz stronę",
-      "Zmień design",
+      "MSMuzyczne SkrzatyMoja organizacja · zobacz stronę",
+      "Statystyki organizacjiUczestnicy i rzeczy z Twoich spotkań",
     ]);
-    expect(within(organization).getByRole("link", { name: "Zmień design" })).toHaveAttribute(
-      "href",
-      "/muzyczne-skrzaty?design=1",
-    );
+    expect(within(organization).getByRole("button", { name: /^Nazwa organizacji/ })).toBeInTheDocument();
+    expect(within(organization).getByRole("button", { name: /^Twoje imię i nazwisko/ })).toBeInTheDocument();
+    expect(within(organization).queryByText("Zmień design")).not.toBeInTheDocument();
   });
 
   it.each([

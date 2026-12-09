@@ -138,10 +138,6 @@ export function restoreGroup(id: string): Promise<void> {
   return api.post(`/groups/${id}/restore`, undefined);
 }
 
-export function createCircle(request: CreateCircleRequest): Promise<GroupResponse> {
-  return api.post("/groups", request);
-}
-
 /** Non-idempotent — always creates a brand new Circle led by the caller
  * (the Panel's "+ Dodaj grupę" button). */
 export function createAdditionalMyCircle(request: CreateAdditionalCircleRequest): Promise<GroupResponse> {

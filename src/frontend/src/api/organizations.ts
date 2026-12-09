@@ -63,6 +63,32 @@ export function updateOrganization(
   return api.patch(`/organizations/${encodeURIComponent(id)}`, request);
 }
 
+/** One count over the whole history and over the last 30 days. */
+export interface StatPair {
+  all_time: number;
+  last_30_days: number;
+}
+
+/** Mirrors `OrganizationOwnerStatsResponse`: what happened at the owner's past
+ * meetings and events. `has_past_meetings` false = nothing to show yet. */
+export interface OrganizationOwnerStats {
+  has_past_meetings: boolean;
+  attendees: StatPair;
+  returning: StatPair;
+  items_given: StatPair;
+  items_swapped: StatPair;
+}
+
+/** The caller's own Organization's stats; 404 without one. */
+export function getMyOrganizationStats(): Promise<OrganizationOwnerStats> {
+  return api.get("/organizations/mine/stats");
+}
+
+/** Any Organization's stats, for an ADMIN; 404 for an unknown slug. */
+export function getAdminOrganizationStats(slug: string): Promise<OrganizationOwnerStats> {
+  return api.get(`/admin/organizations/${encodeURIComponent(slug)}/stats`);
+}
+
 export function getPublicOrganization(slug: string): Promise<PublicOrganizationResponse> {
   return api.get(`/public/organizations/${encodeURIComponent(slug)}`);
 }

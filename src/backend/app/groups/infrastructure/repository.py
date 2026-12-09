@@ -821,11 +821,20 @@ async def lock_item_listing_preferences(
 
 
 async def lock_owner_party(db: AsyncSession, party_id: uuid.UUID) -> None:
-    """Serialises one owner's featuring until the caller commits."""
+    """Serialises one owner's featuring until the caller commits; also the
+    group-cap lock of `circles._require_group_slot`, so two group creates of
+    one person never both pass the plan limit."""
     # FOR NO KEY UPDATE, not media's plain FOR UPDATE: it must not conflict
     # with the FOR KEY SHARE that every insert referencing the Party takes
     # (reservations, ledger rows), so takes and confirms never wait on it.
     await db.execute(select(Party.id).where(Party.id == party_id).with_for_update(key_share=True))
+
+
+def _featured_by(owner_party_id: uuid.UUID) -> ColumnElement[bool]:
+    return and_(
+        ItemListingPreference.owner_party_id == owner_party_id,
+        ItemListingPreference.featured_at.is_not(None),
+    )
 
 
 async def count_other_featured_preferences(
@@ -835,12 +844,24 @@ async def count_other_featured_preferences(
     result = await db.execute(
         select(func.count())
         .select_from(ItemListingPreference)
-        .where(
-            ItemListingPreference.owner_party_id == owner_party_id,
-            ItemListingPreference.featured_at.is_not(None),
-            ItemListingPreference.item_id != item_id,
-        )
+        .where(_featured_by(owner_party_id), ItemListingPreference.item_id != item_id)
     )
+    return int(result.scalar_one())
+
+
+async def count_featured_preferences(db: AsyncSession, owner_party_id: uuid.UUID) -> int:
+    """The owner's featured preferences, PRIVATE ones included: the cap's
+    predicate, so the usage may exceed a lowered limit."""
+    result = await db.execute(
+        select(func.count()).select_from(ItemListingPreference).where(_featured_by(owner_party_id))
+    )
+    return int(result.scalar_one())
+
+
+async def count_active_led_groups(db: AsyncSession, party_id: uuid.UUID) -> int:
+    """The live groups `party_id` currently leads: the group cap's count."""
+    led = group_ids_for(party_id, organizer_only=True).subquery()
+    result = await db.execute(select(func.count()).select_from(led))
     return int(result.scalar_one())
 
 

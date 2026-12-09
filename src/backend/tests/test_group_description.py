@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.groups.models import Group
 from app.moderation.rules import CONTACT_INFO_MESSAGE
+from tests.test_groups_moderation import _grant_admin_and_relogin
 from tests.test_organizer_page import _organization_slug
 from tests.test_text_moderation_org_group_term import (
     OFFENSIVE,
@@ -37,6 +38,16 @@ async def _headers(client: AsyncClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['token']}"}
 
 
+async def _path_headers(
+    client: AsyncClient, db_session: AsyncSession, path: str, email: str
+) -> dict[str, str]:
+    """An organizer's headers, made ADMIN for the ADMIN-only `/api/groups`."""
+    headers = await _headers(client, email)
+    if path == "/api/groups":
+        return await _grant_admin_and_relogin(client, db_session, email, "secret123")
+    return headers
+
+
 async def _own_circle(
     client: AsyncClient, headers: dict[str, str], description: str | None = None
 ) -> str:
@@ -55,9 +66,11 @@ async def _group_count(db: AsyncSession) -> int:
 
 @pytest.mark.parametrize("path", CREATE_PATHS)
 async def test_createGroup_500CodePointsAfterStrip_savedAndReturned(
-    client: AsyncClient, path: str
+    client: AsyncClient, db_session: AsyncSession, path: str
 ) -> None:
-    headers = await _headers(client, f"gd.create{path.count('/')}{len(path)}@example.com")
+    headers = await _path_headers(
+        client, db_session, path, f"gd.create{path.count('/')}{len(path)}@example.com"
+    )
 
     created = await client.post(
         path, json={"name": "Krąg", "description": f"  {MAX_DESCRIPTION} \n"}, headers=headers
@@ -73,7 +86,9 @@ async def test_createGroup_500CodePointsAfterStrip_savedAndReturned(
 async def test_createGroup_501CodePointsOrBlank_400OrNull(
     client: AsyncClient, db_session: AsyncSession, path: str
 ) -> None:
-    headers = await _headers(client, f"gd.long{path.count('/')}{len(path)}@example.com")
+    headers = await _path_headers(
+        client, db_session, path, f"gd.long{path.count('/')}{len(path)}@example.com"
+    )
     before = await _group_count(db_session)
 
     too_long = await client.post(
@@ -129,7 +144,9 @@ async def test_createGroup_offendingDescription_returns400AndPersistsNothing(
     classifier: FakeTextClassifier,  # noqa: F811
     path: str,
 ) -> None:
-    headers = await _headers(client, f"gd.mod{path.count('/')}{len(path)}@example.com")
+    headers = await _path_headers(
+        client, db_session, path, f"gd.mod{path.count('/')}{len(path)}@example.com"
+    )
     before = await _group_count(db_session)
 
     response = await client.post(
@@ -168,7 +185,9 @@ async def test_updateGroup_offendingDescription_returns400_unchangedNotScored(
 async def test_createOrUpdateGroup_contactInfoInDescription_returns400(
     client: AsyncClient, db_session: AsyncSession, path: str
 ) -> None:
-    headers = await _headers(client, f"gd.contact{path.count('/')}{len(path)}@example.com")
+    headers = await _path_headers(
+        client, db_session, path, f"gd.contact{path.count('/')}{len(path)}@example.com"
+    )
     before = await _group_count(db_session)
 
     created = await client.post(

@@ -248,9 +248,7 @@ async def test_listTerms_organizer_returnsAttendeeAndChildCounts(
     )
     await db_session.commit()
 
-    response = await client.get(
-        f"/api/groups/{group_id}/terms", headers=_auth(org_token)
-    )
+    response = await client.get(f"/api/groups/{group_id}/terms", headers=_auth(org_token))
 
     assert response.status_code == 200
     by_id = {t["id"]: t for t in response.json()["items"]}
@@ -268,9 +266,7 @@ async def test_listTerms_nonOrganizerMember_returnsNullCounts(
     await _join_group_as_family_guardian(client, db_session, guardian_token, group_id, "Rodzina C2")
     await _rsvp_as_new_user(client, group_id, term_id, 2)
 
-    response = await client.get(
-        f"/api/groups/{group_id}/terms", headers=_auth(guardian_token)
-    )
+    response = await client.get(f"/api/groups/{group_id}/terms", headers=_auth(guardian_token))
 
     assert response.status_code == 200
     assert response.json()["items"][0]["attendee_count"] is None
@@ -296,10 +292,16 @@ async def test_listTerms_principalWithoutProfile_returns200NullCounts(client: As
         "no-such-user@example.com", ["READ"], settings.jwt_secret, settings.jwt_expiration_ms
     )
 
-    response = await client.get(
-        f"/api/groups/{group_id}/terms", headers=_auth(profileless_token)
-    )
+    response = await client.get(f"/api/groups/{group_id}/terms", headers=_auth(profileless_token))
 
     assert response.status_code == 200
     assert response.json()["items"][0]["attendee_count"] is None
     assert response.json()["items"][0]["child_count"] is None
+
+
+async def test_createCircle_editUser_403(client: AsyncClient) -> None:
+    token, _ = await _register(client, "ORGANIZER", "circles.leaderless@example.com")
+
+    response = await client.post("/api/groups", json={"name": "Krąg"}, headers=_auth(token))
+
+    assert response.status_code == 403, response.text

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specification — Account plans, limits &amp; Organization statistics</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:760px){ .grid2 { grid-template-columns:1fr; } }
+.stories { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+.story { background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:var(--radius); padding:10px 12px; }
+.tldr { border-left:4px solid var(--accent); }
+pre { background:var(--accent-soft); padding:10px 12px; border-radius:8px; overflow:auto; font-size:12.5px; }
+ul.tight { margin:6px 0; padding-left:18px; }
+.prio-must { color:var(--crit); font-weight:700; font-size:11px; }
+.prio-should { color:var(--warn); font-weight:700; font-size:11px; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Spec</span>
+  <a href="implementation-plan.html">Plan</a>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">specification</span>
+  <h1>Account plans (Użytkownik / Organizacja Basic): per-plan limits and Organization statistics</h1>
+  <div style="color:var(--dim);font-size:13px">Task 2026-12-08-account-plans-limits · generated 2026-12-08 · <a href="spec.md" target="_blank" rel="noopener">spec.md</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>13</b><span>requirements</span></div>
+  <div class="tile"><b>22</b><span>reused patterns</span></div>
+  <div class="tile"><b>~20</b><span>new files</span></div>
+  <div class="tile"><b>4</b><span>new matrix rows</span></div>
+  <div class="tile"><b>11+2</b><span>audit findings + decisions resolved</span></div>
+  <div class="tile"><b>4</b><span>binding mockups</span></div>
+  <div class="tile"><b style="color:var(--warn)">med-high</b><span>risk</span></div>
+</div>
+
+<section class="card tldr">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <p>We add a seeded <code>plans</code> table with two free plans, USER and ORGANIZATION_BASIC. A new leaf module <code>app/plans</code> holds it, and admins edit the limits at <code>/admin/plans</code>. A person's plan is derived from owning an active Organization and is never stored. The plan's limits replace the global <code>app_settings.max_featured_items</code> and <code>max_user_scenes</code> (migration 0122 drops them), and they also drive a new active-group cap. The cap runs in one locked transaction on <code>/api/groups/mine/new</code> and the creating branch of <code>/api/groups/mine</code>. The leaderless <code>POST /api/groups</code> becomes ADMIN-only. The read-only <code>app/pages</code> module serves the new reads: <code>GET /api/plans/me</code>, <code>GET /api/organizations/mine/stats</code> and <code>GET /api/admin/organizations/{slug}/stats</code>. The stats are attendees, returning attendees, items given and items swapped, each all-time and for the last 30 days.</p>
+  <div class="grid2">
+    <div>
+      <h3 style="font-size:14px">Key Decisions</h3>
+      <ul class="tight">
+        <li><b>Plan derived, never stored</b>: Organization owner → Basic; switches when an Organization is founded.</li>
+        <li><b>Limits in <code>plans</code></b>, one row per plan with CHECK ranges; plan names are a code constant.</li>
+        <li><b><code>app/plans</code> is a leaf</b>: imports only core, db and itself (plus organizations via ACL), so there is no package cycle.</li>
+        <li><b><code>app/pages</code> composes</b> <code>/api/plans/me</code> and the stats from the groups, scenes and plans ACLs.</li>
+        <li><b>Stats SQL lives in groups</b> (<code>organizer_stats.py</code>), reaching events through <code>events_acl</code> and inventory through <code>inventory_bridge</code>.</li>
+        <li><b>Admin stats surface = the public Org page</b>: no admin Org list exists, so this is the smallest surface.</li>
+        <li><b>Group cap = one transaction under the person lock</b>. The idempotent <code>/mine</code> branch is re-checked under the lock, skips the cap and ends with <code>commit()</code>, not a rollback, so the returned group is not expired (H1).</li>
+        <li><b><code>POST /api/groups</code> becomes ADMIN-only</b> (user decision): matrix row 92 placed before row 27. Like admin restore and assign, it stays uncapped.</li>
+        <li><b>Featured and scene 409 texts unchanged</b>; only the group text names the plan.</li>
+        <li><b><code>max_scenes</code> kept</b> on <code>GET /api/scenes</code>, now valued from the plan (one read, no fixture churn).</li>
+        <li><b>Group 409 shown in the existing inline alert</b> instead of a toast, so the draft stays visible.</li>
+        <li><b>Stats definitions as decided</b>: owner excluded, children not counted, every attendee a person.</li>
+        <li><b>0122 downgrade is plain and lossy</b> (demo code).</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="font-size:14px">Open Questions / Risks</h3>
+      <ul class="tight">
+        <li><span class="sev warning">warning</span>Onboarding regression: group creation is refactored, and ~55 test files create groups. Single-session tests where one user makes more than 3 groups need <code>set_plan_limits</code>; race tests use the seeded default.</li>
+        <li><span class="sev info">info</span>The default scene limit drops from 20 to 3 for plain users; existing scenes are kept.</li>
+        <li><span class="sev warning">warning</span>Two "found an Organization" invitations; the static „Do 10 grup” perk in <code>AccountProfileSection</code> can drift from the admin-set limit.</li>
+        <li><span class="sev info">info</span>Admin stats discoverability: the admin must open <code>/&lt;slug&gt;</code>.</li>
+        <li><span class="sev warning">warning</span>An old web against the new backend gets 400 on the settings save, so deploy web right after the backend.</li>
+        <li><span class="sev info">info</span>Stats follow current leadership; deleted groups drop out.</li>
+        <li><span class="sev info">info</span><b>Accepted (user)</b>: a deleted past event drops out of the stats (hand-overs via <code>event_id</code> SET NULL, and its attendances).</li>
+        <li><span class="sev warning">warning</span><code>POST /api/groups</code> now returns 403 to non-admins; the backend tests that call it switch to admin headers. The frontend never calls it.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<p style="font-size:13px">Contents: <a href="#audit">Audit resolutions</a> · <a href="#scope">Scope</a> · <a href="#requirements">Requirements</a> · <a href="#stories">User Stories</a> · <a href="#visual">Visual Design</a> · <a href="#reuse">Reuse vs New</a> · <a href="#api">API</a> · <a href="#tech">Technical depth</a> · <a href="#tests">Tests</a> · <a href="#success">Success Criteria</a></p>
+
+<main>
+<section id="audit">
+  <h2>Audit resolutions <span class="badge">verification/spec-audit.md</span></h2>
+  <div class="card" style="padding:0">
+  <table>
+    <thead><tr><th>ID</th><th>Finding</th><th>Resolution</th></tr></thead>
+    <tbody>
+      <tr><td><span class="sev critical">H1</span></td><td>The idempotent <code>/mine</code> rolled back, then returned an expired object (<code>MissingGreenlet</code>)</td><td>The branch ends with <code>db.commit()</code>; a test asserts the body (<code>id</code>, <code>name</code>, <code>organizer_slug</code>)</td></tr>
+      <tr><td><span class="sev warning">M1</span></td><td>Statement counts miscounted</td><td><code>find_party_id_by_principal</code> via the pages <code>users_acl</code>. Pins: <code>/plans/me</code> USER 6 / owner 7, owner stats 5, admin stats 4, <code>limits_for</code> 2/3; main assertion "equal for 1 vs N"</td></tr>
+      <tr><td><span class="sev warning">M2</span></td><td>Race tests vs the savepoint-bound helper</td><td>Seeded default 3, engine sessions, committed-row cleanup; the scene race reads <code>plans</code>; the helper is single-session only</td></tr>
+      <tr><td><span class="sev warning">M3</span></td><td>Missing frontend test updates</td><td><code>AppPage</code> and <code>AccountPointsView</code> mock <code>api/plans</code>; <code>api/organizations</code> factories gain the stats functions; <code>PublicOrganizationPage</code> mocks <code>api/plans</code></td></tr>
+      <tr><td><span class="sev info">L1</span></td><td>Featured plan read too early</td><td>Read only on the feature-new branch</td></tr>
+      <tr><td><span class="sev info">L2</span></td><td>Parser vs the validation standard</td><td>Departure documented (<code>settingsForm</code>/<code>pointsConfigForm</code> precedent)</td></tr>
+      <tr><td><span class="sev info">L3</span></td><td>Model standards</td><td><code>_enum_column</code> copy + business-key <code>__eq__</code>/<code>__hash__</code> on <code>code</code></td></tr>
+      <tr><td><span class="sev info">L4</span></td><td>Hint position, nav icon</td><td>Under the title row or under the empty-state button; <code>ClipboardList as PlansIcon</code></td></tr>
+      <tr><td><span class="sev info">L5</span></td><td>Plural forms</td><td>Genitive by the <code>m == 1</code> rule; no <code>pluralPl</code> for these phrases</td></tr>
+      <tr><td><span class="sev info">L6</span></td><td>Boundary test name and docstring</td><td>Renamed <code>…_exactlyMain</code>; docstring mentions <code>app.plans</code></td></tr>
+      <tr><td><span class="sev info">L7</span></td><td>Same-revision seed</td><td>Justified by the 0113 precedent</td></tr>
+      <tr><td><span class="sev info">Q</span></td><td>Badge source</td><td><code>useMyPlan().data.name</code>, omitted while loading</td></tr>
+      <tr><td><span class="sev info">User a</span></td><td>Leaderless create</td><td>ADMIN-only: row 92 before row 27, router guard, test callers switched, 403 test</td></tr>
+      <tr><td><span class="sev info">User b</span></td><td>Deleted past events</td><td>Accepted risk: they drop out of the stats</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="scope">
+  <h2>Scope</h2>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0;font-size:14px" class="pass">In scope</h3>
+      <ul class="tight">
+        <li><code>plans</code> table + migration 0122; <code>app/plans</code> module; admin GET/PUT; <code>/admin/plans</code></li>
+        <li>Featured and scene caps from the plan; new group cap (atomic, locked)</li>
+        <li><code>app_settings</code> loses the two limit columns; SettingsPage loses the two fields</li>
+        <li><code>GET /api/plans/me</code> + „Twój plan” in Konto + group-limit hint</li>
+        <li>Owner stats endpoint + panel; admin stats endpoint + panel on the public Org page</li>
+        <li>Matrix rows 89–91, boundary tests, architecture.md runbook, INDEX.md</li>
+      </ul></div>
+    <div class="card"><h3 style="margin-top:0;font-size:14px" class="fail">Out of scope</h3>
+      <ul class="tight">
+        <li>Pro plan, payments, PLATFORM, 5% commission, billing, plan choice/assignment</li>
+        <li>Admin Organizations list; custom domain, „powered by”, co-organizers</li>
+        <li>Grandfathering, guarded downgrade, new indexes</li>
+        <li>Stats on the public cached layout read; event presence; children counts</li>
+        <li>Changing featured/scene 409 texts; gating other „Dodaj grupę” entry points</li>
+        <li>Editing the <code>AccountProfileSection</code> perks</li>
+      </ul></div>
+  </div>
+</section>
+
+<section id="requirements">
+  <h2>Core Requirements</h2>
+  <div class="card" style="padding:0">
+  <table>
+    <thead><tr><th>#</th><th>Requirement</th><th>Priority</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><b>Plans table</b>: 0122 seeds USER 3/3/3 and ORGANIZATION_BASIC 10/5/10; CHECK ranges groups 0–100, featured 0–20, scenes 0–100; <code>updated_at</code> token</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>2</td><td><b>Plan resolution</b>: ORGANIZATION_BASIC iff the person owns an active Organization, otherwise USER; effective on the next request</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>3</td><td><b>Featured cap</b> reads the plan's <code>max_featured_items</code>; everything else unchanged</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>4</td><td><b>Scene cap</b> and <code>max_scenes</code> read the plan's <code>max_user_scenes</code>; messages unchanged</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>5</td><td><b>Group cap</b> on <code>/mine/new</code> and the creating branch of <code>/mine</code>; active = <code>group_ids_for(organizer_only=True)</code>; 0 = off; one locked transaction</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>5a</td><td><b>Leaderless create</b>: <code>POST /api/groups</code> ADMIN-only (row 92), uncapped</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>6</td><td><b>App settings</b> lose both limit columns in table, model, schemas, service, UI and tests</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>7</td><td><b>Admin plans</b> GET/PUT <code>/api/admin/plans</code> (full replace, 409, StrictInt, Polish 400s) + <code>/admin/plans</code> (nav „Plans”)</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>8</td><td><b>My plan</b> <code>GET /api/plans/me</code> → „Twój plan” + group hint</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>9</td><td><b>Owner stats</b> <code>GET /api/organizations/mine/stats</code> (404 without an Org) + panel with empty state</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>10</td><td><b>Admin stats</b> <code>GET /api/admin/organizations/{slug}/stats</code> + the same panel for ADMIN viewers</td><td><span class="prio-should">SHOULD</span></td></tr>
+      <tr><td>11</td><td><b>Group-limit UI</b>: aria-disabled actions with an <code>aria-describedby</code> hint; 409 shown verbatim</td><td><span class="prio-must">MUST</span></td></tr>
+      <tr><td>12</td><td><b>Docs</b>: architecture.md (plans/stats + 0122 runbook) and INDEX.md</td><td><span class="prio-must">MUST</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="stories">
+  <h2>User Stories</h2>
+  <div class="stories">
+    <div class="story"><b>Person (Użytkownik)</b><br>sees their plan, limits and usage, and learns that founding an Organization raises the limits.</div>
+    <div class="story"><b>Organization owner</b><br>gets 10 groups, 5 featured items and 10 scenes as soon as the Organization is founded.</div>
+    <div class="story"><b>Organization owner</b><br>sees private stats (attendees, returning, items given and swapped; all-time and 30 days).</div>
+    <div class="story"><b>Admin</b><br>edits each plan's limits without a deploy and sees any Organization's stats.</div>
+    <div class="story"><b>Organizer at the limit</b><br>sees „+ Dodaj grupę” blocked with an explanation, and a clear 409 otherwise.</div>
+  </div>
+</section>
+
+<section id="visual">
+  <h2>Visual Design <span class="badge">binding mockups</span></h2>
+  <p style="font-size:13px;color:var(--dim)">Mockups in <code>analysis/design-context/</code> are binding inputs. The implementation-planner will attach Visual References to UI task groups.</p>
+  <div class="card" style="padding:0">
+  <table>
+    <thead><tr><th>ID</th><th>Mockup</th><th>Implemented by</th><th>Key elements</th></tr></thead>
+    <tbody>
+      <tr><td><code>screen:admin-plans</code></td><td><a href="../analysis/design-context/mockups/admin-plans-page.html">admin-plans-page.html</a></td><td><code>features/admin/PlansPage.tsx</code>; nav „Plans” between Points and Settings</td><td>„Plany kont”; table Limit | Użytkownik | Organizacja Basic; 6 numeric text inputs; „Najwyżej {max}.”; 409 alert verbatim; Zapisz aria-disabled + „Popraw błędy, aby zapisać.”; footer note</td></tr>
+      <tr><td><code>screen:account-my-plan</code></td><td><a href="../analysis/design-context/mockups/account-twoj-plan.html">account-twoj-plan.html</a></td><td><code>features/account/AccountPlanSection.tsx</code> after AccountProfileSection</td><td>„Twój plan”; name + „Darmowy”; rows Grupy / Wyróżnione rzeczy / Własne sceny „N z M” with aria-hidden bars; „limit” badge; „wyłączone”; USER CTA „Załóż organizację” → /organization</td></tr>
+      <tr><td><code>screen:org-owner-stats</code></td><td><a href="../analysis/design-context/mockups/org-owner-stats.html">org-owner-stats.html</a></td><td><code>OrganizationStatsPanel.tsx</code> via the <code>beforePage</code> slot (owner + admin)</td><td>„Twoja strona organizacji · [plan name from <code>useMyPlan</code>]”; „🔒 Widoczne tylko dla Ciebie”; table with Od początku / Ostatnie 30 dni; 4 rows; footnote; empty state + „Dodaj spotkanie” → /add/term</td></tr>
+      <tr><td><code>component:group-limit-notice</code></td><td><a href="../analysis/design-context/mockups/group-limit-notice.html">group-limit-notice.html</a></td><td><code>GroupsView.tsx</code> header + empty-state CTA; <code>GroupCreateView</code> alert</td><td>aria-disabled button + <code>aria-describedby</code> hint „Masz już N z M grup — to limit planu X.” (+ „załóż organizację” link for USER); 409 verbatim</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="reuse">
+  <h2>Reusable vs New</h2>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0;font-size:14px">Reused</h3>
+      <table><tbody>
+        <tr><td><code>repository.lock_owner_party</code></td><td>group cap mutex</td></tr>
+        <tr><td><code>set_item_featured</code> / <code>create_my_scene</code></td><td>cap shape; only the limit source changes</td></tr>
+        <tr><td><code>membership.group_ids_for</code></td><td>active led groups (cap, usage, stats)</td></tr>
+        <tr><td><code>get_own_organization</code>, <code>get_owner_party_id</code>, <code>get_organization_by_slug</code></td><td>plan resolution, owner/admin stats</td></tr>
+        <tr><td><code>_counted_attendance</code> rule</td><td>stats attendee rule</td></tr>
+        <tr><td><code>settings/service.update_settings</code></td><td>admin full replace + 409 text</td></tr>
+        <tr><td><code>mapped_transaction_conflicts</code>, <code>set_personalised_cache_headers</code></td><td>writes and private reads</td></tr>
+        <tr><td><code>SettingsPage</code>, <code>useAppSettings</code>, <code>settingsForm.parseLimit</code></td><td>PlansPage pattern</td></tr>
+        <tr><td><code>useMyOrganization</code>, <code>myScenesKey.ts</code>, <code>DisabledNewScene</code>, <code>pluralPl</code></td><td>hooks, leaf key module, aria-disabled, plurals</td></tr>
+      </tbody></table></div>
+    <div class="card"><h3 style="margin-top:0;font-size:14px">New (with reason)</h3>
+      <table><tbody>
+        <tr><td><code>app/plans/*</code></td><td>no plan concept exists; settings cannot host it</td></tr>
+        <tr><td><code>{groups,scenes,pages}/infrastructure/plans_acl.py</code></td><td>one ACL per consumer</td></tr>
+        <tr><td><code>groups/application/organizer_stats.py</code> + inventory hand-over count + <code>events_acl</code> select</td><td>no past-participation aggregate exists</td></tr>
+        <tr><td><code>pages/application/account_reads.py</code>, <code>pages/router/account.py</code></td><td>the composer avoids a groups↔plans cycle; the public layout read cannot carry owner data</td></tr>
+        <tr><td><code>0122_account_plans.py</code></td><td>table + drop of the old columns</td></tr>
+        <tr><td>Frontend: <code>api/plans.ts</code>, 4 hooks, PlansPage, AccountPlanSection, OrganizationStatsPanel, helpers</td><td>new surfaces</td></tr>
+      </tbody></table></div>
+  </div>
+</section>
+
+<section id="api">
+  <h2>API</h2>
+  <div class="card" style="padding:0">
+  <table>
+    <thead><tr><th>Route</th><th>Matrix</th><th>Statements</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>GET/PUT /api/admin/plans</code></td><td>89 ADMIN</td><td>—</td><td>Full replace; per-row <code>updated_at</code> → 409 „Ustawienia zostały zmienione w międzyczasie. Odśwież stronę.”; 400s „{Label} w planie {Nazwa} musi być liczbą całkowitą od 0 do {max}.” and „Podaj limity każdego planu dokładnie raz.”</td></tr>
+      <tr><td><code>GET /api/plans/me</code></td><td>90 READ</td><td>6 / 7</td><td><code>{plan, name, limits{groups,featured,scenes}, usage{…}, upgrade|null}</code>; private, no-store</td></tr>
+      <tr><td><code>GET /api/organizations/mine/stats</code></td><td>49 READ/mcp:read</td><td>5</td><td><code>{has_past_meetings, attendees, returning, items_given, items_swapped}</code>, each <code>{all_time, last_30_days}</code>; 404 without an Org</td></tr>
+      <tr><td><code>GET /api/admin/organizations/{slug}/stats</code></td><td>91 ADMIN</td><td>4</td><td>404 unknown slug; no owner → all zeros</td></tr>
+      <tr><td><code>POST /api/groups</code> (leaderless)</td><td>92 ADMIN (before 27)</td><td>—</td><td>Uncapped admin override; 403 for EDIT/<code>mcp:edit</code></td></tr>
+      <tr><td><code>POST /api/groups/mine/new</code>, <code>/mine</code> (creating branch)</td><td>27</td><td>—</td><td>409 „Masz już {n} z {m} grup — to limit planu {name}.” / „Zakładanie grup jest wyłączone w planie {name}.”; the repeat <code>/mine</code> returns the existing group (commit path)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="tech">
+  <h2>Technical depth</h2>
+  <details class="card"><summary>Migration 0122 (upgrade / downgrade)</summary>
+    <ul class="tight">
+      <li><b>Upgrade</b>:
+        <ul class="tight">
+          <li><code>SET LOCAL lock_timeout='5s'</code></li>
+          <li>create <code>plans</code>: <code>pk_plans</code>, <code>code</code> VARCHAR(30) under <code>uq_plans_code</code>, 3 INT limits, <code>created_at</code>/<code>updated_at</code>, CHECKs <code>ck_plans_max_active_groups_range</code> 0–100, <code>ck_plans_max_featured_items_range</code> 0–20, <code>ck_plans_max_user_scenes_range</code> 0–100</li>
+          <li>seed USER 3/3/3 and ORGANIZATION_BASIC 10/5/10</li>
+          <li>drop both <code>app_settings</code> CHECKs and columns</li>
+        </ul></li>
+      <li><b>Downgrade (lossy)</b>:
+        <ul class="tight">
+          <li>re-add <code>max_featured_items</code> (default 3, then the default dropped) and <code>max_user_scenes</code> (default 20), with their CHECKs</li>
+          <li>drop <code>plans</code></li>
+        </ul></li>
+      <li><b>Runbook</b>:
+        <ol class="tight">
+          <li><code>pg_dump</code> first.</li>
+          <li>Backend, then web immediately.</li>
+          <li>No image-only rollback past 0122.</li>
+          <li>Rollback: <code>downgrade 0121</code> from the new image, then the old images.</li>
+          <li>Verify with <code>SELECT … FROM plans</code>.</li>
+        </ol></li>
+    </ul>
+  </details>
+  <details class="card"><summary>Group cap transaction and lock order</summary>
+    <ul class="tight">
+      <li>Text and location checks run before the lock.</li>
+      <li><code>mapped_transaction_conflicts</code>:
+        <ol class="tight">
+          <li>person Party <code>FOR NO KEY UPDATE</code></li>
+          <li>(<code>/mine</code> only) re-check the own circle; if it exists, <code>commit()</code> (never roll back) and return it with no cap</li>
+          <li>plan limits (organization membership + plan row)</li>
+          <li><code>count_active_led_groups</code>; then 409, or <code>_add_circle</code> (flush) → ORGANIZATOR role → Leadership → <b>one commit</b></li>
+        </ol></li>
+      <li>A refused create leaves no orphan rows.</li>
+      <li>Uncapped: the ADMIN-only <code>POST /api/groups</code> (keeps text checks + commit), admin <code>restore_group</code>, <code>assign_leadership</code>.</li>
+      <li>The featured limit is read only on the feature-new branch.</li>
+    </ul>
+  </details>
+  <details class="card"><summary>Stats SQL (2 aggregate statements)</summary>
+    <ul class="tight">
+      <li><b>Windows</b>: meetings use <code>clock.local_now()</code> − 30 days over <code>occurs_on</code>/<code>starts_at</code>; items use <code>utcnow()</code> − 30 days over <code>inventory_transactions.occurred_at</code>.</li>
+      <li><b>Attendees</b>: UNION ALL of counted term RSVPs (terms of live led groups, past) and non-withdrawn event RSVPs (authored, past), with <code>party_id &lt;&gt; owner</code>. Grouped per party (distinct meetings, recent flag), then:
+        <ul class="tight">
+          <li><code>count(*)</code></li>
+          <li><code>FILTER (recent)</code></li>
+          <li><code>FILTER (meetings ≥ 2)</code></li>
+          <li><code>FILTER (recent AND meetings ≥ 2)</code></li>
+          <li><code>has_past_meetings</code> EXISTS subqueries</li>
+        </ul></li>
+      <li><b>Items</b> (<code>inventory</code> read via <code>inventory_bridge</code>): FULFILLED GIFT/SWAP reservations in those terms or events. One item per reservation, so a swap counts 2. POINTS excluded. 30-day filter through an EXISTS over the ledger.</li>
+    </ul>
+  </details>
+  <details class="card"><summary>Matrix rows and module boundaries</summary>
+    <ul class="tight">
+      <li>Appended after row 81, before the catch-all:
+        <ul class="tight">
+          <li>89 <code>(GET,PUT) ^/api/admin/plans$</code> ADMIN</li>
+          <li>90 <code>(GET) ^/api/plans/me$</code> READ</li>
+          <li>91 <code>(GET) ^/api/admin/organizations/[^/]+/stats$</code> ADMIN</li>
+        </ul></li>
+      <li>92 <code>(POST) ^/api/groups$</code> ADMIN, inserted after the <code>/restore</code> carve-out and before row 27 (first-match-wins).</li>
+      <li>Rows 83–87 untouched; the email-row tail test is updated.</li>
+      <li>The settings boundary test is renamed <code>…_exactlyMain</code>, with an updated docstring.</li>
+      <li><code>_SETTINGS_IMPORTERS = {"main.py"}</code> (<code>groups/infrastructure/settings_acl.py</code> deleted).</li>
+      <li><code>_PLANS_IMPORTERS</code> = main + the groups/scenes/pages <code>plans_acl.py</code>.</li>
+      <li>Plans code imports only core, db and plans; its infrastructure may import organizations; it never imports groups, scenes, pages or settings.</li>
+    </ul>
+  </details>
+  <details class="card"><summary>Frontend wiring</summary>
+    <ul class="tight">
+      <li><b>Hooks</b>: <code>useMyPlan</code> (key <code>[my-plan, token]</code>, leaf <code>myPlanKey.ts</code>), <code>useAdminPlans</code>, <code>useMyOrganizationStats</code> / <code>useAdminOrganizationStats</code>.</li>
+      <li><b>Invalidate <code>my-plan</code></b> after a group create or delete, Organization founding, and the admin plans save.</li>
+      <li><b>Page slot</b>: <code>OrganizationPageView</code> gets a <code>beforePage</code> slot. <code>PublicOrganizationPage</code> shows the admin panel only when <code>permissions</code> include ADMIN (client-only).</li>
+      <li><b>Settings removals</b>: <code>SettingsPage</code> loses two fields; <code>settingsForm.ts</code> is deleted (logic moves to <code>plansForm.ts</code>).</li>
+      <li><b>AccountView</b>: the uncommitted <code>AccountView</code>/<code>AccountProfileSection</code> changes are kept, and <code>AccountPlanSection</code> is inserted after the profile section.</li>
+    </ul>
+  </details>
+</section>
+
+<section id="tests">
+  <h2>Tests <span class="badge">2–8 per step group</span></h2>
+  <div class="grid2">
+    <div class="card"><h3 style="margin-top:0;font-size:14px">Backend</h3>
+      <ul class="tight">
+        <li>conftest <code>set_plan_limits</code> helper (single-session only); race tests at the seeded default 3 on engine sessions with cleanup</li>
+        <li>new: <code>test_plans_migration</code>, <code>test_admin_plans_api</code>, <code>test_my_plan_api</code>, <code>test_group_cap</code> (incl. concurrency, no orphans, the repeat-<code>/mine</code> body), <code>test_organization_stats</code> (definitions + statement counts)</li>
+        <li>updated: <code>test_item_featured</code>, <code>test_user_scenes_api</code>, <code>test_app_settings_api</code>, the 3 migration tests, <code>test_module_boundaries</code>, <code>test_authorization_matrix</code> (rows 89–92), <code>test_groups_moderation</code>, <code>test_group_description</code> (admin headers for <code>POST /api/groups</code>), <code>test_circles_router</code> (403)</li>
+      </ul></div>
+    <div class="card"><h3 style="margin-top:0;font-size:14px">Frontend</h3>
+      <ul class="tight">
+        <li>new: <code>planUsage</code>, <code>AccountPlanSection</code>, <code>PlansPage</code>, <code>OrganizationStatsPanel</code>, <code>GroupsViewLimit</code>, <code>groupLimit</code></li>
+        <li>updated: <code>SettingsPage</code>, <code>AccountView</code>, <code>AccountPointsView</code>, <code>AppPage</code>, <code>PublicOrganizationPage</code> (+ every <code>api/organizations</code> factory), <code>Sidebar</code>, <code>MobileDrawer</code></li>
+      </ul></div>
+  </div>
+  <details class="card"><summary>Standards compliance</summary>
+    <p>The full list is in spec.md under Standards Compliance: backend models, migrations, queries, security, api and time; global error-handling, validation and minimal-implementation; frontend components, accessibility and data-fetching; backend and frontend testing.</p>
+  </details>
+</section>
+
+<section id="success">
+  <h2>Success Criteria</h2>
+  <div class="card">
+    <ul class="tight">
+      <li>A person sees „Użytkownik 3/3/3” with live usage. After founding an Organization, the next read shows „Organizacja Basic 10/5/10” and the caps follow.</li>
+      <li>Admin edits apply to the next cap check; a stale save gets 409; invalid input gets inline and server 400s.</li>
+      <li>A USER's 4th group is refused with the exact text and leaves no partial rows. Concurrent creates never exceed the cap; deleting a group frees a slot.</li>
+      <li>Stats match the definitions. Statement counts are constant in rows (owner stats 5, admin stats 4, <code>/plans/me</code> 6/7). Responses are private, no-store, and the stats are visible only to the owner and admins.</li>
+      <li><code>POST /api/groups</code>: 403 for non-admins, 201 for ADMIN. A repeat <code>/mine</code> returns the full body.</li>
+      <li>0122 round-trips. Boundary, matrix and membership-guard tests are green, with no new mypy, ruff or eslint findings.</li>
+    </ul>
+  </div>
+</section>
+</main>
+</body>
+</html>

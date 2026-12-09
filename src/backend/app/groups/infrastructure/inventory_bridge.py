@@ -10,12 +10,14 @@ writes lock the item through `get_item_for_update` and keep its
 `listing_status` in step through `set_item_listing_status`. List reads
 join `listed_items_with_product_select` (reserved items included) into
 their own statements; takeability-only reads check a batch of items with
-`list_available_items_with_product`."""
+`list_available_items_with_product`. The organizer stats count hand-overs
+through `count_fulfilled_hand_overs`."""
 
 from __future__ import annotations
 
 import uuid
 from collections.abc import Collection, Sequence
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import Select
@@ -34,11 +36,12 @@ from app.inventory.models import (
     ReservationStatus,
     ReservationType,
 )
-from app.inventory.service import AvailableItemView
+from app.inventory.service import AvailableItemView, HandOverCounts
 
 __all__ = [
     "AvailableItemView",
     "BalanceStatus",
+    "HandOverCounts",
     "Inventory",
     "InventoryItem",
     "InventoryType",
@@ -50,6 +53,7 @@ __all__ = [
     "cancel_reservation",
     "cancel_reservations_without_commit",
     "confirm_reservation",
+    "count_fulfilled_hand_overs",
     "create_reservation",
     "find_personal_inventory",
     "fulfill_exchange",
@@ -266,9 +270,7 @@ async def find_personal_inventory(db: AsyncSession, owner_user_id: uuid.UUID) ->
     """The user's PERSONAL inventory, or `None` if they have never created
     one."""
     inventories = await inventory_service.list_inventories(db, owner_user_id)
-    return next(
-        (inv for inv in inventories if inv.inventory_type == InventoryType.PERSONAL), None
-    )
+    return next((inv for inv in inventories if inv.inventory_type == InventoryType.PERSONAL), None)
 
 
 async def get_item_live_location_id(db: AsyncSession, item_id: uuid.UUID) -> uuid.UUID | None:
@@ -310,3 +312,19 @@ async def resolve_owning_inventory(db: AsyncSession, item: InventoryItem) -> Inv
     """The item's permanent owning inventory — see
     `app.inventory.application.inventory_items.resolve_owning_inventory`."""
     return await inventory_service.resolve_owning_inventory(db, item)
+
+
+async def count_fulfilled_hand_overs(
+    db: AsyncSession,
+    *,
+    term_ids: Select[tuple[uuid.UUID]],
+    event_ids: Select[tuple[uuid.UUID]],
+    since: datetime,
+) -> HandOverCounts:
+    """Used by `application/organizer_stats.py`: the FULFILLED GIFT/SWAP
+    reservations of those terms or events, all-time and since `since`
+    (naive UTC), in one statement — see
+    `app.inventory.service.count_fulfilled_hand_overs`."""
+    return await inventory_service.count_fulfilled_hand_overs(
+        db, term_ids=term_ids, event_ids=event_ids, since=since
+    )

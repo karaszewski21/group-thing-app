@@ -1,8 +1,9 @@
 """The caller's own scene library `/api/scenes`: an owned unpublished draft,
 the list with usage counts and the limit at a constant statement count,
 404 for foreign and system ids, the PUT token and the refused admin-only
-fields, the text check, the per-user limit with its Polish 409s and the
-race-safe cap under two concurrent creates."""
+fields, the text check, the caller's plan limit (`plans.max_user_scenes`:
+USER 3, an Organization owner 10) with its Polish 409s and the race-safe
+cap under two concurrent creates."""
 
 from __future__ import annotations
 
@@ -17,11 +18,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.errors import BusinessConflictException, TextModerationRejected
 from app.party.models import Party, PartyType
+from app.plans.models import PlanCode
 from app.scenes import service
 from app.scenes.infrastructure import moderation_acl
 from app.scenes.models import SceneCategory, SceneTemplate
 from app.scenes.schemas import CreateSceneTemplateRequest
-from tests.conftest import count_queries
+from tests.conftest import count_queries, set_plan_limits
 from tests.test_group_scenes import auth, create_group, create_template, register
 from tests.test_scene_templates_api import LAYOUT, SCENE_KEYS
 from tests.test_term_scenes import _create_term
@@ -30,6 +32,9 @@ BASE = "/api/scenes"
 NOT_FOUND = "Nie znaleziono sceny."
 CHANGED = "Ktoś inny zmienił tę scenę. Odśwież stronę."
 DISABLED = "Dodawanie własnych scen jest wyłączone."
+
+# Principal and profile reads, the plan (USER 2 statements) and the list.
+LIST_STATEMENTS_USER = 5
 
 MY_KEYS = SCENE_KEYS | {"blocked", "avatar_uploaded", "usage", "created_at", "updated_at"}
 
@@ -52,8 +57,7 @@ def _put_body(scene: dict[str, Any], **change: Any) -> dict[str, Any]:
 
 
 async def _set_limit(db_session: AsyncSession, limit: int) -> None:
-    await db_session.execute(text("UPDATE app_settings SET max_user_scenes = :n"), {"n": limit})
-    await db_session.commit()
+    await set_plan_limits(db_session, PlanCode.USER, scenes=limit)
 
 
 async def _assign(db_session: AsyncSession, table: str, row_id: str, scene_id: str) -> None:
@@ -132,12 +136,12 @@ async def test_listScenes_mineOnlyWithUsageAndMax_constantQueryCount(
     assert listed.status_code == 200, listed.text
     body = listed.json()
     assert set(body) == {"scenes", "max_scenes"}
-    assert body["max_scenes"] == 20
+    assert body["max_scenes"] == 3
     assert [scene["name"] for scene in body["scenes"]] == ["Alfa", "alfa", "beta"]
     assert all(set(scene) == MY_KEYS for scene in body["scenes"])
     assert body["scenes"][2]["usage"] == {"groups": 1, "terms": 2}
     assert body["scenes"][0]["usage"] == {"groups": 0, "terms": 0}
-    assert len(three) == len(single)
+    assert len(three) == len(single) == LIST_STATEMENTS_USER
 
 
 async def test_getPut_foreignOrSystemId_404(client: AsyncClient, db_session: AsyncSession) -> None:
@@ -265,6 +269,47 @@ async def test_createScene_atLimit_409PluralMessage_andLimitZeroText(
     assert len(listed.json()["scenes"]) == 2
 
 
+async def test_scenes_organizationOwner_basicPlanLimitAndOneMoreStatement(
+    client: AsyncClient, engine: AsyncEngine
+) -> None:
+    token, _ = await register(client, "uscene.owner@example.com", "GUEST")
+    founded = await client.post(
+        "/api/organizations/mine", json={"name": "Fundacja Scen"}, headers=auth(token)
+    )
+    assert founded.status_code == 201, founded.text
+    for index in range(4):
+        await _created(client, token, f"Scena {index}")
+
+    with count_queries(engine) as statements:
+        listed = await client.get(BASE, headers=auth(token))
+
+    assert listed.status_code == 200, listed.text
+    assert listed.json()["max_scenes"] == 10
+    assert len(listed.json()["scenes"]) == 4
+    assert len(statements) == LIST_STATEMENTS_USER + 1
+
+
+async def test_createScene_statementCounts_planReadUnderPartyLock(
+    client: AsyncClient, engine: AsyncEngine
+) -> None:
+    """The create reads the plan once (USER 2 statements, an owner 3)
+    between the party lock and the count."""
+    user, _ = await register(client, "uscene.count.user@example.com", "GUEST")
+    owner, _ = await register(client, "uscene.count.owner@example.com", "GUEST")
+    founded = await client.post(
+        "/api/organizations/mine", json={"name": "Fundacja Liczenia Scen"}, headers=auth(owner)
+    )
+    assert founded.status_code == 201, founded.text
+
+    with count_queries(engine) as user_statements:
+        await _created(client, user, "Moja")
+    with count_queries(engine) as owner_statements:
+        await _created(client, owner, "Moja")
+
+    assert len(user_statements) == 8
+    assert len(owner_statements) == 9
+
+
 @pytest.mark.parametrize(
     ("count", "word"),
     [(1, "scenę"), (2, "sceny"), (4, "sceny"), (5, "scen"), (12, "scen"), (22, "sceny")],
@@ -284,7 +329,7 @@ async def test_createScene_concurrentAtLimitMinusOne_oneSucceedsOne409(
         seed.add(party)
         await seed.flush()
         party_id = party.id
-        limit = await seed.scalar(text("SELECT max_user_scenes FROM app_settings"))
+        limit = await seed.scalar(text("SELECT max_user_scenes FROM plans WHERE code = 'USER'"))
         assert limit is not None and limit > 0
         for index in range(limit - 1):
             seed.add(

@@ -329,7 +329,7 @@ async def test_apiScenes_mcpToken_403_guest_401_login_reaches(client: AsyncClien
 def test_matrix_emailRows_orderedAfterRows73And69() -> None:
     """Rows 74, 75, 76, 82, 77 follow row 73 in exactly this order (77's
     `/email-verification` never shadows 76's `/confirm`, both being anchored);
-    rows 78-81 follow row 69 and precede the catch-all."""
+    rows 78-81 follow row 69, then rows 89-91 and the catch-all."""
     patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
     row_73 = patterns.index(r"^/api/auth/google$")
     assert patterns[row_73 + 1 : row_73 + 6] == [
@@ -346,7 +346,76 @@ def test_matrix_emailRows_orderedAfterRows73And69() -> None:
         r"^/api/email/preferences$",
         r"^/api/email/preferences$",
     ]
-    assert patterns[row_69 + 5] == r"^.*$"
+    assert patterns[row_69 + 5 : row_69 + 8] == [
+        r"^/api/admin/plans$",
+        r"^/api/plans/me$",
+        r"^/api/admin/organizations/[^/]+/stats$",
+    ]
+    assert patterns[row_69 + 8] == r"^.*$"
+
+
+def test_matrix_rows89to91_followRow81BeforeCatchAll() -> None:
+    """89 (admin plans), 90 (own plan read, no `mcp:*`) and 91 (admin
+    Organization stats) follow row 81 in this order, right before the
+    catch-all."""
+    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
+    methods = [entry.methods for entry in AUTHORIZATION_MATRIX]
+    row_81 = next(
+        index
+        for index, pattern in enumerate(patterns)
+        if pattern == r"^/api/email/preferences$" and methods[index] == frozenset({"PUT"})
+    )
+    rows = AUTHORIZATION_MATRIX[row_81 + 1 : row_81 + 4]
+
+    assert [entry.methods for entry in rows] == [
+        frozenset({"GET", "PUT"}),
+        frozenset({"GET"}),
+        frozenset({"GET"}),
+    ]
+    assert [entry.requirement for entry in rows] == [("ADMIN",), ("READ",), ("ADMIN",)]
+    assert patterns[row_81 + 4] == r"^.*$"
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "expected"),
+    [
+        ("GET", "/api/admin/plans", ("ADMIN",)),
+        ("PUT", "/api/admin/plans", ("ADMIN",)),
+        ("POST", "/api/admin/plans", "AUTHENTICATED"),
+        ("GET", "/api/admin/plans/USER", "AUTHENTICATED"),
+        ("GET", "/api/plans/me", ("READ",)),
+        ("PUT", "/api/plans/me", "AUTHENTICATED"),
+        ("GET", "/api/admin/organizations/fundacja/stats", ("ADMIN",)),
+        ("GET", "/api/admin/organizations/a/b/stats", "AUTHENTICATED"),
+        ("GET", "/api/organizations/mine/stats", READ),
+    ],
+)
+def test_resolveRequirement_planAndStatsRoutes_rows89to91(
+    method: str, path: str, expected: tuple[str, ...] | str
+) -> None:
+    assert resolve_requirement(method, path) == expected
+
+
+def test_matrix_row92_leaderlessGroupCreate_adminBeforeRow27() -> None:
+    """Row 92 (`POST ^/api/groups$` ADMIN) must precede row 27's blanket
+    `POST ^/api/groups(/.*)?$` EDIT row; its anchored pattern leaves the
+    POST sub-paths on their own rows."""
+    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
+    row_92 = patterns.index(r"^/api/groups$")
+    row_27 = next(
+        index
+        for index, entry in enumerate(AUTHORIZATION_MATRIX)
+        if entry.pattern.pattern == r"^/api/groups(/.*)?$" and entry.methods == frozenset({"POST"})
+    )
+
+    assert AUTHORIZATION_MATRIX[row_92].methods == frozenset({"POST"})
+    assert row_92 < row_27
+    assert patterns[row_92 - 1] == r"^/api/groups/[^/]+/restore$"
+    assert resolve_requirement("POST", "/api/groups") == ("ADMIN",)
+    assert resolve_requirement("POST", "/api/groups/mine") == EDIT
+    assert resolve_requirement("POST", "/api/groups/mine/new") == EDIT
+    assert resolve_requirement("POST", "/api/groups/42/join-code/redeem") == "AUTHENTICATED"
+    assert resolve_requirement("GET", "/api/groups") == READ
 
 
 @pytest.mark.parametrize(

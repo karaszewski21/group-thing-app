@@ -1,0 +1,108 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases: [phase-1, phase-2, phase-4, phase-5, phase-6, phase-7, phase-8, phase-10, phase-11, phase-12, phase-14]
+  failed_phases: []
+  auto_fix_attempts: {}
+  options:
+    sequential: null
+    html_output: true
+    mockup_format: html
+    spec_audit_enabled: true
+    skip_test_suite: true
+    e2e_enabled: true
+    user_docs_enabled: true
+    code_review_enabled: true
+    pragmatic_review_enabled: true
+    reality_check_enabled: true
+    production_check_enabled: true
+  created: "2026-12-08T13:19:46Z"
+  updated: "2026-12-08T20:36:09Z"
+  task_path: .maister/tasks/development/2026-12-08-account-plans-limits
+  task_ids: {}
+task:
+  title: "Plany kont: Użytkownik i Organizacja Basic (limity + statystyki)"
+  description: "Plany kont Użytkownik (osoba) i Organizacja Basic, oba darmowe, bez płatności przez aplikację i bez prowizji. Limity zależne od planu zamiast globalnych ustawień: aktywne grupy 3/10, wyróżnione rzeczy 3/5, własne sceny 3/10; plan wynika z rodzaju konta; model gotowy na przyszły Pro. Statystyki dla właściciela organizacji (uczestnicy, rzeczy oddane/wymienione, powracający). Poza zakresem: Pro, płatności PLATFORM, domena, powered by, zespół współorganizatorów. Do ustalenia: konta przekraczające limity, czy admin dalej zmienia limity."
+  status: completed
+  tags: [plans, limits, statistics]
+  priority: null
+task_context:
+  risk_level: medium-high
+  clarifications_resolved: true
+  scope_expanded: false
+  architecture_decision: "Derived plan + leaf app/plans module; pages composes plan/stats reads; groups owns stats SQL"
+  task_characteristics:
+    has_reproducible_defect: false
+    modifies_existing_code: true
+    creates_new_entities: true
+    involves_data_operations: true
+    ui_heavy: true
+  research_reference:
+    path: null
+    research_question: null
+    research_type: null
+    confidence_level: null
+  design_reference:
+    source: phase-4
+    product_design_path: null
+    mockup_count: 4
+    has_brief: false
+    index_path: analysis/design-context/INDEX.md
+  project_context:
+    project_doc_paths:
+      - .maister/docs/project/tech-stack.md
+      - .maister/docs/project/architecture.md
+  phase_summaries:
+    codebase_analysis:
+      summary: "No plan concept exists; featured/scenes/groups all keyed by the person party, so plan = person owns an active Organization. Featured and scene caps only need a new limit source; group cap needs a lock + single-transaction refactor of create_circle; owner stats need a new authenticated endpoint."
+      key_files: []
+      primary_language: null
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: analysis/codebase-analysis.md, label: "Codebase analysis", html: null}
+    clarifications:
+      - "Plan limits editable by admin (DB table, not code constants)"
+      - "Demo code: no grandfathering / back-compat for over-limit accounts"
+      - "Items stat = items handed over at the Organization's terms and events"
+      - "Stats period = all-time + last 30 days"
+    gap_analysis:
+      summary: "Plan derivable from Organization ownership (no route ends it); new admin-editable limits store, group create must become one locked transaction, stats definitions must be fixed (events have no presence, reservations no fulfilment time)."
+      integration_points: []
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: analysis/gap-analysis.md, label: "Gap analysis", html: null}
+        - {path: analysis/scope-clarifications.md, label: "Scope clarifications", html: null}
+    scope_clarifications:
+      scope_expanded: false
+      summary: "All 11 decisions took the recommended option: plans table + /admin/plans, group cap user-only, attendee = unique RSVP to past meetings excl. organizer, returning = 2+ meetings, GIFT/SWAP split, Twoj plan section, private stats endpoint, lossy 0122 downgrade."
+    ui_mockups:
+      components_designed: [screen:admin-plans, screen:account-my-plan, screen:org-owner-stats, component:group-limit-notice]
+      summary: "4 HTML mockups (format_used html) bound to globals.css tokens; gallery http://localhost:3847"
+      artifacts:
+        - {path: analysis/design-context/INDEX.md, label: "Design index", html: null}
+        - {path: analysis/design-context/design-resources.md, label: "Design resources", html: null}
+    specification:
+      summary: "Spec: derived plans via get_own_organization, new leaf app/plans module + plans table, admin /api/admin/plans, /api/plans/me and both stats routes composed in app/pages, stats SQL in groups/application/organizer_stats.py, group cap in one locked transaction, matrix rows 89-91, lossy 0122."
+      decisions:
+        - {decision: "Plan derived from get_own_organization, never stored", rationale: "Founding switches at once; Pro = one more row + rule"}
+        - {decision: "Admin stats = panel on the public Organization page for ADMIN viewers via GET /api/admin/organizations/{slug}/stats", rationale: "No admin Organizations list exists; smallest surface"}
+        - {decision: "Group 409 shown inline in GroupCreateView, not a toast", rationale: "Form stays visible"}
+        - {decision: "GET /api/scenes keeps max_scenes valued from the plan", rationale: "No fixture churn"}
+      risks:
+        - "Onboarding regression from the group-create refactor"
+        - "Plain-user scene default drops from 20 to 3"
+        - "Uncommitted AccountProfileSection has a static 'Do 10 grup' perk that can drift from admin limits"
+        - "Admin stats discoverable only by opening /<slug>"
+      artifacts:
+        - {path: implementation/spec.md, label: "Specification", html: implementation/spec.html}
+        - {path: analysis/requirements.md, label: "Requirements", html: null}
+    architecture_decision:
+      decision: null
+      summary: null
+verification_context:
+  last_status: null
+  issues_found: []
+  fixes_applied: []
+  decisions_made: []
+  reverify_count: 0

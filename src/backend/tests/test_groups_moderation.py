@@ -164,20 +164,18 @@ async def test_listTermsForModeration_adminPrincipal_returnsGroupNameAndSignupCo
 async def test_listGroupsForModeration_circleWithNoLeadership_organizerFieldsAreNone(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
-    """A Circle created via `POST /api/groups` (not `/api/groups/mine`)
-    never gets a `Leadership` row — the moderation list must degrade to
+    """A Circle created via the ADMIN-only `POST /api/groups` (not
+    `/api/groups/mine`) never gets a `Leadership` row — the moderation list must degrade to
     `None` organizer fields rather than erroring (`outerjoin`, not `join`)."""
-    edit_headers = await _authed_headers(client, "modeditor1@example.com")
-    circle = await client.post(
-        "/api/groups", json={"name": "Krąg Bez Lidera"}, headers=edit_headers
-    )
-    assert circle.status_code == 201
-    circle_id = circle.json()["id"]
-
     admin_headers = await _authed_headers(client, "modadmin2@example.com")
     admin_headers = await _grant_admin_and_relogin(
         client, db_session, "modadmin2@example.com", "secret123"
     )
+    circle = await client.post(
+        "/api/groups", json={"name": "Krąg Bez Lidera"}, headers=admin_headers
+    )
+    assert circle.status_code == 201
+    circle_id = circle.json()["id"]
 
     response = await client.get("/api/groups/moderation?size=100", headers=admin_headers)
 

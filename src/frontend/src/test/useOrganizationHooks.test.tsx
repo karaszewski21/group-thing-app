@@ -30,6 +30,8 @@ vi.mock("../api/organizations", () => ({
   getPartyGroups: vi.fn(),
   getOrganizationGroupTerms: vi.fn(),
   getPartyGroupTerms: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
 }));
 
 vi.mock("../api/media", () => ({

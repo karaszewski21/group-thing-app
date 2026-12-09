@@ -8,7 +8,7 @@ Used by event reservations (lookup, `FOR SHARE` lock, eligibility), the
 end-of-event scan (events in a start window) and every event link
 (`author_slugs`). The upcoming-events reads (`list_upcoming_events_for_parties`,
 `count_upcoming_authored_events`) and `author_slugs` serve `app.pages` through
-`groups.service`."""
+`groups.service`; the authored-event selects feed the organizer stats."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import Exists, exists, func, or_, select
+from sqlalchemy import Exists, Select, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.events.models import Event, EventAttendance, EventBanner
@@ -32,6 +32,7 @@ __all__ = [
     "Event",
     "UpcomingEvent",
     "author_slugs",
+    "authored_event_ids_select",
     "count_upcoming_authored_events",
     "eligible_event_ids",
     "get_event",
@@ -41,6 +42,7 @@ __all__ = [
     "list_upcoming_events_for_parties",
     "load_event_banner_keys",
     "lock_event_for_share",
+    "past_authored_event_attendances_select",
 ]
 
 
@@ -187,6 +189,39 @@ async def count_upcoming_authored_events(
         .where(Event.author_party_id == party_id, Event.starts_at >= now)
     )
     return result.scalar_one()
+
+
+def authored_event_ids_select(
+    author_party_id: uuid.UUID, *, started_by: datetime | None = None
+) -> Select[tuple[uuid.UUID]]:
+    """Unexecuted ids of the events `author_party_id` authored; with
+    `started_by` (naive Warsaw) only those starting at or before it."""
+    query = select(Event.id).where(Event.author_party_id == author_party_id)
+    if started_by is not None:
+        query = query.where(Event.starts_at <= started_by)
+    return query
+
+
+def past_authored_event_attendances_select(
+    author_party_id: uuid.UUID, now: datetime
+) -> Select[Any]:
+    """Unexecuted `(party_id, meeting_id, met_on)` of the active sign-ups to
+    the events `author_party_id` authored that started by `now` (naive
+    Warsaw), the author's own sign-ups left out."""
+    return (
+        select(
+            EventAttendance.party_id.label("party_id"),
+            Event.id.label("meeting_id"),
+            Event.starts_at.label("met_on"),
+        )
+        .join_from(EventAttendance, Event, Event.id == EventAttendance.event_id)
+        .where(
+            Event.author_party_id == author_party_id,
+            Event.starts_at <= now,
+            EventAttendance.withdrawn_at.is_(None),
+            EventAttendance.party_id != author_party_id,
+        )
+    )
 
 
 async def list_events_starting_between(

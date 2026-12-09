@@ -13,6 +13,8 @@ vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ token: "tok" }) }));
 vi.mock("../api/organizations", () => ({
   getMyOrganization: vi.fn(),
   createMyOrganization: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
 }));
 
 const ORGANIZATION: organizationsApi.MyOrganizationResponse = {

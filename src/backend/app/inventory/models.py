@@ -277,6 +277,12 @@ class Reservation(BaseEntity):
             "event_id",
             postgresql_where=text("event_id IS NOT NULL"),
         ),
+        # The organizer stats' hand-overs by term (migration 0123).
+        Index(
+            "ix_reservations_term_id",
+            "term_id",
+            postgresql_where=text("term_id IS NOT NULL"),
+        ),
         # A viewer's open reservations from either side (migration 0095).
         Index("ix_reservations_reserved_by_user_id_status", "reserved_by_user_id", "status"),
         Index("ix_reservations_giver_user_id_status", "giver_user_id", "status"),
@@ -374,6 +380,12 @@ class InventoryEntry(BaseEntity):
     __tablename__ = "inventory_entries"
     __table_args__ = (
         Index("ix_inventory_entries_item_id_transaction_id", "item_id", "transaction_id"),
+        # A reservation's movement, for the organizer stats (migration 0123).
+        Index(
+            "ix_inventory_entries_reservation_id",
+            "reservation_id",
+            postgresql_where=text("reservation_id IS NOT NULL"),
+        ),
     )
 
     transaction_id: Mapped[uuid.UUID] = mapped_column(

@@ -61,24 +61,20 @@ async def test_downgradeTo0112ThenUpgradeHead_settingsAndFeaturedColumn_restored
     assert index["column_names"] == ["owner_party_id"]
     assert index["dialect_options"]["postgresql_where"] == "(featured_at IS NOT NULL)"
     async with engine.connect() as conn:
-        rows = (await conn.execute(text("SELECT max_featured_items FROM app_settings"))).all()
+        rows = (await conn.execute(text("SELECT count(*) FROM app_settings"))).scalar_one()
     await engine.dispose()
-    assert [tuple(row) for row in rows] == [(3,)]
+    assert rows == 1
 
 
-@pytest.mark.parametrize("value", [21, -1])
-async def test_appSettingsCheck_outOfRange_rejected(engine: AsyncEngine, value: int) -> None:
+async def test_appSettingsSingleton_secondRow_rejected(engine: AsyncEngine) -> None:
+    # The `max_featured_items` range CHECK lives at 0113-0121 only (0122 moved
+    # the limit to `plans`); `tests/test_plans_migration.py` asserts it there.
     async with engine.connect() as conn:
-        with pytest.raises(IntegrityError, match="ck_app_settings_max_featured_items_range"):
-            await conn.execute(
-                text("UPDATE app_settings SET max_featured_items = :value"), {"value": value}
-            )
-        await conn.rollback()
         with pytest.raises(IntegrityError, match="uq_app_settings_singleton"):
             await conn.execute(
                 text(
-                    "INSERT INTO app_settings (id, max_featured_items, created_at, updated_at) "
-                    "VALUES (gen_random_uuid(), 3, now(), now())"
+                    "INSERT INTO app_settings (id, created_at, updated_at) "
+                    "VALUES (gen_random_uuid(), now(), now())"
                 )
             )
         await conn.rollback()

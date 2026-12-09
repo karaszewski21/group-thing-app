@@ -56,6 +56,7 @@ from app.oauth2.router import router as oauth2_router
 from app.organizations.router import router as organizations_router
 from app.outbox import scheduler as outbox_scheduler
 from app.pages.router import router as pages_router
+from app.plans.router import router as plans_router
 from app.plugin.router import router as plugin_router
 from app.points.router import router as points_router
 from app.product import embeddings as product_embeddings
@@ -395,6 +396,7 @@ app.include_router(points_router)
 app.include_router(email_router)
 app.include_router(settings_router)
 app.include_router(settings_public_router)
+app.include_router(plans_router)
 app.include_router(scenes_admin_router)
 app.include_router(scenes_admin_user_router)
 app.include_router(scenes_public_router)

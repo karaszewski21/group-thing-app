@@ -35,7 +35,7 @@ from app.moderation.text_guard import TextField, check_text
 from app.party.models import PartyType
 from app.party.service import create_party
 
-from ..infrastructure import locations_acl, repository, scenes_acl
+from ..infrastructure import locations_acl, plans_acl, repository, scenes_acl
 from ..models import Group, GroupRoleType, GroupVisibility, Leadership
 from ..schemas import CreateCircleRequest, ModerationGroupResponse, UpdateGroupRequest
 from .group_roles import get_or_create_active_group_role
@@ -53,15 +53,57 @@ async def _check_description(description: str | None, current: str | None = None
     await check_text(TextField.GROUP_DESCRIPTION, description, current)
 
 
+async def _add_circle(db: AsyncSession, name: str, description: str | None) -> Group:
+    """Flushes the Circle's ORGANIZATION party and the Circle itself, with no
+    text check and no commit: one step of a caller-owned transaction."""
+    party = await create_party(db, PartyType.ORGANIZATION)
+    group = Group(party_id=cast(uuid.UUID, party.id), name=name, description=description)
+    db.add(group)
+    await db.flush()
+    return group
+
+
 async def create_circle(db: AsyncSession, data: CreateCircleRequest) -> Group:
+    """The ADMIN-only leaderless create: no group cap applies."""
     await check_text(TextField.GROUP_NAME, data.name)
     await _check_description(data.description)
-    party = await create_party(db, PartyType.ORGANIZATION)
-    group = Group(party_id=cast(uuid.UUID, party.id), name=data.name, description=data.description)
-    db.add(group)
+    group = await _add_circle(db, data.name, data.description)
     await db.commit()
     await db.refresh(group)
     return group
+
+
+def group_limit_message(count: int, maximum: int, plan_name: str) -> str:
+    noun = "grupy" if maximum == 1 else "grup"
+    return f"Masz już {count} z {maximum} {noun} — to limit planu {plan_name}."
+
+
+async def _require_group_slot(db: AsyncSession, party_id: uuid.UUID) -> None:
+    """The group cap: the caller's plan limit against the live groups they
+    lead. Runs under `lock_owner_party`, so two creates never both pass; a
+    refusal rolls back first, so the 409 does not hold the Party lock."""
+    limits = await plans_acl.limits_for(db, party_id)
+    if limits.groups == 0:
+        message = f"Zakładanie grup jest wyłączone w planie {limits.name}."
+        await db.rollback()
+        raise BusinessConflictException(message)
+    count = await repository.count_active_led_groups(db, party_id)
+    if count >= limits.groups:
+        message = group_limit_message(count, limits.groups, limits.name)
+        await db.rollback()
+        raise BusinessConflictException(message)
+
+
+async def _lead_new_circle(db: AsyncSession, organizer_party_id: uuid.UUID, circle: Group) -> None:
+    role = await get_or_create_active_group_role(db, organizer_party_id, GroupRoleType.ORGANIZATOR)
+    db.add(
+        Leadership(
+            from_role_id=cast(uuid.UUID, role.id),
+            to_group_id=cast(uuid.UUID, circle.id),
+            valid_from=clock.local_now().date(),
+            valid_to=None,
+        )
+    )
 
 
 async def get_own_circle(db: AsyncSession, organizer_party_id: uuid.UUID) -> Group | None:
@@ -91,21 +133,23 @@ async def create_own_circle(
     `organizer_party_id` from the authenticated `Principal` (via
     `app.users.service.get_profile_by_principal`) — never from
     caller-supplied input — since `assign_leadership` itself performs no
-    ownership check on who it's assigning."""
-    existing = await get_own_circle(db, organizer_party_id)
-    if existing is not None:
-        return existing
-
-    circle = await create_circle(db, CreateCircleRequest(name=circle_name, description=description))
-    role = await get_or_create_active_group_role(db, organizer_party_id, GroupRoleType.ORGANIZATOR)
-    leadership = Leadership(
-        from_role_id=cast(uuid.UUID, role.id),
-        to_group_id=cast(uuid.UUID, circle.id),
-        valid_from=clock.local_now().date(),
-        valid_to=None,
-    )
-    db.add(leadership)
-    await db.commit()
+    ownership check on who it's assigning. Only the creating branch is
+    capped; the existing Circle is re-checked under the person Party lock."""
+    await check_text(TextField.GROUP_NAME, circle_name)
+    await _check_description(description)
+    async with mapped_transaction_conflicts(db):
+        await repository.lock_owner_party(db, organizer_party_id)
+        existing = await get_own_circle(db, organizer_party_id)
+        if existing is not None:
+            # A commit, not a rollback: nothing was written, the lock is
+            # released and `existing` stays loaded for the response.
+            await db.commit()
+            return existing
+        await _require_group_slot(db, organizer_party_id)
+        circle = await _add_circle(db, circle_name, description)
+        await _lead_new_circle(db, organizer_party_id, circle)
+        await db.commit()
+    await db.refresh(circle)
     return circle
 
 
@@ -138,23 +182,24 @@ async def create_additional_circle(
     ensure_payment_url_has_price(default_price, default_payment_url)
     if default_location_id is not None:
         await locations_acl.get_owned_location(db, default_location_id, organizer_party_id)
-    circle = await create_circle(db, CreateCircleRequest(name=circle_name, description=description))
-    if visibility is not None:
-        circle.visibility = visibility
-    circle.default_location_id = default_location_id
-    circle.default_capacity = default_capacity
-    circle.default_price = default_price
-    circle.default_payment_url = default_payment_url
-    circle.default_payment_method = derive_payment_method(default_payment_url)
-    role = await get_or_create_active_group_role(db, organizer_party_id, GroupRoleType.ORGANIZATOR)
-    leadership = Leadership(
-        from_role_id=cast(uuid.UUID, role.id),
-        to_group_id=cast(uuid.UUID, circle.id),
-        valid_from=clock.local_now().date(),
-        valid_to=None,
-    )
-    db.add(leadership)
-    await db.commit()
+    await check_text(TextField.GROUP_NAME, circle_name)
+    await _check_description(description)
+    # Lock order: the person Party (FOR NO KEY UPDATE) -> the plan and the
+    # led-group count -> the inserts. A refused create rolls back before its
+    # 409, so the lock is released at once.
+    async with mapped_transaction_conflicts(db):
+        await repository.lock_owner_party(db, organizer_party_id)
+        await _require_group_slot(db, organizer_party_id)
+        circle = await _add_circle(db, circle_name, description)
+        if visibility is not None:
+            circle.visibility = visibility
+        circle.default_location_id = default_location_id
+        circle.default_capacity = default_capacity
+        circle.default_price = default_price
+        circle.default_payment_url = default_payment_url
+        circle.default_payment_method = derive_payment_method(default_payment_url)
+        await _lead_new_circle(db, organizer_party_id, circle)
+        await db.commit()
     await db.refresh(circle)
     return circle
 
@@ -350,7 +395,10 @@ async def assign_leadership(
 
     role = await get_or_create_active_group_role(db, organizer_party_id, GroupRoleType.ORGANIZATOR)
     leadership = Leadership(
-        from_role_id=cast(uuid.UUID, role.id), to_group_id=group_id, valid_from=valid_from, valid_to=None
+        from_role_id=cast(uuid.UUID, role.id),
+        to_group_id=group_id,
+        valid_from=valid_from,
+        valid_to=None,
     )
     db.add(leadership)
     await db.commit()
@@ -409,7 +457,9 @@ async def list_leaderships(db: AsyncSession, group_id: uuid.UUID) -> list[Leader
     return await repository.list_leaderships_for_group(db, group_id)
 
 
-async def list_active_leaderships_for_party(db: AsyncSession, party_id: uuid.UUID) -> list[Leadership]:
+async def list_active_leaderships_for_party(
+    db: AsyncSession, party_id: uuid.UUID
+) -> list[Leadership]:
     """Every Circle `party_id` currently, actively leads."""
     role_ids = await repository.list_organizer_role_ids_for_party(db, party_id)
     if not role_ids:
@@ -427,6 +477,8 @@ async def is_active_group_organizer(
     return bool(await db.scalar(select(repository.holds_active_leadership(party_id, group_id))))
 
 
-async def _require_active_organizer(db: AsyncSession, group_id: uuid.UUID, party_id: uuid.UUID) -> None:
+async def _require_active_organizer(
+    db: AsyncSession, group_id: uuid.UUID, party_id: uuid.UUID
+) -> None:
     if not await is_active_group_organizer(db, group_id, party_id):
         raise AccessDeniedException

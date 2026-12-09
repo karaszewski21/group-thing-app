@@ -220,6 +220,35 @@ async def create_location(
     return str(response.json()["id"])
 
 
+async def set_plan_limits(
+    db_session: AsyncSession,
+    plan: str,
+    *,
+    groups: int | None = None,
+    featured: int | None = None,
+    scenes: int | None = None,
+) -> None:
+    """Sets the given limits of one `plans` row (`USER` or
+    `ORGANIZATION_BASIC`) and commits. Single-session tests only: the commit
+    lands in the `db_session` savepoint, so a test running on its own engine
+    sessions (the race tests) never sees it and uses the seeded defaults."""
+    from sqlalchemy import text
+
+    columns = {
+        "max_active_groups": groups,
+        "max_featured_items": featured,
+        "max_user_scenes": scenes,
+    }
+    values = {column: value for column, value in columns.items() if value is not None}
+    assert values, "pass at least one limit"
+    assignments = ", ".join(f"{column} = :{column}" for column in values)
+    result = await db_session.execute(
+        text(f"UPDATE plans SET {assignments} WHERE code = :plan"), {**values, "plan": str(plan)}
+    )
+    assert result.rowcount == 1, f"unknown plan {plan}"  # type: ignore[attr-defined]
+    await db_session.commit()
+
+
 async def seed_legacy_guest(
     db_session: AsyncSession,
     name: str,

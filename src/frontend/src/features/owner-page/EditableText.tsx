@@ -46,7 +46,7 @@ interface TextEditSheetProps {
  * screen a panel on the right): the field under the title, the hint, then
  * "Anuluj" and "Zapisz". A multiline one is the description with its
  * formatting toolbar and the character count. */
-function TextEditSheet({ label, hint, initial, multiline, required, maxLength, onSave, onClose }: TextEditSheetProps) {
+export function TextEditSheet({ label, hint, initial, multiline, required, maxLength, onSave, onClose }: TextEditSheetProps) {
   const [value, setValue] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -1,5 +1,7 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as plansApi from "../api/plans";
+import type { MyPlanResponse } from "../api/plans";
 import * as pointsApi from "../api/points";
 import { AccountView } from "../features/account/AccountView";
 import { renderWithRoute } from "./renderWithRoute";
@@ -9,15 +11,30 @@ vi.mock("../api/points", () => ({
   getMyPoints: vi.fn(),
 }));
 
+vi.mock("../api/plans", () => ({
+  getMyPlan: vi.fn(),
+}));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ token: "tok", username: "ania", permissions: [] }) }));
+
+const MY_PLAN: MyPlanResponse = {
+  plan: "USER",
+  name: "Użytkownik",
+  limits: { groups: 3, featured: 3, scenes: 3 },
+  usage: { groups: 1, featured: 0, scenes: 0 },
+  upgrade: { plan: "ORGANIZATION_BASIC", name: "Organizacja Basic", limits: { groups: 10, featured: 5, scenes: 10 } },
+};
+
 vi.mock("../features/panel/appDataStore", () => ({
   useAppData: () => ({
-    profile: { party_id: "p-1" },
+    profile: { party_id: "p-1", display_name: "Anna Nowak", bio: null },
     organizationSlug: null,
     items: [],
     myGroups: [],
     logout: () => {},
   }),
+  usePanelReload: () => () => {},
 }));
+vi.mock("../hooks/useUpdateMyProfile", () => ({ useUpdateMyProfile: () => ({ updateDetails: () => Promise.resolve() }) }));
 vi.mock("../hooks/useMyOrganization", () => ({ useMyOrganization: () => ({ data: null }) }));
 vi.mock("../hooks/useMyReservations", () => ({ useMyReservations: () => ({ data: [], loading: false }) }));
 vi.mock("../hooks/useWants", () => ({ useWants: () => ({ data: [], loading: false, error: null }) }));
@@ -26,6 +43,7 @@ describe("AccountView", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(pointsApi.getMyPoints).mockResolvedValue({ balance: 0, held: 0, reputation: 0 });
+    vi.mocked(plansApi.getMyPlan).mockResolvedValue(MY_PLAN);
   });
 
   it("links „Moje sceny” to /scenes right after „Moje terminy”, with no meta", async () => {
@@ -37,5 +55,15 @@ describe("AccountView", () => {
     const meetings = screen.getByRole("link", { name: "Moje terminy" });
     expect(meetings.closest("li")?.nextElementSibling).toBe(row.closest("li"));
     await screen.findByRole("link", { name: /^Moje punkty: 0 punktów/ });
+  });
+
+  it("links „Mój plan” to /plan with the plan's name, first in the account menu", async () => {
+    renderWithRoute(withQueryClient(<AccountView />), { url: "/account" });
+
+    const row = await screen.findByRole("link", { name: /^Mój plan/ });
+    expect(row).toHaveAttribute("href", "/plan");
+    await vi.waitFor(() => expect(row).toHaveTextContent("Użytkownik"));
+    expect(row.closest("li")?.nextElementSibling).toBe(screen.getByRole("link", { name: "Moje lokalizacje" }).closest("li"));
+    expect(screen.queryByRole("region", { name: "Twój plan" })).not.toBeInTheDocument();
   });
 });

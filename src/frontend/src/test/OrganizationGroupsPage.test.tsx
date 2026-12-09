@@ -12,6 +12,8 @@ vi.mock("../api/organizations", () => ({
   getPublicOrganization: vi.fn(),
   getOrganizationGroups: vi.fn(),
   getPartyGroups: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
 }));
 
 const SLUG = "rodzinny-grajdolek";

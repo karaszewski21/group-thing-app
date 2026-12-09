@@ -17,6 +17,7 @@ export type View =
   | "account"
   | "settings"
   | "points"
+  | "plan"
   | "search"
   | "wanted"
   | "add"
@@ -26,6 +27,7 @@ export type View =
   | "add/wanted"
   | "messages"
   | "organization"
+  | "organization/stats"
   | "scenes";
 
 /** The URL of a panel view: `/` for home, `/<view>` otherwise. */
@@ -186,6 +188,7 @@ export const PROTECTED_PREFIXES: readonly string[] = [
   "/account",
   "/settings",
   "/points",
+  "/plan",
   "/wanted",
   "/add/",
   "/events/",

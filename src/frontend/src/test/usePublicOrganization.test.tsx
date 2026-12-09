@@ -7,6 +7,8 @@ import { createQueryWrapper } from "./queryClient";
 
 vi.mock("../api/organizations", () => ({
   getPublicOrganization: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
 }));
 
 const ORGANIZATION = {

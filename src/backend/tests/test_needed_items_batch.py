@@ -6,9 +6,10 @@ from __future__ import annotations
 import uuid
 
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from tests.conftest import count_queries
+from app.plans.models import PlanCode
+from tests.conftest import count_queries, set_plan_limits
 from tests.test_group_soft_delete_reads import _delete
 from tests.test_groups import NEEDED_ITEM_KEYS
 from tests.test_organizer_page import _circle, _in_days, _needed_item, _term
@@ -83,8 +84,9 @@ async def test_listNeededItems_missingOrTooManyTermIds_returns400(client: AsyncC
 
 
 async def test_listNeededItems_queryCount_doesNotGrowWithTermCount(
-    client: AsyncClient, engine: AsyncEngine
+    client: AsyncClient, engine: AsyncEngine, db_session: AsyncSession
 ) -> None:
+    await set_plan_limits(db_session, PlanCode.USER, groups=4)
     token, _ = await _register(client, "ORGANIZER", "nib.budget.org@example.com")
     term_ids = []
     for index in range(4):

@@ -95,6 +95,23 @@ describe("MobileDrawer plugin items", () => {
 });
 
 describe("MobileDrawer admin items", () => {
+  it("Plans nav entry between Points and Settings for admins only", async () => {
+    mockPermissions(["ADMIN"]);
+    const admin = renderDrawer(vi.fn());
+
+    const link = await screen.findByRole("link", { name: "Plans" });
+    expect(link).toHaveAttribute("href", "/admin/plans");
+    const labels = screen.getAllByRole("link").map((item) => item.textContent?.trim());
+    const plans = labels.indexOf("Plans");
+    expect(labels.slice(plans - 1, plans + 2)).toEqual(["Points", "Plans", "Settings"]);
+    admin.unmount();
+
+    mockPermissions(["PLUGIN_MANAGEMENT"]);
+    renderDrawer(vi.fn());
+    await screen.findByRole("link", { name: "Products" });
+    expect(screen.queryByRole("link", { name: "Plans" })).not.toBeInTheDocument();
+  });
+
   it("User scenes nav entry after Settings for admins", async () => {
     mockPermissions(["ADMIN"]);
     renderDrawer(vi.fn());

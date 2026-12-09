@@ -133,7 +133,9 @@ async def test_downgradeThenUpgrade_head_restoresSchemaAndConcurrentIndexes(
     schema = await _read_schema(engine)
     assert schema["scene_columns"]["owner_party_id"]["nullable"] is True
     assert schema["scene_columns"]["blocked_at"]["nullable"] is True
-    assert schema["settings_columns"]["max_user_scenes"]["nullable"] is False
+    # 0122 moved the limit to `plans`; `tests/test_plans_migration.py` asserts
+    # the column and its CHECK at 0121.
+    assert "max_user_scenes" not in schema["settings_columns"]
     assert "ix_scene_templates_owner_party_id" in schema["indexes"]
     assert schema["fks"]["fk_scene_templates_owner_party_id_parties"]["referred_table"] == (
         "parties"
@@ -310,20 +312,6 @@ async def test_blockedCheck_systemTemplate_rejected(engine: AsyncEngine) -> None
                     "VALUES (gen_random_uuid(), 'm0119', 'BASIC', '{}'::jsonb, now(), "
                     "now(), now())"
                 )
-            )
-        await conn.rollback()
-    await engine.dispose()
-
-
-@pytest.mark.parametrize("value", [101, -1])
-async def test_maxUserScenesCheck_outOfRange_rejected(engine: AsyncEngine, value: int) -> None:
-    async with engine.connect() as conn:
-        assert (
-            await conn.execute(text("SELECT max_user_scenes FROM app_settings"))
-        ).scalar_one() == 20
-        with pytest.raises(IntegrityError, match="ck_app_settings_max_user_scenes_range"):
-            await conn.execute(
-                text("UPDATE app_settings SET max_user_scenes = :value"), {"value": value}
             )
         await conn.rollback()
     await engine.dispose()

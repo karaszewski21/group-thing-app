@@ -45,7 +45,11 @@ vi.mock("../api/inventories", () => ({
   getInventoryItemBalance: vi.fn(),
   deleteInventoryItem: vi.fn(),
 }));
-vi.mock("../api/organizations", () => ({ getMyOrganization: vi.fn() }));
+vi.mock("../api/organizations", () => ({
+  getMyOrganization: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
+}));
 vi.mock("../api/pledges", () => ({ getMyPledges: vi.fn(), withdrawPledge: vi.fn() }));
 vi.mock("../api/itemListingPreferences", () => ({ setItemListingPreference: vi.fn() }));
 vi.mock("../api/terms", () => ({

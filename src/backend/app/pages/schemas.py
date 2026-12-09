@@ -2,7 +2,9 @@
 organization page, an organization's group terms page, the owner items
 pages, the party profile and the owner meetings lists. Anonymous read
 models with explicit allowlisted fields only. The groups and media types
-they embed come through the pages ACLs."""
+they embed come through the pages ACLs. The caller's own plan
+(`MyPlanResponse`) and the private Organization stats
+(`OrganizationOwnerStatsResponse`) are login-only account reads."""
 
 from __future__ import annotations
 
@@ -19,6 +21,7 @@ from .infrastructure.groups_acl import (
     ReservedByResponse,
 )
 from .infrastructure.media_acl import PublicMediaResponse
+from .infrastructure.plans_acl import PlanCode
 from .infrastructure.scenes_acl import SceneAvatarResponse
 
 
@@ -224,3 +227,45 @@ class PartyProfileResponse(BaseModel):
     recent_items: list[OwnerItemCardResponse]
     # The viewer is this person (the "Załóż stronę organizatora" invite).
     is_me: bool
+
+
+class PlanQuotaResponse(BaseModel):
+    """One number per capped feature: live led groups, featured items, own
+    scenes."""
+
+    groups: int
+    featured: int
+    scenes: int
+
+
+class PlanUpgradeResponse(BaseModel):
+    """The plan founding an Organization would give."""
+
+    plan: PlanCode
+    name: str
+    limits: PlanQuotaResponse
+
+
+class MyPlanResponse(BaseModel):
+    plan: PlanCode
+    name: str
+    limits: PlanQuotaResponse
+    # The cap predicates' counts, so a lowered limit may be exceeded.
+    usage: PlanQuotaResponse
+    # `None` on ORGANIZATION_BASIC.
+    upgrade: PlanUpgradeResponse | None
+
+
+class StatPairResponse(BaseModel):
+    all_time: int
+    last_30_days: int
+
+
+class OrganizationOwnerStatsResponse(BaseModel):
+    """The owner's past meetings: false `has_past_meetings` = nothing yet."""
+
+    has_past_meetings: bool
+    attendees: StatPairResponse
+    returning: StatPairResponse
+    items_given: StatPairResponse
+    items_swapped: StatPairResponse

@@ -19,8 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.cache_headers import PUBLIC_CACHE_CONTROL
 from app.organizations.models import Organization
+from app.plans.models import PlanCode
 from app.users.models import UserProfile
-from tests.conftest import count_queries
+from tests.conftest import count_queries, set_plan_limits
 from tests.test_organizer_page import _circle, _in_days, _organization_slug, _term
 from tests.test_owner_items_page import OWNER_KEYS, _end_ownership
 from tests.test_term_item_listings import _auth, _register
@@ -194,8 +195,9 @@ async def test_getPartyGroups_personWithoutGroups_emptyList(client: AsyncClient)
 
 
 async def test_getPartyGroups_moreGroups_sameStatementCount(
-    client: AsyncClient, engine: AsyncEngine
+    client: AsyncClient, engine: AsyncEngine, db_session: AsyncSession
 ) -> None:
+    await set_plan_limits(db_session, PlanCode.USER, groups=4)
     token, party_id = await _register(client, "ORGANIZER", "pg.count@example.com")
     first = await _circle(client, token, "Pg liczona 1")
     await _term(client, token, first, _in_days(2))

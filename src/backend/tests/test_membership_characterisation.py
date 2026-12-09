@@ -21,6 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import clock
 from app.groups import service
 from app.groups.models import Group, Leadership, Membership
+from app.plans.models import PlanCode
+from tests.conftest import set_plan_limits
 from tests.test_event_item_reservations import _listed_items
 from tests.test_item_actions import _make_private
 from tests.test_organizer_page import (
@@ -700,6 +702,8 @@ async def test_organizerWrites_nonOrganizer403_deletedCircleEndLeadershipOrganiz
 async def test_partyMembershipReads_excludeEndedAndDeleted_ownCircleFollowsLeadership(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
+    # The organizer leads 4 groups, over the USER plan's default 3.
+    await set_plan_limits(db_session, PlanCode.USER, groups=10)
     organizer, _ = await _register(client, "ORGANIZER", "mc-d12.org@example.com")
     own = await client.post(
         "/api/groups/mine", json={"name": "Własny mc-d12"}, headers=_auth(organizer)

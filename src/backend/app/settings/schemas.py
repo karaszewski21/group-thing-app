@@ -1,13 +1,14 @@
 """Pydantic request/response models for `/api/admin/settings`. The request
-checks only the shape; the range and the published default with a Polish
-message are applied by `service.py`, so those are 400s with that message."""
+checks only the shape; the published default with a Polish message is
+applied by `service.py`, so that is a 400 with that message. The
+per-account limits moved to `app.plans`."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, StrictInt
+from pydantic import BaseModel, ConfigDict
 
 
 class MeetingAvatarResponse(BaseModel):
@@ -20,10 +21,8 @@ class MeetingAvatarResponse(BaseModel):
 class AppSettingsResponse(BaseModel):
     """Every setting plus `updated_at`, the token the PUT sends back."""
 
-    max_featured_items: int
     default_scene_template_id: uuid.UUID | None
     meeting_avatar: MeetingAvatarResponse | None
-    max_user_scenes: int
     updated_at: datetime
 
 
@@ -33,7 +32,5 @@ class AppSettingsUpdateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    max_featured_items: StrictInt
     default_scene_template_id: uuid.UUID | None
-    max_user_scenes: StrictInt
     updated_at: datetime

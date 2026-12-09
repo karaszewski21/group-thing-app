@@ -10,7 +10,7 @@ import { classicLayout } from "./organizationLayoutFixtures";
 import { createQueryWrapper } from "./queryClient";
 import { getTestLocation, renderWithRoute } from "./renderWithRoute";
 
-let mockAuth: { token: string | null };
+let mockAuth: { token: string | null; permissions: string[] };
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => mockAuth }));
 
 vi.mock("../api/organizations", () => ({
@@ -18,6 +18,8 @@ vi.mock("../api/organizations", () => ({
   getMyOrganization: vi.fn(),
   updateOrganization: vi.fn(),
   getOrganizationLayout: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
 }));
 
 vi.mock("../api/media", () => ({
@@ -71,10 +73,20 @@ const MY_ORGANIZATION = {
 
 const DIRECTORY = classicLayout();
 
+const STATS: organizationsApi.OrganizationOwnerStats = {
+  has_past_meetings: true,
+  attendees: { all_time: 146, last_30_days: 38 },
+  returning: { all_time: 52, last_30_days: 21 },
+  items_given: { all_time: 310, last_30_days: 64 },
+  items_swapped: { all_time: 88, last_30_days: 12 },
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
-  mockAuth = { token: null };
+  mockAuth = { token: null, permissions: [] };
   vi.mocked(organizationsApi.getOrganizationLayout).mockResolvedValue(DIRECTORY);
+  vi.mocked(organizationsApi.getMyOrganizationStats).mockResolvedValue(STATS);
+  vi.mocked(organizationsApi.getAdminOrganizationStats).mockResolvedValue(STATS);
 });
 
 describe("PublicOrganizationPage", () => {
@@ -180,7 +192,7 @@ describe("PublicOrganizationPage", () => {
   });
 
   it("shows no settings link to a logged-in non-owner", async () => {
-    mockAuth = { token: "other-token" };
+    mockAuth = { token: "other-token", permissions: [] };
     vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
     vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue({ ...MY_ORGANIZATION, slug: "inna-org" });
 
@@ -193,7 +205,7 @@ describe("PublicOrganizationPage", () => {
   });
 
   it("shows the plain visitor page when the owner check fails", async () => {
-    mockAuth = { token: "owner-token" };
+    mockAuth = { token: "owner-token", permissions: [] };
     vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
     vi.mocked(organizationsApi.getMyOrganization).mockRejectedValue(new Error("network"));
 
@@ -206,7 +218,7 @@ describe("PublicOrganizationPage", () => {
   });
 
   it("gives the owner 📷, ✏️ and ＋ on the page itself and opens Zmień design through the URL", async () => {
-    mockAuth = { token: "owner-token" };
+    mockAuth = { token: "owner-token", permissions: [] };
     vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
     vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue(MY_ORGANIZATION);
 
@@ -230,7 +242,7 @@ describe("PublicOrganizationPage", () => {
   });
 
   it("follows the chosen layout and palette live and saves only the changed design fields", async () => {
-    mockAuth = { token: "owner-token" };
+    mockAuth = { token: "owner-token", permissions: [] };
     vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
     vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue(MY_ORGANIZATION);
     vi.mocked(organizationsApi.updateOrganization).mockResolvedValue(MY_ORGANIZATION);
@@ -261,7 +273,7 @@ describe("PublicOrganizationPage", () => {
   });
 
   it("edits the name in place and refuses an empty one", async () => {
-    mockAuth = { token: "owner-token" };
+    mockAuth = { token: "owner-token", permissions: [] };
     vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
     vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue(MY_ORGANIZATION);
     vi.mocked(organizationsApi.updateOrganization).mockResolvedValue(MY_ORGANIZATION);
@@ -286,7 +298,7 @@ describe("PublicOrganizationPage", () => {
   });
 
   it("removes a gallery photo only after the confirmation", async () => {
-    mockAuth = { token: "owner-token" };
+    mockAuth = { token: "owner-token", permissions: [] };
     vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
     vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue({
       ...MY_ORGANIZATION,
@@ -368,5 +380,66 @@ describe("PublicOrganizationPage", () => {
     expect(scope).toHaveAttribute("data-organizer-theme", "custom");
     expect(scope.style.getPropertyValue("--color-primary")).toBe(ocean?.vars["--color-primary"]);
     expect(scope.style.getPropertyValue("--color-cream")).toBe(ocean?.vars["--color-cream"]);
+  });
+
+  it("shows an admin who does not own the page the stats panel for the owner and admins", async () => {
+    mockAuth = { token: "admin-token", permissions: ["READ", "ADMIN"] };
+    vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
+    vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue({ ...MY_ORGANIZATION, slug: "inna-org" });
+
+    await renderAt("/muzyczne-skrzaty");
+
+    const panel = await screen.findByRole("region", { name: "Statystyki" });
+    expect(await within(panel).findByText("🔒 Widoczne dla właściciela i administratorów")).toBeInTheDocument();
+    expect(within(panel).getByRole("table")).toBeInTheDocument();
+    expect(organizationsApi.getAdminOrganizationStats).toHaveBeenCalledWith("muzyczne-skrzaty");
+    expect(organizationsApi.getMyOrganizationStats).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Twoja strona organizacji/)).not.toBeInTheDocument();
+    expect(themeScope(panel)).toContainElement(screen.getByRole("heading", { level: 1, name: "Muzyczne Skrzaty" }));
+  });
+
+  it("reads no admin stats while the owner check is pending, nor once the ADMIN turns out to own the page", async () => {
+    mockAuth = { token: "admin-token", permissions: ["READ", "ADMIN"] };
+    vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
+    let resolveMine: (organization: typeof MY_ORGANIZATION) => void = () => {};
+    vi.mocked(organizationsApi.getMyOrganization).mockReturnValue(new Promise((resolve) => (resolveMine = resolve)));
+
+    await renderAt("/muzyczne-skrzaty");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Muzyczne Skrzaty" })).toBeInTheDocument();
+    expect(organizationsApi.getAdminOrganizationStats).not.toHaveBeenCalled();
+
+    await act(async () => resolveMine(MY_ORGANIZATION));
+    expect(await screen.findByRole("button", { name: "Zmień design" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Statystyki" })).not.toBeInTheDocument();
+    expect(organizationsApi.getAdminOrganizationStats).not.toHaveBeenCalled();
+    expect(organizationsApi.getMyOrganizationStats).not.toHaveBeenCalled();
+  });
+
+  it("shows a logged-in visitor without ADMIN no stats and reads none", async () => {
+    mockAuth = { token: "other-token", permissions: ["READ", "EDIT"] };
+    vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
+    vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue({ ...MY_ORGANIZATION, slug: "inna-org" });
+
+    await renderAt("/muzyczne-skrzaty");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Muzyczne Skrzaty" })).toBeInTheDocument();
+    await vi.waitFor(() => expect(organizationsApi.getMyOrganization).toHaveBeenCalled());
+    expect(screen.queryByRole("region", { name: "Statystyki" })).not.toBeInTheDocument();
+    expect(organizationsApi.getAdminOrganizationStats).not.toHaveBeenCalled();
+    expect(organizationsApi.getMyOrganizationStats).not.toHaveBeenCalled();
+  });
+
+  it("shows the owner no stats on their page: they live on /organization/stats", async () => {
+    mockAuth = { token: "owner-token", permissions: [] };
+    vi.mocked(organizationsApi.getPublicOrganization).mockResolvedValue(ORGANIZATION);
+    vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue(MY_ORGANIZATION);
+
+    await renderAt("/muzyczne-skrzaty");
+
+    expect(await screen.findByRole("button", { name: "Zmień design" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Statystyki" })).not.toBeInTheDocument();
+    expect(organizationsApi.getMyOrganizationStats).not.toHaveBeenCalled();
+    expect(organizationsApi.getAdminOrganizationStats).not.toHaveBeenCalled();
   });
 });

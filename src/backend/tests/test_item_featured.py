@@ -4,7 +4,8 @@ order, the Polish plural in the cap message, PRIVATE listings counting toward
 the cap, lowered limits keeping existing marks, the mark living and dying with
 the listing row (unlist and every confirmed GIFT, SWAP and POINTS hand-over),
 the cap holding under a race and the owner's Party lock never blocking another
-user's take or confirm on committed sessions."""
+user's take or confirm on committed sessions. The cap is the caller's plan
+limit (`plans.max_featured_items`), read only when a new item is featured."""
 
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from datetime import datetime
 
 import pytest
 from httpx import AsyncClient, Response
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.groups.application.term_item_listings import set_item_featured
@@ -23,8 +24,9 @@ from app.groups.infrastructure import inventory_bridge
 from app.groups.infrastructure.repository import lock_owner_party
 from app.groups.models import ItemListingPreference
 from app.inventory.models import InventoryItem, Reservation
-from app.settings.models import AppSettings
+from app.plans.models import PlanCode
 from tests import test_points_awards_contexts
+from tests.conftest import count_queries, set_plan_limits
 from tests.point_ledger_assertions import point_row_counts
 from tests.test_event_item_reservations import _listed_items
 from tests.test_personal_pickup import _propose
@@ -54,7 +56,7 @@ async def _feature(
 
 
 async def _set_limit(db: AsyncSession, limit: int) -> None:
-    await db.execute(update(AppSettings).values(max_featured_items=limit))
+    await set_plan_limits(db, PlanCode.USER, featured=limit)
 
 
 async def _featured_at(db: AsyncSession, item_id: uuid.UUID) -> datetime | None:
@@ -222,6 +224,61 @@ async def test_setItemFeatured_limitLowered_keepsExistingMarks(
         True,
         False,
     ]
+
+
+async def test_setItemFeatured_organizationOwner_basicPlanLimit(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, items = await _owner_with_items(client, "feat12", 6)
+    founded = await client.post(
+        "/api/organizations/mine", json={"name": "Fundacja Wyróżnień"}, headers=_auth(token)
+    )
+    assert founded.status_code == 201, founded.text
+    for item_id in items[:5]:
+        featured = await _feature(client, token, item_id)
+        assert featured.status_code == 200, featured.text
+
+    over = await _feature(client, token, items[5])
+
+    assert over.status_code == 409, over.text
+    assert over.json()["message"] == "Możesz wyróżnić maksymalnie 5 rzeczy."
+
+
+async def test_setItemFeatured_statementCounts_planReadOnlyWhenFeaturingNew(
+    client: AsyncClient, db_session: AsyncSession, engine: AsyncEngine
+) -> None:
+    """The plan (USER 2 statements, owner 3) and the cap count are read only
+    on the feature-new branch; a re-feature, an unfeature and the error
+    paths read neither."""
+    token, (first, second, draft) = await _owner_with_items(client, "feat13", 3)
+    unlisted = await client.put(
+        f"/api/item-listing-preferences/{draft}", json={"mode": None}, headers=_auth(token)
+    )
+    assert unlisted.status_code == 200, unlisted.text
+
+    with count_queries(engine) as feature_new:
+        assert (await _feature(client, token, first)).status_code == 200
+    with count_queries(engine) as refeature:
+        assert (await _feature(client, token, first)).status_code == 200
+    with count_queries(engine) as unfeature:
+        assert (await _feature(client, token, first, False)).status_code == 200
+    with count_queries(engine) as draft_refused:
+        assert (await _feature(client, token, draft)).status_code == 409
+    founded = await client.post(
+        "/api/organizations/mine", json={"name": "Fundacja Liczenia"}, headers=_auth(token)
+    )
+    assert founded.status_code == 201, founded.text
+    with count_queries(engine) as owner_feature_new:
+        assert (await _feature(client, token, second)).status_code == 200
+
+    # Re-feature: principal, profile, visibility, owner lock, item,
+    # inventory, preference and refresh reads; an unfeature adds its UPDATE.
+    assert len(refeature) == 8
+    assert len(unfeature) == 9
+    assert len(draft_refused) == 7
+    # Feature-new: + plan (USER 2) + cap count + UPDATE; an owner's plan 3.
+    assert len(feature_new) == 12
+    assert len(owner_feature_new) == 13
 
 
 async def test_setItemFeatured_unlistOrHandOver_clearsMark(

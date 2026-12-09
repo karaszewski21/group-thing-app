@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visual Fidelity Report — 2026-12-08-account-plans-limits</title>
+<style>:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.verdict { background:var(--warn-soft); border:1px solid var(--warn); border-radius:var(--radius); padding:12px 16px; font-weight:650; }
+.shots { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; margin-top:10px; }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.pair figure { margin:0; } figcaption { font-size:12px; color:var(--dim); margin-bottom:4px; }
+</style>
+</head>
+<body>
+<nav class="crumbs"><a href="../dashboard.html">← Dashboard</a><a href="../implementation/spec.html">Spec</a><a href="../implementation/implementation-plan.html">Plan</a><a href="implementation-verification.html">Verification</a><a href="e2e-verification-report.html">E2E</a><span class="here">Visual fidelity</span><a href="visual-fidelity.md" target="_blank" rel="noopener" class="md">md twin ↗</a></nav><header><h1>Visual Fidelity Report</h1><span class="badge">visual-fidelity</span> <span style="color:var(--dim)">report-only · LLM-judged structural match</span></header><div class="tiles"><div class="tile"><b>4</b><span>screens</span></div><div class="tile"><b class="pass">3</b><span>match ✓</span></div><div class="tile"><b style="color:var(--warn)">1</b><span>minor ⚠</span></div><div class="tile"><b>0</b><span>drift ✗</span></div></div><section class="tldr card"><p>The implementation follows the mockups closely: 3 match and 1 has a minor deviation (admin plans controls render without visible chrome, the same as the existing <code>/admin/settings</code>). Copy, field order, states and ARIA wiring match everywhere.</p><p><b>Open questions:</b> <i>None.</i> The group-limit notice deviations are deliberate and documented.</p></section><main><h2>screen:admin-plans — ⚠ Minor deviation</h2><div class="card"><div class="pair"><figure><figcaption>Mockup</figcaption><img class="shot" src="screenshots/mockup-admin-plans-page.png" alt="mockup"></figure><figure><figcaption>Implementation</figcaption><img class="shot" src="screenshots/04-admin-plans-409.png" alt="screenshot"></figure></div><ul><li>Layout, field order, ranges, inline error, 409 box, save hint and nav entry all match</li><li>Inputs have no border until invalid and „Zapisz” renders as plain text — same as /admin/settings (pre-existing admin Chakra styling)</li></ul><p style="font-size:12px;color:var(--dim)">Source mockup: <code>../analysis/design-context/mockups/admin-plans-page.html</code></p></div><h2>screen:account-my-plan — ✓ Match</h2><div class="card"><div class="pair"><figure><figcaption>Mockup</figcaption><img class="shot" src="screenshots/mockup-account-twoj-plan.png" alt="mockup"></figure><figure><figcaption>Implementation</figcaption><img class="shot" src="screenshots/12-account-plan-at-limit.png" alt="screenshot"></figure></div><ul><li>Section label, H3 + Darmowy badge, rows with N z M and bars</li><li>At-limit „limit” badge + full orange bar; upgrade sentence + ghost link</li><li>Limit-0 „wyłączone” state not exercised</li></ul><p style="font-size:12px;color:var(--dim)">Source mockup: <code>../analysis/design-context/mockups/account-twoj-plan.html</code></p></div><h2>screen:org-owner-stats — ✓ Match</h2><div class="card"><div class="pair"><figure><figcaption>Mockup</figcaption><img class="shot" src="screenshots/mockup-org-owner-stats.png" alt="mockup"></figure><figure><figcaption>Implementation</figcaption><img class="shot" src="screenshots/18b-org-owner-page-full.png" alt="screenshot"></figure></div><ul><li>Badge line, STATYSTYKI label, lock line, real table, footnote verbatim</li><li>Empty state + Dodaj spotkanie; admin variant copy verified (21-org-page-admin-stats.png)</li><li>Column headers wrap on a narrow viewport (acceptable)</li></ul><p style="font-size:12px;color:var(--dim)">Source mockup: <code>../analysis/design-context/mockups/org-owner-stats.html</code></p></div><h2>component:group-limit-notice — ✓ Match</h2><div class="card"><div class="pair"><figure><figcaption>Mockup</figcaption><img class="shot" src="screenshots/mockup-group-limit-notice.png" alt="mockup"></figure><figure><figcaption>Implementation</figcaption><img class="shot" src="screenshots/10-groups-at-limit-user.png" alt="screenshot"></figure></div><ul><li>Disabled pill + verbatim hint with the /organization link</li><li>Header placement per spec audit L4 (deliberate)</li><li>409 shown as an inline alert, not a toast — documented deviation (11-group-create-409.png)</li></ul><p style="font-size:12px;color:var(--dim)">Source mockup: <code>../analysis/design-context/mockups/group-limit-notice.html</code></p></div></main>
+</body>
+</html>

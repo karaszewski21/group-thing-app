@@ -28,6 +28,8 @@ vi.mock("../api/people", () => ({
 
 vi.mock("../api/organizations", () => ({
   getMyOrganization: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
 }));
 
 const PARTY_ID = "0b6f3c1e-9a7d-4c2e-8f1a-2d3e4f5a6b7c";

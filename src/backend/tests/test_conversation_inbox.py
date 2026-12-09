@@ -14,7 +14,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core import clock
 from app.groups import service as groups_service
-from tests.conftest import count_queries, create_location, leaf_category_ids, seed_legacy_guest
+from app.plans.models import PlanCode
+from tests.conftest import (
+    count_queries,
+    create_location,
+    leaf_category_ids,
+    seed_legacy_guest,
+    set_plan_limits,
+)
 
 INBOX_ROW_KEYS = {
     "id",
@@ -202,6 +209,8 @@ async def _add_one_of_each(
 async def test_inboxAndUnreadCount_threeVersusNineConversations_sameQueryCount(
     client: AsyncClient, db_session: AsyncSession, engine: AsyncEngine
 ) -> None:
+    # The organizer leads 6 groups, over the USER plan's default 3.
+    await set_plan_limits(db_session, PlanCode.USER, groups=10)
     me = await _register(client, "ci.budget.me@example.com")
     org_token, _ = await _register(client, "ci.budget.org@example.com", "ORGANIZER")
     owner_token, _ = await _register(client, "ci.budget.owner@example.com")

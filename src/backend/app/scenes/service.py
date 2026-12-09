@@ -8,7 +8,7 @@ template row is locked, so the lock covers only the key swap. Lock order:
 the `app_settings` row first, then the template row (`FOR NO KEY UPDATE`,
 as it is an FK target of groups, terms and settings); an own-scene create
 locks the owner's party row (`FOR NO KEY UPDATE`, the cap mutex) and then
-only reads the settings. An own-scene delete locks the referencing groups,
+only reads the caller's plan limit. An own-scene delete locks the referencing groups,
 then the referencing terms (each `FOR NO KEY UPDATE` in id order), then the
 template `FOR UPDATE`, so the foreign keys' `SET NULL` never waits on a row
 a group or term save holds while it waits for the template. A blocked scene
@@ -36,6 +36,7 @@ from app.scenes.infrastructure import (
     groups_acl,
     moderation_acl,
     party_acl,
+    plans_acl,
     settings_acl,
     users_acl,
 )
@@ -400,8 +401,8 @@ async def list_my_scenes(
     db: AsyncSession, storage: ObjectStorage | None, party_id: uuid.UUID
 ) -> MySceneListResponse:
     """Every own scene, blocked ones included, by name (case-insensitive),
-    then creation."""
-    max_scenes = await settings_acl.read_max_user_scenes(db)
+    then creation. `max_scenes` is the caller's plan limit."""
+    max_scenes = await plans_acl.max_user_scenes(db, party_id)
     rows = await db.execute(
         _mine(party_id).order_by(func.lower(SceneTemplate.name), SceneTemplate.created_at)
     )
@@ -430,6 +431,15 @@ async def get_my_scene(
     return _my_response(template, storage, SceneUsage(groups=groups, terms=terms))
 
 
+async def count_own_scenes(db: AsyncSession, party_id: uuid.UUID) -> int:
+    """The party's own scenes, blocked ones included: the cap's predicate,
+    so the count may exceed a lowered limit."""
+    return (
+        await db.scalar(select(func.count()).select_from(SceneTemplate).where(_in_scope(party_id)))
+        or 0
+    )
+
+
 async def create_my_scene(
     db: AsyncSession,
     storage: ObjectStorage | None,
@@ -437,7 +447,7 @@ async def create_my_scene(
     body: CreateSceneTemplateRequest,
 ) -> MySceneResponse:
     """A draft owned by the caller. Under the party lock, the count of the
-    caller's scenes (blocked included) must stay below the admin limit, so
+    caller's scenes (blocked included) must stay below the plan limit, so
     two concurrent creates never pass it."""
     name = rules.validate_name(body.name)
     category = SceneCategory(rules.validate_category(body.category))
@@ -445,13 +455,8 @@ async def create_my_scene(
     await moderation_acl.check_scene_texts(name, None)
     async with mapped_transaction_conflicts(db):
         await party_acl.lock_party(db, party_id)
-        limit = await settings_acl.read_max_user_scenes(db)
-        count = (
-            await db.scalar(
-                select(func.count()).select_from(SceneTemplate).where(_in_scope(party_id))
-            )
-            or 0
-        )
+        limit = await plans_acl.max_user_scenes(db, party_id)
+        count = await count_own_scenes(db, party_id)
         if count >= limit:
             await db.rollback()
             raise BusinessConflictException(limit_message(count, limit))

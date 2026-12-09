@@ -110,12 +110,31 @@ describe("Sidebar ADMIN gating", () => {
     expect(screen.queryByText("Points")).not.toBeInTheDocument();
   });
 
-  it("shows the Settings nav item right after Points, linking to /admin/settings, only for ADMIN principals", () => {
+  it("shows the Plans nav item between Points and Settings, linking to /admin/plans, only for ADMIN principals", () => {
+    mockAuth(["ADMIN"]);
+    const admin = renderSidebar();
+    const labels = Array.from(admin.container.querySelectorAll("a"), (link) => link.textContent?.trim());
+    const plans = labels.indexOf("Plans");
+    expect(labels.slice(plans - 1, plans + 2)).toEqual(["Points", "Plans", "Settings"]);
+    expect(screen.getByText("Plans").closest("a")).toHaveAttribute("href", "/admin/plans");
+    admin.unmount();
+
+    mockAuth(["PLUGIN_MANAGEMENT"]);
+    const pluginOnly = renderSidebar();
+    expect(screen.queryByText("Plans")).not.toBeInTheDocument();
+    pluginOnly.unmount();
+
+    mockAuth([]);
+    renderSidebar();
+    expect(screen.queryByText("Plans")).not.toBeInTheDocument();
+  });
+
+  it("shows the Settings nav item right after Plans, linking to /admin/settings, only for ADMIN principals", () => {
     mockAuth(["ADMIN"]);
     const admin = renderSidebar();
     // The sidebar is hidden below `md`, so its links are not in the accessibility tree.
     const labels = Array.from(admin.container.querySelectorAll("a"), (link) => link.textContent?.trim());
-    expect(labels[labels.indexOf("Points") + 1]).toBe("Settings");
+    expect(labels[labels.indexOf("Plans") + 1]).toBe("Settings");
     expect(screen.getByText("Settings").closest("a")).toHaveAttribute("href", "/admin/settings");
     admin.unmount();
 

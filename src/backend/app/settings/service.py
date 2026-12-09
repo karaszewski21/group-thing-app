@@ -1,6 +1,7 @@
 """The single `app_settings` row: the fresh read used by every consumer, the
-admin's compare-on-write and the system meeting avatar. Lock order: the
-settings row first, then a scene template (as in the template PUT)."""
+admin's compare-on-write and the system meeting avatar. The per-account
+limits moved to `app.plans`. Lock order: the settings row first, then a
+scene template (as in the template PUT)."""
 
 from __future__ import annotations
 
@@ -28,10 +29,6 @@ from app.storage.service import ObjectStorage
 
 logger = logging.getLogger(__name__)
 
-MAX_FEATURED_ITEMS_LIMIT = 20
-_MAX_FEATURED_ITEMS_LABEL = "Limit wyróżnionych rzeczy"
-MAX_USER_SCENES_LIMIT = 100
-_MAX_USER_SCENES_LABEL = "Limit scen na użytkownika"
 DEFAULT_SCENE_UNPUBLISHED_MESSAGE = "Domyślna scena musi być opublikowanym szablonem."
 UPLOAD_DISABLED_MESSAGE = "Dodawanie zdjęć jest chwilowo niedostępne"
 MEETING_AVATAR_PREFIX = "settings/meeting-avatar"
@@ -52,10 +49,6 @@ async def _lock_settings(db: AsyncSession) -> AppSettings:
     return (await db.execute(select(AppSettings).with_for_update())).scalar_one()
 
 
-async def max_featured_items(db: AsyncSession) -> int:
-    return (await load_settings(db)).max_featured_items
-
-
 def _meeting_avatar(
     storage: ObjectStorage | None, avatar_key: str | None
 ) -> MeetingAvatarResponse | None:
@@ -67,10 +60,8 @@ def _meeting_avatar(
 
 def settings_response(settings: AppSettings, storage: ObjectStorage | None) -> AppSettingsResponse:
     return AppSettingsResponse(
-        max_featured_items=settings.max_featured_items,
         default_scene_template_id=settings.default_scene_template_id,
         meeting_avatar=_meeting_avatar(storage, settings.meeting_avatar_key),
-        max_user_scenes=settings.max_user_scenes,
         updated_at=settings.updated_at,
     )
 
@@ -83,19 +74,6 @@ async def get_meeting_avatar(
     return _meeting_avatar(storage, (await load_settings(db)).meeting_avatar_key)
 
 
-def _validate_range(value: int, label: str, limit: int) -> None:
-    if value < 0:
-        raise ValueError(f"{label} musi być liczbą całkowitą ≥ 0.")
-    if value > limit:
-        raise ValueError(f"{label} musi być liczbą całkowitą ≤ {limit}.")
-
-
-def _validate(body: AppSettingsUpdateRequest) -> None:
-    """Raises `ValueError` (400) with the Polish message that applies."""
-    _validate_range(body.max_featured_items, _MAX_FEATURED_ITEMS_LABEL, MAX_FEATURED_ITEMS_LIMIT)
-    _validate_range(body.max_user_scenes, _MAX_USER_SCENES_LABEL, MAX_USER_SCENES_LIMIT)
-
-
 def _naive_utc(value: datetime) -> datetime:
     return value if value.tzinfo is None else value.astimezone(UTC).replace(tzinfo=None)
 
@@ -104,9 +82,7 @@ async def update_settings(db: AsyncSession, body: AppSettingsUpdateRequest) -> A
     """A full replace guarded by the `updated_at` the admin read: a change
     saved in between is a 409, never overwritten. The compare comes before
     the published check, so a stale form asks for a refresh rather than
-    rejecting a template unpublished meanwhile. Lowering a limit keeps the
-    existing featured marks and user scenes."""
-    _validate(body)
+    rejecting a template unpublished meanwhile."""
     async with mapped_transaction_conflicts(db):
         settings = await _lock_settings(db)
         if settings.updated_at != _naive_utc(body.updated_at):
@@ -116,9 +92,7 @@ async def update_settings(db: AsyncSession, body: AppSettingsUpdateRequest) -> A
         if template_id is not None and not await scenes_acl.lock_published(db, template_id):
             await db.rollback()
             raise ValueError(DEFAULT_SCENE_UNPUBLISHED_MESSAGE)
-        settings.max_featured_items = body.max_featured_items
         settings.default_scene_template_id = template_id
-        settings.max_user_scenes = body.max_user_scenes
         await db.commit()
     await db.refresh(settings)
     return settings

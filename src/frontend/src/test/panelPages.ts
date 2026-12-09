@@ -24,6 +24,8 @@ import MeetingsPage from "../app/(public)/(panel)/meetings/page";
 import MessagesPage from "../app/(public)/(panel)/messages/page";
 import MessagesConversationIdPage from "../app/(public)/(panel)/messages/[conversationId]/page";
 import OrganizationPage from "../app/(public)/(panel)/organization/page";
+import OrganizationStatsPage from "../app/(public)/(panel)/organization/stats/page";
+import PlanPage from "../app/(public)/(panel)/plan/page";
 import PlacesPage from "../app/(public)/(panel)/places/page";
 import PlacesLocationIdEditPage from "../app/(public)/(panel)/places/[locationId]/edit/page";
 import PlacesNewPage from "../app/(public)/(panel)/places/new/page";
@@ -45,6 +47,7 @@ export const PANEL_PAGES: Record<string, ComponentType> = {
   "/": HomePage,
   "/account": AccountPage,
   "/points": AccountPointsPage,
+  "/plan": PlanPage,
   "/add": AddPage,
   "/add/event": AddEventPage,
   "/add/product": AddProductPage,
@@ -68,6 +71,7 @@ export const PANEL_PAGES: Record<string, ComponentType> = {
   "/messages": MessagesPage,
   "/messages/:conversationId": MessagesConversationIdPage,
   "/organization": OrganizationPage,
+  "/organization/stats": OrganizationStatsPage,
   "/places": PlacesPage,
   "/places/:locationId/edit": PlacesLocationIdEditPage,
   "/places/new": PlacesNewPage,

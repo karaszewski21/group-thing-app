@@ -99,6 +99,11 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
     # through to the weaker rules below.
     (_methods("GET"), r"^/api/groups/moderation$", ("ADMIN",)),
     (_methods("POST"), r"^/api/groups/[^/]+/restore$", ("ADMIN",)),
+    # 92: the leaderless Circle create (`POST /api/groups`) is an uncapped
+    # admin override like restore, so ADMIN-only; declared ahead of row 27,
+    # and anchored, so `/api/groups/mine`, `/mine/new` and the other POST
+    # sub-paths still reach their own rows or row 27.
+    (_methods("POST"), r"^/api/groups$", ("ADMIN",)),  # 92
     # 70: the organizer's presence tick (app.groups `attendance_points`).
     # Rows 26-27 cover only GET/POST, so without it the PUT would fall to
     # the AUTHENTICATED catch-all; the organizer check lives in the service.
@@ -285,9 +290,9 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
     # (attendance rules, the owner's balance and history) is for logged-in
     # users only, so, as for wants, the OAuth `mcp:*` scopes are not accepted.
     (_methods("GET", "PUT"), r"^/api/points/config$", ("ADMIN",)),  # 68
-    # 83: app.settings - the app-wide admin settings (featured-items limit,
-    # default scene) and the system meeting avatar upload/delete, beside the
-    # other ADMIN config row; no other row matches its paths.
+    # 83: app.settings - the app-wide admin settings (default scene) and the
+    # system meeting avatar upload/delete, beside the other ADMIN config
+    # row; no other row matches its paths.
     (
         _methods("GET", "PUT", "POST", "DELETE"),
         r"^/api/admin/settings(/meeting-avatar)?$",
@@ -314,6 +319,14 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
     # (no OAuth `mcp:*` scopes), like wants and points.
     (_methods("GET"), r"^/api/email/preferences$", ("READ",)),  # 80
     (_methods("PUT"), r"^/api/email/preferences$", ("EDIT",)),  # 81
+    # 89: app.plans - the admin edit of the per-plan limits.
+    (_methods("GET", "PUT"), r"^/api/admin/plans$", ("ADMIN",)),  # 89
+    # 90-91: app.pages - the caller's own plan with its usage (logged-in
+    # users only, no OAuth `mcp:*` scopes, like wants and points) and the
+    # admin's statistics of any Organization. The owner's own statistics are
+    # row 49's `/api/organizations` READ.
+    (_methods("GET"), r"^/api/plans/me$", ("READ",)),  # 90
+    (_methods("GET"), r"^/api/admin/organizations/[^/]+/stats$", ("ADMIN",)),  # 91
     (None, r"^.*$", "AUTHENTICATED"),  # 25 - catch-all
 )
 

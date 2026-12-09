@@ -15,6 +15,8 @@ vi.mock("../auth/AuthContext", () => ({ useAuth: () => mockAuth }));
 
 vi.mock("../api/organizations", () => ({
   getPublicOrganization: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
 }));
 
 vi.mock("../api/ownerItems", () => ({

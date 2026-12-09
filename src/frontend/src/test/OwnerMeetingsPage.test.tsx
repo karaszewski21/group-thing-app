@@ -11,6 +11,8 @@ import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRou
 
 vi.mock("../api/organizations", () => ({
   getPublicOrganization: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
 }));
 
 vi.mock("../api/ownerItems", () => ({

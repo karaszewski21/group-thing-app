@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Verification — account plans and Organization statistics</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.meta { color:var(--dim); font-size:13px; }
+.verdict { border-radius:var(--radius); padding:14px 18px; margin:14px 0; border:1px solid var(--ok);
+  background:var(--ok-soft); }
+.verdict b.big { font-size:18px; color:var(--ok); }
+.verdict ul { margin:8px 0 0; padding-left:20px; }
+.tldr ul { margin:6px 0; padding-left:20px; }
+.tldr h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); margin:14px 0 4px; }
+.toc { font-size:13px; color:var(--dim); margin:10px 0; }
+.st { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; white-space:nowrap; }
+.st.resolved { background:var(--ok-soft); color:var(--ok); }
+.st.open { background:var(--warn-soft); color:var(--warn); }
+.st.accepted { background:var(--accent-soft); color:var(--accent); }
+.st.wontfix { background:var(--border); color:var(--dim); }
+tr.done td.issue { color:var(--dim); }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+.grid2 .card { margin:0; }
+</style>
+</head>
+<body>
+
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a>
+  <a href="../implementation/implementation-plan.html">Plan</a>
+  <span class="here">Verification</span>
+  <a href="code-review-reverify.md" target="_blank" rel="noopener">Re-check report ↗</a>
+  <a href="implementation-verification.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <h1>Implementation verification: account plans and Organization statistics</h1>
+  <div class="meta"><span class="badge">Implementation Verification</span> &nbsp;2026-12-08 · <a href="implementation-verification.md" target="_blank" rel="noopener">implementation-verification.md ↗</a></div>
+</header>
+
+<div class="verdict">
+  <b class="big">✅ Passed — after one fix cycle</b>
+  <div>0 critical issues remain and 2 warnings stay open, neither a code defect:</div>
+  <ul>
+    <li><b>W4:</b> the feature has not been run in the real app yet. Phase 12 (E2E) will do it.</li>
+    <li><b>W5:</b> commit <code>AccountProfileSection.tsx</code> together with this feature.</li>
+  </ul>
+  <div style="margin-top:8px">One info item was won't-fix (I5); I5 is won't-fix and 14 info items are accepted (W6/W7 are standards suggestions). The first cycle found 0 critical / 9 warnings / 26 info; the fixes are in <a href="#history">Fix &amp; Re-Verification History</a>.</div>
+</div>
+
+<div class="tiles">
+  <div class="tile"><b class="pass">Passed</b><span>verdict</span></div>
+  <div class="tile"><b>0</b><span>critical</span></div>
+  <div class="tile"><b>2</b><span>open warnings (W4, W5)</span></div>
+  <div class="tile"><b>76 / 76</b><span>plan steps</span></div>
+  <div class="tile"><b>GO</b><span>production readiness</span></div>
+</div>
+
+<section class="tldr card">
+  <h3>TL;DR</h3>
+  <ul>
+    <li><b>Final verdict after one fix cycle: ✅ Passed.</b> 0 critical, 2 open warnings (W4, W5).</li>
+    <li>All 76 of 76 plan steps are done.</li>
+    <li>The feature tests pass:
+      <ul>
+        <li>backend: 293 passed in 13 files during the reality check, and 39 passed in 5 files during the production-readiness check;</li>
+        <li>frontend: 86 passed in 12 files;</li>
+        <li>the full suites ran during implementation and showed no new failures over the baseline.</li>
+      </ul>
+    </li>
+    <li>The production-readiness check gives a <b>GO</b>, with low risk.</li>
+    <li>The main open point: the feature has not yet run in the real app (the local database is at 0121). Phase 12 (E2E) covers that.</li>
+  </ul>
+  <h3>Open Questions / Risks</h3>
+  <ul>
+    <li>The feature has not yet been seen running in the real app (local database at 0121). Phase 12 (E2E) covers this.</li>
+    <li>To commit this feature, the untracked <code>AccountProfileSection.tsx</code> (other uncommitted work that <code>AccountView.tsx</code> imports) must be committed with it, or the web build breaks.</li>
+    <li><code>inventory_transactions.occurred_at</code> has no index. The recent-items subquery is now limited to the meetings' own reservations and bounded by a 5-second timeout. Add an index only if the ledger grows large.</li>
+  </ul>
+</section>
+
+<nav class="toc">Contents:
+  <a href="#summary">Executive summary</a> ·
+  <a href="#assessment">Overall assessment</a> ·
+  <a href="#checks">Checks</a> ·
+  <a href="#tests">Test suite</a> ·
+  <a href="#reviews">Reviews</a> ·
+  <a href="#findings">Findings</a> ·
+  <a href="#history">Fix &amp; Re-Verification History</a> ·
+  <a href="#recs">Recommendations</a> ·
+  <a href="#checklist">Checklist</a>
+</nav>
+
+<main>
+
+<h2 id="summary">Executive summary</h2>
+<div class="card">Two free plans, Użytkownik and Organizacja Basic, now enforce admin-editable caps on groups, featured items and scenes. The plan is derived from owning an Organization. Owners and admins see Organization statistics. All five reviews found the core paths correct: the lock and transaction for the group cap, the authorization rows, the cache headers, and the migration's reversibility. The remaining items are performance hardening, copy, documentation and small cleanups.</div>
+
+<h2 id="assessment">Overall assessment</h2>
+<div class="card">
+<table>
+  <tr><th>Dimension</th><th>Result</th></tr>
+  <tr><td>Implementation</td><td>✅ 100%</td></tr>
+  <tr><td>Tests</td><td>✅ No new failures (results taken from the implementation phase, plus targeted re-runs)</td></tr>
+  <tr><td>Standards</td><td>⚠️ Mostly compliant</td></tr>
+  <tr><td>Documentation</td><td>✅ Complete (minor work-log gaps)</td></tr>
+  <tr><td>Code review</td><td>⚠️ 2 warnings</td></tr>
+  <tr><td>Pragmatic</td><td>✅ Appropriate</td></tr>
+  <tr><td>Production</td><td>✅ GO</td></tr>
+  <tr><td>Reality</td><td>⚠️ Not yet seen running (Phase 12)</td></tr>
+</table>
+</div>
+
+<h2 id="checks">Checks</h2>
+<div class="grid2">
+  <div class="card">
+    <b>Implementation plan (completeness checker)</b> <span class="pass">✓</span>
+    <ul>
+      <li>76 of 76 steps (100%), with code spot-checked for every group.</li>
+      <li>Deviations, all acceptable:
+        <ul><li><code>test_scene_migrations.py</code> needed no change;</li><li>the race test runs at the service level, not over HTTP.</li></ul>
+      </li>
+    </ul>
+  </div>
+  <div class="card">
+    <b>Standards compliance</b> ⚠️
+    <p style="margin:6px 0">Mostly compliant: 19 of the 19 standards that apply are followed. Info notes:</p>
+    <ul>
+      <li>the counted-attendance rule is duplicated;</li>
+      <li><code>SECTION_LABEL</code> is duplicated;</li>
+      <li>some changes are formatter-only;</li>
+      <li>one docstring line is too long.</li>
+    </ul>
+  </div>
+  <div class="card">
+    <b>Documentation</b> <span class="pass">✓ Complete</span>
+    <ul>
+      <li><code>architecture.md</code> has the plans and statistics section and the 0122 runbook;</li>
+      <li><code>INDEX.md</code> matches it.</li>
+    </ul>
+    Minor gaps:
+    <ul>
+      <li>the work log does not explicitly close the GroupFormDescription question (W9);</li>
+      <li>the Standards Reading Log section is still a placeholder.</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="tests">Test suite</h2>
+<div class="card">
+<p style="margin-top:0">The verification phase skipped the full-suite run (<code>skip_test_suite: true</code>); the suites ran in implementation group 10.</p>
+<table>
+  <tr><th>Suite</th><th>Result</th><th>Comparison with baseline</th></tr>
+  <tr><td>Backend full suite</td><td>2369 passed / 3 failed</td><td>The 2 failures caused by this feature were fixed. Only the stale 0053 test still fails, and it was already failing.</td></tr>
+  <tr><td>Frontend vitest</td><td>26 failures in 11 files</td><td>18 baseline failures plus 8 that come from earlier committed changes (commit 6022a66 and SearchView), not from this feature.</td></tr>
+  <tr><td>mypy</td><td>15</td><td>Same as the baseline.</td></tr>
+  <tr><td>ruff (<code>app tests</code>)</td><td>28</td><td>Baseline is 34. None of the 28 is in a feature file.</td></tr>
+  <tr><td>eslint</td><td>40</td><td>Baseline is 39. The extra finding is not in a feature file but is not identified (warning W8).</td></tr>
+  <tr><td>typecheck</td><td>0</td><td>—</td></tr>
+</table>
+<p style="margin-bottom:0">The verification agents re-ran the targeted tests: reality check — backend 293 passed, frontend 86 passed; production check — 39 passed.</p>
+</div>
+
+<h2 id="reviews">Optional reviews (first cycle)</h2>
+<div class="card">
+<table>
+  <tr><th>Review</th><th>Status</th><th>Critical</th><th>Warnings</th><th>Info</th><th>Report</th></tr>
+  <tr><td>Code review</td><td>issues_found</td><td>0</td><td>2</td><td>12</td><td><a href="code-review-report.md" target="_blank" rel="noopener">md ↗</a></td></tr>
+  <tr><td>Pragmatic</td><td>appropriate</td><td>0</td><td>2</td><td>6</td><td><a href="pragmatic-review.md" target="_blank" rel="noopener">md ↗</a></td></tr>
+  <tr><td>Production readiness</td><td>GO, with concerns, about 90%</td><td>0</td><td>2</td><td>4</td><td><a href="production-readiness-report.md" target="_blank" rel="noopener">md ↗</a></td></tr>
+  <tr><td>Reality check</td><td>issues found; code complete, not seen running</td><td>0</td><td>2</td><td>5</td><td><a href="reality-check.md" target="_blank" rel="noopener">md ↗</a></td></tr>
+  <tr><td>Completeness</td><td>passed_with_issues</td><td>0</td><td>2</td><td>7</td><td><a href="completeness-report.md" target="_blank" rel="noopener">md ↗</a></td></tr>
+</table>
+<p style="margin-bottom:0">Visual fidelity has not been checked yet; Phase 12 (E2E) will produce <code>visual-fidelity.md</code>. Re-check after fixes: <a href="code-review-reverify.md" target="_blank" rel="noopener">code-review-reverify.md ↗</a></p>
+</div>
+
+<h2 id="findings">Findings (deduplicated, sorted by severity)</h2>
+<div class="card">
+<p style="margin-top:0" class="meta">No critical findings. Status reflects the Fix &amp; Re-Verification History; resolved rows are dimmed.</p>
+<table>
+  <tr><th>#</th><th>Severity</th><th>Issue</th><th>Location</th><th>Status</th></tr>
+  <tr class="done"><td>W1</td><td><span class="sev warning">warning</span></td><td class="issue">(code, production) The hand-over stats <code>recent</code> EXISTS is correlated per row, and <code>inventory_entries.reservation_id</code> and <code>reservations.term_id</code> have no index. Fix: rewrite it as an uncorrelated <code>IN (select …)</code>, and add partial indexes CONCURRENTLY in a new revision.</td><td><code>inventory/application/hand_over_stats.py:42-71</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr class="done"><td>W2</td><td><span class="sev warning">warning</span></td><td class="issue">(production) The owner and admin stats reads have no statement timeout. Fix: <code>SET LOCAL statement_timeout</code>, as <code>app/search</code> does.</td><td><code>pages/application/account_reads.py</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr class="done"><td>W3</td><td><span class="sev warning">warning</span></td><td class="issue">(code) The admin panel copy uses the second person („Twoje”). Fix: third-person copy for <code>audience="admin"</code>.</td><td><code>OrganizationStatsPanel.tsx:12-13,50</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>W4</td><td><span class="sev warning">warning</span></td><td class="issue">(reality) The feature has not run in the real app: the local database is at 0121 and the backend runs old code. Fix: <code>alembic upgrade head</code>, restart, then click through (Phase 12).</td><td>environment</td><td><span class="st open">open</span></td></tr>
+  <tr><td>W5</td><td><span class="sev warning">warning</span></td><td class="issue">(reality) The commit depends on the untracked <code>AccountProfileSection.tsx</code>. Fix: commit them together.</td><td><code>AccountView.tsx</code></td><td><span class="st open">open</span></td></tr>
+  <tr><td>W6</td><td><span class="sev warning">warning</span></td><td class="issue">(pragmatic) Tests that create more than 3 groups per user need <code>set_plan_limits</code>, which caused regressions twice. Fix: a standard in <code>backend-testing.md</code>, if the user approves.</td><td><code>tests/conftest.py</code></td><td><span class="st open">open — standards suggestion</span></td></tr>
+  <tr><td>W7</td><td><span class="sev warning">warning</span></td><td class="issue">(pragmatic) <code>api/organizations.ts</code> is mocked in 17 test files. Fix: a possible future standard; nothing to change now.</td><td>frontend tests</td><td><span class="st open">open — optional</span></td></tr>
+  <tr class="done"><td>W8</td><td><span class="sev warning">warning</span></td><td class="issue">(completeness) ESLint 40 vs 39: the extra finding is not named.</td><td>work-log</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr class="done"><td>W9</td><td><span class="sev warning">warning</span></td><td class="issue">(completeness) GroupFormDescription is not explicitly closed in the work log. Group 10 found it pre-existing (the label changed in commit 6022a66).</td><td>work-log</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr class="done"><td>I1</td><td><span class="sev info">info</span></td><td class="issue">The counted-attendance rule exists in two copies, SQL and Python. Fix: a parity test or a shared column helper. (Raised by 4 reviews.)</td><td><code>organizer_stats.py:64-73</code>, <code>repository._counted_attendance</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr class="done"><td>I2</td><td><span class="sev info">info</span></td><td class="issue"><code>_require_group_slot</code> raises the 409 without <code>db.rollback()</code>, so the Party lock is held until the session closes.</td><td><code>circles.py:84-90</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr class="done"><td>I3</td><td><span class="sev info">info</span></td><td class="issue">A repeat <code>/mine</code> call now moderates the name first: a failing name gives 400 instead of the existing group, and <code>architecture.md</code> does not mention it.</td><td><code>circles.py:133-134</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr class="done"><td>I4</td><td><span class="sev info">info</span></td><td class="issue">The <code>lock_owner_party</code> docstring is stale; the lock is now also the group-cap lock.</td><td><code>repository.py:823</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I5</td><td><span class="sev info">info</span></td><td class="issue">The 0122 downgrade could restore the settings values from the USER plan row (optional).</td><td><code>0122_account_plans.py:89-104</code></td><td><span class="st wontfix">won't fix</span></td></tr>
+  <tr class="done"><td>I6</td><td><span class="sev info">info</span></td><td class="issue">The admin stats query fires while <code>useMyOrganization</code> is still loading, so an admin who owns the page sends one wasted request.</td><td><code>PublicOrganizationPage.tsx:28-29</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr class="done"><td>I7</td><td><span class="sev info">info</span></td><td class="issue"><code>MY_PLAN_KEY</code> is not invalidated on a group-create 409.</td><td><code>AppDataContext.tsx:428</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr class="done"><td>I8</td><td><span class="sev info">info</span></td><td class="issue">PlansPage's <code>role="status"</code> mounts together with its text, so it may not be announced.</td><td><code>PlansPage.tsx:233-237</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I9</td><td><span class="sev info">info</span></td><td class="issue">Hard-coded hex colours in PlansPage, consistent with SettingsPage.</td><td><code>PlansPage.tsx:18-56</code></td><td><span class="st accepted">accepted</span></td></tr>
+  <tr class="done"><td>I10</td><td><span class="sev info">info</span></td><td class="issue">An empty corner <code>&lt;th&gt;</code> in the stats table.</td><td><code>OrganizationStatsPanel.tsx:70</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I11</td><td><span class="sev info">info</span></td><td class="issue"><code>SECTION_LABEL</code>/<code>FOCUS_RING</code> are duplicated in 4 files.</td><td>account and organization-public</td><td><span class="st accepted">accepted</span></td></tr>
+  <tr><td>I12</td><td><span class="sev info">info</span></td><td class="issue">Owner stats accept <code>mcp:read</code> through row 49 (a decision for the user).</td><td><code>pages/router/account.py:37-46</code></td><td><span class="st accepted">accepted (user decision)</span></td></tr>
+  <tr class="done"><td>I13</td><td><span class="sev info">info</span></td><td class="issue">Dead re-exports <code>limits_for</code>/<code>PlanLimits</code> in pages <code>plans_acl</code>.</td><td><code>pages/infrastructure/plans_acl.py</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I14</td><td><span class="sev info">info</span></td><td class="issue"><code>PlanLimits.code</code> is never read.</td><td><code>plans/service.py</code></td><td><span class="st accepted">accepted</span></td></tr>
+  <tr><td>I15</td><td><span class="sev info">info</span></td><td class="issue">Formatter-only hunks, which add review noise.</td><td><code>circles.py</code>, <code>router/circles.py</code>, <code>inventory_bridge.py</code></td><td><span class="st accepted">accepted</span></td></tr>
+  <tr><td>I16</td><td><span class="sev info">info</span></td><td class="issue">The genitive „1 vs many” rule is written 3 times.</td><td><code>groupLimit.ts</code>, <code>planUsage.ts</code>, <code>circles.py</code></td><td><span class="st accepted">accepted</span></td></tr>
+  <tr><td>I17</td><td><span class="sev info">info</span></td><td class="issue">The <code>GroupLimitTail</code> type mixes a flag with display text.</td><td><code>groupLimit.ts</code></td><td><span class="st accepted">accepted</span></td></tr>
+  <tr><td>I18</td><td><span class="sev info">info</span></td><td class="issue"><code>EMPTY_ORGANIZER_STATS</code> is passed through 2 facades.</td><td><code>groups/service.py</code>, <code>pages/groups_acl.py</code></td><td><span class="st accepted">accepted</span></td></tr>
+  <tr class="done"><td>I19</td><td><span class="sev info">info</span></td><td class="issue"><code>createCircle</code> is unused and would now return 403.</td><td><code>api/groups.ts</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I20</td><td><span class="sev info">info</span></td><td class="issue">The static „Do 10 grup” can drift from the admin-set limit.</td><td><code>AccountProfileSection.tsx:17,111</code></td><td><span class="st accepted">accepted</span></td></tr>
+  <tr class="done"><td>I21</td><td><span class="sev info">info</span></td><td class="issue">The item counts are tested only with hand-built ledger rows; no test runs a real take and confirm.</td><td><code>test_organization_stats.py</code></td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I22</td><td><span class="sev info">info</span></td><td class="issue">Other „Dodaj grupę” entry points (Start, <code>/add</code>) are not blocked in advance (by decision); the server returns 409.</td><td>—</td><td><span class="st accepted">accepted</span></td></tr>
+  <tr><td>I23</td><td><span class="sev info">info</span></td><td class="issue">Pre-existing: <code>get_own_circle</code> returns 404 when the first leadership points at a deleted group.</td><td><code>circles.py</code></td><td><span class="st accepted">accepted</span></td></tr>
+  <tr><td>I24</td><td><span class="sev info">info</span></td><td class="issue">The downgrade loses the per-plan limits (documented).</td><td>runbook</td><td><span class="st accepted">accepted</span></td></tr>
+  <tr><td>I25</td><td><span class="sev info">info</span></td><td class="issue">The old web's settings save returns 400 between the backend and web deploys (documented).</td><td>runbook</td><td><span class="st accepted">accepted</span></td></tr>
+  <tr><td>I26</td><td><span class="sev info">info</span></td><td class="issue">One docstring line is too long, and the work log's Standards Reading Log is a placeholder.</td><td><code>scenes/service.py:11</code>, work-log</td><td><span class="st accepted">accepted</span></td></tr>
+</table>
+</div>
+
+<h2 id="history">Fix &amp; Re-Verification History</h2>
+<div class="card">
+<b>The user's decisions in cycle 1:</b>
+<ul>
+  <li>apply the recommended fixes;</li>
+  <li>use third-person admin copy;</li>
+  <li>keep <code>mcp:read</code> access to the owner stats (I12 is accepted, no change).</li>
+</ul>
+<table>
+  <tr><th>Issue</th><th>Fix</th><th>Re-check</th></tr>
+  <tr><td>W1</td><td><code>recent</code> rewritten as an uncorrelated <code>IN (select …)</code>; migration 0123 adds partial <code>ix_reservations_term_id</code> and <code>ix_inventory_entries_reservation_id</code>, built CONCURRENTLY; both indexes declared in the models; migration test added.</td><td><span class="st resolved">✓ resolved</span> reverify review plus <code>test_hand_over_stats_migration</code></td></tr>
+  <tr><td>N1 <span class="meta">(found in re-check)</span></td><td>The subquery read every ledger entry from the last 30 days. It is now limited to the meetings' own reservations (<code>at_meetings</code>).</td><td><span class="st resolved">✓ resolved</span> 19 targeted tests pass</td></tr>
+  <tr><td>W2</td><td><code>SET LOCAL statement_timeout = '5s'</code> on both stats reads; error 57014 becomes a 503. Statement-count pins updated: owner 6, admin 5.</td><td><span class="st resolved">✓ resolved</span> 503 test</td></tr>
+  <tr><td>W3</td><td>Third-person admin copy („tej organizacji”).</td><td><span class="st resolved">✓ resolved</span> tests</td></tr>
+  <tr><td>W8</td><td>The extra eslint finding does not exist: HEAD also has 40, so the 39 baseline was out of date.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>W9</td><td>The GroupFormDescription failure was already there: the label changed in commit 6022a66. Recorded in the work log.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I1</td><td>Parity test between the two copies of the counted-attendance rule.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I2</td><td>Rollback before the group-cap 409.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>N2 <span class="meta">(found in re-check)</span></td><td>The 409 message is now built before the rollback.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I3</td><td><code>architecture.md</code> now says a repeat <code>/mine</code> moderates the name first.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I4</td><td>Docstring updated.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I6</td><td>The admin stats read waits for <code>useMyOrganization</code>.</td><td><span class="st resolved">✓ resolved</span> test</td></tr>
+  <tr><td>I7</td><td><code>MY_PLAN_KEY</code> is invalidated on a 409.</td><td><span class="st resolved">✓ resolved</span> test</td></tr>
+  <tr><td>I8</td><td>The status region stays mounted.</td><td><span class="st resolved">✓ resolved</span> test</td></tr>
+  <tr><td>I10</td><td>The corner cell is now <code>&lt;td&gt;</code>.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I13</td><td>Dead re-exports removed.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I19</td><td><code>createCircle</code> removed.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I21</td><td>Real take → confirm stats test added.</td><td><span class="st resolved">✓ resolved</span></td></tr>
+  <tr><td>I26</td><td>The work log's Standards Reading Log placeholder is still there; the standards are listed in every group entry.</td><td><span class="st accepted">accepted</span></td></tr>
+  <tr><td>W6</td><td>Standard <code>set_plan_limits</code> documentation</td><td><span class="st open">open</span> I will suggest it as a standards update</td></tr>
+  <tr><td>W7</td><td>Suggested standard: a read used by only one or two views gets its own api module.</td><td><span class="st open">open</span> optional future standard</td></tr>
+  <tr><td>I5</td><td>Downgrade restoring the old settings values from the plan rows</td><td><span class="st wontfix">won't fix</span> the downgrade is lossy and documented</td></tr>
+  <tr><td>I9, I11, I14–I18, I20, I22–I25</td><td>Style and duplication notes, decisions already taken, documented risks.</td><td><span class="st accepted">accepted</span></td></tr>
+</table>
+<p><b>Fix tests:</b></p>
+<ul>
+  <li>backend: 41 + 139 passed during the fixes, then 19 targeted tests passed after N1/N2;</li>
+  <li>frontend: 166 passed and 7 failed, all 7 the known AppPage baseline failures;</li>
+  <li>typecheck 0, mypy 15, ruff clean.</li>
+</ul>
+<p style="margin-bottom:0">Re-check report: <a href="code-review-reverify.md" target="_blank" rel="noopener"><code>verification/code-review-reverify.md</code> ↗</a></p>
+</div>
+
+<h2 id="recs">Recommendations (from cycle 1)</h2>
+<div class="card">
+<ol style="margin:0">
+  <li>Fix W1 (uncorrelated query + indexes), W2 (statement timeout), I2 (rollback), I4, I7, I8, I10, I13, I19, I1 (parity test), I21 (real-flow stats test), W8/W9 (work log).</li>
+  <li>Ask the user about W3 (admin copy) and I12 (whether owner stats accept <code>mcp:read</code>).</li>
+  <li>Apply the migration locally and verify in Phase 12 (W4).</li>
+  <li>Commit <code>AccountProfileSection.tsx</code> together with this feature (W5).</li>
+</ol>
+</div>
+
+<h2 id="checklist">Verification checklist</h2>
+<div class="card">
+<ul style="list-style:none;padding-left:0;margin:0">
+  <li><span class="pass">✓</span> Completeness checker run, report on disk</li>
+  <li><span class="pass">✓</span> Test suite: skipped in verification (passed in implementation group 10)</li>
+  <li><span class="pass">✓</span> Code review, pragmatic review, production readiness and reality check run; all reports on disk</li>
+  <li><span class="pass">✓</span> Overall status determined</li>
+</ul>
+</div>
+
+</main>
+</body>
+</html>

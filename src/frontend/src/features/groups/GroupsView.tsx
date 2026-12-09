@@ -1,14 +1,18 @@
 import { useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "../../routing/navigation";
 import { deleteGroup, type GroupResponse } from "../../api/groups";
 import { serverMessageOr } from "../../api/problem";
 import { ModalSheet } from "../../components/shared/ModalSheet";
 import { CopyIcon, FamilyIcon, PencilIcon, TrashIcon } from "../../components/shared/appIcons";
 import { useJoinCode } from "../../hooks/useJoinCode";
+import { MY_PLAN_KEY } from "../../hooks/myPlanKey";
+import { useMyPlan } from "../../hooks/useMyPlan";
 import { groupDetailsPath, groupEditPath, groupTermsPath, viewPath } from "../../routing/paths";
 import { formatPrice } from "../../utils/appHelpers";
 import { useAppData } from "../panel/appDataStore";
 import { DeleteGroupDialog } from "./DeleteGroupDialog";
+import { groupLimitHint } from "./groupLimit";
 import { GroupScene } from "./GroupScene";
 import { JoinCodeCard } from "./JoinCodeCard";
 
@@ -202,12 +206,60 @@ function GroupCard({
   );
 }
 
+const GROUP_LIMIT_HINT_ID = "group-limit-hint";
+const HEADER_ADD = "flex min-h-11 flex-none items-center rounded-full px-4 text-sm font-extrabold";
+const EMPTY_ADD =
+  "mt-5 flex min-h-12 w-full max-w-90 items-center justify-center rounded-full text-base font-extrabold";
+
+/** A create action at the plan's group limit: focusable, described by the
+ * limit hint, and inert on click; the server 409 stays the real guard. */
+function DisabledAddGroup({ label, className }: { label: string; className: string }) {
+  return (
+    <button
+      type="button"
+      aria-disabled="true"
+      aria-describedby={GROUP_LIMIT_HINT_ID}
+      onClick={(event) => event.preventDefault()}
+      className={`${className} cursor-not-allowed bg-line text-ink-soft ${FOCUS}`}
+    >
+      {label}
+    </button>
+  );
+}
+
+function GroupLimitHint({ message, tail, className }: ReturnType<typeof groupLimitHint> & { className: string }) {
+  return (
+    <p id={GROUP_LIMIT_HINT_ID} className={`text-sm leading-normal text-ink-soft ${className}`}>
+      {message}
+      {tail === "upgrade" ? (
+        <>
+          {" "}
+          Usuń grupę albo{" "}
+          <Link to={viewPath("organization")} className={`rounded font-bold text-primary-fg underline ${FOCUS}`}>
+            załóż organizację
+          </Link>
+          .
+        </>
+      ) : (
+        tail && ` ${tail}`
+      )}
+    </p>
+  );
+}
+
 /** `/groups` ("Moje grupy"): the groups the caller leads as cards with their
  * scene and facts, „+ Termin” straight into the term form with the
  * group picked, and the rest (join code, edit, members, delete) behind „⋯”.
  * Their terms stay on `/meetings`. */
 export function GroupsView() {
   const { myGroups, load, showToast, selectTermGroup } = useAppData();
+  const queryClient = useQueryClient();
+  const { data: plan } = useMyPlan();
+  // While loading or on error the normal links render.
+  const limit =
+    plan && plan.usage.groups >= plan.limits.groups
+      ? groupLimitHint(plan.usage.groups, plan.limits.groups, plan.plan, plan.name)
+      : null;
   const [sheetGroup, setSheetGroup] = useState<GroupResponse | null>(null);
   const [pendingDeleteGroup, setPendingDeleteGroup] = useState<GroupResponse | null>(null);
   const deleteFailedRef = useRef(false);
@@ -222,7 +274,7 @@ export function GroupsView() {
     }
     deleteFailedRef.current = false;
     showToast("Usunięto grupę");
-    await load({ silent: true });
+    await Promise.all([load({ silent: true }), queryClient.invalidateQueries({ queryKey: [MY_PLAN_KEY] })]);
     setPendingDeleteGroup(null);
   }
 
@@ -244,15 +296,16 @@ export function GroupsView() {
             Moje grupy
           </h1>
         </div>
-        {hasGroups && (
-          <Link
-            to={viewPath("groups/new")}
-            className={`flex min-h-11 flex-none items-center rounded-full bg-primary px-4 text-sm font-extrabold text-on-primary ${FOCUS}`}
-          >
-            + Dodaj grupę
-          </Link>
-        )}
+        {hasGroups &&
+          (limit ? (
+            <DisabledAddGroup label="+ Dodaj grupę" className={HEADER_ADD} />
+          ) : (
+            <Link to={viewPath("groups/new")} className={`${HEADER_ADD} bg-primary text-on-primary ${FOCUS}`}>
+              + Dodaj grupę
+            </Link>
+          ))}
       </div>
+      {hasGroups && limit && <GroupLimitHint {...limit} className="-mt-1 mb-4 w-full" />}
 
       {!hasGroups ? (
         <section className="flex flex-col items-center rounded-[28px] border border-line bg-paper px-5 py-6 text-center">
@@ -279,12 +332,16 @@ export function GroupsView() {
               </li>
             ))}
           </ol>
-          <Link
-            to={viewPath("groups/new")}
-            className={`mt-5 flex min-h-12 w-full max-w-90 items-center justify-center rounded-full bg-primary text-base font-extrabold text-on-primary ${FOCUS}`}
-          >
-            + Załóż grupę
-          </Link>
+          {limit ? (
+            <>
+              <DisabledAddGroup label="+ Załóż grupę" className={EMPTY_ADD} />
+              <GroupLimitHint {...limit} className="mt-2 max-w-90" />
+            </>
+          ) : (
+            <Link to={viewPath("groups/new")} className={`${EMPTY_ADD} bg-primary text-on-primary ${FOCUS}`}>
+              + Załóż grupę
+            </Link>
+          )}
         </section>
       ) : (
         <div className="grid grid-cols-1 gap-3 @3xl:grid-cols-2 @3xl:gap-4">

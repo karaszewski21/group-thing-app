@@ -80,8 +80,9 @@ async def _group_response(
 
 @router.post("/api/groups", response_model=GroupResponse, status_code=status.HTTP_201_CREATED)
 async def create_circle(
-    body: CreateCircleRequest, db: DbSession, storage: Storage, principal: EditPrincipal
+    body: CreateCircleRequest, db: DbSession, storage: Storage, principal: ModerationPrincipal
 ) -> GroupResponse:
+    """ADMIN-only leaderless create, outside the group cap."""
     group = await service.create_circle(db, body)
     return await _group_response(db, group, storage)
 
@@ -370,9 +371,7 @@ async def get_group(
     return response
 
 
-@router.get(
-    "/api/groups/{group_id}/exchange-summary", response_model=GroupExchangeSummaryResponse
-)
+@router.get("/api/groups/{group_id}/exchange-summary", response_model=GroupExchangeSummaryResponse)
 async def get_exchange_summary(
     group_id: uuid.UUID, db: DbSession, principal: ReadPrincipal
 ) -> GroupExchangeSummaryResponse:

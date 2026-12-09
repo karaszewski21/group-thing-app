@@ -20,6 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth_deps import Principal
 from app.core.errors import AccessDeniedException, EntityNotFoundException
+from app.inventory.application.hand_over_stats import (
+    HandOverCounts,
+    count_fulfilled_hand_overs,
+)
 from app.inventory.application.identity import (
     find_user_id_by_principal,
     get_user_id_by_principal,
@@ -83,11 +87,13 @@ from app.inventory.models import InventoryItem, Reservation
 
 __all__ = [
     "AvailableItemView",
+    "HandOverCounts",
     "newest_open_reservation_starts_at",
     "cancel_exchange",
     "cancel_reservation",
     "cancel_reservations_without_commit",
     "confirm_reservation",
+    "count_fulfilled_hand_overs",
     "create_inventory",
     "create_reservation",
     "fulfill_exchange",

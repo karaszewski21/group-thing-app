@@ -59,10 +59,10 @@ from ..infrastructure import (
     inventory_bridge,
     notifications_bridge,
     organizations_acl,
+    plans_acl,
     points_acl,
     product_bridge,
     repository,
-    settings_acl,
 )
 from ..infrastructure.notifications_bridge import NotificationKind
 from ..models import (
@@ -359,9 +359,12 @@ async def set_item_featured(
     """Features or unfeatures one of the caller's own listed items. Featuring
     an already featured item keeps its `featured_at` and skips the cap;
     unfeaturing is always allowed. A hidden item is a 404 before the 403.
+    The cap is the caller's plan limit, read only when a new item is
+    featured.
 
-    Lock order owner Party (`FOR NO KEY UPDATE`, the cap mutex) -> item ->
-    preference; point accounts are never taken."""
+    Lock order owner Party (`FOR NO KEY UPDATE`, the cap mutex) -> plan
+    reads (no locks) -> item -> preference; point accounts are never
+    taken."""
     profile = await get_profile_by_principal(db, principal)
     async with mapped_transaction_conflicts(db):
         await require_item_visible(db, item_id, profile.party_id)
@@ -377,7 +380,7 @@ async def set_item_featured(
         if preference is None:
             raise BusinessConflictException("Wystaw rzecz, aby ją wyróżnić.")
         if featured and preference.featured_at is None:
-            limit = await settings_acl.max_featured_items(db)
+            limit = (await plans_acl.limits_for(db, profile.party_id)).featured
             if limit == 0:
                 raise BusinessConflictException("Wyróżnianie rzeczy jest teraz wyłączone.")
             others = await repository.count_other_featured_preferences(

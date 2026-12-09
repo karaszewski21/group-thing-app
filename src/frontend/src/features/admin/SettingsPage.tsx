@@ -1,4 +1,4 @@
-import { Box, Button, Heading, Input, Text } from "@chakra-ui/react";
+import { Box, Button, Heading, Text } from "@chakra-ui/react";
 import { useRef, useState, type ReactNode } from "react";
 import type { MeetingAvatarResponse } from "../../api/scenes";
 import type { AppSettingsResponse, AppSettingsUpdateRequest } from "../../api/settings";
@@ -6,14 +6,7 @@ import { PrimaryButton } from "../../components/shared/PrimaryButton";
 import { useAppSettings } from "../../hooks/useAppSettings";
 import { useSceneTemplates } from "../../hooks/useSceneTemplates";
 import { FittedImage, SceneAvatar } from "../scenes/SceneAvatar";
-import { parseMaxFeaturedItems, parseMaxUserScenes } from "./settingsForm";
 
-const FIELD_ID = "settings-max-featured-items";
-const HELP_ID = `${FIELD_ID}-help`;
-const ERROR_ID = `${FIELD_ID}-error`;
-const SCENES_FIELD_ID = "settings-max-user-scenes";
-const SCENES_HELP_ID = `${SCENES_FIELD_ID}-help`;
-const SCENES_ERROR_ID = `${SCENES_FIELD_ID}-error`;
 const SCENE_FIELD_ID = "settings-default-scene";
 const SCENE_LEGEND_ID = `${SCENE_FIELD_ID}-legend`;
 const SCENE_HELP_ID = `${SCENE_FIELD_ID}-help`;
@@ -36,7 +29,6 @@ const fieldsetProps = {
   pb: "16px",
   mb: "20px",
 } as const;
-const labelStyle = { fontSize: "14px", fontWeight: 600, color: "#334155", display: "block", marginBottom: "6px" };
 const selectStyle = {
   border: "1px solid #CBD5E1",
   borderRadius: "8px",
@@ -98,17 +90,11 @@ export function SettingsPage() {
 }
 
 interface SettingsDraft {
-  raw: string;
   sceneId: string | null;
-  scenesRaw: string;
 }
 
 function seedDraft(settings: AppSettingsResponse): SettingsDraft {
-  return {
-    raw: String(settings.max_featured_items),
-    sceneId: settings.default_scene_template_id,
-    scenesRaw: String(settings.max_user_scenes),
-  };
+  return { sceneId: settings.default_scene_template_id };
 }
 
 function SettingsEditor({
@@ -124,7 +110,7 @@ function SettingsEditor({
   saved: boolean;
   onEdit: () => void;
   onSave: (request: AppSettingsUpdateRequest) => Promise<void>;
-  /** The meeting-avatar block, which saves on its own; it sits between the default scene and the scene limit. */
+  /** The meeting-avatar block, which saves on its own; it sits after the default scene. */
   avatarBlock: ReactNode;
 }) {
   const { data: scenes } = useSceneTemplates();
@@ -135,8 +121,6 @@ function SettingsEditor({
   const [appliedOwnAvatarAt, setAppliedOwnAvatarAt] = useState(ownAvatarAt);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const { value, error } = parseMaxFeaturedItems(draft.raw);
-  const { value: scenesValue, error: scenesError } = parseMaxUserScenes(draft.scenesRaw);
 
   // A new stored version (an own save, an avatar write) re-seeds the form
   // only while nothing is being edited, so an unsaved draft survives it.
@@ -160,14 +144,11 @@ function SettingsEditor({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (value === null || scenesValue === null) return;
     setSaving(true);
     setSaveError(null);
     try {
       await onSave({
-        max_featured_items: value,
         default_scene_template_id: draft.sceneId,
-        max_user_scenes: scenesValue,
         updated_at: seededAt,
       });
       setDirty(false);
@@ -191,35 +172,6 @@ function SettingsEditor({
       p={{ base: "18px", md: "32px" }}
       mb="16px"
     >
-      <Box as="fieldset" {...fieldsetProps}>
-        <Box as="legend" fontWeight="700" fontSize="15px" color="#0F172A" px="6px">
-          Wyróżnione rzeczy
-        </Box>
-        <label htmlFor={FIELD_ID} style={labelStyle}>
-          Limit wyróżnionych rzeczy
-        </label>
-        <Input
-          id={FIELD_ID}
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          maxW="140px"
-          value={draft.raw}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${HELP_ID} ${ERROR_ID}` : HELP_ID}
-          onChange={(e) => edit({ raw: e.target.value })}
-        />
-        <Text id={HELP_ID} fontSize="12.5px" color="#64748B" mt="6px">
-          Ile rzeczy jeden użytkownik może wyróżnić naraz (0–20). 0 = wyróżnianie wyłączone. Po zmniejszeniu limitu
-          istniejące wyróżnienia zostają.
-        </Text>
-        {error && (
-          <Text id={ERROR_ID} role="alert" fontSize="13px" fontWeight="600" color="#B23B3B" mt="6px">
-            {error}
-          </Text>
-        )}
-      </Box>
-
       <Box as="fieldset" {...fieldsetProps}>
         <Box as="legend" id={SCENE_LEGEND_ID} fontWeight="700" fontSize="15px" color="#0F172A" px="6px">
           Domyślna scena
@@ -256,36 +208,7 @@ function SettingsEditor({
 
       {avatarBlock}
 
-      <Box as="fieldset" {...fieldsetProps}>
-        <Box as="legend" fontWeight="700" fontSize="15px" color="#0F172A" px="6px">
-          Sceny użytkowników
-        </Box>
-        <label htmlFor={SCENES_FIELD_ID} style={labelStyle}>
-          Limit scen na użytkownika
-        </label>
-        <Input
-          id={SCENES_FIELD_ID}
-          type="text"
-          inputMode="numeric"
-          pattern="[0-9]*"
-          maxW="140px"
-          value={draft.scenesRaw}
-          aria-invalid={scenesError ? true : undefined}
-          aria-describedby={scenesError ? `${SCENES_HELP_ID} ${SCENES_ERROR_ID}` : SCENES_HELP_ID}
-          onChange={(e) => edit({ scenesRaw: e.target.value })}
-        />
-        <Text id={SCENES_HELP_ID} fontSize="12.5px" color="#64748B" mt="6px">
-          Ile własnych scen może utworzyć jeden użytkownik (0–100). Obniżenie limitu zostawia istniejące sceny;
-          użytkownicy powyżej limitu nie dodadzą nowych.
-        </Text>
-        {scenesError && (
-          <Text id={SCENES_ERROR_ID} role="alert" fontSize="13px" fontWeight="600" color="#B23B3B" mt="6px">
-            {scenesError}
-          </Text>
-        )}
-      </Box>
-
-      <PrimaryButton type="submit" loading={saving} disabled={value === null || scenesValue === null}>
+      <PrimaryButton type="submit" loading={saving}>
         Zapisz
       </PrimaryButton>
       {saveError && (

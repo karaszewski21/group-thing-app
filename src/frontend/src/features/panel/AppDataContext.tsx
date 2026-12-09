@@ -5,6 +5,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { NOTIFICATIONS_KEY } from "../../hooks/useNotifications";
 import { subscribePendingActionResolved } from "../../components/layout/pending/pendingActionResolved";
+import { MY_PLAN_KEY } from "../../hooks/myPlanKey";
 import { MY_PLEDGES_KEY } from "../../hooks/useMyPledges";
 import { NEEDED_ITEMS_KEY } from "../../hooks/useNeededItems";
 import { MY_ITEMS_PAGE_KEY } from "../../hooks/useMyItemsPage";
@@ -424,9 +425,11 @@ function useAppDataValue() {
       setGroupForm(emptyGroupForm());
       navigate(viewPath("groups"));
       showToast("Dodano grupę");
-      await load();
+      await Promise.all([load(), queryClient.invalidateQueries({ queryKey: [MY_PLAN_KEY] })]);
     } catch (err) {
       setAddGroupError(serverMessageOr(err, "Nie udało się dodać grupy"));
+      // A 409 is the plan's group limit: refresh the usage behind the hint.
+      if (hasStatus(err, 409)) await queryClient.invalidateQueries({ queryKey: [MY_PLAN_KEY] });
     } finally {
       setBusy(false);
     }

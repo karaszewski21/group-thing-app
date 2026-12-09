@@ -24,10 +24,8 @@ vi.mock("../api/scenes", () => ({
 }));
 
 const SETTINGS: AppSettingsResponse = {
-  max_featured_items: 3,
   default_scene_template_id: null,
   meeting_avatar: null,
-  max_user_scenes: 20,
   updated_at: "2026-11-27T10:00:00",
 };
 
@@ -52,8 +50,6 @@ function template(id: string, name: string): SceneResponse {
 const CAMPFIRE = template("11111111-1111-4111-8111-111111111111", "Ognisko");
 const GYM = template("22222222-2222-4222-8222-222222222222", "Sala gimnastyczna");
 
-const LABEL = "Limit wyróżnionych rzeczy";
-const SCENES_LABEL = "Limit scen na użytkownika";
 const SAVE = "Zapisz";
 
 function renderPage(client = createTestQueryClient()) {
@@ -86,50 +82,28 @@ function imageFile(type = "image/png", size = 1024): File {
 }
 
 describe("SettingsPage", () => {
-  it("loads the settings and shows the limit as a text integer input", async () => {
+  it("has no plan limit fields and saves without limit keys", async () => {
+    vi.mocked(settingsApi.updateAppSettings).mockResolvedValue({ ...SETTINGS, updated_at: "2026-11-27T11:00:00" });
     renderPage();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Ustawienia" })).toBeInTheDocument();
     expect(screen.getByText("Ogólne ustawienia aplikacji")).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Wyróżnione rzeczy" })).toBeInTheDocument();
-    const input = screen.getByLabelText(LABEL);
-    expect(input).toHaveValue("3");
-    expect(input).toHaveAttribute("type", "text");
-    expect(input).toHaveAttribute("inputmode", "numeric");
-    expect(input).toHaveAttribute("pattern", "[0-9]*");
-    expect(
-      screen.getByText(
-        "Ile rzeczy jeden użytkownik może wyróżnić naraz (0–20). 0 = wyróżnianie wyłączone. Po zmniejszeniu limitu istniejące wyróżnienia zostają.",
-      ),
-    ).toBeInTheDocument();
-  });
+    await screen.findByRole("combobox", { name: SCENE_LABEL });
+    expect(screen.queryByLabelText("Limit wyróżnionych rzeczy")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Limit scen na użytkownika")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Wyróżnione rzeczy" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Sceny użytkowników" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
 
-  it("shows the ≤ 20 alert for 25 and disables save", async () => {
-    renderPage();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: SAVE }));
+    });
 
-    const input = await screen.findByLabelText(LABEL);
-    fireEvent.change(input, { target: { value: "25" } });
-
-    const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Limit wyróżnionych rzeczy musi być liczbą całkowitą ≤ 20.");
-    expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(input).toHaveAttribute("aria-describedby", expect.stringContaining(alert.id));
-    expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
-
-    fireEvent.change(input, { target: { value: "0" } });
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: SAVE })).toBeEnabled();
-  });
-
-  it.each(["abc", ""])("shows an inline error for %j", async (raw) => {
-    renderPage();
-
-    const input = await screen.findByLabelText(LABEL);
-    fireEvent.change(input, { target: { value: raw } });
-
-    expect(screen.getByRole("alert")).toHaveTextContent("Limit wyróżnionych rzeczy musi być liczbą całkowitą ≥ 0.");
-    expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
+    await waitFor(() => expect(settingsApi.updateAppSettings).toHaveBeenCalledTimes(1));
+    expect(Object.keys(vi.mocked(settingsApi.updateAppSettings).mock.calls[0][0]).sort()).toEqual([
+      "default_scene_template_id",
+      "updated_at",
+    ]);
   });
 
   it("sends the read updated_at and shows the server's 409 verbatim", async () => {
@@ -139,16 +113,16 @@ describe("SettingsPage", () => {
     );
     renderPage();
 
-    fireEvent.change(await screen.findByLabelText(LABEL), { target: { value: "5" } });
+    const select = await screen.findByRole("combobox", { name: SCENE_LABEL });
+    await waitFor(() => expect((select as HTMLSelectElement).options).toHaveLength(3));
+    fireEvent.change(select, { target: { value: CAMPFIRE.id } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: SAVE }));
     });
 
     await waitFor(() =>
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
-        max_featured_items: 5,
-        default_scene_template_id: null,
-        max_user_scenes: 20,
+        default_scene_template_id: CAMPFIRE.id,
         updated_at: SETTINGS.updated_at,
       }),
     );
@@ -183,9 +157,7 @@ describe("SettingsPage", () => {
 
     await waitFor(() =>
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
-        max_featured_items: 3,
         default_scene_template_id: GYM.id,
-        max_user_scenes: 20,
         updated_at: SETTINGS.updated_at,
       }),
     );
@@ -212,12 +184,10 @@ describe("SettingsPage", () => {
       vi.mocked(settingsApi.getAppSettings).mockResolvedValue(afterUpload);
       return afterUpload;
     });
-    vi.mocked(settingsApi.updateAppSettings).mockResolvedValue({ ...afterUpload, max_featured_items: 7 });
+    vi.mocked(settingsApi.updateAppSettings).mockResolvedValue({ ...afterUpload, default_scene_template_id: CAMPFIRE.id });
     renderPage();
 
-    const input = await screen.findByLabelText(LABEL);
-    fireEvent.change(input, { target: { value: "7" } });
-    const select = screen.getByRole("combobox", { name: SCENE_LABEL });
+    const select = await screen.findByRole("combobox", { name: SCENE_LABEL });
     await waitFor(() => expect((select as HTMLSelectElement).options).toHaveLength(3));
     fireEvent.change(select, { target: { value: CAMPFIRE.id } });
 
@@ -228,7 +198,6 @@ describe("SettingsPage", () => {
     await waitFor(() => expect(settingsApi.uploadMeetingAvatar).toHaveBeenCalledWith(file));
     expect(await screen.findByRole("button", { name: "Usuń (wróć do koloru marki)" })).toBeInTheDocument();
 
-    expect(screen.getByLabelText(LABEL)).toHaveValue("7");
     expect(screen.getByRole("combobox", { name: SCENE_LABEL })).toHaveValue(CAMPFIRE.id);
 
     await act(async () => {
@@ -236,9 +205,7 @@ describe("SettingsPage", () => {
     });
     await waitFor(() =>
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
-        max_featured_items: 7,
         default_scene_template_id: CAMPFIRE.id,
-        max_user_scenes: 20,
         updated_at: afterUpload.updated_at,
       }),
     );
@@ -252,18 +219,20 @@ describe("SettingsPage", () => {
     const client = createTestQueryClient();
     renderPage(client);
 
-    fireEvent.change(await screen.findByLabelText(LABEL), { target: { value: "9" } });
+    const select = await screen.findByRole("combobox", { name: SCENE_LABEL });
+    await waitFor(() => expect((select as HTMLSelectElement).options).toHaveLength(3));
+    fireEvent.change(select, { target: { value: GYM.id } });
 
     // Another admin saved meanwhile; the refetch brings their newer token.
     vi.mocked(settingsApi.getAppSettings).mockResolvedValue({
       ...SETTINGS,
-      max_featured_items: 4,
+      default_scene_template_id: CAMPFIRE.id,
       updated_at: "2026-11-27T14:00:00",
     });
     await act(async () => {
       await client.invalidateQueries({ queryKey: ["app-settings"] });
     });
-    expect(screen.getByLabelText(LABEL)).toHaveValue("9");
+    expect(screen.getByRole("combobox", { name: SCENE_LABEL })).toHaveValue(GYM.id);
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: SAVE }));
@@ -271,67 +240,11 @@ describe("SettingsPage", () => {
 
     await waitFor(() =>
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
-        max_featured_items: 9,
-        default_scene_template_id: null,
-        max_user_scenes: 20,
+        default_scene_template_id: GYM.id,
         updated_at: SETTINGS.updated_at,
       }),
     );
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
-  });
-
-  it("limit field parses, shows inline error and disables submit when invalid", async () => {
-    renderPage();
-
-    const input = await screen.findByLabelText(SCENES_LABEL);
-    expect(input).toHaveValue("20");
-    expect(input).toHaveAttribute("type", "text");
-    expect(input).toHaveAttribute("inputmode", "numeric");
-    expect(input).toHaveAttribute("pattern", "[0-9]*");
-    expect(
-      screen.getByText(
-        "Ile własnych scen może utworzyć jeden użytkownik (0–100). Obniżenie limitu zostawia istniejące sceny; użytkownicy powyżej limitu nie dodadzą nowych.",
-      ),
-    ).toBeInTheDocument();
-
-    fireEvent.change(input, { target: { value: "101" } });
-    const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Limit scen na użytkownika musi być liczbą całkowitą ≤ 100.");
-    expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(input).toHaveAttribute("aria-describedby", expect.stringContaining(alert.id));
-    expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
-
-    fireEvent.change(input, { target: { value: "x" } });
-    expect(screen.getByRole("alert")).toHaveTextContent("Limit scen na użytkownika musi być liczbą całkowitą ≥ 0.");
-    expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
-
-    fireEvent.change(input, { target: { value: "0" } });
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(input).not.toHaveAttribute("aria-invalid");
-    expect(screen.getByRole("button", { name: SAVE })).toBeEnabled();
-  });
-
-  it("submits max_user_scenes", async () => {
-    vi.mocked(settingsApi.updateAppSettings).mockResolvedValue({
-      ...SETTINGS,
-      max_user_scenes: 35,
-      updated_at: "2026-11-27T11:00:00",
-    });
-    renderPage();
-
-    fireEvent.change(await screen.findByLabelText(SCENES_LABEL), { target: { value: "35" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: SAVE }));
-    });
-
-    await waitFor(() =>
-      expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
-        max_featured_items: 3,
-        default_scene_template_id: null,
-        max_user_scenes: 35,
-        updated_at: SETTINGS.updated_at,
-      }),
-    );
   });
 
   it.each([

@@ -66,6 +66,12 @@ from app.groups.application.memberships import (
     list_memberships_for_party,
     list_term_attendees,
 )
+from app.groups.application.organizer_stats import (
+    EMPTY_ORGANIZER_STATS,
+    OrganizerStats,
+    StatPair,
+    organizer_stats,
+)
 from app.groups.application.owner_items import owner_item_counts
 from app.groups.application.pledges import (
     create_pledge,
@@ -130,6 +136,8 @@ from app.groups.infrastructure.locations_acl import (
 from app.groups.infrastructure.repository import (
     active_leadership_clause,
     active_membership_clause,
+    count_active_led_groups,
+    count_featured_preferences,
     count_owner_available_items_by_mode,
     count_owner_public_groups,
     count_owner_public_terms,
@@ -164,8 +172,11 @@ from app.groups.infrastructure.visibility import (
 __all__ = [
     "count_terms_by_group",
     "ChatAudience",
+    "EMPTY_ORGANIZER_STATS",
     "OpenEventReservationCounts",
+    "OrganizerStats",
     "ReservedByNames",
+    "StatPair",
     "VisibilityScope",
     "accept_swap_proposal",
     "active_leadership_clause",
@@ -179,6 +190,8 @@ __all__ = [
     "cancel_open_event_reservations",
     "cancel_transaction",
     "confirm_transaction",
+    "count_active_led_groups",
+    "count_featured_preferences",
     "count_open_event_reservations",
     "count_owner_available_items_by_mode",
     "count_owner_public_groups",
@@ -252,6 +265,7 @@ __all__ = [
     "list_group_terms_page",
     "list_my_terms_page",
     "location_ref_response",
+    "organizer_stats",
     "owner_item_counts",
     "owner_shares_group_with",
     "propose_item_swap",

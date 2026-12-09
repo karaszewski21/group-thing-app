@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
+import * as plansApi from "../api/plans";
+import type { MyPlanResponse } from "../api/plans";
 import * as pointsApi from "../api/points";
 import type { PointHistoryEntry, PointTransactionType, PointsSummary } from "../api/points";
 import type { Page } from "../api/pagination";
@@ -14,15 +16,30 @@ vi.mock("../api/points", () => ({
   getMyPointsHistory: vi.fn(),
 }));
 
+vi.mock("../api/plans", () => ({
+  getMyPlan: vi.fn(),
+}));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ token: "tok", username: "ania", permissions: [] }) }));
+
+const MY_PLAN: MyPlanResponse = {
+  plan: "USER",
+  name: "Użytkownik",
+  limits: { groups: 3, featured: 3, scenes: 3 },
+  usage: { groups: 1, featured: 0, scenes: 0 },
+  upgrade: { plan: "ORGANIZATION_BASIC", name: "Organizacja Basic", limits: { groups: 10, featured: 5, scenes: 10 } },
+};
+
 vi.mock("../features/panel/appDataStore", () => ({
   useAppData: () => ({
-    profile: { party_id: "p-1" },
+    profile: { party_id: "p-1", display_name: "Anna Nowak", bio: null },
     organizationSlug: null,
     items: [],
     myGroups: [],
     logout: () => {},
   }),
+  usePanelReload: () => () => {},
 }));
+vi.mock("../hooks/useUpdateMyProfile", () => ({ useUpdateMyProfile: () => ({ updateDetails: () => Promise.resolve() }) }));
 vi.mock("../hooks/useMyOrganization", () => ({ useMyOrganization: () => ({ data: null }) }));
 vi.mock("../hooks/useMyReservations", () => ({ useMyReservations: () => ({ data: [], loading: false }) }));
 vi.mock("../hooks/useWants", () => ({ useWants: () => ({ data: [], loading: false, error: null }) }));
@@ -206,6 +223,7 @@ describe("AccountView points entry", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(pointsApi.getMyPoints).mockResolvedValue(SUMMARY);
+    vi.mocked(plansApi.getMyPlan).mockResolvedValue(MY_PLAN);
   });
 
   it("shows the points and reputation tiles above the menu, linking to /points", async () => {
@@ -215,7 +233,7 @@ describe("AccountView points entry", () => {
     expect(link).toHaveTextContent("130 punktów");
     expect(link).toHaveTextContent("80 reputacji");
     expect(link).toHaveAttribute("href", "/points");
-    expect(link.compareDocumentPosition(screen.getByRole("link", { name: "Mój profil" }))).toBe(
+    expect(link.compareDocumentPosition(screen.getByRole("link", { name: /^Mój profil/ }))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
   });

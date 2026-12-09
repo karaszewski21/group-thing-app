@@ -11,6 +11,8 @@ vi.mock("../auth/AuthContext", () => ({ useAuth: () => mockAuth }));
 
 vi.mock("../api/organizations", () => ({
   getOrganizationLayout: vi.fn(),
+  getMyOrganizationStats: vi.fn(),
+  getAdminOrganizationStats: vi.fn(),
 }));
 
 const SCHEDULE = scheduleLayout({ stats: layoutStats({ group_count: 1, meeting_count: 3 }) });

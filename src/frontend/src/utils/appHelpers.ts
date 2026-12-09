@@ -19,6 +19,7 @@ export const ACCOUNT_SUBVIEWS: readonly View[] = [
   "items/reserved",
   "wanted",
   "points",
+  "plan",
   "organization",
   "settings",
   "scenes",
