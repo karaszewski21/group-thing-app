@@ -131,4 +131,4 @@ volumes:
 
 secrets:
   hf_token:
-    file: ${HF_TOKEN_FILE:-/root/.secrets/hf_token}
+    environment: HF_TOKEN
