@@ -1,0 +1,110 @@
+# Production stack on the shared VPS (next to eduservice), in
+# /var/www/education/gooo.pl/deploy. Images are built by the GitHub Actions
+# workflow .github/workflows/deploy.yml and pulled from ghcr.io; nothing is
+# built on the server. Next to this file: `.env` (root-owned, chmod 600, from
+# env.prod.example); remote-deploy.sh keeps IMAGE_PREFIX and IMAGE_TAG in it.
+#
+# The host's nginx owns ports 80/443 and terminates TLS for gooo.pl and
+# *.gooo.pl, then proxies to this stack's nginx on 127.0.0.1:GOOO_HTTP_PORT
+# (deploy/host-nginx-gooo.pl.conf). Nothing else is published. Memory limits
+# keep this stack from starving eduservice on the same machine.
+
+name: gooo
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: aj
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: aj
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aj -d aj"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}/aj-backend:${IMAGE_TAG:?set IMAGE_TAG}
+    restart: unless-stopped
+    # Room for the text-moderation model (~0.5 GB) and the app.
+    mem_limit: 1536m
+    command: sh -c "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8080"
+    stop_grace_period: 25s
+    environment:
+      DATABASE_URL: postgresql+asyncpg://aj:${POSTGRES_PASSWORD}@postgres:5432/aj
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-3600000}
+      CORS_ALLOWED_ORIGINS: ${APP_PUBLIC_BASE_URL}
+      SPACES_ENDPOINT_URL: ${SPACES_ENDPOINT_URL:-}
+      SPACES_REGION: ${SPACES_REGION:-}
+      SPACES_BUCKET: ${SPACES_BUCKET:-}
+      SPACES_KEY: ${SPACES_KEY:-}
+      SPACES_SECRET: ${SPACES_SECRET:-}
+      SPACES_PUBLIC_BASE_URL: ${SPACES_PUBLIC_BASE_URL:-}
+      MODERATION_TEXT_ENABLED: ${MODERATION_TEXT_ENABLED:-true}
+      MODERATION_IMAGE_ENABLED: ${MODERATION_IMAGE_ENABLED:-false}
+      EMBEDDINGS_ENABLED: ${EMBEDDINGS_ENABLED:-false}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      AUTH_COOKIE_SECURE: "true"
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
+      EMAIL_NOTIFICATIONS_ENABLED: ${EMAIL_NOTIFICATIONS_ENABLED:-false}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-}
+      EMAIL_PROVIDER_API_URL: ${EMAIL_PROVIDER_API_URL:-}
+      EMAIL_PROVIDER_API_KEY: ${EMAIL_PROVIDER_API_KEY:-}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-}
+      EMAIL_REPLY_TO_ADDRESS: ${EMAIL_REPLY_TO_ADDRESS:-}
+      EMAIL_LINK_SIGNING_SECRET: ${EMAIL_LINK_SIGNING_SECRET:-}
+      EMAIL_WEBHOOK_SIGNING_KEY: ${EMAIL_WEBHOOK_SIGNING_KEY:-}
+      EMAIL_DAILY_CAP: ${EMAIL_DAILY_CAP:-}
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:?set APP_PUBLIC_BASE_URL in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  matcher:
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}/aj-matcher:${IMAGE_TAG:?set IMAGE_TAG}
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      DATABASE_URL: postgresql+asyncpg://aj:${POSTGRES_PASSWORD}@postgres:5432/aj
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  web:
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}/aj-web:${IMAGE_TAG:?set IMAGE_TAG}
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      BACKEND_INTERNAL_URL: http://backend:8080
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL}
+    depends_on:
+      backend:
+        condition: service_started
+
+  frontend:
+    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}/aj-frontend:${IMAGE_TAG:?set IMAGE_TAG}
+    restart: unless-stopped
+    mem_limit: 128m
+    environment:
+      APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL}
+      # The host's nginx reaches the container from the Docker bridge range.
+      TRUSTED_PROXY: 172.16.0.0/12
+    ports:
+      - "127.0.0.1:${GOOO_HTTP_PORT:-8180}:80"
+    depends_on:
+      backend:
+        condition: service_started
+      web:
+        condition: service_started
+
+volumes:
+  postgres_data:

@@ -3,7 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { useCreateMyOrganization } from "../../hooks/useCreateMyOrganization";
 import { useMyOrganization } from "../../hooks/useMyOrganization";
+import { usePublicUrl } from "../../lib/usePublicUrl";
 import { Navigate, useAppNavigate } from "../../routing/navigation";
+import { usePublicHost } from "../../routing/publicHostContext";
+import { hasSubdomain, previewSlug } from "../../routing/subdomains";
 import { usePanelReload } from "../panel/appDataStore";
 
 const INPUT =
@@ -13,12 +16,16 @@ const LABEL = "mb-1.5 block text-xs font-extrabold tracking-wide text-ink-soft";
 /** `/organization` (a panel view under Konto): founds the caller's
  * Organization. Its page starts with a copy of the profile's photos and
  * unlocks every layout. Once founded, the name is edited on the page
- * itself, so an owner is sent there. */
+ * itself, so an owner is sent there. With subdomains on, the form previews
+ * the page's address; after founding, a full page load opens the page on
+ * its own address with `?welcome=1` (`OrganizationWelcomeBanner`). */
 export function OrganizationFoundPage() {
   const myOrganization = useMyOrganization();
   const { create } = useCreateMyOrganization();
   const reloadPanel = usePanelReload();
   const navigate = useAppNavigate();
+  const { config } = usePublicHost();
+  const publicUrl = usePublicUrl();
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +42,8 @@ export function OrganizationFoundPage() {
     try {
       const organization = await create(name);
       reloadPanel();
-      navigate(`/${organization.slug}`);
+      // Absolute, so the facade leaves the panel with a full page load.
+      navigate(`${publicUrl(`/${organization.slug}`)}?welcome=1`);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setSaving(false);
@@ -43,6 +51,11 @@ export function OrganizationFoundPage() {
   }
 
   const blank = name.trim() === "";
+  let previewAddress: string | null = null;
+  if (config.enabled && !blank) {
+    const preview = previewSlug(name);
+    previewAddress = hasSubdomain(preview) ? `${preview}.${config.hostname}` : `${config.hostname}/${preview}`;
+  }
   return (
     <div className="rounded-[22px] border border-line bg-paper p-5">
       <h1 className="mb-2 font-serif text-2xl font-semibold text-ink">
@@ -63,8 +76,15 @@ export function OrganizationFoundPage() {
             onChange={(event) => setName(event.target.value)}
             placeholder="np. Muzyczne Skrzaty"
             maxLength={255}
+            aria-describedby={previewAddress ? "org-address-hint" : undefined}
             className={INPUT}
           />
+          {previewAddress && (
+            <p id="org-address-hint" className="mt-1.5 text-[12.5px] text-ink-soft">
+              Twoja strona będzie pod adresem <b className="text-ink">{previewAddress}</b> (ostateczny adres nadamy po
+              założeniu).
+            </p>
+          )}
         </div>
 
         {error && (

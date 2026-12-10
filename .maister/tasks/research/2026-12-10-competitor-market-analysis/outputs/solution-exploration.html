@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eksploracja rozwiązań — analiza konkurencji Gooo</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+/* extensions */
+.alts { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+.alt { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; font-size:13px; }
+.alt.rec { border:2px solid var(--accent); }
+.alt h4 { margin:0 0 6px; font-size:14px; }
+.alt ul { margin:4px 0; padding-left:18px; }
+.alt .lbl { font-size:11px; font-weight:700; text-transform:uppercase; color:var(--dim); margin-top:6px; }
+.rec-line { background:var(--accent-soft); border-radius:var(--radius); padding:8px 12px; margin-top:10px; }
+.tldr ul { margin:6px 0; padding-left:20px; }
+.toc { font-size:13px; color:var(--dim); }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="research-report.html">Report</a>
+  <span class="here">Exploration</span>
+  <a href="solution-exploration.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Solution exploration</span>
+  <h1>Eksploracja rozwiązań: jak Gooo ma wejść na rynek</h1>
+  <div style="color:var(--dim);font-size:13px">2026-12-10 · badanie mieszane · pewność rekomendacji: średnia</div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>5</b><span>obszarów decyzji</span></div>
+  <div class="tile"><b>22</b><span>warianty</span></div>
+  <div class="tile"><b>1A·2B·3B·4B·5D</b><span>rekomendacja</span></div>
+  <div class="tile"><b>12</b><span>odłożonych pomysłów</span></div>
+  <div class="tile"><b>Średnia</b><span>pewność</span></div>
+</div>
+
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <ul>
+    <li>Rozważono 5 obszarów decyzji i 22 warianty: pierwszy klient, model przychodu, zakres produktu na start, sposób na zimny start i miasto startowe.</li>
+    <li>Rekomendowane połączenie: <b>organizatorzy regularnych wymianek</b> (domy kultury, biblioteki, NGO) jako pierwszy klient, <b>„zestaw organizatora”</b> jako jedyna widoczna ścieżka na start, <b>pilotaż z ręką na pulsie</b> (3–5 organizatorów w jednym mieście) z linkami do wydarzeń wklejanymi na Facebooka.</li>
+    <li>Pieniądze: w pilotażu za darmo, potem <b>płatna usługa dla organizatora wymian, opłacana z jego grantu lub dotacji</b>. Abonament Organizacji „w stylu Meetup” jako drugi krok. Punktów nigdy nie sprzedajemy.</li>
+    <li>Całość opiera się na niesprawdzonym założeniu, że organizatorzy chcą zmienić Facebooka na nasze narzędzie. Pierwszy krok to 10–15 rozmów. Ich wynik może zmienić rekomendację w obszarach 1 i 2.</li>
+  </ul>
+  <h2>Key Decisions</h2>
+  <ul>
+    <li><b>Pierwszy klient: organizator regularnych wymianek (1A)</b> — realny problem (ręczne zapisy na FB), rekomendacja MKiŚ, dostęp do grantów; jedno wydarzenie daje wartość bez tysięcy użytkowników.</li>
+    <li><b>Model przychodu: za darmo → usługa z grantu organizatora (2B) → abonament Organizacji (2A)</b> — darowa wymiana między osobami nie zarabia, płacą instytucje (Olio, Freegle, Meetup).</li>
+    <li><b>Zakres na start: „zestaw organizatora” (3B)</b> — ukrywamy punkty, sceny, „Szukam” i płatne terminy; złożoność (ok. 62 strony) to ryzyko wysokie.</li>
+    <li><b>Zimny start: pilotaż z ręką na pulsie (4B) + most do Facebooka (4A)</b> — nie prosimy ludzi o porzucenie grup FB.</li>
+    <li><b>Miasto: miasto założyciela, jeśli ma ≥ 3 regularne wymianki, inaczej Wrocław (5D → 5A).</b></li>
+    <li>Akceptujemy mały rynek i wolne decyzje instytucji w zamian za klienta z budżetem i problemem.</li>
+  </ul>
+  <h2>Open Questions / Risks</h2>
+  <ul>
+    <li><span class="sev critical">critical</span>Brak rozmów z organizatorami i gminami. Jeśli nie chcą zmieniać Facebooka — przyczółek 1C (rodzice) lub 1D (liderzy grup oddawania).</li>
+    <li><span class="sev warning">warning</span>Nie wiadomo, czy koszt oprogramowania jest kwalifikowany w grantach. Bez tego 2B słabnie, zostaje 2A z bardzo niską ceną.</li>
+    <li><span class="sev warning">warning</span>Statystyki liczą sztuki, gminy myślą tonami — słabszy argument dla gminy.</li>
+    <li><span class="sev info">info</span>Pilotaż wymaga czasu założyciela (bywanie na wydarzeniach) — nie skaluje się i nie musi.</li>
+    <li><span class="sev info">info</span>Konkurenci mogą domknąć lukę (Heylo „sklepy”, Trash Nothing lista wydarzeń, Loopami kręgi). Przewaga to czas i relacje.</li>
+  </ul>
+</section>
+
+<p class="toc">Contents: <a href="#glossary">Słowniczek</a> · <a href="#hmw">Pytania HMW</a> · <a href="#a1">1 Klient</a> · <a href="#a2">2 Przychód</a> · <a href="#a3">3 Zakres</a> · <a href="#a4">4 Zimny start</a> · <a href="#a5">5 Miasto</a> · <a href="#matrix">Kompromisy</a> · <a href="#rec">Rekomendacja</a> · <a href="#whynot">Dlaczego nie</a> · <a href="#deferred">Odłożone</a></p>
+
+<main>
+<details class="card" id="glossary"><summary>Słowniczek</summary>
+<ul>
+<li><b>Przyczółek (beachhead)</b> – pierwsza, wąska grupa klientów zdobywana w całości, zanim pójdzie się szerzej.</li>
+<li><b>MVP</b> – najmniejsza wersja produktu, która już daje komuś realną wartość.</li>
+<li><b>Pilotaż „z ręką na pulsie” (concierge)</b> – założyciel osobiście pomaga pierwszym klientom: konfiguruje konto, bywa na wydarzeniach, zbiera uwagi.</li>
+<li><b>Zimny start</b> – nowa platforma bez ludzi i rzeczy, więc nikt nie widzi powodu, by zostać.</li>
+<li><b>B2G / B2B</b> – sprzedaż do instytucji publicznych / do firm.</li>
+<li><b>Freemium</b> – wersja podstawowa za darmo, rozszerzona płatna.</li>
+<li><b>CSR</b> – działania społeczne firm. <b>ESPR</b> – rozporządzenie UE; od 19.07.2026 duże firmy nie mogą niszczyć niesprzedanej odzieży.</li>
+<li><b>SEO</b> – działania, by strona była wysoko w Google. <b>HMW</b> – pytanie „Jak moglibyśmy…”.</li>
+</ul></details>
+
+<section class="card" id="hmw">
+<h2 style="margin-top:0">Problem i pytania „Jak moglibyśmy…”</h2>
+<p>Bardzo podobnej aplikacji nie ma. Przewaga to połączenie A1 + A2 + A3 + A5 (rzecz rezerwowana na spotkanie, narzędzia organizatora, Organizacja jako pełne konto, jedno wydarzenie wystarcza). Pytanie tej eksploracji: <b>jak tę przewagę zamienić w pierwszych klientów i przychody</b>.</p>
+<ol>
+<li><b>HMW1:</b> wybrać pierwszą grupę klientów, dla której przewaga jest najsilniejsza, a skala OLX i FB nie ma znaczenia?</li>
+<li><b>HMW2:</b> zarabiać, nie biorąc pieniędzy od osób oddających za darmo i nie sprzedając punktów?</li>
+<li><b>HMW3:</b> pokazać na start tylko część produktu, która rozwiązuje problem pierwszego klienta?</li>
+<li><b>HMW4:</b> mieć dość ludzi i rzeczy na pierwszym wydarzeniu bez porzucania Facebooka?</li>
+<li><b>HMW5:</b> wybrać jedno miasto, w którym gęstość organizatorów da szybki dowód?</li>
+</ol>
+</section>
+
+<h2 id="a1">Obszar 1: Pierwszy klient (przyczółek)</h2>
+<div class="alts">
+<div class="alt rec"><h4>1A Organizatorzy regularnych wymianek <span class="badge">rekomendowany</span></h4>
+Domy kultury, biblioteki, NGO, centra edukacji ekologicznej, które już robią cykliczne wymianki. Dajemy zapisy, listę rzeczy przed wydarzeniem, rezerwacje, statystyki.
+<div class="lbl">Za</div><ul><li>realny ból (zapisy przez FB)</li><li>rekomendacja MKiŚ 13.01.2025</li><li>istniejące pieniądze (konkursy, WFOŚiGW, BO)</li><li>wydarzenie 30–50 osób działa od razu; D7 bez cyfrowego odpowiednika</li></ul>
+<div class="lbl">Przeciw</div><ul><li>mały rynek bezpośredni</li><li>wolne decyzje, nawyk FB, brak wywiadów</li></ul>
+<div class="lbl">Dowody</div>raport §5, §7, §9.3; synteza V1, V3, V6; <code>trends-funding-routes.md</code> F1, F4</div>
+<div class="alt"><h4>1B Gminy bezpośrednio</h4>
+Usługa „cyfrowej witryny” dla miejskich punktów wymiany i giełd z raportem, ile rzeczy nie trafiło do odpadów.
+<div class="lbl">Za</div><ul><li>największe budżety</li><li>argument kosztowy (Wrocław 290 t; Freegle 149 t)</li></ul>
+<div class="lbl">Przeciw</div><ul><li>zamówienia publiczne, długie decyzje</li><li>gminy odsyłają do darmowych aplikacji</li><li>sztuki zamiast ton</li></ul>
+<div class="lbl">Dowody</div><code>trends-monetization-models.md</code> 3.2, 3.3; raport §9.2</div>
+<div class="alt"><h4>1C Rodzice: przedszkola, klasy, drużyny</h4>
+Kręgi, w których krążą ubrania i zabawki dziecięce, odbiór przy okazji spotkań.
+<div class="lbl">Za</div><ul><li>rytm spotkań (A4), częsta potrzeba</li><li>rodzina i konta dzieci w kodzie</li><li>motyw finansowy (91,5% cena)</li></ul>
+<div class="lbl">Przeciw</div><ul><li>brak płatnika</li><li>Spond, Fitssey; kręgi łatwe do skopiowania</li><li>każda klasa to mały zimny start</li></ul>
+<div class="lbl">Dowody</div>raport §9.3 krok 5, §9.4; synteza §7</div>
+<div class="alt"><h4>1D Liderzy grup „Uwaga, Śmieciarka Jedzie”</h4>
+Narzędzie do spotkań oddawania i wymianek dla 130 liderów lokalnych grup FB.
+<div class="lbl">Za</div><ul><li>ok. 400 tys. osób, 216 grup</li><li>struktura jak nasze Kręgi</li></ul>
+<div class="lbl">Przeciw</div><ul><li>brak budżetu na narzędzia</li><li>FB „wystarcza”; ryzyko konfliktu</li></ul>
+<div class="lbl">Dowody</div><code>pl-adjacent-substitutes.md</code>; raport §9.1</div>
+<div class="alt"><h4>1E Nisze hobbystyczne</h4>
+Wymianki tematyczne: książki, planszówki, LEGO, rośliny.
+<div class="lbl">Za</div><ul><li>silna motywacja, łatwe skupiska</li></ul>
+<div class="lbl">Przeciw</div><ul><li>Swapie zajmuje książki, gry, LEGO</li><li>mały rynek, brak płatnika</li></ul>
+<div class="lbl">Dowody</div><code>pl-direct-competitors.md</code></div>
+</div>
+<div class="rec-line"><b>Rekomendacja:</b> 1A jako przyczółek, 1D jako kanał dotarcia, 1C jako drugi filar po pilotażu. 1B gdy będą dane z pilotażu.</div>
+
+<h2 id="a2">Obszar 2: Model przychodu</h2>
+<p style="font-size:13px;color:var(--dim)">Zasada wspólna: punktów nigdy nie sprzedajemy ani nie wymieniamy na pieniądze (Bunz, Listia, Geev).</p>
+<div class="alts">
+<div class="alt"><h4>2A Abonament Organizacji (Meetup)</h4>
+Osoby za darmo; Organizacja płaci za więcej grup, wyróżnień, subdomenę, statystyki. Plany są w kodzie, brak ceny i płatności.
+<div class="lbl">Za</div><ul><li>znany model „płaci organizator”</li><li>infrastruktura gotowa</li></ul>
+<div class="lbl">Przeciw</div><ul><li>presja cenowa</li><li>budżety NGO „projektowe”</li></ul>
+<div class="lbl">Dowody</div><code>trends-monetization-models.md</code> 4.1; synteza P7, P8</div>
+<div class="alt rec"><h4>2B Usługa z grantu operatora <span class="badge">rekomendowany</span></h4>
+Pakiet „obsługa cyfrowa cyklu wymianek” jako pozycja w projekcie NGO lub domu kultury (konkurs miejski, WFOŚiGW, BO) + gotowy opis do wniosku.
+<div class="lbl">Za</div><ul><li>pieniądze już płyną (9 dzielni, Targ Dobrej Wymiany)</li><li>MKiŚ wymienia „giełdy wymiany”</li><li>raport wpływu i tak potrzebny</li></ul>
+<div class="lbl">Przeciw</div><ul><li>kwalifikowalność niezweryfikowana</li><li>nieregularny przychód</li></ul>
+<div class="lbl">Dowody</div><code>trends-funding-routes.md</code> F1, F3, F4; raport §9.2</div>
+<div class="alt"><h4>2C Granty dla platformy</h4>
+Gooo samo zdobywa granty, usługa darmowa.
+<div class="lbl">Za</div><ul><li>zero bariery, wiarygodność</li></ul>
+<div class="lbl">Przeciw</div><ul><li>LIFE za duże (2–10 mln euro)</li><li>jednorazowe</li></ul>
+<div class="lbl">Dowody</div><code>trends-funding-routes.md</code> F5</div>
+<div class="alt"><h4>2D Sponsoring marek (CSR, ESPR)</h4>
+Marki sponsorują wymianki i przekazują nadwyżki.
+<div class="lbl">Za</div><ul><li>nowa presja regulacyjna</li><li>rzeczy na wydarzenia</li></ul>
+<div class="lbl">Przeciw</div><ul><li>brak dowodu w PL (50%)</li><li>ryzyko greenwashingu</li></ul>
+<div class="lbl">Dowody</div><code>trends-funding-routes.md</code> F6</div>
+<div class="alt"><h4>2E Prowizja od płatnych terminów</h4>
+Płatność w aplikacji z prowizją (Spond, Heylo).
+<div class="lbl">Za</div><ul><li>sprawdzony model, skaluje się</li></ul>
+<div class="lbl">Przeciw</div><ul><li>dziś link zewnętrzny = 0 zł</li><li>wymianki są darmowe</li></ul>
+<div class="lbl">Dowody</div>raport §8, §9.2</div>
+</div>
+<div class="rec-line"><b>Rekomendacja:</b> pilotaż za darmo → 2B → 2A. 2C tylko uzupełniająco. 2D i 2E odłożone.</div>
+
+<h2 id="a3">Obszar 3: Zakres produktu na start</h2>
+<p style="font-size:13px;color:var(--dim)">Decyzja o tym, co użytkownik widzi, nie o kodzie. Kod demonstracyjny, bez zgodności wstecz.</p>
+<div class="alts">
+<div class="alt"><h4>3A Pełny produkt</h4>
+Wszystko: Kręgi, terminy, wydarzenia, oddam/zamienię/punkty, „Szukam”, sceny, plany.
+<div class="lbl">Za</div><ul><li>pełna wizja, brak pracy nad ukrywaniem</li></ul>
+<div class="lbl">Przeciw</div><ul><li>ok. 62 strony, użytkownik się gubi</li><li>funkcje zależne od skali wyglądają pusto</li><li>niespójne copy</li></ul>
+<div class="lbl">Dowody</div>raport §8, §9.4; synteza wniosek 5</div>
+<div class="alt rec"><h4>3B „Zestaw organizatora” <span class="badge">rekomendowany</span></h4>
+Tylko ścieżka wymianki: wydarzenie → rzeczy widoczne z linku → rezerwacja → odbiór; organizator ma zapisy, rezerwacje, statystyki. Reszta ukryta.
+<div class="lbl">Za</div><ul><li>jedna jasna obietnica</li><li>łatwy pomiar sukcesu</li><li>wszystko jest w kodzie</li></ul>
+<div class="lbl">Przeciw</div><ul><li>wyróżniki drugiego planu ukryte</li><li>Kręgi w cieniu</li></ul>
+<div class="lbl">Dowody</div>raport §7, §9.3 krok 3</div>
+<div class="alt"><h4>3C Rdzeń „oddam w okolicy”</h4>
+Prosta aplikacja oddawania bez Organizacji i spotkań.
+<div class="lbl">Za</div><ul><li>najprostsza, duży rynek</li></ul>
+<div class="lbl">Przeciw</div><ul><li>pole OLX, FB, Po Sąsiedzku</li><li>zimny start wszędzie (Bunz ~1000 DAU)</li><li>porzuca przewagę</li></ul>
+<div class="lbl">Dowody</div>raport §9.4; synteza §7</div>
+<div class="alt"><h4>3D Hybryda + Kręgi z terminami</h4>
+Jak 3B plus Kręgi z terminami cyklicznymi dla przedszkoli, klas, klubów.
+<div class="lbl">Za</div><ul><li>oba filary (1A, 1C)</li><li>rytm powrotów (Peerby)</li></ul>
+<div class="lbl">Przeciw</div><ul><li>dwie ścieżki, rozmyty komunikat</li></ul>
+<div class="lbl">Dowody</div>raport §7 A4, A6; §9.3 krok 5</div>
+</div>
+<div class="rec-line"><b>Rekomendacja:</b> 3B na start, potem 3D. Przed startem poprawić copy strony głównej i <code>/about/points</code>.</div>
+
+<h2 id="a4">Obszar 4: Zimny start</h2>
+<div class="alts">
+<div class="alt"><h4>4A Most do Facebooka</h4>
+Ogłoszenie dalej na FB, ale z linkiem „zobacz, co będzie, i zarezerwuj”.
+<div class="lbl">Za</div><ul><li>zero zmiany nawyku</li><li>wzór Buy Nothing, Trash Nothing</li></ul>
+<div class="lbl">Przeciw</div><ul><li>zależność od FB</li><li>nie przekona organizatora sam</li></ul>
+<div class="lbl">Dowody</div>raport §8, §9.1 pkt 4</div>
+<div class="alt rec"><h4>4B Pilotaż z ręką na pulsie <span class="badge">rekomendowany</span></h4>
+3–5 organizatorów w jednym mieście; założyciel pomaga przy pierwszych wydarzeniach, za darmo w zamian za uwagi i referencje.
+<div class="lbl">Za</div><ul><li>najszybsza nauka, referencje dla gmin</li><li>wydarzenie działa od razu (A5)</li></ul>
+<div class="lbl">Przeciw</div><ul><li>czasochłonne, nie skaluje się</li></ul>
+<div class="lbl">Dowody</div>raport §9.3 kroki 1–2; synteza wnioski 2, 3</div>
+<div class="alt"><h4>4C Gmina „od góry”</h4>
+Miasto poleca Gooo swoim punktom i wydarzeniom.
+<div class="lbl">Za</div><ul><li>wiele wydarzeń naraz</li></ul>
+<div class="lbl">Przeciw</div><ul><li>nie poleci produktu bez historii</li></ul>
+<div class="lbl">Dowody</div><code>pl-adjacent-substitutes.md</code></div>
+<div class="alt"><h4>4D Kalendarz wymianek i SEO</h4>
+Strona „wszystkie wymianki w mieście”.
+<div class="lbl">Za</div><ul><li>tani, trwały ruch; promocja dla organizatorów</li></ul>
+<div class="lbl">Przeciw</div><ul><li>wolne; pusty kalendarz szkodzi</li></ul>
+<div class="lbl">Dowody</div><code>pl-adjacent-substitutes.md</code>; raport §9.4</div>
+</div>
+<div class="rec-line"><b>Rekomendacja:</b> 4B jako główna taktyka, 4A przy każdym wydarzeniu. 4D przy regularnych wydarzeniach, 4C po pilotażu.</div>
+
+<h2 id="a5">Obszar 5: Miasto startowe</h2>
+<div class="alts">
+<div class="alt"><h4>5A Wrocław</h4>
+<div class="lbl">Za</div><ul><li>SWAP Wrocław od 2013 i inne cykle, DBP, Biblioteka Ubrań</li><li>miasto poleca UŚJ i Rzut Beretem</li><li>dane 290 t; brak lokalnej aplikacji-konkurenta</li></ul>
+<div class="lbl">Przeciw</div><ul><li>mniejszy rynek; wymaga obecności założyciela</li></ul></div>
+<div class="alt"><h4>5B Warszawa</h4>
+<div class="lbl">Za</div><ul><li>najwięcej organizatorów; 9 dzielni z konkursu NGO</li><li>Mamy Moc; UŚJ >120 tys.</li></ul>
+<div class="lbl">Przeciw</div><ul><li>Po Sąsiedzku; rozproszenie</li></ul></div>
+<div class="alt"><h4>5C Kraków / Trójmiasto</h4>
+<div class="lbl">Za</div><ul><li>mniej konkurencji; KCEK</li></ul>
+<div class="lbl">Przeciw</div><ul><li>słabsze dowody</li></ul></div>
+<div class="alt rec"><h4>5D Miasto założyciela <span class="badge">rekomendowany</span></h4>
+<div class="lbl">Za</div><ul><li>pilotaż 4B wymaga fizycznej obecności</li><li>najtańszy, własne kontakty</li></ul>
+<div class="lbl">Przeciw</div><ul><li>może brakować wymianek</li></ul></div>
+</div>
+<div class="rec-line"><b>Rekomendacja:</b> 5D, jeśli w mieście działają ≥ 3 regularne wymianki; inaczej 5A (Wrocław). Warszawa jako drugie miasto.</div>
+
+<h2 id="matrix">Analiza kompromisów (5 perspektyw)</h2>
+<p style="font-size:13px;color:var(--dim)">W = wysoko (dobrze), Ś = średnio, N = nisko. Dla „Ryzyka” W oznacza wysokie ryzyko.</p>
+<div class="card"><table>
+<tr><th>Wariant</th><th>Wykonalność</th><th>Wpływ na użytkownika</th><th>Prostota</th><th>Ryzyko</th><th>Skalowalność</th></tr>
+<tr><td><b>1A Organizatorzy ★</b></td><td>W</td><td>W</td><td>W</td><td>Ś</td><td>Ś</td></tr>
+<tr><td>1B Gminy</td><td>Ś</td><td>Ś</td><td>N</td><td>W</td><td>W</td></tr>
+<tr><td>1C Rodzice</td><td>W</td><td>Ś–W</td><td>Ś</td><td>Ś</td><td>Ś</td></tr>
+<tr><td>1D Liderzy UŚJ</td><td>W</td><td>Ś</td><td>W</td><td>Ś</td><td>W</td></tr>
+<tr><td>1E Hobby</td><td>W</td><td>Ś</td><td>W</td><td>W</td><td>N</td></tr>
+<tr><td>2A Abonament</td><td>W</td><td>Ś</td><td>W</td><td>Ś</td><td>W</td></tr>
+<tr><td><b>2B Usługa z grantu ★</b></td><td>Ś</td><td>W</td><td>Ś</td><td>Ś–W</td><td>Ś</td></tr>
+<tr><td>2C Granty platformy</td><td>Ś</td><td>W</td><td>Ś</td><td>W</td><td>N</td></tr>
+<tr><td>2D CSR marek</td><td>N</td><td>Ś</td><td>N</td><td>W</td><td>Ś</td></tr>
+<tr><td>2E Prowizja</td><td>N</td><td>Ś</td><td>N</td><td>Ś</td><td>W</td></tr>
+<tr><td>3A Pełny produkt</td><td>W</td><td>N</td><td>N</td><td>W</td><td>W</td></tr>
+<tr><td><b>3B Zestaw organizatora ★</b></td><td>W</td><td>W</td><td>W</td><td>N</td><td>Ś</td></tr>
+<tr><td>3C Rdzeń „oddam”</td><td>W</td><td>Ś</td><td>W</td><td>W</td><td>N</td></tr>
+<tr><td>3D Hybryda</td><td>W</td><td>W</td><td>Ś</td><td>Ś</td><td>W</td></tr>
+<tr><td>4A Most do FB</td><td>W</td><td>W</td><td>W</td><td>Ś</td><td>W</td></tr>
+<tr><td><b>4B Pilotaż ★</b></td><td>W</td><td>W</td><td>Ś</td><td>N</td><td>N (celowo)</td></tr>
+<tr><td>4C Gmina od góry</td><td>N</td><td>Ś</td><td>N</td><td>W</td><td>W</td></tr>
+<tr><td>4D Kalendarz / SEO</td><td>Ś</td><td>Ś</td><td>Ś</td><td>Ś</td><td>W</td></tr>
+<tr><td>5A Wrocław</td><td>Ś</td><td>W</td><td>W</td><td>N–Ś</td><td>Ś</td></tr>
+<tr><td>5B Warszawa</td><td>Ś</td><td>W</td><td>N</td><td>Ś</td><td>W</td></tr>
+<tr><td>5C Kraków / Trójmiasto</td><td>Ś</td><td>Ś</td><td>W</td><td>Ś</td><td>Ś</td></tr>
+<tr><td><b>5D Miasto założyciela ★</b></td><td>W</td><td>Ś–W</td><td>W</td><td>Ś</td><td>Ś</td></tr>
+</table></div>
+
+<h2 id="rec">Rekomendowane podejście</h2>
+<div class="card" style="border:2px solid var(--accent)">
+<h3 style="margin-top:0">„Wymianki w jednym mieście, z organizatorami, a płacą granty”</h3>
+<ol>
+<li><b>Klient:</b> organizatorzy regularnych wymianek (1A); liderzy UŚJ jako kanał (1D); rodzice jako drugi filar (1C).</li>
+<li><b>Produkt:</b> „zestaw organizatora” (3B), później 3D.</li>
+<li><b>Zimny start:</b> pilotaż z 3–5 organizatorami (4B) + link Gooo w każdym poście FB (4A).</li>
+<li><b>Miasto:</b> miasto założyciela z ≥ 3 wymiankami, inaczej Wrocław (5D → 5A).</li>
+<li><b>Pieniądze:</b> pilotaż za darmo → 2B → 2A; 2C uzupełniająco; punktów nigdy nie sprzedajemy.</li>
+<li><b>Komunikat</b> (z raportu §9.4): „Zorganizuj wymiankę bez chaosu na Facebooku” / „Zobacz przed wymianką, co przyniosą inni, i zarezerwuj”.</li>
+</ol>
+<p><b>Uzasadnienie:</b> gramy tam, gdzie skala OLX i Facebooka nie decyduje: jedno wydarzenie działa od razu, organizator ma problem i dostęp do publicznych pieniędzy, a „rzecz rezerwowana na spotkanie” nie ma cyfrowego odpowiednika. Do pilotażu wszystko jest w kodzie — trzeba ukryć resztę i poprawić komunikację.</p>
+<p><b>Akceptowane kompromisy:</b> mały rynek i wolne decyzje; ukryte wyróżniki drugiego planu; czas założyciela; późny pierwszy przychód.</p>
+<table>
+<tr><th>Założenie</th><th>Jak sprawdzić</th><th>Co, jeśli fałszywe</th></tr>
+<tr><td>Organizatorzy czują ból i spróbują nowego narzędzia</td><td>10–15 rozmów</td><td>Przyczółek 1C lub 1D</td></tr>
+<tr><td>Koszt oprogramowania da się wpisać do grantu</td><td>Organizatorzy, 2–3 urzędników, regulaminy WFOŚiGW i konkursów</td><td>2A z niską ceną; 2C na przetrwanie</td></tr>
+<tr><td>Uczestnicy chcą widzieć i rezerwować rzeczy wcześniej</td><td>Pilotaż: odsetek dodających i rezerwujących</td><td>Wartość w narzędziach organizatora, rezerwacja jako dodatek</td></tr>
+<tr><td>Na wydarzeniu jest dość rzeczy</td><td>Rzeczy na wydarzenie, odsetek odebranych rezerwacji</td><td>Przypomnienia, pomoc wolontariuszy przy dodawaniu</td></tr>
+<tr><td>W mieście jest 3–5 regularnych organizatorów</td><td>Kalendarze lokalne, grupy FB</td><td>Zmiana miasta (5A lub 5B)</td></tr>
+</table>
+<p><b>Mierniki pilotażu:</b> wydarzenia w miesiącu; rzeczy na wydarzenie; odsetek odebranych rezerwacji; odsetek organizatorów z drugim wydarzeniem; gotowość do wpisania kosztu lub zapłaty.</p>
+<p><b>Pewność: średnia</b> — dobre dowody o konkurencji, praktyce i finansowaniu; brak rozmów z klientami, dwa kluczowe założenia niezweryfikowane.</p>
+</div>
+
+<details class="card" id="whynot"><summary>Dlaczego nie inne warianty</summary>
+<ul>
+<li><b>1B:</b> gminy odsyłają do darmowych aplikacji; produkt bez historii trudno sprzedać. Po pilotażu.</li>
+<li><b>1C:</b> brak płatnika, konkurencja Spond i Fitssey. Drugi filar.</li>
+<li><b>1D:</b> fundacja bez budżetu na narzędzia. Kanał i partner.</li>
+<li><b>1E:</b> Swapie zajmuje książki, gry, LEGO; mały rynek.</li>
+<li><b>2A jako pierwszy:</b> budżety „projektowe”, nie stałe.</li>
+<li><b>2C jako główny:</b> jednorazowe, LIFE za duże.</li>
+<li><b>2D:</b> brak dowodu rynku w PL.</li>
+<li><b>2E:</b> operator płatności, wymianki darmowe.</li>
+<li><b>3A:</b> za dużo na start, pusto przy małej skali.</li>
+<li><b>3C:</b> pole OLX, FB, Po Sąsiedzku; porzuca przewagę.</li>
+<li><b>3D od razu:</b> rozmywa komunikat.</li>
+<li><b>4C na start:</b> gmina nie poleci bez danych.</li>
+<li><b>4D na start:</b> wolne; pusty kalendarz szkodzi.</li>
+<li><b>5B na start:</b> rozproszenie i Po Sąsiedzku.</li>
+<li><b>5C:</b> słabsze dowody.</li>
+</ul></details>
+
+<details class="card" id="deferred"><summary>Granice zakresu i odłożone pomysły (12)</summary>
+<p><b>W zakresie:</b> klient, przychód, widoczny zakres, zimny start, miasto. <b>Poza zakresem:</b> szczegóły techniczne ukrywania funkcji, ceny w złotówkach, treść stron, plan rozmów.</p>
+<table>
+<tr><th>Pomysł</th><th>Klasa</th><th>Dlaczego wrócić</th></tr>
+<tr><td>Szacunek wagi w statystykach Organizacji</td><td>Stretch</td><td>Gminy myślą tonami; wzmacnia 1B i 2B</td></tr>
+<tr><td>Pakiet materiałów do wniosku grantowego</td><td>Stretch</td><td>Warunek dla 2B</td></tr>
+<tr><td>PWA lub push</td><td>Stretch</td><td>Bez push słabną „Szukam” i przypomnienia</td></tr>
+<tr><td>Płatności w aplikacji z prowizją</td><td>Poza zakresem</td><td>Przy wielu płatnych zajęciach (2E)</td></tr>
+<tr><td>Sponsoring marek pod ESPR</td><td>Poza zakresem</td><td>Gdy jest sieć wydarzeń (2D)</td></tr>
+<tr><td>Organizacje odzysku ROP od 2028</td><td>Poza zakresem</td><td>Kształt ustawy nieznany</td></tr>
+<tr><td>Konsorcjum LIFE</td><td>Poza zakresem</td><td>Tylko jako partner, 2–10 mln euro</td></tr>
+<tr><td>Sprawiedliwy przydział rzeczy</td><td>Stretch</td><td>Buy Nothing Simmer/Flash</td></tr>
+<tr><td>Wypożyczanie (biblioteki rzeczy)</td><td>Poza zakresem</td><td>Brak platformy w PL, funkcja wycofana z kodu</td></tr>
+<tr><td>Import lub publikacja do grup FB</td><td>Stretch</td><td>Rozszerzenie mostu 4A</td></tr>
+<tr><td>„Szukam” po znaczeniu (SIMILAR)</td><td>Stretch</td><td>Rośnie z liczbą rzeczy; czeka na bramkę jakości</td></tr>
+<tr><td>Drugie miasto</td><td>Później</td><td>Po regularnych wydarzeniach w pierwszym</td></tr>
+</table></details>
+</main>
+</body>
+</html>

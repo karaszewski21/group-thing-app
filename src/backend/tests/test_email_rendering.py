@@ -90,6 +90,7 @@ def test_renderNotification_escapesMessage_fallsBackToStart_andCarriesFooter(
             "kind": "SWAP_PROPOSED",
             "message": "Bartek <script>alert(1)</script> proponuje wymianę",
             "link_path": None,
+            "link_url": None,
             "unsubscribe_token": "1.RESERVATIONS.abc.sig",
             "display_name": "Ania Kowalska",
         },

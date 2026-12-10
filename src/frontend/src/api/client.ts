@@ -1,4 +1,6 @@
+import { authPath } from "../auth/authPaths";
 import { clearSession, readStoredToken } from "../auth/session";
+import { browserPublicHost } from "../routing/publicHostStore";
 
 export class ApiError extends Error {
   status: number;
@@ -44,7 +46,11 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     if (response.status === 401 && token) {
       if (typeof window !== "undefined") {
         clearSession();
-        if (window.location.pathname !== "/login") {
+        const { config, currentLabel } = browserPublicHost();
+        if (config.enabled && currentLabel !== null) {
+          // Logging in happens on the apex; it sends the user back here.
+          window.location.href = config.origin + authPath("login", window.location.href);
+        } else if (window.location.pathname !== "/login") {
           const returnTo = window.location.pathname + window.location.search;
           window.location.href = `/login?returnTo=${encodeURIComponent(returnTo)}`;
         }

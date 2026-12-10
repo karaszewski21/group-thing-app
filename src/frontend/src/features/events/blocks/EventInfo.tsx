@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useOrigin } from "../../../lib/useClientValue";
+import { usePublicUrl } from "../../../lib/usePublicUrl";
 import { eventPath } from "../../../routing/paths";
 import { EventWhenCard } from "../components/EventWhenCard";
 import { useEventPage } from "../EventPageContext";
@@ -12,12 +12,12 @@ import { eventItemsTotal } from "../eventViewModel";
  * ends, the calendar and copy-link actions. */
 export function EventInfo({ children }: { children?: ReactNode }) {
   const { view, showToast } = useEventPage();
-  const origin = useOrigin();
+  const publicUrl = usePublicUrl();
   const { event } = view;
   return (
     <EventWhenCard
       event={event}
-      url={`${origin}${eventPath(event.author_slug, event.id)}`}
+      url={publicUrl(eventPath(event.author_slug, event.id))}
       onCopyLink={() => showToast("Skopiowano link")}
       itemsTotal={eventItemsTotal(event.participants)}
       ended={event.has_ended}

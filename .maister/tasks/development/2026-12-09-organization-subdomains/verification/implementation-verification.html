@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Verification — Organization subdomains</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+
+header .meta { color:var(--dim); font-size:12.5px; }
+.verdict { border-radius:var(--radius); padding:14px 18px; margin:14px 0; border:1px solid var(--warn);
+  background:var(--warn-soft); }
+.verdict .v { font-size:18px; font-weight:700; color:var(--warn); }
+.verdict .sub { margin-top:4px; }
+.tile.ok b { color:var(--ok); } .tile.warn b { color:var(--warn); } .tile.info b { color:var(--info); }
+.tldr h3 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:14px 0 6px; }
+.tldr ul { margin:0; padding-left:20px; }
+.toc { font-size:13px; color:var(--dim); margin:10px 0; }
+.sev.fixed { background:var(--ok-soft); color:var(--ok); }
+tr.fixed td { color:var(--dim); }
+tr.fixed td.issue { text-decoration:line-through; text-decoration-color:var(--dim); }
+.strike { text-decoration:line-through; color:var(--dim); font-size:11px; margin-right:4px; }
+.check li { list-style:none; }
+.check li::before { content:"✓ "; color:var(--ok); font-weight:700; }
+.check { padding-left:6px; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; }
+.grid2 .card { margin:0; }
+.note { color:var(--dim); font-size:12.5px; }
+</style>
+</head>
+<body>
+
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a>
+  <a href="../implementation/implementation-plan.html">Plan</a>
+  <span class="here">Verification</span>
+  <a href="implementation-verification.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Implementation Verification</span>
+  <h1>Implementation Verification — Organization subdomains</h1>
+  <div class="meta">Re-verified 2026-12-09T17:29:53Z (post-fix, cycle 1) · <a href="implementation-verification.md" target="_blank" rel="noopener">implementation-verification.md</a></div>
+</header>
+
+<div class="verdict">
+  <div class="v">⚠️ Passed with Issues (post-fix)</div>
+  <div class="sub">0 critical, 4 open warnings (5 of 9 fixed), 11 info (3 fixed, 2 new from the re-check).</div>
+</div>
+
+<div class="tiles">
+  <div class="tile ok"><b>0</b><span>critical</span></div>
+  <div class="tile warn"><b>4 / 9</b><span>warnings open</span></div>
+  <div class="tile ok"><b>5 + 3</b><span>warnings + info fixed</span></div>
+  <div class="tile info"><b>11</b><span>info open</span></div>
+  <div class="tile ok"><b>75/75</b><span>plan steps</span></div>
+</div>
+
+<section class="tldr card" id="tldr">
+  <h3>TL;DR</h3>
+  <ul>
+    <li><b>Verdict (post-fix, re-verified 2026-12-09T17:29:53Z): ⚠️ Passed with Issues.</b> 0 critical, 4 open warnings (5 of 9 fixed), 11 info (3 fixed, 2 new from the re-check).</li>
+    <li>Plan 75/75 steps (100%). Tests after fixes: frontend 2819/2819 (245 files), backend 202/202 in the feature's files, lint and types Δ0. The earlier full backend run was 2433/2434 (1 pre-existing migration-0053 test).</li>
+    <li>Fixed: e-mail link parity for <code>/acme?x=1</code>, subdomain logout test, navigationGuard internal paths, the domain cookie after rollback, the TLS-off log, plus fullmatch, ssl_session_cache, the deploy hook <code>nginx -t</code> and <code>.gitattributes</code>.</li>
+    <li>Still open by user choice: stale tokens in tabs on other hosts (accepted), banner/card placement, rollback turning HTTPS off, no certificate-expiry alerting.</li>
+  </ul>
+  <h3>Key Decisions</h3>
+  <ul>
+    <li>The four out-of-list edits (useCopyAddress.ts, AppPage.test.tsx, TermPage.test.tsx, subdomain_cases.json) are accepted; they are logged in the work log.</li>
+    <li>The concurrent login-UI redesign (LoginPage/LoginForm/RegisterForm/AuthTabs/AuthInputs/LoginLayout) is excluded from this task.</li>
+    <li>Accepted before implementation: no <code>real_ip</code>, unknown DNS provider, stale tokens in tabs open on another host.</li>
+  </ul>
+  <h3>Open Questions / Risks</h3>
+  <ul>
+    <li>Production DNS/TLS/certbot were not exercised. Reserve every existing DNS zone name before go-live and do a staging dry run of the runbook, including one real login and one logout from a subdomain.</li>
+    <li>Rollback (unsetting <code>APP_PUBLIC_BASE_URL</code>) also turns HTTPS off, and the domain cookie survives it.</li>
+    <li>Pragmatic M1: whether to keep the canonical tags is the user's call.</li>
+  </ul>
+</section>
+
+<nav class="toc">Contents:
+  <a href="#history">Fix &amp; Re-Verification History</a> ·
+  <a href="#issues">Issues</a> ·
+  <a href="#summary">Executive summary</a> ·
+  <a href="#tests">Tests</a> ·
+  <a href="#checks">Checks</a> ·
+  <a href="#reviews">Optional reviews</a> ·
+  <a href="#assessment">Overall assessment</a> ·
+  <a href="#recommendations">Recommendations</a> ·
+  <a href="#checklist">Checklist</a>
+</nav>
+
+<main>
+
+<h2 id="history">Fix &amp; Re-Verification History</h2>
+<div class="card">
+  <p><span class="badge">Cycle 1</span> 2026-12-09T17:29:53Z. The user chose "Napraw szybkie". A light re-check followed: the full frontend suite, the feature's backend tests and a code review of the fix diffs (<a href="code-review-reverify.md" target="_blank" rel="noopener">code-review-reverify.md</a>).</p>
+  <table>
+    <thead><tr><th>Issue</th><th>Fix</th><th>Re-check</th></tr></thead>
+    <tbody>
+      <tr><td>#1 link parity</td><td><code>public_link_url</code> cuts the first segment at <code>/?#</code>; rows <code>/acme?x=1</code> and <code>/acme#x</code></td><td><span class="pass">✓ resolved</span>: both stacks read the shared table</td></tr>
+      <tr><td>#2 logout untested</td><td><code>AuthContextSubdomain.test.tsx</code> (3 tests)</td><td><span class="pass">✓ resolved</span></td></tr>
+      <tr><td>#5 navigationGuard</td><td><code>appPath(internalPathname(...))</code> for clicks and popstate; 2 tests</td><td><span class="pass">✓ resolved</span></td></tr>
+      <tr><td>#7 cookie after rollback</td><td><code>clearSession</code> expires <code>Domain=&lt;hostname&gt;</code> when the feature is off; runbook step 11 note</td><td><span class="pass">✓ resolved</span> (see new info R1, R2)</td></tr>
+      <tr><td>#8 TLS-off log</td><td>the script logs missing or empty certificates</td><td><span class="pass">✓ resolved</span> (<code>nginx -t</code> passed in a throwaway container)</td></tr>
+      <tr><td>#10 fullmatch</td><td><code>has_subdomain</code>/<code>is_circle_pseudo_slug</code> use <code>fullmatch</code>; <code>acme\n</code> row</td><td><span class="pass">✓ resolved</span></td></tr>
+      <tr><td>#16 .gitattributes</td><td><code>*.sh text eol=lf</code></td><td><span class="pass">✓ resolved</span> (commit it together with the script)</td></tr>
+      <tr><td>#17 TLS hardening</td><td><code>ssl_session_cache</code>/timeout; deploy hook <code>nginx -t &amp;&amp; nginx -s reload</code></td><td><span class="pass">✓ resolved</span>; the automated <code>nginx -t</code> matrix is still manual</td></tr>
+    </tbody>
+  </table>
+  <h3 style="font-size:13px;margin-top:16px">New info from the re-check</h3>
+  <table>
+    <tbody>
+      <tr><td><span class="sev info">info</span><b>R1</b></td><td>After a rollback, a leftover domain cookie from a user who never logged out can coexist with a new host-only one until its JWT expires.</td></tr>
+      <tr><td><span class="sev info">info</span><b>R2</b></td><td>The <code>clearSession</code> fallback on a subdomain host after a rollback targets <code>acme.gooo.pl</code>, not the apex.</td></tr>
+    </tbody>
+  </table>
+  <p class="note">One flaky unrelated focus test ("Usuń grupę" dialog) failed once and passed on the full re-run.</p>
+</div>
+
+<h2 id="issues">Issues requiring attention</h2>
+<div class="card">
+  <table>
+    <thead><tr><th>#</th><th>Severity</th><th>Source</th><th>Issue</th><th>Location</th><th>Fixable</th></tr></thead>
+    <tbody>
+      <tr><td>3</td><td><span class="sev warning">warning</span></td><td>code</td><td class="issue">Logout on one host leaves tabs on other hosts with a stale token (accepted in spec)</td><td><code>src/frontend/src/auth/session.ts:105</code></td><td>partly</td></tr>
+      <tr><td>4</td><td><span class="sev warning">warning</span></td><td>completeness/reality</td><td class="issue">Welcome banner and address card render above the whole layout; the mockup puts them under the header</td><td><code>OrganizationOwnerPage.tsx</code> (beforePage)</td><td>yes (LayoutRenderer)</td></tr>
+      <tr><td>6</td><td><span class="sev warning">warning</span></td><td>production</td><td class="issue">Rollback turns HTTPS off; there is no TLS-without-subdomains mode</td><td><code>40-public-host.sh</code>; runbook step 11</td><td>design</td></tr>
+      <tr><td>9</td><td><span class="sev warning">warning</span></td><td>production</td><td class="issue">No alert before the certificate expires</td><td>runbook step 3</td><td>operator</td></tr>
+      <tr class="fixed"><td>1</td><td><span class="strike">warning</span><span class="sev fixed">✓ fixed</span></td><td>code/completeness/reality/pragmatic</td><td class="issue"><code>public_link_url</code> cuts only at <code>/</code>; <code>/acme?x=1</code> and <code>/acme#x</code> stay on the apex</td><td><code>src/backend/app/email/infrastructure/organizations_acl.py:19</code></td><td>yes</td></tr>
+      <tr class="fixed"><td>2</td><td><span class="strike">warning</span><span class="sev fixed">✓ fixed</span></td><td>code/completeness/reality</td><td class="issue">Subdomain logout → apex <code>/login</code> branch is untested</td><td><code>src/frontend/src/auth/AuthContext.tsx:176-183</code></td><td>yes</td></tr>
+      <tr class="fixed"><td>5</td><td><span class="strike">warning</span><span class="sev fixed">✓ fixed</span></td><td>completeness/code</td><td class="issue"><code>navigationGuard</code> reads the raw pathname on subdomains</td><td><code>src/frontend/src/routing/navigationGuard.ts:73,96</code></td><td>yes</td></tr>
+      <tr class="fixed"><td>7</td><td><span class="strike">warning</span><span class="sev fixed">✓ fixed</span></td><td>production</td><td class="issue">The domain <code>auth_token</code> cookie survives a rollback, so logout does not stick</td><td><code>session.ts</code> clearSession; runbook</td><td>yes</td></tr>
+      <tr class="fixed"><td>8</td><td><span class="strike">warning</span><span class="sev fixed">✓ fixed</span></td><td>production</td><td class="issue">No log line when the base URL is https but certificates are missing</td><td><code>40-public-host.sh</code></td><td>yes</td></tr>
+      <tr><td>11</td><td><span class="sev info">info</span></td><td>code</td><td class="issue">Typing <code>/groups/&lt;id&gt;</code> or <code>/items/reserved</code> on a subdomain gives 404</td><td><code>proxy.ts:407</code></td><td>yes</td></tr>
+      <tr><td>12</td><td><span class="sev info">info</span></td><td>code</td><td class="issue">Product page canonical trusts the slug in the URL</td><td><code>[slug]/product/[id]/page.tsx</code></td><td>yes</td></tr>
+      <tr><td>13</td><td><span class="sev info">info</span></td><td>code</td><td class="issue">The to-https redirect reflects <code>$host</code> and drops a non-default port</td><td><code>40-public-host.sh:111</code></td><td>yes</td></tr>
+      <tr><td>14</td><td><span class="sev info">info</span></td><td>code</td><td class="issue">Base-URL parsers disagree on IDN, trailing dot and path prefix</td><td><code>slugs.py</code> public_host</td><td>yes</td></tr>
+      <tr><td>15</td><td><span class="sev info">info</span></td><td>code</td><td class="issue"><code>sharedCookieWinner</code> falls back to <code>tokens[0]</code></td><td><code>session.ts:134</code></td><td>yes</td></tr>
+      <tr><td>17</td><td><span class="sev info">info</span><span class="sev fixed">partly fixed</span></td><td>production</td><td class="issue">Entrypoint <code>nginx -t</code> matrix checked by hand only; no <code>ssl_session_cache</code>; deploy hook reloads without <code>nginx -t</code> <span class="note">(fixed: ssl_session_cache + hook nginx -t; automated nginx -t still manual)</span></td><td><code>nginx/</code>, runbook</td><td>yes</td></tr>
+      <tr><td>18</td><td><span class="sev info">info</span></td><td>pragmatic</td><td class="issue">L1–L3 trims (redundant <code>enabled &amp;&amp;</code>, unused <code>cookie_domain</code>/<code>origin</code>, dead template fallback); M1 canonical tags</td><td>various</td><td>yes</td></tr>
+      <tr><td>19</td><td><span class="sev info">info</span></td><td>reality</td><td class="issue">AuthSheet on the register tab puts the ghost "Załóż konto" link first</td><td><code>AuthSheet.tsx</code></td><td>yes</td></tr>
+      <tr><td>20</td><td><span class="sev info">info</span></td><td>completeness</td><td class="issue">The <code>rendering.py</code> docstring lacks <code>link_url</code></td><td><code>app/email/rendering.py:~56</code></td><td>yes</td></tr>
+      <tr><td>21</td><td><span class="sev info">info</span></td><td>test suite</td><td class="issue">Stale migration-0053 test (pre-existing)</td><td><code>tests/test_terms_circle_occurs_on_index_migration.py</code></td><td>yes (outside scope)</td></tr>
+      <tr class="fixed"><td>10</td><td><span class="strike">info</span><span class="sev fixed">✓ fixed</span></td><td>code</td><td class="issue">Python <code>$</code> lets a trailing newline through; use <code>fullmatch</code></td><td><code>slugs.py</code></td><td>yes</td></tr>
+      <tr class="fixed"><td>16</td><td><span class="strike">info</span><span class="sev fixed">✓ fixed</span></td><td>production</td><td class="issue">No <code>.gitattributes</code> <code>*.sh eol=lf</code> (mitigated by the Dockerfile <code>sed</code>)</td><td><code>.gitattributes</code></td><td>yes</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Sorted open warnings → fixed warnings → open info → fixed info. New re-check info R1 and R2 are listed in the history above.</p>
+</div>
+
+<h2 id="summary">Executive summary</h2>
+<div class="card">All 12 task groups are implemented and verified. Full suites are green apart from one unrelated stale test. Five reviews found no critical issue. The warnings are small fixable gaps (link parity, missing tests, rollback edge cases) and two visual deviations.</div>
+
+<h2 id="tests">Test suite results</h2>
+<div class="card">
+  <p><b>After fixes:</b> frontend <span class="pass">2819/2819</span> (245 files), backend <span class="pass">202/202</span> in the feature's files, lint and types Δ0.</p>
+  <table>
+    <thead><tr><th>Suite (earlier full run)</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Backend pytest</td><td>2433 passed, <span class="fail">1 failed</span> (<code>test_migration0053_downgradeUpgrade_roundTrip</code>, pre-existing, untouched files)</td></tr>
+      <tr><td>Backend mypy / ruff</td><td>15 / 28 (baseline, Δ0)</td></tr>
+      <tr><td>Frontend vitest</td><td><span class="pass">243 files, 2812/2812</span></td></tr>
+      <tr><td>Frontend tsc / eslint</td><td>0 / 39 (baseline, Δ0)</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Pass rate 99.98%. Details are in <a href="test-suite-results.md" target="_blank" rel="noopener">test-suite-results.md</a>.</p>
+</div>
+
+<h2 id="checks">Plan, standards and documentation</h2>
+<div class="grid2">
+  <div class="card"><b>Implementation plan</b> <span class="pass">✓ 100%</span><br>75/75 steps and 87/87 checkboxes are ticked. Spot checks found code for every group (<a href="completeness-report.md" target="_blank" rel="noopener">completeness-report.md</a>).</div>
+  <div class="card"><b>Standards compliance</b> <span class="badge">mostly compliant</span><br>13 of 15 applicable standards are followed. The gaps are the link-parity divergence and the untested logout branch.</div>
+  <div class="card"><b>Documentation</b> <span class="pass">✓ complete</span><br>The work log has entries for all 12 groups. architecture.md has the subdomains section and runbook steps 1–11. tech-stack.md, INDEX.md and .env.example (placeholders only) are updated. Info: the <code>app/email/rendering.py</code> docstring does not mention <code>link_url</code>.</div>
+</div>
+
+<h2 id="reviews">Optional reviews</h2>
+<div class="card">
+  <table>
+    <thead><tr><th>Review</th><th>Status</th><th>Report</th></tr></thead>
+    <tbody>
+      <tr><td>Code review</td><td><span class="pass">✅</span> 0 critical / 2 warning / 9 info</td><td><a href="code-review-report.md" target="_blank" rel="noopener">code-review-report.md</a></td></tr>
+      <tr><td>Pragmatic</td><td><span class="pass">✅</span> Appropriate, 0 high / 2 medium / 7 low</td><td><a href="pragmatic-review.md" target="_blank" rel="noopener">pragmatic-review.md</a></td></tr>
+      <tr><td>Production readiness</td><td>⚠️ GO with mitigations, 86%, 0 blockers / 4 concerns</td><td><a href="production-readiness-report.md" target="_blank" rel="noopener">production-readiness-report.md</a></td></tr>
+      <tr><td>Reality check</td><td>⚠️ Issues found, no critical gaps; journey verified live on lvh.me</td><td><a href="reality-check.md" target="_blank" rel="noopener">reality-check.md</a></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="assessment">Overall assessment</h2>
+<div class="card">
+  <table>
+    <thead><tr><th>Area</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Implementation</td><td class="pass">100%</td></tr>
+      <tr><td>Tests</td><td>99.98% (failure pre-existing)</td></tr>
+      <tr><td>Standards</td><td>mostly compliant</td></tr>
+      <tr><td>Docs</td><td class="pass">complete</td></tr>
+      <tr><td>Critical issues</td><td class="pass">0</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="recommendations">Recommendations</h2>
+<div class="card">
+  <ol>
+    <li>Fix #1 (split at <code>/?#</code> plus case-table rows) and #2 (logout test). #5, #7, #8, #10 and #16 are also quick. <span class="sev fixed">✓ done in cycle 1</span></li>
+    <li>Operator: run the DNS zone reservation check and a staging dry run of the runbook.</li>
+    <li>Decide on #4, #19 and M1.</li>
+  </ol>
+</div>
+
+<h2 id="checklist">Verification checklist</h2>
+<div class="card">
+  <ul class="check">
+    <li>Completeness checker</li>
+    <li>Full test suite</li>
+    <li>Code review</li>
+    <li>Pragmatic review</li>
+    <li>Production readiness</li>
+    <li>Reality check</li>
+    <li>All six reports on disk</li>
+  </ul>
+</div>
+
+</main>
+</body>
+</html>

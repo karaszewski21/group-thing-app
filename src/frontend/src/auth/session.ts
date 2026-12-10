@@ -1,7 +1,12 @@
+import { browserPublicHost } from "../routing/publicHostStore";
+import { parsePublicHost } from "../routing/subdomains";
+
 /** The login JWT lives in two places kept in lockstep: localStorage (read by
  * `api/client.ts` and the plugin host's `getToken`) and the non-HttpOnly
  * `auth_token` cookie (read by the backend on GET/HEAD and by the server
- * render). Every write goes through `setSession`/`clearSession`. */
+ * render). Every write goes through `setSession`/`clearSession`. With
+ * Organization subdomains on, the cookie is shared by the apex and every
+ * subdomain, and it decides the session. */
 const TOKEN_KEY = "auth_token";
 
 interface JwtClaims {
@@ -60,36 +65,83 @@ export function readCookieToken(): string | null {
   return entry ? decodeURIComponent(entry.slice(prefix.length)) : null;
 }
 
-function writeCookie(value: string, maxAgeSeconds: number | null): void {
+/** Every `auth_token` entry: a legacy host-only cookie and the domain cookie
+ * can both be sent to a host. */
+function readCookieTokens(): string[] {
+  const prefix = `${TOKEN_KEY}=`;
+  return document.cookie
+    .split("; ")
+    .filter((part) => part.startsWith(prefix))
+    .map((entry) => decodeURIComponent(entry.slice(prefix.length)));
+}
+
+/** With Organization subdomains on, the cookie is shared by the apex and
+ * every subdomain (`Domain=<base hostname>`); `null` keeps it host-only. */
+function sharedCookieDomain(): string | null {
+  const { config } = browserPublicHost();
+  return config.enabled ? config.cookieDomain : null;
+}
+
+function writeCookie(value: string, maxAgeSeconds: number | null, domain: string | null = null): void {
+  const scope = domain ? `; Domain=${domain}` : "";
   const maxAge = maxAgeSeconds === null ? "" : `; Max-Age=${maxAgeSeconds}`;
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${TOKEN_KEY}=${encodeURIComponent(value)}; Path=/; SameSite=Lax${maxAge}${secure}`;
+  document.cookie = `${TOKEN_KEY}=${encodeURIComponent(value)}; Path=/${scope}; SameSite=Lax${maxAge}${secure}`;
+}
+
+function expireHostOnlyCookie(): void {
+  writeCookie("", 0);
 }
 
 export function setSession(jwt: string): void {
+  const domain = sharedCookieDomain();
+  // A host-only copy would shadow the shared cookie on this host.
+  if (domain) expireHostOnlyCookie();
   localStorage.setItem(TOKEN_KEY, jwt);
   const { exp } = decodeJwtPayload(jwt);
   const maxAge = exp === undefined ? null : Math.max(0, exp - Math.floor(Date.now() / 1000));
-  writeCookie(jwt, maxAge);
+  writeCookie(jwt, maxAge, domain);
 }
 
 export function clearSession(): void {
   localStorage.removeItem(TOKEN_KEY);
-  writeCookie("", 0);
+  expireHostOnlyCookie();
+  // With subdomains switched off, a domain cookie from when they were on
+  // would otherwise outlive the logout on this host.
+  const domain = sharedCookieDomain() ?? parsePublicHost(window.location.origin).cookieDomain;
+  if (domain) writeCookie("", 0, domain);
 }
 
-/** Boot reconciliation: a valid localStorage token wins, otherwise a valid
- * cookie token is copied to localStorage, otherwise both are cleared. The
- * cookie is always rewritten to match. Returns the surviving token. */
+/** Boot reconciliation, returning the surviving token. With subdomains on,
+ * the shared cookie is the source of truth (a login or logout on another
+ * host changes it): a valid cookie is adopted, none clears the session. With
+ * them off, a valid localStorage token wins, otherwise a valid cookie token
+ * is copied to localStorage, otherwise both are cleared. The cookie is always
+ * rewritten to match. */
 export function reconcileSession(): string | null {
-  const stored = readStoredToken();
-  const cookie = readCookieToken();
-  const winner =
-    stored && !isTokenExpired(stored) ? stored : cookie && !isTokenExpired(cookie) ? cookie : null;
+  const winner = sharedCookieDomain() ? sharedCookieWinner() : localWinner();
   if (winner) {
     setSession(winner);
   } else {
     clearSession();
   }
   return winner;
+}
+
+function localWinner(): string | null {
+  const stored = readStoredToken();
+  const cookie = readCookieToken();
+  return stored && !isTokenExpired(stored) ? stored : cookie && !isTokenExpired(cookie) ? cookie : null;
+}
+
+function sharedCookieWinner(): string | null {
+  let tokens = readCookieTokens();
+  if (tokens.length > 1) {
+    // Two entries: a legacy host-only cookie beside the shared one. Expire
+    // it; the one left is the shared cookie.
+    expireHostOnlyCookie();
+    tokens = readCookieTokens();
+  }
+  const cookie = tokens[0];
+  return cookie && !isTokenExpired(cookie) ? cookie : null;
 }

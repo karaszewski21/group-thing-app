@@ -1,12 +1,18 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { ItemTileBadges } from "../../../components/shared/ItemTileBadges";
 import { TrashIcon } from "../../../components/shared/appIcons";
-import { useNavigationState } from "../../../routing/navigation";
+import { useAppSearchParams } from "../../../routing/navigation";
 import dayjs from "../../../utils/dayjs";
 import { CONDITION_LABELS } from "../../../utils/productCategory";
 import { useItemPage } from "../ItemPageContext";
-import { MAX_PRODUCT_PHOTOS, NO_CATEGORY_LABEL, type ItemCreatedState } from "../itemPageShared";
+import {
+  DESCRIPTION_FAILED_PARAM,
+  MAX_PRODUCT_PHOTOS,
+  NO_CATEGORY_LABEL,
+  PHOTOS_FAILED_PARAM,
+} from "../itemPageShared";
 import { ItemStatusPill } from "./ItemStatus";
 
 /** The top of the sheet: the create-page notice, the deleted banner, the
@@ -71,19 +77,39 @@ export function ItemHeader() {
   );
 }
 
-/** Shown right after `/add/product` when some photos or the description were refused. */
+/** Shown right after `/add/product` when some photos or the description were
+ * refused (`?photosFailed=N`, `?descriptionFailed=1`). The params are dropped
+ * from the address at once; the notice stays for this page view. */
 export function FailedPhotosNotice() {
-  const state = useNavigationState<ItemCreatedState>();
-  if (!state?.failedPhotos && !state?.failedDescription) return null;
+  const [searchParams, setSearchParams] = useAppSearchParams();
+  const [notice] = useState(() => ({
+    failedPhotos: Number(searchParams.get(PHOTOS_FAILED_PARAM)) || 0,
+    failedDescription: searchParams.get(DESCRIPTION_FAILED_PARAM) === "1",
+  }));
+  const arrived = searchParams.has(PHOTOS_FAILED_PARAM) || searchParams.has(DESCRIPTION_FAILED_PARAM);
+
+  useEffect(() => {
+    if (!arrived) return;
+    setSearchParams(
+      (current) => {
+        current.delete(PHOTOS_FAILED_PARAM);
+        current.delete(DESCRIPTION_FAILED_PARAM);
+        return current;
+      },
+      { replace: true },
+    );
+  }, [arrived, setSearchParams]);
+
+  if (notice.failedPhotos <= 0 && !notice.failedDescription) return null;
   return (
     <div role="status" className="mb-3 rounded-[14px] border border-line bg-cream px-3.5 py-2.5 text-[12.5px] text-ink">
-      {state.failedPhotos > 0 && (
+      {notice.failedPhotos > 0 && (
         <p>
-          {`Rzecz została dodana, ale nie udało się dodać części zdjęć (${state.failedPhotos}). ` +
+          {`Rzecz została dodana, ale nie udało się dodać części zdjęć (${notice.failedPhotos}). ` +
             `Mogły się powtarzać albo przekroczyć limit ${MAX_PRODUCT_PHOTOS} zdjęć produktu — możesz je poprawić w edycji.`}
         </p>
       )}
-      {state.failedDescription && (
+      {notice.failedDescription && (
         <p>Rzecz została dodana, ale nie udało się zapisać opisu — możesz go dodać w edycji.</p>
       )}
     </div>

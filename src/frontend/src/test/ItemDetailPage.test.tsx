@@ -336,6 +336,15 @@ describe("ItemDetailPage", () => {
     expect(itemsApi.getItemDetails).toHaveBeenCalledWith(ITEM_ID);
   });
 
+  it("the create notice reads ?photosFailed and ?descriptionFailed, then strips them and stays shown", async () => {
+    await renderPage(`/bartek/product/${ITEM_ID}?photosFailed=2&descriptionFailed=1&event=e1`);
+
+    const notice = await screen.findByText(/nie udało się dodać części zdjęć \(2\)/);
+    expect(notice.closest("[role=status]")).toHaveTextContent("nie udało się zapisać opisu");
+    await waitFor(() => expect(getTestLocation().search).toBe("?event=e1"));
+    expect(screen.getByText(/nie udało się dodać części zdjęć \(2\)/)).toBeInTheDocument();
+  });
+
   it("owner_noTextModerationBanner_descriptionVisible", async () => {
     await renderPage(`/bartek/product/${ITEM_ID}`);
 

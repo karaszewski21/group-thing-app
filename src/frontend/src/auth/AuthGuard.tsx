@@ -5,7 +5,8 @@ import { homePath } from "./homePath";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { hasTokenExpired } from "./session";
-import { isSafeReturnPath } from "../utils/url";
+import { usePublicHost } from "../routing/publicHostContext";
+import { isSafeReturnTarget } from "../utils/url";
 
 interface AuthGuardProps {
   children: ReactNode;
@@ -14,10 +15,12 @@ interface AuthGuardProps {
 
 /** `requireAuth` pages send a visitor without a session to the login page.
  * A `requireAuth={false}` page (/login's two tabs) sends a logged-in user on
- * to a safe `?returnTo=`, else to `homePath(permissions)`: back-office roles
+ * to a safe `?returnTo=` (a path, or a page on the apex or an Organization
+ * subdomain), else to `homePath(permissions)`: back-office roles
  * to `/admin/products`, everyone else to the panel's Start at "/". */
 export function AuthGuard({ children, requireAuth = true }: AuthGuardProps) {
   const { token: currentToken, permissions, expireSession } = useAuth();
+  const { config } = usePublicHost();
   const pathname = useAppPathname();
   // A token that expired while the tab was open counts as signed out.
   const stale = currentToken !== null && hasTokenExpired(currentToken);
@@ -37,8 +40,9 @@ export function AuthGuard({ children, requireAuth = true }: AuthGuardProps) {
   if (!requireAuth && token) {
     const requested = searchParams.get("returnTo");
     // A full load: routes the client router fetched as a guest (a protected
-    // returnTo redirected to /login, `/` without the /home rewrite) are stale now.
-    return <Navigate to={isSafeReturnPath(requested) ? requested : homePath(permissions)} reload />;
+    // returnTo redirected to /login, `/` without the /home rewrite) are stale
+    // now. An absolute returnTo (an Organization subdomain page) is loaded as is.
+    return <Navigate to={isSafeReturnTarget(requested, config) ? requested : homePath(permissions)} reload />;
   }
 
   return <>{children}</>;

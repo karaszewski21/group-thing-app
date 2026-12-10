@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { config, resolveProxy, type ProxyRequest } from "../proxy";
+import { parsePublicHost, publicUrl, resolveHref } from "../routing/subdomains";
 
 const BACKEND = "http://backend.test:8080";
 
@@ -134,11 +135,143 @@ describe("proxy", () => {
       "/.well-known/openid-configuration",
       "/favicon.ico",
       "/icons.svg",
+      "/icons/logo.svg",
     ]) {
       expect(matcher.test(skipped), skipped).toBe(false);
     }
     for (const matched of ["/", "/home", "/meetings", "/oauth2/authorize", "/apiary"]) {
       expect(matcher.test(matched), matched).toBe(true);
     }
+  });
+});
+
+const GOOO = parsePublicHost("https://gooo.pl");
+const LVH = parsePublicHost("http://lvh.me:5174");
+const EVENT_ID = "0b6f3c1e-9a7d-4c2e-8f1a-2d3e4f5a6b7c";
+const LONG_SLUG = "a".repeat(70);
+
+function on(host: string, path: string, overrides: Partial<ProxyRequest> = {}): ProxyRequest {
+  const [pathname, query] = path.split("?");
+  return request({ host, pathname, search: query === undefined ? "" : `?${query}`, ...overrides });
+}
+
+const rewrite = (destination: string) => ({ kind: "rewrite", destination });
+const moved = (location: string) => ({ kind: "redirect", location, status: 301 });
+
+describe("proxy on Organization subdomains", () => {
+  it.each([
+    ["acme.gooo.pl", "/", rewrite("/acme")],
+    ["acme.gooo.pl", "/groups?x=1", rewrite("/acme/groups?x=1")],
+    ["acme.gooo.pl", "/items", rewrite("/acme/items")],
+    ["acme.gooo.pl", "/meetings", rewrite("/acme/meetings")],
+    ["acme.gooo.pl", `/event/${EVENT_ID}`, rewrite(`/acme/event/${EVENT_ID}`)],
+    ["acme.gooo.pl", "/group/g-1/term/t-1", rewrite("/acme/group/g-1/term/t-1")],
+    ["acme.gooo.pl", "/group/g-1/terms", rewrite("/acme/group/g-1/terms")],
+    ["acme.gooo.pl", "/product/p-1", rewrite("/acme/product/p-1")],
+    ["acme.gooo.pl", "/acme/items?x", moved("https://acme.gooo.pl/items?x")],
+    ["acme.gooo.pl", "/acme", moved("https://acme.gooo.pl/")],
+    ["acme.gooo.pl", "/terms?group_id=g", moved("https://acme.gooo.pl/group/g/terms")],
+    ["acme.gooo.pl", "/terms/", moved("https://acme.gooo.pl/meetings")],
+    ["acme.gooo.pl", "/search?q=a", moved("https://gooo.pl/search?q=a")],
+    ["acme.gooo.pl", "/events", moved("https://gooo.pl/events")],
+    ["acme.gooo.pl", "/oauth2/authorize", moved("https://gooo.pl/oauth2/authorize")],
+    ["acme.gooo.pl", "/home", moved("https://gooo.pl/home")],
+    ["acme.gooo.pl", "/terms/t-1/edit", moved("https://gooo.pl/terms/t-1/edit")],
+    ["ACME.gooo.pl:443", "/", rewrite("/acme")],
+  ])("%s %s", (host, path, expected) => {
+    expect(resolveProxy(on(host, path), BACKEND, GOOO)).toEqual(expected);
+  });
+
+  it("rewrites the subdomain / for a cookie holder too, never to /home", () => {
+    expect(resolveProxy(on("acme.gooo.pl", "/", { hasSession: true }), BACKEND, GOOO)).toEqual(rewrite("/acme"));
+  });
+
+  it("serves /appearance with a session and sends a guest to the apex login with an absolute returnTo", () => {
+    expect(resolveProxy(on("acme.gooo.pl", "/appearance", { hasSession: true }), BACKEND, GOOO)).toEqual(
+      rewrite("/acme/appearance"),
+    );
+    expect(resolveProxy(on("acme.gooo.pl", "/appearance?tab=name"), BACKEND, GOOO)).toEqual({
+      kind: "redirect",
+      location: `https://gooo.pl/login?returnTo=${encodeURIComponent("https://acme.gooo.pl/appearance?tab=name")}`,
+      status: 302,
+    });
+  });
+
+  it.each([
+    ["www.gooo.pl", "/x?y=1", moved("https://gooo.pl/x?y=1")],
+    ["mail.gooo.pl", "/x", moved("https://gooo.pl/")],
+    ["a.b.gooo.pl", "/x", moved("https://gooo.pl/")],
+    [`${EVENT_ID}.gooo.pl`, "/x", moved("https://gooo.pl/")],
+  ])("sends the label host %s%s to the apex", (host, path, expected) => {
+    expect(resolveProxy(on(host, path), BACKEND, GOOO)).toEqual(expected);
+  });
+
+  it.each([
+    ["GET", "/acme/groups?x=1", moved("https://acme.gooo.pl/groups?x=1")],
+    ["HEAD", "/acme", moved("https://acme.gooo.pl/")],
+    ["GET", "/acme/appearance", moved("https://acme.gooo.pl/appearance")],
+    ["GET", "/acme/terms?group_id=g", moved("https://acme.gooo.pl/terms?group_id=g")],
+    ["POST", "/acme/groups", { kind: "next" }],
+    ["GET", "/mail/groups", { kind: "next" }],
+    ["GET", `/${LONG_SLUG}`, { kind: "next" }],
+    ["GET", `/${EVENT_ID}/items`, { kind: "next" }],
+  ])("apex %s %s", (method, path, expected) => {
+    expect(resolveProxy(on("gooo.pl", path, { method }), BACKEND, GOOO)).toEqual(expected);
+  });
+
+  it("builds the apex's own redirects from the configured origin", () => {
+    expect(resolveProxy(on("gooo.pl", "/home?tab=1", { hasSession: true }), BACKEND, GOOO)).toEqual({
+      kind: "redirect",
+      location: "https://gooo.pl/?tab=1",
+    });
+    expect(resolveProxy(on("gooo.pl:443", "/meetings?a=b"), BACKEND, GOOO)).toEqual({
+      kind: "redirect",
+      location: "https://gooo.pl/login?returnTo=%2Fmeetings%3Fa%3Db",
+    });
+    expect(resolveProxy(on("gooo.pl", "/", { hasSession: true }), BACKEND, GOOO)).toEqual(rewrite("/home"));
+  });
+
+  it("keeps the configured port on the dev base", () => {
+    expect(resolveProxy(on("acme.lvh.me:5174", "/"), BACKEND, LVH)).toEqual(rewrite("/acme"));
+    expect(resolveProxy(on("lvh.me:5174", "/acme"), BACKEND, LVH)).toEqual(moved("http://acme.lvh.me:5174/"));
+  });
+
+  it.each(["", "http://localhost:5174", "http://127.0.0.1"])(
+    "keeps today's decisions with the base %j",
+    (base) => {
+      const off = parsePublicHost(base);
+      for (const [host, path, overrides] of [
+        ["acme.localhost:5174", "/", {}],
+        ["127.0.0.1", "/acme/groups?x=1", {}],
+        ["localhost:5174", "/home?tab=1", { hasSession: true }],
+        ["localhost:5174", "/meetings", {}],
+        ["acme.gooo.pl", "/search", {}],
+      ] as const) {
+        const req = on(host, path, overrides);
+        expect(resolveProxy(req, BACKEND, off)).toEqual(resolveProxy(req, BACKEND));
+      }
+    },
+  );
+
+  it.each(["/", "/groups?x=1", `/event/${EVENT_ID}`, "/group/g-1/term/t-1", "/product/p-1?from=search"])(
+    "the facade links back to the browser path %s that the subdomain rewrite served",
+    (path) => {
+      const decision = resolveProxy(on("acme.gooo.pl", path), BACKEND, GOOO);
+      if (decision.kind !== "rewrite") throw new Error(`expected a rewrite, got ${decision.kind}`);
+      expect(resolveHref(decision.destination, { config: GOOO, currentLabel: "acme" })).toEqual({ href: path, crossHost: false });
+    },
+  );
+
+  it.each(["/acme", "/acme/groups?x=1", `/acme/event/${EVENT_ID}`, "/zielony-krag/product/p-1?from=search"])(
+    "sends an apex %s to the same URL the share and e-mail links use",
+    (path) => {
+      const decision = resolveProxy(on("gooo.pl", path), BACKEND, GOOO);
+      expect(decision).toEqual(moved(publicUrl(path, GOOO)));
+    },
+  );
+
+  it("keeps today's decisions for an unrelated host while the feature is on", () => {
+    const req = on("other.example", "/meetings");
+    expect(resolveProxy(req, BACKEND, GOOO)).toEqual(resolveProxy(req, BACKEND));
   });
 });

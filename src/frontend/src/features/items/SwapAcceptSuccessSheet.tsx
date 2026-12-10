@@ -1,6 +1,6 @@
 import { Link } from "../../routing/navigation";
 import { AddToCalendarButton } from "../../components/shared/AddToCalendarButton";
-import { useOrigin } from "../../lib/useClientValue";
+import { usePublicUrl } from "../../lib/usePublicUrl";
 import { calendarUid } from "../../utils/calendar";
 import { eventPath } from "../../routing/paths";
 import dayjs from "../../utils/dayjs";
@@ -34,7 +34,7 @@ function swapContext(swap: AcceptedSwap): { id: string; path: string; isEvent: b
  * calendar. */
 export function SwapAcceptSuccessSheet({ swap, onClose }: { swap: AcceptedSwap; onClose: () => void }) {
   const { myItemName, offeredName, occursOn, groupName, itemId, hadOtherOffers } = swap;
-  const origin = useOrigin();
+  const publicUrl = usePublicUrl();
   const context = swapContext(swap);
   const hasTerm = occursOn !== null && groupName !== null && context !== null;
 
@@ -74,7 +74,7 @@ export function SwapAcceptSuccessSheet({ swap, onClose }: { swap: AcceptedSwap; 
                 title: `Zamiana: ${myItemName} ↔ ${offeredName}`,
                 occursOn,
                 groupName,
-                url: origin + context.path,
+                url: publicUrl(context.path),
               }}
             />
           </div>

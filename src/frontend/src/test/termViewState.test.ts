@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveTermView } from "../features/terms/termViewState";
+import { resolveTermView, type TermRoute } from "../features/terms/termViewState";
 import type { GroupAccessDetails, PublicCircleResponse } from "../api/groups";
 import type { TermAccessState } from "../hooks/useTermAccess";
 
@@ -43,6 +43,8 @@ function ready(
   };
 }
 
+const ROUTE: TermRoute = { slug: "ania", groupId: "7", termId: "t-1", search: "" };
+
 describe("resolveTermView", () => {
   it.each([
     ["first load", { status: "loading" } as TermAccessState, false, { kind: "loading" }],
@@ -85,6 +87,35 @@ describe("resolveTermView", () => {
     ["gate from another token, new answer pending", ready({}), true, { kind: "loading" }],
     ["same token, refetch failed", ready({}, { refreshError: "boom" }), false, { kind: "enterCode", refreshError: "boom" }],
   ])("%s", (_label, state, isStale, expected) => {
-    expect(resolveTermView(state, isStale)).toMatchObject(expected);
+    expect(resolveTermView(state, isStale, ROUTE)).toMatchObject(expected);
+  });
+
+  it.each([
+    [
+      "organizer slug differs from the URL: redirect, keeping the query",
+      ready({ can_view_content: true }, { visibility: "PUBLIC" }),
+      { ...ROUTE, slug: "zajecia", search: "?x=1" },
+      { kind: "redirect", to: "/ania/group/7/term/t-1?x=1" },
+    ],
+    [
+      "a private gate on the wrong slug redirects too",
+      ready({}, { forToken: null }),
+      { ...ROUTE, slug: "zajecia" },
+      { kind: "redirect", to: "/ania/group/7/term/t-1" },
+    ],
+    [
+      "the organizer's slug in the URL: no redirect",
+      ready({ can_view_content: true }, { visibility: "PUBLIC" }),
+      ROUTE,
+      { kind: "content" },
+    ],
+  ])("%s", (_label, state, route, expected) => {
+    expect(resolveTermView(state, false, route)).toMatchObject(expected);
+  });
+
+  it("no organizer slug: no redirect", () => {
+    const state = ready({ can_view_content: true }, { visibility: "PUBLIC" });
+    if (state.status === "ready") state.data.group.organizer_slug = null;
+    expect(resolveTermView(state, false, { ...ROUTE, slug: "zajecia" })).toMatchObject({ kind: "content" });
   });
 });

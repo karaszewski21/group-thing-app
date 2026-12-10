@@ -1,11 +1,15 @@
 import type { PaymentStatus, PublicCircleResponse } from "../../api/groups";
 import type { TermAccessState } from "../../hooks/useTermAccess";
+import { organizerTermPath } from "../organization-public/organizerHelpers";
 
 export const TERM_LOAD_ERROR = "Nie udało się wczytać zajęć.";
 
 /** The one screen the term page shows, derived from the `/access` state:
  * - `loading`: first load, or a private gate resolved for another token
  *   while the current token's answer is pending.
+ * - `redirect`: the URL's slug is not the organizer's, so their URL (on
+ *   their host) replaces it, query kept; a group without an organizer slug
+ *   stays where it is.
  * - `notFound`: no such circle / term (both are the same 404), handed to the
  *   route's `not-found.tsx`.
  * - `error`: the first load failed otherwise, handed to the route's `error.tsx`.
@@ -22,6 +26,7 @@ export const TERM_LOAD_ERROR = "Nie udało się wczytać zajęć.";
  * buttons. */
 export type TermViewState =
   | { kind: "loading" }
+  | { kind: "redirect"; to: string }
   | { kind: "notFound" }
   | { kind: "error" }
   | {
@@ -41,13 +46,24 @@ export type TermViewState =
 export type TermContentView = Extract<TermViewState, { kind: "content" }>;
 export type PrivateViewState = Extract<TermViewState, { kind: "loginRequired" | "enterCode" | "refreshFailed" }>;
 
+/** The page's URL: its params and query string. */
+export interface TermRoute {
+  slug: string;
+  groupId: string;
+  termId: string;
+  search: string;
+}
+
 /** `forToken` is the token the data was fetched with — not whether one exists
  * now — so data fetched anonymously never offers the code entry. */
-export function resolveTermView(state: TermAccessState, isStale: boolean): TermViewState {
+export function resolveTermView(state: TermAccessState, isStale: boolean, route: TermRoute): TermViewState {
   if (state.status === "loading") return { kind: "loading" };
   if (state.status === "error") return { kind: state.notFound ? "notFound" : "error" };
 
   const { group, access } = state.data;
+  if (group.organizer_slug !== null && group.organizer_slug !== route.slug) {
+    return { kind: "redirect", to: organizerTermPath(group.organizer_slug, route.groupId, route.termId) + route.search };
+  }
   if (access.can_view_content) {
     return {
       kind: "content",

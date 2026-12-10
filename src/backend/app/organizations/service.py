@@ -25,7 +25,7 @@ from app.users.service import get_or_create_active_user_role
 
 from .models import Organization, OrganizationMembership, OrganizationRole, OrganizationRoleType
 from .schemas import CreateOwnOrganizationRequest, UpdateOrganizationRequest
-from .slugs import RESERVED_SLUGS, slugify
+from .slugs import MAX_SLUG_LENGTH, RESERVED_SLUGS, is_circle_pseudo_slug, slugify
 
 # --- Organizations -------------------------------------------------------------
 
@@ -47,19 +47,23 @@ def _is_uuid_shaped(candidate: str) -> bool:
 
 async def _generate_unique_slug(db: AsyncSession, name: str) -> str:
     """Derives a slug from `name`, appending `-2`, `-3`, ... until it is
-    neither reserved (`RESERVED_SLUGS`, or UUID-shaped) nor already taken by another
-    Organization — this is the whitelist enforcement point: an organizer
-    can never end up with `/panel`, `/login`, etc. as their page, they
-    silently get `panel-2` instead rather than a rejected save."""
+    neither reserved (`RESERVED_SLUGS`, UUID-shaped or a `k-<12 hex>` circle
+    pseudo-slug) nor already taken by another Organization — this is the
+    whitelist enforcement point: an organizer can never end up with `/panel`,
+    `/login`, etc. as their page, they silently get `panel-2` instead rather
+    than a rejected save. The base is trimmed so a suffixed slug still fits
+    `MAX_SLUG_LENGTH`."""
     base = slugify(name)
     candidate = base
     suffix = 2
     while (
         candidate in RESERVED_SLUGS
         or _is_uuid_shaped(candidate)
+        or is_circle_pseudo_slug(candidate)
         or await _slug_taken(db, candidate)
     ):
-        candidate = f"{base}-{suffix}"
+        ending = f"-{suffix}"
+        candidate = base[: MAX_SLUG_LENGTH - len(ending)].rstrip("-") + ending
         suffix += 1
     return candidate
 

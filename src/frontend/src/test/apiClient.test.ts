@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../api/client";
+import { setBrowserPublicHost } from "../routing/publicHostStore";
+import { DISABLED_PUBLIC_HOST, parsePublicHost } from "../routing/subdomains";
 
 function unauthorized(): Response {
   return new Response(JSON.stringify({ status: 401 }), { status: 401, statusText: "Unauthorized" });
 }
 
-function stubLocation(pathname: string, search: string) {
-  const location = { pathname, search, href: `${pathname}${search}` };
+function stubLocation(pathname: string, search: string, origin = "") {
+  const location = { pathname, search, href: `${origin}${pathname}${search}` };
   vi.stubGlobal("location", location);
   return location;
 }
@@ -20,6 +22,19 @@ describe("api client 401 handling", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     localStorage.clear();
+    setBrowserPublicHost({ config: DISABLED_PUBLIC_HOST, currentLabel: null });
+  });
+
+  it("request_unauthorizedOnSubdomain_redirectsToApexLoginWithAbsoluteReturnTo", async () => {
+    setBrowserPublicHost({ config: parsePublicHost("https://gooo.pl"), currentLabel: "acme" });
+    const location = stubLocation("/event/e-1", "?tab=rzeczy", "https://acme.gooo.pl");
+
+    await expect(api.get("/public/events/e-1")).rejects.toBeInstanceOf(ApiError);
+
+    expect(location.href).toBe(
+      `https://gooo.pl/login?returnTo=${encodeURIComponent("https://acme.gooo.pl/event/e-1?tab=rzeczy")}`,
+    );
+    expect(localStorage.getItem("auth_token")).toBeNull();
   });
 
   it("request_unauthorized_redirectsToLoginWithEncodedReturnTo", async () => {

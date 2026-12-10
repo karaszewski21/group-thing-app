@@ -3,7 +3,7 @@
 import { Link } from "../../../routing/navigation";
 import type { ItemStatusResponse } from "../../../api/items";
 import { AddToCalendarButton } from "../../../components/shared/AddToCalendarButton";
-import { useOrigin } from "../../../lib/useClientValue";
+import { usePublicUrl } from "../../../lib/usePublicUrl";
 import { calendarUid, type CalendarEvent } from "../../../utils/calendar";
 import { eventPath } from "../../../routing/paths";
 import type { ItemActionsResponse } from "../../../api/itemActions";
@@ -127,14 +127,14 @@ function partyCalendarEvent(
   itemId: string,
   itemName: string,
   isOwner: boolean,
-  origin: string,
+  url: string,
 ): CalendarEvent {
   return {
     uid: calendarUid(party.contextId, itemId),
     title: isOwner ? `Przekazanie: ${itemName}` : `Odbiór: ${itemName}`,
     occursOn: party.occursOn,
     groupName: party.groupName,
-    url: origin + party.path,
+    url,
   };
 }
 
@@ -186,7 +186,7 @@ export function ItemStatusCard({
   /** The owner's item has no listing mode: it is not offered to anyone. */
   unlisted?: boolean;
 }) {
-  const origin = useOrigin();
+  const publicUrl = usePublicUrl();
   const { title, detail, pill } = statusLines(status, reservation, unlisted);
   const party = partyTerm(status);
   const upcoming = party && dayjs(party.occursOn).isAfter(dayjs()) ? party : null;
@@ -216,7 +216,7 @@ export function ItemStatusCard({
         {upcoming && (
           <div className="mt-3 inline-block rounded-full bg-paper/70">
             <AddToCalendarButton
-              event={partyCalendarEvent(upcoming, itemId, itemName, isOwner, origin)}
+              event={partyCalendarEvent(upcoming, itemId, itemName, isOwner, publicUrl(upcoming.path))}
               size="sm"
               direction="down"
             />

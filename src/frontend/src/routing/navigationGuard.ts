@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeAppPath } from "./paths";
+import { browserPublicHost } from "./publicHostStore";
+import { internalPathname } from "./subdomains";
 
 /** Where a navigation goes; `pathname: null` when the document itself is
  * left (reload, closed tab, another site). */
@@ -32,6 +34,12 @@ interface Guard {
 const guards = new Set<Guard>();
 let unguarded = false;
 let passNextPop = false;
+
+/** The app path of a pathname the browser shows (without the slug prefix on
+ * an Organization subdomain). */
+function appPath(browserPathname: string): string {
+  return normalizeAppPath(internalPathname(browserPathname, browserPublicHost()));
+}
 
 function blockingGuard(target: NavigationTarget): Guard | undefined {
   if (unguarded) return undefined;
@@ -70,7 +78,7 @@ function sameOriginAnchor(event: MouseEvent): HTMLAnchorElement | null {
 function onDocumentClick(event: MouseEvent) {
   const anchor = sameOriginAnchor(event);
   if (!anchor) return;
-  const guard = blockingGuard({ pathname: normalizeAppPath(anchor.pathname) });
+  const guard = blockingGuard({ pathname: appPath(anchor.pathname) });
   if (!guard) return;
   event.preventDefault();
   event.stopPropagation();
@@ -93,7 +101,7 @@ function onPopState(event: PopStateEvent) {
     passNextPop = false;
     return;
   }
-  const guard = blockingGuard({ pathname: normalizeAppPath(window.location.pathname) });
+  const guard = blockingGuard({ pathname: appPath(window.location.pathname) });
   if (!guard) return;
   event.stopImmediatePropagation();
   const { url, state } = guard.entry();

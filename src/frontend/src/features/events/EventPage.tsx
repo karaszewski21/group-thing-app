@@ -6,18 +6,11 @@ import { ToastPill } from "../../components/shared/ToastPill";
 import { PAGE_SHELL } from "../../components/shared/uiStyles";
 import { useToast } from "../../components/shared/useToast";
 import { useEvent } from "../../hooks/useEvent";
-import { notFound, useNavigationState } from "../../routing/navigation";
+import { Navigate, notFound, useAppParams, useAppSearch, useAppSearchParams } from "../../routing/navigation";
 import { OrganizerThemeScope } from "../../theme/OrganizerThemeScope";
 import { TermPageSkeleton } from "../terms/components/TermPageSkeleton";
 import { EventLoadError, EventPageContext, type EventPageValue } from "./EventPageContext";
-import { resolveEventView } from "./eventViewState";
-
-/** A toast handed over in router state, e.g. by the create flow. */
-function routerToast(state: unknown): string | null {
-  return typeof state === "object" && state !== null && "toast" in state && typeof state.toast === "string"
-    ? state.toast
-    : null;
-}
+import { SAVED_PARAM, resolveEventView } from "./eventViewState";
 
 /** `/:slug/event/:eventId`, the public page of a one-off event: shows exactly
  * one screen per `resolveEventView` state and gives the blocks passed as
@@ -25,7 +18,9 @@ function routerToast(state: unknown): string | null {
  * `EventPageContext`. */
 export function EventPage({ eventId, children }: { eventId: string; children: ReactNode }) {
   const isLoggedIn = Boolean(useAuth().token);
-  const state = useNavigationState<unknown>();
+  const { slug = "" } = useAppParams<{ slug: string }>();
+  const search = useAppSearch();
+  const [searchParams, setSearchParams] = useAppSearchParams();
   const event = useEvent(eventId);
   const { toast, showToast } = useToast();
   const view = resolveEventView({
@@ -35,19 +30,30 @@ export function EventPage({ eventId, children }: { eventId: string; children: Re
     error: event.error,
     isStale: event.isStale,
     isLoggedIn,
+    slug,
+    search,
   });
 
-  // Shown once: the handed-over state is read once, so a refresh or a back
-  // navigation doesn’t repeat it.
-  const handedOverToast = routerToast(state);
+  // Shown once the event is on screen; the param is then dropped, so a
+  // refresh or a back navigation doesn’t repeat the toast.
+  const savedName = "event" in view && searchParams.get(SAVED_PARAM) === "1" ? view.event.name : null;
   useEffect(() => {
-    if (handedOverToast === null) return;
-    showToast(handedOverToast);
-  }, [handedOverToast, showToast]);
+    if (savedName === null) return;
+    showToast(`Wydarzenie „${savedName}” zapisane`);
+    setSearchParams(
+      (current) => {
+        current.delete(SAVED_PARAM);
+        return current;
+      },
+      { replace: true },
+    );
+  }, [savedName, showToast, setSearchParams]);
 
   switch (view.kind) {
     case "loading":
       return <TermPageSkeleton />;
+    case "redirect":
+      return <Navigate to={view.to} replace />;
     case "notFound":
       return notFound();
     case "error":

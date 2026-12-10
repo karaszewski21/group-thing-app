@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Visual Fidelity Report — 2026-12-09-organization-subdomains</title>
+<style>:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.verdict { border-left:4px solid var(--warn); background:var(--warn-soft); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:760px){ .grid2 { grid-template-columns:1fr; } }
+.status { font-weight:700; } .st-ok { color:var(--ok);} .st-warn{color:var(--warn);} .st-fail{color:var(--crit);}
+</style>
+</head>
+<body>
+<nav class="crumbs"><a href="../dashboard.html">← Dashboard</a> <a href="../implementation/spec.html">Spec</a> <a href="../implementation/implementation-plan.html">Plan</a> <a href="implementation-verification.html">Verification</a> <a href="e2e-verification-report.html">E2E</a> <span class="here">Visual fidelity</span> <a href="visual-fidelity.md" target="_blank" rel="noopener" class="md">md twin ↗</a></nav>
+<header><h1>Visual Fidelity Report</h1><span class="badge">visual-fidelity</span> <span class="badge">report-only</span> · LLM-judged structural match (not pixel-perfect)</header>
+<div class="tiles"><div class="tile"><b>4</b><span>compared</span></div><div class="tile"><b>1</b><span>match ✓</span></div><div class="tile"><b>3</b><span>minor ⚠</span></div><div class="tile"><b>0</b><span>drift ✗</span></div></div>
+<section class="tldr card"><h2 style="margin-top:0">TL;DR</h2>
+<p>The implementation follows all three mockups structurally, with no substantive drift. 1 match (founding hint), 3 minor deviations: the banner and owner card are placed above the whole layout (accepted), and the AuthSheet keeps the page's own title/message, as the spec requires. The owner-card variant could not be rendered (no data).</p>
+<h3>Key Decisions</h3><ul><li>Mockups rendered in the browser and screenshotted for an image-to-image comparison.</li><li><code>lvh.me:5173</code> stands in for <code>gooo.pl</code>; host/port differences not counted.</li><li>The accepted placement deviations are recorded as ⚠, not ✗.</li></ul>
+<h3>Open Questions / Risks</h3><ul><li><span class="sev info">info</span>Owner-card variant (apex path + long-name footnote) not verified visually.</li></ul></section>
+<div class="card"><h3 style="margin-top:0">screen:org-founded — panel 1 (hint) — ✓ Match</h3><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/mockup-org-founded.png" alt="mockup"><figcaption>Mockup (rendered) · <code>screenshots/mockup-org-founded.png</code></figcaption></figure><div><figure style="margin:0 0 10px"><img class="shot" src="screenshots/01-org-found-hint.png" alt="01-org-found-hint.png"><figcaption>Implementation · <code>screenshots/01-org-found-hint.png</code></figcaption></figure></div></div><ul><li>Unchanged card, heading, name field, full-width button: matches</li><li>Hint under the field with bold address: word for word</li><li>States: empty, typed, reserved (-2), 63-char cap</li></ul></div>
+<div class="card"><h3 style="margin-top:0">screen:org-founded — panel 2 (welcome banner) — ⚠ Minor deviation</h3><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/mockup-org-founded.png" alt="mockup"><figcaption>Mockup (rendered) · <code>screenshots/mockup-org-founded.png</code></figcaption></figure><div><figure style="margin:0 0 10px"><img class="shot" src="screenshots/02-subdomain-welcome-banner.png" alt="02-subdomain-welcome-banner.png"><figcaption>Implementation · <code>screenshots/02-subdomain-welcome-banner.png</code></figcaption></figure><figure style="margin:0 0 10px"><img class="shot" src="screenshots/03-welcome-copied.png" alt="03-welcome-copied.png"><figcaption>Implementation · <code>screenshots/03-welcome-copied.png</code></figcaption></figure></div></div><ul><li>Soft-green card, 🎉 heading, copy, address pill, Kopiuj, ✓ Skopiowano: matches</li><li>Placed above the whole layout rather than under the Organization header (accepted)</li></ul></div>
+<div class="card"><h3 style="margin-top:0">screen:owner-address-card — ⚠ Minor deviation</h3><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/mockup-owner-address-card.png" alt="mockup"><figcaption>Mockup (rendered) · <code>screenshots/mockup-owner-address-card.png</code></figcaption></figure><div><figure style="margin:0 0 10px"><img class="shot" src="screenshots/09-owner-address-card.png" alt="09-owner-address-card.png"><figcaption>Implementation · <code>screenshots/09-owner-address-card.png</code></figcaption></figure></div></div><ul><li>Eyebrow, address field, Kopiuj + Udostępnij, footnote: matches</li><li>Placed above the whole layout (accepted)</li><li>Udostępnij uses the neutral BTN_GHOST (grey border, ↗ icon) instead of the teal outline</li><li>Variant not rendered (no data)</li></ul></div>
+<div class="card"><h3 style="margin-top:0">component:authsheet-subdomain — ⚠ Minor deviation</h3><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/mockup-authsheet-subdomain.png" alt="mockup"><figcaption>Mockup (rendered) · <code>screenshots/mockup-authsheet-subdomain.png</code></figcaption></figure><div><figure style="margin:0 0 10px"><img class="shot" src="screenshots/05-authsheet-subdomain-guest.png" alt="05-authsheet-subdomain-guest.png"><figcaption>Implementation · <code>screenshots/05-authsheet-subdomain-guest.png</code></figcaption></figure></div></div><ul><li>Explanation box with bold host + primary/ghost full-width apex links, no tabs: matches</li><li>Title „Zapisz się” and page message kept instead of „Potrzebne konto” (spec §E.20 keeps them)</li><li>Register-tab button order not checked</li></ul></div>
+<p>Mockup sources: <code>../analysis/design-context/mockups/*.html</code> (gallery pages, rendered to PNG for this comparison).</p>
+</body>
+</html>

@@ -7,12 +7,9 @@ import { eventPath, viewPath } from "../../routing/paths";
 import { FormScreen } from "../../components/shared/FormScreen";
 import { EMPTY_EVENT_DRAFT, toCreateEventRequest } from "./eventDraft";
 import { EventForm } from "./EventForm";
+import { SAVED_PARAM } from "./eventViewState";
 
 type Screen = { kind: "form" } | { kind: "bannerFailed"; event: EventResponse; banner: File; detail: string };
-
-function savedToast(event: EventResponse): string {
-  return `Wydarzenie „${event.name}” zapisane`;
-}
 
 /** `/add/event`: a one-off event (picnic, birthday). Saves the event, then its
  * optional banner; then on to the event page with a toast once both are done. If
@@ -30,8 +27,8 @@ export function EventCreateView() {
   function finish(event: EventResponse) {
     setDraft(EMPTY_EVENT_DRAFT);
     setBanner(null);
-    // The event page sits outside AppDataProvider, so the toast travels in router state.
-    navigate(eventPath(event.author_slug, event.id), { state: { toast: savedToast(event) } });
+    // The event page may be on the author's host, so its toast is asked for in the URL.
+    navigate(`${eventPath(event.author_slug, event.id)}?${SAVED_PARAM}=1`);
   }
 
   /** Also the retry: a new upload replaces any banner already stored. */

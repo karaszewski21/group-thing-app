@@ -9,6 +9,8 @@ import { PublicLayout } from "../components/layout/PublicLayout";
 import { createQueryWrapper } from "./queryClient";
 import { getTestLocation, renderWithRoute } from "./renderWithRoute";
 import { resetSnoozeStoreForTests } from "../components/layout/pending/snoozeStore";
+import { PublicHostContext } from "../routing/publicHostContext";
+import { parsePublicHost, type PublicHost } from "../routing/subdomains";
 
 vi.mock("../api/conversations", () => ({ getUnreadMessageCount: vi.fn(), chatErrorMessage: vi.fn() }));
 vi.mock("../api/search", () => ({ searchPublic: vi.fn() }));
@@ -68,6 +70,26 @@ describe("PublicLayout", () => {
     expect(within(bar).getByRole("link", { name: "Terminy" })).toHaveAttribute("href", "/meetings");
     expect(within(bar).queryByRole("link", { name: "Zaloguj się" })).not.toBeInTheDocument();
     expect(notificationsApi.getMyNotifications).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an Organization subdomain", "acme", "https://gooo.pl/login?returnTo=https%3A%2F%2Facme.gooo.pl%2Fevent%2Fe-1%3Fx%3D1"],
+    ["the apex", null, "/login?returnTo=%2Facme%2Fevent%2Fe-1%3Fx%3D1"],
+  ])("anonymous on %s: the bell's returnTo is the page's own URL there", (_host, currentLabel, href) => {
+    const publicHost: PublicHost = { config: parsePublicHost("https://gooo.pl"), currentLabel };
+    const QueryWrapper = createQueryWrapper();
+    renderWithRoute(inLayout(<h1>Wydarzenie</h1>), {
+      url: "/acme/event/e-1?x=1",
+      pattern: "/:slug/event/:eventId",
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <PublicHostContext.Provider value={publicHost}>
+          <QueryWrapper>{children}</QueryWrapper>
+        </PublicHostContext.Provider>
+      ),
+    });
+
+    const bar = screen.getByRole("navigation", { name: "Menu konta" });
+    expect(within(bar).getByRole("link", { name: "Powiadomienia" })).toHaveAttribute("href", href);
   });
 
   it("anonymous on Start: the bell goes to plain /login", () => {

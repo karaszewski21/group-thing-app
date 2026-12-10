@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { RESERVED_SLUGS } from "../routing/reservedSlugs";
+import { SUBDOMAIN_RESERVED_LABELS } from "../routing/subdomains";
 import { appPages } from "./appRoutes";
 
 /** The double-quoted entries of the backend's `RESERVED_SLUGS = frozenset({...})` literal. */
@@ -9,7 +10,11 @@ function backendReservedSlugs(): string[] {
   const source = readFileSync(resolve(process.cwd(), "../backend/app/organizations/slugs.py"), "utf8");
   const literal = source.match(/RESERVED_SLUGS[^=]*=\s*frozenset\(\s*\{([\s\S]*?)\}\s*\)/);
   expect(literal, "RESERVED_SLUGS literal not found in slugs.py").not.toBeNull();
-  return Array.from(literal![1].matchAll(/"([^"]*)"/g), (match) => match[1]);
+  const withoutComments = literal![1]
+    .split("\n")
+    .map((line) => line.replace(/#.*$/, ""))
+    .join("\n");
+  return Array.from(withoutComments.matchAll(/"([^"]*)"/g), (match) => match[1]);
 }
 
 describe("reserved slugs", () => {
@@ -35,5 +40,9 @@ describe("reserved slugs", () => {
     const backend = backendReservedSlugs();
     expect(backend).toContain("home");
     for (const slug of RESERVED_SLUGS) expect(backend, slug).toContain(slug);
+  });
+
+  it("reserves exactly the backend's labels as subdomains", () => {
+    expect([...SUBDOMAIN_RESERVED_LABELS].sort()).toEqual([...new Set(backendReservedSlugs())].sort());
   });
 });

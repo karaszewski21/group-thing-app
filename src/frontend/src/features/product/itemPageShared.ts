@@ -15,12 +15,11 @@ export function photoFileError(file: File): string | null {
   return null;
 }
 
-/** Navigation state `/add/product` hands the new item's page when some of
- * the photos or the description could not be saved. */
-export interface ItemCreatedState {
-  failedPhotos: number;
-  failedDescription: boolean;
-}
+/** Query params `/add/product` hands the new item's page (possibly on the
+ * owner's host) when some photos or the description could not be saved;
+ * the page reads them once and drops them. */
+export const PHOTOS_FAILED_PARAM = "photosFailed";
+export const DESCRIPTION_FAILED_PARAM = "descriptionFailed";
 
 /** Shown where a product has no category (`category_name` is nullable). */
 export const NO_CATEGORY_LABEL = "Bez kategorii";

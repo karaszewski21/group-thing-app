@@ -1,0 +1,121 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases: [phase-1, phase-2, phase-4, phase-5, phase-6, phase-7, phase-8, phase-10, phase-11, phase-12, phase-13, phase-14]
+  failed_phases: []
+  auto_fix_attempts: {}
+  options:
+    sequential: null
+    html_output: true
+    mockup_format: html
+    spec_audit_enabled: true
+    skip_test_suite: false
+    e2e_enabled: true
+    user_docs_enabled: true
+    code_review_enabled: true
+    pragmatic_review_enabled: true
+    reality_check_enabled: true
+    production_check_enabled: true
+  created: "2026-12-09T08:46:25Z"
+  updated: "2026-12-09T19:06:08Z"
+  task_path: .maister/tasks/development/2026-12-09-organization-subdomains
+  task_ids: {}
+task:
+  title: "Subdomeny organizacji (slug.gooo.pl)"
+  description: "Gdy użytkownik zakłada organizację, dostaje subdomenę dla swojej organizacji. Domena gooo.pl już jest; subdomeny np. slug-organizacja.gooo.pl."
+  status: completed
+  tags: [organizations, subdomains, routing]
+  priority: null
+task_context:
+  risk_level: high
+  clarifications_resolved: true
+  scope_expanded: false
+  architecture_decision: "Host routing in Next proxy (resolveProxy + host); one hasSubdomain rule TS + Python mirror with shared case table; runtime APP_PUBLIC_BASE_URL (real domain only); nginx entrypoint TLS + host map"
+  tech_clarified: true
+  task_characteristics:
+    has_reproducible_defect: false
+    modifies_existing_code: true
+    creates_new_entities: false
+    involves_data_operations: false
+    ui_heavy: true
+  research_reference:
+    path: null
+    research_question: null
+    research_type: null
+    confidence_level: null
+  design_reference:
+    source: phase-4
+    product_design_path: null
+    mockup_count: 3
+    has_brief: false
+    index_path: analysis/design-context/INDEX.md
+  project_context:
+    project_doc_paths:
+      - .maister/docs/project/tech-stack.md
+      - .maister/docs/project/architecture.md
+  phase_summaries:
+    codebase_analysis:
+      summary: "Nothing is host-aware today: nginx catch-all, resolveProxy has no host, links are root-relative /<slug>/..., auth_token cookie host-only. Recommended: host rewrite in proxy.ts + link translation in routing facade, reuse immutable organizations.slug; slugs lack a 63-char cap; no TLS/DNS in repo."
+      key_files: [src/frontend/src/proxy.ts, src/frontend/src/routing/navigation.tsx, src/frontend/src/routing/paths.ts, src/frontend/src/auth/session.ts, src/backend/app/organizations/slugs.py, src/backend/app/organizations/service.py, src/frontend/nginx.conf]
+      primary_language: TypeScript/Python
+      decisions: []
+      risks: ["Slugs can exceed the 63-char DNS label limit; mail/mx/cdn not reserved", "Google sign-in has no wildcard origins: apex only", "Double slug prefix from root-relative links on subdomain", "No TLS/DNS anywhere in repo; real_ip + X-Forwarded-Proto needed behind TLS proxy"]
+      artifacts:
+        - {path: analysis/codebase-analysis.md, label: "Codebase analysis", html: null}
+        - {path: analysis/clarifications.md, label: "Clarifications", html: null}
+    clarifications:
+      - "Shared session across *.gooo.pl via cookie Domain=.gooo.pl; login (incl. Google) on apex only"
+      - "Subdomain canonical; gooo.pl/<slug>/... 301 -> <slug>.gooo.pl/..."
+      - "All Organization pages on the subdomain; app-wide pages link to apex"
+      - "Scope: code + nginx + deploy runbook for wildcard DNS/TLS"
+
+    gap_analysis:
+      summary: "Proxy needs host input + subdomain/apex rewrites and 301s; routing facade must translate links cross-host; session cookie Domain + cookie-wins reconcile; share/canonical URLs helper; slug 63-char cap, DNS reserved words, k-hex ban + data migration; nginx host map + TLS/DNS runbook."
+      integration_points: [src/frontend/src/proxy.ts, src/frontend/src/routing/navigation.tsx, src/frontend/src/auth/session.ts, src/backend/app/organizations/slugs.py, src/frontend/nginx.conf]
+      decisions: []
+      risks: ["reconcileSession localStorage-wins breaks logout/account switch across hosts", "AuthSheet in-page login incl. Google cannot work on subdomain", "Navigation-state handover lost on cross-host full page load"]
+      artifacts:
+        - {path: analysis/gap-analysis.md, label: "Gap analysis", html: null}
+    scope_clarifications:
+      scope_expanded: false
+      summary: "13 decisions: cookie-wins session, AuthSheet links to apex, shape-based org detection, cross-org canonical redirects, URL-param toasts, backend subdomain e-mail links, runtime APP_PUBLIC_BASE_URL, lvh.me dev, NO slug migration (invalid slugs get no subdomain), certbot DNS-01, nginx host map, address on founding page + /organization, persons stay on apex."
+      decisions:
+        - {decision: "E-mail links use the subdomain (backend builds them)", rationale: "user chose over keeping apex + 301"}
+        - {decision: "No slug data migration; non-DNS-safe slugs get no subdomain", rationale: "user choice"}
+        - {decision: "Shared cookie is source of truth for session", rationale: "logout/account switch across hosts"}
+        - {decision: "AuthSheet on subdomain links to apex login", rationale: "Google GIS has no wildcard origins"}
+      artifacts:
+        - {path: analysis/scope-clarifications.md, label: "Scope clarifications", html: null}
+    ui_mockups:
+      components_designed: [screen:org-founded, screen:owner-address-card, component:authsheet-subdomain]
+      summary: "3 HTML mockups (format html): founding form subdomain hint + welcome banner on the subdomain, owner-only address card incl. no-subdomain variant, AuthSheet on subdomain linking to apex login."
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: analysis/design-context/INDEX.md, label: "Design index", html: null}
+        - {path: analysis/design-context/design-resources.md, label: "Design resources", html: null}
+    design:
+      summary: "Mockups bind to globals.css tokens and existing AuthSheet/ModalSheet; see INDEX.md"
+      screen_count: 2
+      component_count: 1
+      index_path: analysis/design-context/INDEX.md
+    specification:
+      summary: "35 requirements in 10 areas; no schema change/migration/endpoint; 6 new components (routing/subdomains.ts, PublicHostContext, has_subdomain + email organizations_acl, shared case table, OrganizationAddressCard/WelcomeBanner, nginx entrypoint)."
+      decisions:
+        - {decision: "Feature on only for a real domain host (dot, not IP/localhost)", rationale: "avoid redirects with localhost Mailpit base URL"}
+        - {decision: "Internal paths stay /<slug>/...; facade translates output only", rationale: "single choke point"}
+        - {decision: "New isSafeReturnTarget for login returnTo; isSafeReturnPath stays relative", rationale: "place/family flows unchanged"}
+        - {decision: "No real_ip in nginx (nginx terminates TLS itself)", rationale: "runbook covers fronting proxy"}
+      risks: ["Redirects must use configured scheme/host, not request.url", "usePathname normalisation or hydration mismatch / double prefix", "One-time legacy host-only cookie quirk on logout", "DNS provider unknown: <dns-plugin> placeholder"]
+      artifacts:
+        - {path: implementation/spec.md, label: "Specification", html: implementation/spec.html}
+        - {path: analysis/requirements.md, label: "Requirements", html: null}
+        - {path: analysis/technical-clarifications.md, label: "Technical clarifications", html: null}
+    implementation:
+      summary: "12/12 groups, 75 steps, 6 waves; frontend full 2812/2812, backend full 2433 passed + 1 pre-existing migration 0053 failure."
+      decisions: []
+      risks: ["e-mail link /acme?x=1 stays on apex", "subdomain logout untested", "navigationGuard raw pathname on subdomains", "banner/address card above whole layout", "AuthSheet register-first ghost link order"]
+      artifacts:
+        - {path: implementation/work-log.md, label: "Work log", html: null}
+    architecture_decision:
+      decision: "Next proxy host routing + facade link translation"
+      summary: "User chose Next proxy over nginx rewrites"

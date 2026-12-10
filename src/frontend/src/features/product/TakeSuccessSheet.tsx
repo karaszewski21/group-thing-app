@@ -2,7 +2,7 @@ import { Link, useAppParams } from "../../routing/navigation";
 import { ModalSheet } from "../../components/shared/ModalSheet";
 import { BTN_LG, BTN_PRIMARY } from "../../components/shared/uiStyles";
 import { AddToCalendarButton } from "../../components/shared/AddToCalendarButton";
-import { useOrigin } from "../../lib/useClientValue";
+import { usePublicUrl } from "../../lib/usePublicUrl";
 import { calendarUid } from "../../utils/calendar";
 import dayjs from "../../utils/dayjs";
 import type { TakeTarget } from "./useItemTake";
@@ -24,7 +24,7 @@ export function TakeSuccessSheet({
   target: TakeTarget;
   onClose: () => void;
 }) {
-  const origin = useOrigin();
+  const publicUrl = usePublicUrl();
   const { slug = "" } = useAppParams();
   const context = target.kind === "PERSONAL" ? null : target;
   const sentence = context
@@ -61,7 +61,7 @@ export function TakeSuccessSheet({
                 title: `Odbiór: ${itemName}`,
                 occursOn: context.starts_at,
                 groupName: context.name,
-                url: origin + context.path,
+                url: publicUrl(context.path),
               }}
             />
           </div>

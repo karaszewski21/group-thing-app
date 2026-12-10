@@ -20,7 +20,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # A plain-http base URL is accepted only for a local host, with an optional
 # port and path; `http://localhost.evil.tld` is not local.
-_LOCAL_BASE_URL = re.compile(r"http://(localhost|127\.0\.0\.1)(:\d{1,5})?(/.*)?")
+_LOCAL_BASE_URL = re.compile(r"http://(localhost|127\.0\.0\.1|lvh\.me)(:\d{1,5})?(/.*)?")
 
 
 class Settings(BaseSettings):

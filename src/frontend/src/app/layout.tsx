@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { sessionFromToken } from "../auth/session";
+import { publicHostForRequest } from "../lib/publicHostServer";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const initialSession = sessionFromToken((await cookies()).get("auth_token")?.value);
+  const publicHost = await publicHostForRequest();
   return (
     <html lang="pl" suppressHydrationWarning>
       <head>
@@ -24,7 +26,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body>
         <div id="root">
-          <Providers initialSession={initialSession}>{children}</Providers>
+          <Providers initialSession={initialSession} publicHost={publicHost}>{children}</Providers>
         </div>
       </body>
     </html>

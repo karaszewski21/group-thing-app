@@ -40,7 +40,7 @@ vi.mock("../auth/AuthContext", () => ({
 const GROUP_ID = "5f0c2a7e-3b1d-4e6a-9c8f-0000000000a5";
 const TERM_ID = "1c2d3e4f-5a6b-4c7d-8e9f-0000000000c1";
 const OTHER_TERM_ID = "7d8e9fa0-b1c2-4d3e-8f4a-0000000000c7";
-const PATH = `/zajecia/group/${GROUP_ID}/term/${TERM_ID}`;
+const PATH = `/ania/group/${GROUP_ID}/term/${TERM_ID}`;
 
 /** Two seats, so a third signed-up family goes to the "+N" rest point. */
 const SCENE: SceneResponse = {
@@ -735,7 +735,7 @@ describe("TermPage — access", () => {
     const view = renderPage();
     expect(await screen.findByText("Zajęcia w parku")).toBeInTheDocument();
 
-    view.rerender(await termRouteElement(`/zajecia/group/${GROUP_ID}/term/${OTHER_TERM_ID}`));
+    view.rerender(await termRouteElement(`/ania/group/${GROUP_ID}/term/${OTHER_TERM_ID}`));
 
     expect(await screen.findByText("Nie znaleziono strony")).toBeInTheDocument();
     expect(screen.queryByText("Zajęcia w parku")).not.toBeInTheDocument();

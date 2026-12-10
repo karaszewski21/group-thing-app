@@ -9,6 +9,7 @@ import type { ItemDetailsResponse } from "../api/items";
 import type { PublicOrganizationResponse } from "../api/organizations";
 import { isPartyId } from "../routing/paths";
 import { RESERVED_SLUGS } from "../routing/reservedSlugs";
+import { publicUrl, type PublicHostConfig } from "../routing/subdomains";
 import { CONDITION_LABELS } from "../utils/productCategory";
 
 const WEEKDAYS = ["pon", "wt", "śr", "czw", "pt", "sob", "ndz"];
@@ -17,6 +18,21 @@ const WEEKDAYS = ["pon", "wt", "śr", "czw", "pt", "sob", "ndz"];
  * profile, not the `krag` placeholder, not a route or a file name. */
 export function isOrganizationSlug(slug: string): boolean {
   return !isPartyId(slug) && slug !== "krag" && !RESERVED_SLUGS.includes(slug) && !slug.includes(".");
+}
+
+/** Adds the canonical address of `internalPath` (the Organization's
+ * subdomain or the apex) as `metadataBase`, `alternates.canonical` and
+ * `og:url`, merged into the page's own `openGraph`, which Next does not
+ * deep-merge. Unchanged with the feature off or without a source path. */
+export function withCanonical(metadata: Metadata, internalPath: string | null, config: PublicHostConfig): Metadata {
+  if (!config.enabled || internalPath === null) return metadata;
+  const url = publicUrl(internalPath, config);
+  return {
+    ...metadata,
+    metadataBase: new URL(config.origin),
+    alternates: { ...metadata.alternates, canonical: url },
+    openGraph: { ...metadata.openGraph, url },
+  };
 }
 
 function previewMetadata(title: string, description: string, imageUrl: string | null): Metadata {

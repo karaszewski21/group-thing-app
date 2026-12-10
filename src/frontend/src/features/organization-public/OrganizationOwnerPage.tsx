@@ -13,8 +13,10 @@ import { DesignSheet } from "../owner-page/DesignSheet";
 import { OwnerPageEditingContext, type OwnerPageEditing } from "../owner-page/ownerPageEditing";
 import { useDesignSheet } from "../owner-page/useDesignSheet";
 import { isRecommended, LAYOUT_REGISTRY, resolveLayout } from "./layouts/registry";
+import { OrganizationAddressCard } from "./OrganizationAddressCard";
 import { directoryStatusOf } from "./organizationPageViewState";
 import { OrganizationPageView } from "./OrganizationPageView";
+import { OrganizationWelcomeBanner } from "./OrganizationWelcomeBanner";
 
 interface OrganizationOwnerPageProps {
   organization: PublicOrganizationResponse;
@@ -24,7 +26,8 @@ interface OrganizationOwnerPageProps {
 /** The Organization's page as its owner sees it: the same page with 📷 on
  * the banner and the logo, ✏️ at the name and the description, ＋ and bins
  * in the gallery (all saved at once), and "Zmień design", a sheet with the
- * layouts and colors that the page follows live until it is saved. */
+ * layouts and colors that the page follows live until it is saved. Above
+ * the page: the welcome after founding and the page's address. */
 export function OrganizationOwnerPage({ organization, owner: initialOwner }: OrganizationOwnerPageProps) {
   // Re-read while photos await moderation, so their badges clear on their own.
   const owner = useMyOrganization({ pollPendingMedia: true }).data ?? initialOwner;
@@ -78,6 +81,12 @@ export function OrganizationOwnerPage({ organization, owner: initialOwner }: Org
         layout={layout}
         theme={design.current.theme}
         mode="owner-edit"
+        beforePage={
+          <>
+            <OrganizationWelcomeBanner slug={organization.slug} />
+            <OrganizationAddressCard slug={organization.slug} name={owner.name} />
+          </>
+        }
       >
         {design.open && (
           <DesignSheet

@@ -12,7 +12,9 @@ import { TermSceneHint } from "../../../../../../../features/terms/blocks/TermSc
 import { TermShowcase } from "../../../../../../../features/terms/blocks/TermShowcase";
 import { TermSignUp } from "../../../../../../../features/terms/blocks/TermSignUp";
 import { TermPage } from "../../../../../../../features/terms/TermPage";
-import { termMetadata } from "../../../../../../../lib/publicMetadata";
+import { publicHostConfig } from "../../../../../../../lib/publicHostServer";
+import { termMetadata, withCanonical } from "../../../../../../../lib/publicMetadata";
+import { organizerTermPath } from "../../../../../../../features/organization-public/organizerHelpers";
 import { ServerThemeProvider } from "../../../../../../../theme/ServerThemeProvider";
 
 type Props = { params: Promise<{ groupId: string; termId: string }> };
@@ -23,7 +25,14 @@ async function loadCircle(params: Props["params"]) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return termMetadata(await loadCircle(params));
+  const { groupId, termId } = await params;
+  const circle = await loadCircle(params);
+  const organizerSlug = circle?.organizer_slug ?? null;
+  return withCanonical(
+    termMetadata(circle),
+    organizerSlug === null ? null : organizerTermPath(organizerSlug, groupId, termId),
+    publicHostConfig(),
+  );
 }
 
 export default async function Page({ params }: Props) {

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthGuard } from "../auth/AuthGuard";
 import { homePath } from "../auth/homePath";
 import { replaceDocument } from "../routing/documentNavigation";
+import { PublicHostContext } from "../routing/publicHostContext";
+import { parsePublicHost } from "../routing/subdomains";
 import { getTestRouter, renderWithRoute } from "./renderWithRoute";
 
 vi.mock("../auth/AuthContext", () => ({
@@ -52,6 +54,36 @@ describe("AuthGuard requireAuth={false}", () => {
       expect(replaceDocument).toHaveBeenCalledExactlyOnceWith("/");
     },
   );
+});
+
+describe("AuthGuard requireAuth={false} with Organization subdomains", () => {
+  function renderOnApex(initialRoute: string) {
+    return renderWithRoute(
+      <PublicHostContext.Provider value={{ config: parsePublicHost("https://gooo.pl"), currentLabel: null }}>
+        <AuthGuard requireAuth={false}>
+          <div>LOGIN</div>
+        </AuthGuard>
+      </PublicHostContext.Provider>,
+      { url: initialRoute, pattern: "/login" },
+    );
+  }
+
+  it("goes back to an absolute returnTo on an Organization subdomain with a full page load", () => {
+    renderOnApex(`/login?returnTo=${encodeURIComponent("https://acme.gooo.pl/event/e-1?x=1")}`);
+    expect(replaceDocument).toHaveBeenCalledExactlyOnceWith("https://acme.gooo.pl/event/e-1?x=1");
+  });
+
+  it.each([
+    "https://acme.evil.example/event/e-1",
+    "https://evil.gooo.pl.example/",
+    "https://mail.gooo.pl/",
+    "http://acme.gooo.pl/",
+    "https://acme.gooo.pl:8443/",
+    "https://user@acme.gooo.pl/",
+  ])("ignores returnTo=%s and goes to the role's home", (returnTo) => {
+    renderOnApex(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+    expect(replaceDocument).toHaveBeenCalledExactlyOnceWith("/");
+  });
 });
 
 describe("homePath", () => {

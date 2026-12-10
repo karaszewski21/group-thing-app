@@ -1,0 +1,52 @@
+{
+  "slugs": [
+    {"slug": "acme", "has_subdomain": true},
+    {"slug": "a", "has_subdomain": true},
+    {"slug": "zlobek-swietej-laki-2", "has_subdomain": true},
+    {"slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "has_subdomain": true},
+    {"slug": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "has_subdomain": false},
+    {"slug": "mail", "has_subdomain": false},
+    {"slug": "www", "has_subdomain": false},
+    {"slug": "api", "has_subdomain": false},
+    {"slug": "icons", "has_subdomain": false},
+    {"slug": "groups", "has_subdomain": false},
+    {"slug": "0f8b2c3e-1d2a-4b5c-8d9e-0a1b2c3d4e5f", "has_subdomain": false},
+    {"slug": "0f8b2c3e1d2a4b5c8d9e0a1b2c3d4e5f", "has_subdomain": true},
+    {"slug": "k-0123456789ab", "has_subdomain": false},
+    {"slug": "k-0123456789abc", "has_subdomain": true},
+    {"slug": "Acme", "has_subdomain": false},
+    {"slug": "-acme", "has_subdomain": false},
+    {"slug": "acme-", "has_subdomain": false},
+    {"slug": "ac.me", "has_subdomain": false},
+    {"slug": "", "has_subdomain": false},
+    {"slug": "acme\n", "has_subdomain": false}
+  ],
+  "hosts": [
+    {"base_url": "https://gooo.pl", "enabled": true, "scheme": "https", "hostname": "gooo.pl", "port": "", "origin": "https://gooo.pl", "cookie_domain": "gooo.pl"},
+    {"base_url": "https://GOOO.pl:443/", "enabled": true, "scheme": "https", "hostname": "gooo.pl", "port": "", "origin": "https://gooo.pl", "cookie_domain": "gooo.pl"},
+    {"base_url": "http://lvh.me:5174", "enabled": true, "scheme": "http", "hostname": "lvh.me", "port": "5174", "origin": "http://lvh.me:5174", "cookie_domain": "lvh.me"},
+    {"base_url": "http://lvh.me:80", "enabled": true, "scheme": "http", "hostname": "lvh.me", "port": "", "origin": "http://lvh.me", "cookie_domain": "lvh.me"},
+    {"base_url": "http://localhost:5174", "enabled": false, "scheme": "", "hostname": "", "port": "", "origin": "", "cookie_domain": null},
+    {"base_url": "http://127.0.0.1", "enabled": false, "scheme": "", "hostname": "", "port": "", "origin": "", "cookie_domain": null},
+    {"base_url": "http://[::1]", "enabled": false, "scheme": "", "hostname": "", "port": "", "origin": "", "cookie_domain": null},
+    {"base_url": "ftp://gooo.pl", "enabled": false, "scheme": "", "hostname": "", "port": "", "origin": "", "cookie_domain": null},
+    {"base_url": "", "enabled": false, "scheme": "", "hostname": "", "port": "", "origin": "", "cookie_domain": null}
+  ],
+  "links": [
+    {"base_url": "https://gooo.pl", "path": "/acme", "url": "https://acme.gooo.pl/"},
+    {"base_url": "https://gooo.pl", "path": "/acme/", "url": "https://acme.gooo.pl/"},
+    {"base_url": "https://gooo.pl", "path": "/acme/event/e-1", "url": "https://acme.gooo.pl/event/e-1"},
+    {"base_url": "https://gooo.pl", "path": "/acme/group/g-1/term/t-1?x=1", "url": "https://acme.gooo.pl/group/g-1/term/t-1?x=1"},
+    {"base_url": "https://gooo.pl", "path": "/acme?x=1", "url": "https://acme.gooo.pl/?x=1"},
+    {"base_url": "https://gooo.pl", "path": "/acme#x", "url": "https://acme.gooo.pl/#x"},
+    {"base_url": "https://gooo.pl", "path": "/", "url": "https://gooo.pl/"},
+    {"base_url": "https://gooo.pl", "path": "/messages/1", "url": "https://gooo.pl/messages/1"},
+    {"base_url": "https://gooo.pl", "path": "/mail/groups", "url": "https://gooo.pl/mail/groups"},
+    {"base_url": "https://gooo.pl", "path": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "url": "https://gooo.pl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"base_url": "https://gooo.pl", "path": "/0f8b2c3e-1d2a-4b5c-8d9e-0a1b2c3d4e5f/items", "url": "https://gooo.pl/0f8b2c3e-1d2a-4b5c-8d9e-0a1b2c3d4e5f/items"},
+    {"base_url": "https://gooo.pl", "path": "/k-0123456789ab/group/g-1/terms", "url": "https://gooo.pl/k-0123456789ab/group/g-1/terms"},
+    {"base_url": "http://lvh.me:5174", "path": "/acme/items", "url": "http://acme.lvh.me:5174/items"},
+    {"base_url": "http://localhost:5174", "path": "/acme/groups", "url": "http://localhost:5174/acme/groups"},
+    {"base_url": "", "path": "/acme/groups", "url": "/acme/groups"}
+  ]
+}

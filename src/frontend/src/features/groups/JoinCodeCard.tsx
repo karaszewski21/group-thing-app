@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import type { GroupResponse } from "../../api/groups";
 import type { JoinCodeStatus } from "../../hooks/useJoinCode";
 import { useToast } from "../../components/shared/useToast";
+import { usePublicUrl } from "../../lib/usePublicUrl";
 import { termPublicPath } from "../../utils/appHelpers";
 import { formatJoinCode } from "../../utils/joinCode";
 import { ConfirmDeleteDialog } from "../../components/shared/ConfirmDeleteDialog";
@@ -30,6 +31,7 @@ export function JoinCodeCard({ group, code, status, onRetry, regenerate, termId 
   const titleId = useId();
   const { toast, showToast } = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const publicUrl = usePublicUrl();
 
   if (status === "denied" || status === "idle") return null;
 
@@ -64,7 +66,7 @@ export function JoinCodeCard({ group, code, status, onRetry, regenerate, termId 
             <button
               type="button"
               onClick={() =>
-                void copy(`${window.location.origin}${termPublicPath(group, termId)}#code=${code}`, "Skopiowano link")
+                void copy(publicUrl(`${termPublicPath(group, termId)}#code=${code}`), "Skopiowano link")
               }
               className={SECONDARY_CLASS}
             >

@@ -9,6 +9,7 @@ import { useJoinCode } from "../../hooks/useJoinCode";
 import { MY_PLAN_KEY } from "../../hooks/myPlanKey";
 import { useMyPlan } from "../../hooks/useMyPlan";
 import { groupDetailsPath, groupEditPath, groupTermsPath, viewPath } from "../../routing/paths";
+import { usePublicUrl } from "../../lib/usePublicUrl";
 import { formatPrice } from "../../utils/appHelpers";
 import { useAppData } from "../panel/appDataStore";
 import { DeleteGroupDialog } from "./DeleteGroupDialog";
@@ -32,6 +33,7 @@ function GroupActionsSheet({
   onDelete: () => void;
 }) {
   const { showToast } = useAppData();
+  const publicUrl = usePublicUrl();
   const isPrivate = group.visibility === "PRIVATE";
   const joinCode = useJoinCode(group.id, { enabled: isPrivate });
   const termsHref = group.organizer_slug ? groupTermsPath(group.organizer_slug, group.id) : null;
@@ -89,7 +91,7 @@ function GroupActionsSheet({
             <button
               type="button"
               onClick={() => {
-                void navigator.clipboard.writeText(`${window.location.origin}${termsHref}`);
+                void navigator.clipboard.writeText(publicUrl(termsHref));
                 showToast("Skopiowano link");
                 onClose();
               }}

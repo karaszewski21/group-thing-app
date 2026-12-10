@@ -452,7 +452,7 @@ async def test_runSendBatch_providerRejectsCredentials_retriesAndLogsOneError(
 
 @pytest.mark.parametrize(
     ("link_path", "expected"),
-    [("/swaps/1", "https://gooo.test/swaps/1"), ("@evil.test/x", "https://gooo.test/")],
+    [("/messages/1", "https://gooo.test/messages/1"), ("@evil.test/x", "https://gooo.test/")],
 )
 async def test_runSendBatch_notificationLinkPath_alwaysOnTheAppHost(
     db_session: AsyncSession, fake_email_sender: FakeEmailSender, link_path: str, expected: str
@@ -466,6 +466,38 @@ async def test_runSendBatch_notificationLinkPath_alwaysOnTheAppHost(
     assert f'href="{expected}"' in message.html
     assert expected in message.text
     assert "evil" not in message.html
+
+
+@pytest.mark.parametrize(
+    ("base_url", "link_path", "expected"),
+    [
+        ("https://gooo.test", "/acme/groups", "https://acme.gooo.test/groups"),
+        ("https://gooo.test", "/acme", "https://acme.gooo.test/"),
+        ("https://gooo.test", f"/{'a' * 70}/groups", f"https://gooo.test/{'a' * 70}/groups"),
+        ("https://gooo.test", "/mail/x", "https://gooo.test/mail/x"),
+        ("https://gooo.test", "/messages/1", "https://gooo.test/messages/1"),
+        ("http://localhost:5174", "/acme/groups", "http://localhost:5174/acme/groups"),
+        ("http://lvh.me:5174", "/acme/groups", "http://acme.lvh.me:5174/groups"),
+    ],
+)
+async def test_runSendBatch_notificationLinkPath_organizationSlugOnItsSubdomain(
+    db_session: AsyncSession,
+    fake_email_sender: FakeEmailSender,
+    monkeypatch: pytest.MonkeyPatch,
+    base_url: str,
+    link_path: str,
+    expected: str,
+) -> None:
+    monkeypatch.setattr(settings, "app_public_base_url", base_url)
+    party_id, _ = await _person(db_session)
+    await _message(db_session, party_id, payload={"message": "m", "link_path": link_path})
+
+    await run_send_batch(db_session)
+
+    [message] = fake_email_sender.sent
+    assert f'href="{expected}"' in message.html
+    assert expected in message.text
+    assert f'href="{base_url}/settings"' in message.html
 
 
 class _StoppingSender(FakeEmailSender):

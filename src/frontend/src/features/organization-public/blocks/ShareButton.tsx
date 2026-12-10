@@ -1,5 +1,6 @@
 import { ArrowUpRight } from "lucide-react";
 import { useToast } from "../../../components/shared/useToast";
+import { usePublicUrl } from "../../../lib/usePublicUrl";
 
 interface ShareButtonProps {
   slug: string;
@@ -10,13 +11,14 @@ interface ShareButtonProps {
   iconOnly?: boolean;
 }
 
-/** Shares the public page address. The URL is built from the origin and slug,
+/** Shares the public page address. The URL is built from the slug,
  * never from `location.href`, so no query string the page carries leaks. */
 export function ShareButton({ slug, name, label, className, iconOnly = false }: ShareButtonProps) {
   const { toast, showToast } = useToast();
+  const publicUrl = usePublicUrl();
 
   async function share() {
-    const url = `${window.location.origin}/${slug}`;
+    const url = publicUrl(`/${slug}`);
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ title: name, url });

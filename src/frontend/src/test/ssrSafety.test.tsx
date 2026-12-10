@@ -10,6 +10,7 @@ import type { GroupAccessResponse } from "../api/groups";
 import type { ItemActionsResponse } from "../api/itemActions";
 import type { ItemDetailsResponse } from "../api/items";
 import type { PartyProfileResponse } from "../api/ownerItems";
+import type { MyOrganizationResponse, PublicOrganizationResponse } from "../api/organizations";
 import type { MyProfileResponse } from "../api/people";
 import PanelLayout from "../app/(public)/(panel)/layout";
 import SettingsPage from "../app/(public)/(panel)/settings/page";
@@ -32,11 +33,15 @@ import { eventRouteElement } from "./eventRoute";
 import { termRouteElement } from "./termRoute";
 import { LandingPage } from "../features/landing/LandingPage";
 import { PanelGate } from "../features/panel/PanelGate";
+import { PublicHostContext } from "../routing/publicHostContext";
+import { parsePublicHost } from "../routing/subdomains";
 import { EVENT_KEY } from "../hooks/useEvent";
 import { ITEM_ACTIONS_KEY } from "../hooks/useItemActions";
 import { ITEM_DETAILS_KEY } from "../hooks/useItemDetail";
+import { MY_ORGANIZATION_KEY } from "../hooks/useMyOrganization";
 import { MY_PROFILE_KEY } from "../hooks/useMyProfile";
 import { OWNER_ITEMS_KEY } from "../hooks/useOwnerItems";
+import { PUBLIC_ORGANIZATION_KEY } from "../hooks/usePublicOrganization";
 import { GROUP_ACCESS_KEY } from "../hooks/useTermAccess";
 import { system } from "../theme/system";
 import { makeItemLocation } from "./fixtures/locations";
@@ -413,6 +418,73 @@ describe("SSR safety", () => {
 
     expect(html.length).toBeGreaterThan(0);
     if (text !== null) expect(html).toContain(text);
+  });
+
+  it("renders the organization page on its own subdomain for a cookie session with host-relative links", () => {
+    const html = renderOnServer(
+      "/zielony-krag",
+      "/:slug",
+      <PublicHostContext.Provider value={{ config: parsePublicHost("https://gooo.pl"), currentLabel: "zielony-krag" }}>
+        <PublicLayout>{ORGANIZATION_ROUTE}</PublicLayout>
+      </PublicHostContext.Provider>,
+      createTestQueryClient(),
+      SESSION,
+    );
+
+    expect(html).toContain('aria-label="Menu konta"');
+    expect(html).toContain('href="https://gooo.pl/');
+    expect(html).not.toContain('href="/zielony-krag');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("renders the owner's welcome and address on their own subdomain right after founding", () => {
+    const organization: PublicOrganizationResponse = {
+      slug: "zielony-krag",
+      name: "Fundacja Zielony Krąg",
+      primary_color: null,
+      accent_color: null,
+      page_layout: "CLASSIC",
+      palette_preset: null,
+      description: null,
+      logo: null,
+      avatar: null,
+      cover: null,
+      gallery: [],
+    };
+    const owner: MyOrganizationResponse = {
+      id: "org-1",
+      party_id: "party-org-1",
+      name: organization.name,
+      slug: organization.slug,
+      primary_color: null,
+      accent_color: null,
+      page_layout: "CLASSIC",
+      palette_preset: null,
+      description: null,
+      created_at: "2026-12-09T10:00:00Z",
+      updated_at: "2026-12-09T10:00:00Z",
+      media: [],
+    };
+    const client = createTestQueryClient();
+    client.setQueryData([PUBLIC_ORGANIZATION_KEY, "zielony-krag"], organization);
+    // The server render stands in "server-session" for the cookie token it only has the claims of.
+    client.setQueryData([MY_ORGANIZATION_KEY, "server-session"], owner);
+
+    const html = renderOnServer(
+      "/zielony-krag?welcome=1",
+      "/:slug",
+      <PublicHostContext.Provider value={{ config: parsePublicHost("https://gooo.pl"), currentLabel: "zielony-krag" }}>
+        <PublicLayout>{ORGANIZATION_ROUTE}</PublicLayout>
+      </PublicHostContext.Provider>,
+      client,
+      SESSION,
+    );
+
+    expect(html).toContain("Twoja organizacja jest gotowa");
+    expect(html).toContain("Adres Twojej strony");
+    expect(html).toContain("zielony-krag.gooo.pl");
+    expect(html).not.toContain('href="/zielony-krag');
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("renders a loaded party profile with its owner's controls for a cookie session", () => {

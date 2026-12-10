@@ -11,13 +11,20 @@ import { EventRefreshError } from "../../../../../features/events/blocks/EventRe
 import { EventShowcase } from "../../../../../features/events/blocks/EventShowcase";
 import { EventSignUp } from "../../../../../features/events/blocks/EventSignUp";
 import { EventPage } from "../../../../../features/events/EventPage";
-import { eventMetadata } from "../../../../../lib/publicMetadata";
+import { publicHostConfig } from "../../../../../lib/publicHostServer";
+import { eventMetadata, withCanonical } from "../../../../../lib/publicMetadata";
+import { eventPath } from "../../../../../routing/paths";
 import { ServerThemeProvider } from "../../../../../theme/ServerThemeProvider";
 
 type Props = { params: Promise<{ eventId: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return eventMetadata(await getEventOnServer((await params).eventId));
+  const event = await getEventOnServer((await params).eventId);
+  return withCanonical(
+    eventMetadata(event),
+    event === null ? null : eventPath(event.author_slug, event.id),
+    publicHostConfig(),
+  );
 }
 
 export default async function Page({ params }: Props) {

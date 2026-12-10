@@ -40,6 +40,8 @@ const BASE: Input = {
   error: null,
   isStale: false,
   isLoggedIn: false,
+  slug: "zielony-krag",
+  search: "",
 };
 
 describe("resolveEventView", () => {
@@ -82,6 +84,21 @@ describe("resolveEventView", () => {
       "stale data whose refresh failed",
       { data: visitorEvent, isStale: true, isLoggedIn: true, error: "500" },
       { kind: "refreshing", event: visitorEvent, error: "500" },
+    ],
+    [
+      "a URL slug other than the author's redirects there, keeping the query",
+      { data: visitorEvent, slug: "ania", search: "?saved=1" },
+      { kind: "redirect", to: "/zielony-krag/event/ev-1?saved=1" },
+    ],
+    [
+      "the author's slug in the URL: no redirect",
+      { data: visitorEvent, slug: "zielony-krag", search: "?saved=1" },
+      { kind: "visitor", event: visitorEvent, ended: false, isLoggedIn: false },
+    ],
+    [
+      "stale data on a wrong slug still redirects",
+      { data: visitorEvent, slug: "ania", isStale: true },
+      { kind: "redirect", to: "/zielony-krag/event/ev-1" },
     ],
     [
       "a failed refresh of current data keeps the content view",

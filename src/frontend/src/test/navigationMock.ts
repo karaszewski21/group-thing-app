@@ -20,6 +20,7 @@ const BASE = "http://localhost";
 let entries: string[] = ["/"];
 let index = 0;
 let patterns: string[] = ["*"];
+let rewrittenPrefix = "";
 const calls: MockRouterCall[] = [];
 const listeners = new Set<() => void>();
 
@@ -48,12 +49,23 @@ function subscribe(listener: () => void) {
   };
 }
 
+export interface MockNavigationOptions {
+  /** A proxy rewrite in front of every URL (`/acme` on `acme.gooo.pl`):
+   * `usePathname` reports the browser's URL, `useParams` the rewritten route's. */
+  rewrittenPrefix?: string;
+}
+
 /** Starts a fresh history at `url`; `routePatterns` (`/a/:id`, `/b/*`) are
  * the pages `useParams` and renderWithRoute match against. */
-export function resetMockNavigation(url: string, routePatterns: string[] = ["*"]): void {
+export function resetMockNavigation(
+  url: string,
+  routePatterns: string[] = ["*"],
+  options: MockNavigationOptions = {},
+): void {
   entries = [toHref(url)];
   index = 0;
   patterns = routePatterns;
+  rewrittenPrefix = options.rewrittenPrefix ?? "";
   calls.length = 0;
   mirror("replaceState");
   emit();
@@ -140,12 +152,13 @@ export function useSearchParams(): URLSearchParams {
   return useMemo(() => new URL(href, BASE).searchParams, [href]);
 }
 
-/** The params of the best-matching route pattern; a splat is an array, as a
- * Next catch-all segment is. */
+/** The params of the best-matching route pattern (matched against the
+ * rewritten pathname); a splat is an array, as a Next catch-all segment is. */
 export function useParams(): Record<string, string | string[]> {
   const pathname = usePathname();
   return useMemo(() => {
-    const match = matchMockRoute(patterns, pathname);
+    const routed = rewrittenPrefix ? rewrittenPrefix + (pathname === "/" ? "" : pathname) : pathname;
+    const match = matchMockRoute(patterns, routed);
     if (!match) return {};
     const { "*": splat, ...params } = match.params;
     return splat === undefined ? params : { ...params, "*": splat.split("/").filter(Boolean) };

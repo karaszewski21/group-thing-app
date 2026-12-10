@@ -1,0 +1,119 @@
+name: Deploy to VPS
+
+# Every push to main builds and deploys; Run workflow repeats a deploy by hand.
+# Releases with a runbook step (architecture.md) need it done before the push,
+# or Required reviewers on the `production` environment to hold the deploy.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build:
+    name: Build ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: aj-backend
+            context: src/backend
+            file: src/backend/Dockerfile
+            target: runtime
+          - image: aj-matcher
+            context: src/matcher
+            file: src/matcher/Dockerfile
+            target: ""
+          - image: aj-web
+            context: .
+            file: src/frontend/Dockerfile
+            target: ""
+          - image: aj-frontend
+            context: .
+            file: src/frontend/nginx.Dockerfile
+            target: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image prefix
+        id: prefix
+        run: echo "value=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.prefix.outputs.value }}/${{ matrix.image }}:${{ github.sha }}
+          # Only the backend uses the secret (gated Bielik-Guard model); the
+          # NEXT_PUBLIC_* values are public and baked into the web image.
+          secrets: |
+            hf_token=${{ secrets.HF_TOKEN }}
+          build-args: |
+            NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=${{ vars.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY }}
+            NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Image prefix
+        id: prefix
+        run: echo "value=${REGISTRY}/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      # Same pattern as eduservice: SSH in, git pull, docker via sudo; the
+      # images are pulled from ghcr.io instead of built on the shared VPS.
+      - name: Connect to VPS and deploy
+        uses: appleboy/ssh-action@v1.0.3
+        env:
+          SUDO_PASSWORD: ${{ secrets.SUDO_PASSWORD }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          IMAGE_PREFIX: ${{ steps.prefix.outputs.value }}
+          IMAGE_TAG: ${{ github.sha }}
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          envs: SUDO_PASSWORD,GHCR_TOKEN,GHCR_USER,IMAGE_PREFIX,IMAGE_TAG
+          script_stop: true
+          # The first start seeds the dictionaries; remote-deploy.sh waits up to 10 min.
+          command_timeout: 30m
+          script: |
+            set -e
+            echo "=== START DEPLOY ==="
+            eval "$(ssh-agent -s)"
+            ssh-add ~/.ssh/id_rsa || echo "SSH key already loaded or not needed"
+            cd /var/www/education/gooo.pl
+            git checkout main
+            git pull --ff-only origin main
+            token_file="$(mktemp)"
+            trap 'rm -f "$token_file"' EXIT
+            printf '%s' "$GHCR_TOKEN" > "$token_file"
+            echo "$SUDO_PASSWORD" | sudo -S bash deploy/remote-deploy.sh               "$IMAGE_PREFIX" "$IMAGE_TAG" "$GHCR_USER" "$token_file"
+            echo "=== DEPLOY OK ==="

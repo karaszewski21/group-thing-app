@@ -8,6 +8,7 @@ import uuid
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.organizations.models import Organization
@@ -505,3 +506,58 @@ async def test_updateOrganization_descriptionOver1000Chars_returns400WithFieldEr
 
     assert response.status_code == 400
     assert "description" in response.json()["fieldErrors"]
+
+
+async def test_createMyOrganization_nameLongerThan63Chars_slugCappedAlsoWithSuffix(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    # Slugifies to 60 a's + "-bcdef": the first slug is cut at 63, the
+    # second trims its base to 61 chars and drops the dangling hyphen.
+    name = "a" * 60 + " bcdef"
+    _, first = await _create_organization(client, "org.slug.long1@example.com", name)
+    _, second = await _create_organization(client, "org.slug.long2@example.com", name)
+
+    assert first["slug"] == "a" * 60 + "-bc"
+    assert second["slug"] == "a" * 60 + "-2"
+
+
+@pytest.mark.parametrize(
+    ("name", "expected_slug"),
+    [("Mail", "mail-2"), ("Icons", "icons-2"), ("K 0123456789ab", "k-0123456789ab-2")],
+)
+async def test_createMyOrganization_nameReservedLabelOrCircleShape_getsSuffixedSlug(
+    client: AsyncClient, db_session: AsyncSession, name: str, expected_slug: str
+) -> None:
+    _, created = await _create_organization(
+        client, f"org.slug.label.{expected_slug}@example.com", name
+    )
+
+    assert created["slug"] == expected_slug
+
+
+async def test_updateOrganization_existingNonConformingSlug_keepsSlug(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    # Rows created before the new rules keep their slug: it is still served
+    # publicly and a PATCH neither rewrites it nor accepts a new one.
+    headers, created = await _create_organization(
+        client, "org.slug.legacy@example.com", "Stara Poczta"
+    )
+    await db_session.execute(
+        update(Organization).where(Organization.id == uuid.UUID(created["id"])).values(slug="mail")
+    )
+    await db_session.commit()
+
+    renamed = await client.patch(
+        f"/api/organizations/{created['id']}", json={"name": "Nowa Poczta"}, headers=headers
+    )
+    rejected = await client.patch(
+        f"/api/organizations/{created['id']}", json={"slug": "poczta"}, headers=headers
+    )
+    public = await client.get("/api/public/organizations/mail")
+
+    assert renamed.status_code == 200
+    assert renamed.json()["slug"] == "mail"
+    assert rejected.status_code == 400
+    assert public.status_code == 200
+    assert public.json()["name"] == "Nowa Poczta"

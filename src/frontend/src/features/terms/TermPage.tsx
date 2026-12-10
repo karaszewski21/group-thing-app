@@ -6,7 +6,7 @@ import { ToastPill } from "../../components/shared/ToastPill";
 import { PAGE_SHELL } from "../../components/shared/uiStyles";
 import { useToast } from "../../components/shared/useToast";
 import { useTermAccess } from "../../hooks/useTermAccess";
-import { notFound } from "../../routing/navigation";
+import { Navigate, notFound, useAppParams, useAppSearch } from "../../routing/navigation";
 import { OrganizerThemeScope } from "../../theme/OrganizerThemeScope";
 import { attendeeElementId } from "./components/termSectionTypes";
 import { TermPageSkeleton } from "./components/TermPageSkeleton";
@@ -16,13 +16,16 @@ import { TERM_LOAD_ERROR, resolveTermView, type TermContentView } from "./termVi
 import { PrivateTermView } from "./views/PrivateTermView";
 
 /** `/:slug/group/:groupId/term/:termId`: shows exactly one screen per
- * `resolveTermView` state. A caller allowed to see the term gets the blocks
+ * `resolveTermView` state; a slug other than the organizer's is replaced by
+ * theirs. A caller allowed to see the term gets the blocks
  * passed as `children` (composed in the route's `page.tsx`), fed through
  * `TermPageContext`; the access-code flow (`#code=` link, code sheet, join)
  * lives in `useJoinCodeLink`. */
 export function TermPage({ groupId, termId, children }: { groupId: string; termId: string; children: ReactNode }) {
   const { state, isStale, refetch, joinWithCode } = useTermAccess(groupId, termId);
-  const view = resolveTermView(state, isStale);
+  const { slug = "" } = useAppParams<{ slug: string }>();
+  const search = useAppSearch();
+  const view = resolveTermView(state, isStale, { slug, groupId, termId, search });
   const { toast, showToast } = useToast();
   const onJoined = useCallback(() => showToast("Dołączono do grupy"), [showToast]);
   const codeLink = useJoinCodeLink({
@@ -36,6 +39,8 @@ export function TermPage({ groupId, termId, children }: { groupId: string; termI
   switch (view.kind) {
     case "loading":
       return <TermPageSkeleton />;
+    case "redirect":
+      return <Navigate to={view.to} replace />;
     // A missing circle and a mismatched / deleted term are the same 404.
     case "notFound":
       return notFound();

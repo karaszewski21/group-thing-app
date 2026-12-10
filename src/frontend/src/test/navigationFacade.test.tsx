@@ -1,15 +1,29 @@
-import { act, fireEvent, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useLayoutEffect, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { assignDocument, replaceDocument } from "../routing/documentNavigation";
 import {
   Link,
+  Navigate,
+  replaceAddress,
+  useAppNavigate,
   useAppPathname,
   useAppSearchParams,
   useHasInAppHistory,
   useNavigationGuard,
   useNavigationState,
+  type AppNavigate,
 } from "../routing/navigation";
+import { clearAllNavigationStates, peekNavigationState } from "../routing/navigationState";
+import { NavigationTracker, subscribeNavigationCalls, type NavigationCall } from "../routing/NavigationTracker";
 import { matchPath, normalizeAppPath } from "../routing/paths";
+import { PublicHostContext } from "../routing/publicHostContext";
+import { browserPublicHost, setBrowserPublicHost } from "../routing/publicHostStore";
+import { DISABLED_PUBLIC_HOST, parsePublicHost, type PublicHost } from "../routing/subdomains";
+import { getMockRouterCalls, getMockUrl, resetMockNavigation } from "./navigationMock";
 import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
+
+vi.mock("../routing/documentNavigation", () => ({ assignDocument: vi.fn(), replaceDocument: vi.fn() }));
 
 function StatePage() {
   const state = useNavigationState<{ note: string }>();
@@ -186,5 +200,194 @@ describe("navigation facade", () => {
       params: { pluginId: "p-1", "*": "" },
     });
     expect(matchPath("/a/:id", "/b/1")).toBeNull();
+  });
+});
+
+const CONFIG = parsePublicHost("https://gooo.pl");
+const ON_ACME: PublicHost = { config: CONFIG, currentLabel: "acme" };
+const ON_APEX: PublicHost = { config: CONFIG, currentLabel: null };
+const FEATURE_OFF: PublicHost = { config: DISABLED_PUBLIC_HOST, currentLabel: null };
+
+let navigate: AppNavigate | null = null;
+
+function NavigateProbe() {
+  const appNavigate = useAppNavigate();
+  useLayoutEffect(() => {
+    navigate = appNavigate;
+  }, [appNavigate]);
+  return null;
+}
+
+/** The page whose internal pathname is a key of `pages`. */
+function Pages({ pages }: { pages: Record<string, ReactNode> }) {
+  return pages[useAppPathname()] ?? null;
+}
+
+/** Renders `ui` on `publicHost` at the browser URL `url`; on a subdomain the
+ * mocked router reports it without the `/<label>` prefix, as Next does. */
+function renderOnHost(ui: ReactNode, url: string, publicHost: PublicHost) {
+  clearAllNavigationStates();
+  const label = publicHost.currentLabel;
+  resetMockNavigation(url, ["*"], label ? { rewrittenPrefix: `/${label}` } : undefined);
+  const calls: NavigationCall[] = [];
+  const unsubscribe = subscribeNavigationCalls((call) => calls.push(call));
+  const result = render(
+    <PublicHostContext.Provider value={publicHost}>
+      <NavigationTracker />
+      <NavigateProbe />
+      {ui}
+    </PublicHostContext.Provider>,
+  );
+  return { ...result, calls, unsubscribe };
+}
+
+function nav(): AppNavigate {
+  if (!navigate) throw new Error("NavigateProbe not rendered");
+  return navigate;
+}
+
+describe("navigation facade on an Organization subdomain", () => {
+  const stopDocumentNavigation = (event: MouseEvent) => event.preventDefault();
+
+  beforeEach(() => {
+    vi.mocked(assignDocument).mockClear();
+    vi.mocked(replaceDocument).mockClear();
+    window.addEventListener("click", stopDocumentNavigation);
+  });
+
+  afterEach(() => {
+    window.removeEventListener("click", stopDocumentNavigation);
+    setBrowserPublicHost({ config: DISABLED_PUBLIC_HOST, currentLabel: null });
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("renders same-host hrefs without the prefix and cross-host ones as absolute URLs", () => {
+    renderOnHost(
+      <>
+        <Link to="?x=1">Filtr</Link>
+        <Link to="/acme/event/e-1">Wydarzenie</Link>
+        <Link to="/search">Szukaj</Link>
+        <Link to="/zielony-krag/groups">Inna organizacja</Link>
+      </>,
+      "/groups",
+      ON_ACME,
+    );
+
+    expect(screen.getByRole("link", { name: "Filtr" })).toHaveAttribute("href", "/groups?x=1");
+    expect(screen.getByRole("link", { name: "Wydarzenie" })).toHaveAttribute("href", "/event/e-1");
+    expect(screen.getByRole("link", { name: "Szukaj" })).toHaveAttribute("href", "https://gooo.pl/search");
+    expect(screen.getByRole("link", { name: "Inna organizacja" })).toHaveAttribute(
+      "href",
+      "https://zielony-krag.gooo.pl/groups",
+    );
+  });
+
+  it("keeps a search-param update on the subdomain page", () => {
+    function SearchPage() {
+      const [searchParams, setSearchParams] = useAppSearchParams();
+      return (
+        <button type="button" onClick={() => setSearchParams({ x: "1" })}>
+          {searchParams.get("x") ?? "brak"}
+        </button>
+      );
+    }
+    renderOnHost(<SearchPage />, "/groups", ON_ACME);
+
+    fireEvent.click(screen.getByRole("button", { name: "brak" }));
+
+    expect(getMockRouterCalls()).toEqual([{ method: "push", href: "/groups?x=1", scroll: false }]);
+    expect(getMockUrl()).toEqual({ pathname: "/groups", search: "?x=1", hash: "" });
+    expect(screen.getByRole("button", { name: "1" })).toBeInTheDocument();
+  });
+
+  it("hands navigation state to a same-host page under its internal URL", () => {
+    function StatePage() {
+      const state = useNavigationState<{ note: string }>();
+      return <p>{state ? state.note : "bez stanu"}</p>;
+    }
+    renderOnHost(
+      <Pages
+        pages={{
+          "/acme": (
+            <Link to="/acme/event/e-1" state={{ note: "Zapisano" }}>
+              Wydarzenie
+            </Link>
+          ),
+          "/acme/event/e-1": <StatePage />,
+        }}
+      />,
+      "/",
+      ON_ACME,
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: "Wydarzenie" }));
+
+    expect(getMockUrl().pathname).toBe("/event/e-1");
+    expect(screen.getByText("Zapisano")).toBeInTheDocument();
+  });
+
+  it("leaves the router, the history count and the navigation state alone on a cross-host link", () => {
+    const { calls, unsubscribe } = renderOnHost(
+      <Link to="/search" state={{ note: "x" }}>
+        Szukaj
+      </Link>,
+      "/groups",
+      ON_ACME,
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: "Szukaj" }));
+    unsubscribe();
+
+    expect(getMockRouterCalls()).toEqual([]);
+    expect(calls).toEqual([]);
+    expect(peekNavigationState("/search")).toBeNull();
+  });
+
+  it("loads a cross-host target as a new document, replacing the entry on replace", () => {
+    const { calls, unsubscribe } = renderOnHost(null, "/groups", ON_ACME);
+
+    act(() => nav()("/messages", { state: { note: "x" } }));
+    act(() => nav()("/zielony-krag", { replace: true }));
+    unsubscribe();
+
+    expect(assignDocument).toHaveBeenCalledWith("https://gooo.pl/messages");
+    expect(replaceDocument).toHaveBeenCalledWith("https://zielony-krag.gooo.pl/");
+    expect(getMockRouterCalls()).toEqual([]);
+    expect(calls).toEqual([]);
+    expect(peekNavigationState("/messages")).toBeNull();
+  });
+
+  it("translates Navigate with reload and replaceAddress to the same-host address", () => {
+    renderOnHost(<Navigate to="/acme/groups" reload />, "/", ON_ACME);
+    expect(replaceDocument).toHaveBeenCalledWith("/groups");
+
+    setBrowserPublicHost(ON_ACME);
+    expect(browserPublicHost()).toBe(ON_ACME);
+    replaceAddress("/acme/items?x=1");
+    expect(window.location.pathname + window.location.search).toBe("/items?x=1");
+  });
+
+  it.each([
+    { host: "the apex", publicHost: ON_APEX, search: "/search", org: "https://acme.gooo.pl/groups" },
+    { host: "a feature-off host", publicHost: FEATURE_OFF, search: "/search", org: "/acme/groups" },
+  ])("keeps today's outputs on $host", ({ publicHost, search, org }) => {
+    renderOnHost(
+      <>
+        <Link to="?x=1">Filtr</Link>
+        <Link to="/search">Szukaj</Link>
+        <Link to="/acme/groups">Organizacja</Link>
+      </>,
+      "/meetings",
+      publicHost,
+    );
+
+    expect(screen.getByRole("link", { name: "Filtr" })).toHaveAttribute("href", "/meetings?x=1");
+    expect(screen.getByRole("link", { name: "Szukaj" })).toHaveAttribute("href", search);
+    expect(screen.getByRole("link", { name: "Organizacja" })).toHaveAttribute("href", org);
+
+    act(() => nav()("/messages", { state: { note: "Wiadomość" } }));
+    expect(getMockRouterCalls()).toEqual([{ method: "push", href: "/messages", scroll: true }]);
+    expect(peekNavigationState("/messages")).toEqual({ note: "Wiadomość" });
+    expect(assignDocument).not.toHaveBeenCalled();
   });
 });

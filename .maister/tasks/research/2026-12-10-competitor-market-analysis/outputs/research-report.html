@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Raport badawczy: konkurencja i przewaga Gooo — 2026-12-10-competitor-market-analysis</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+/* extensions */
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+header .meta { color:var(--dim); font-size:12.5px; }
+.tldr { border-left:4px solid var(--accent); }
+.tldr h3 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:14px 0 6px; }
+.tldr ul { margin:4px 0; padding-left:20px; }
+.answer { background:var(--ok-soft); border:1px solid var(--ok); border-radius:var(--radius); padding:14px 18px; margin:14px 0; }
+.answer b.big { font-size:20px; color:var(--ok); }
+.matrix { overflow-x:auto; }
+.matrix table { font-size:12px; min-width:960px; }
+.matrix td, .matrix th { padding:5px 6px; text-align:center; }
+.matrix td:first-child, .matrix th:first-child { text-align:left; white-space:nowrap; }
+.matrix tr.us td { background:var(--accent-soft); font-weight:600; }
+.y { color:var(--ok); font-weight:700; } .p { color:var(--warn); font-weight:700; } .n { color:var(--dim); } .q { color:var(--info); }
+.conf { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase; padding:1.5px 7px; border-radius:99px; }
+.conf.h { background:var(--ok-soft); color:var(--ok); }
+.conf.mh { background:var(--info-soft); color:var(--info); }
+.conf.m { background:var(--warn-soft); color:var(--warn); }
+.conf.l { background:var(--crit-soft); color:var(--crit); }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+.grid2 .card { margin:0; }
+.swot { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.swot .card { margin:0; }
+.swot .s { border-top:4px solid var(--ok); } .swot .w { border-top:4px solid var(--crit); }
+.swot .o { border-top:4px solid var(--info); } .swot .t { border-top:4px solid var(--warn); }
+.swot ul { padding-left:18px; margin:6px 0; }
+.bar { height:8px; background:var(--border); border-radius:99px; overflow:hidden; min-width:80px; }
+.bar i { display:block; height:100%; background:var(--accent); }
+.toc { font-size:13px; color:var(--dim); }
+@media (max-width:700px){ .swot { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Report</span>
+  <a href="research-report.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Research report</span>
+  <h1>Czy istnieje aplikacja podobna do Gooo i w czym możemy wygrać</h1>
+  <div class="meta">Badanie mieszane (kod + konkurencja + trendy) · 2026-12-10 · <a href="research-report.md" target="_blank" rel="noopener">wersja markdown ↗</a> · <a href="../analysis/synthesis.md" target="_blank" rel="noopener">synteza ↗</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>NIE</b><span>bardzo podobnej aplikacji</span></div>
+  <div class="tile"><b>~35</b><span>przeanalizowanych podmiotów</span></div>
+  <div class="tile"><b>15</b><span>plików z ustaleniami</span></div>
+  <div class="tile"><b>~220</b><span>źródeł (URL)</span></div>
+  <div class="tile"><b>11</b><span>kandydatów na przewagi</span></div>
+  <div class="tile"><b>ŚREDNIA</b><span>pewność ogólna</span></div>
+</div>
+
+<section class="card tldr">
+  <h3>TL;DR</h3>
+  <ul>
+    <li><b>Nie ma aplikacji bardzo podobnej do Gooo, ani w Polsce, ani na świecie.</b> Najbliżsi konkurenci mają co najwyżej 6 z 10 podstawowych cech, a Gooo 9,5. Nikt nie łączy rzeczy ze spotkaniami tak, żeby rzecz rezerwowało się „na spotkanie”.</li>
+    <li>Najbliżej są: Loopami (Mediolan), Buy Nothing (USA), The Swap Club (Amsterdam, tylko offline), a w PL grupy FB „Uwaga, Śmieciarka Jedzie” i organizatorzy miejskich wymianek, którzy robią to ręcznie.</li>
+    <li>Najmocniejsza przewaga to <b>narzędzie dla organizatorów regularnych wymian</b>. Ministerstwo w 2025 r. zaleciło gminom „regularne giełdy wymiany” i wskazało na nie pieniądze.</li>
+    <li>Największe ryzyka: zimny start, brak źródła przychodu, zbyt rozbudowany produkt na start.</li>
+    <li>Rekomendacja: wejść przez organizatorów wymianek w jednym mieście. Płacą Organizacje i instytucje, a nie osoby prywatne.</li>
+  </ul>
+  <h3>Key Decisions</h3>
+  <ul>
+    <li><b>Pozycjonowanie „wymianki i spotkania, na których rzeczy zmieniają właściciela”</b>, a nie „kolejne oddam”, bo skalą z OLX i FB nie wygramy.</li>
+    <li><b>Pierwszy klient to organizator regularnych wymian</b> (dom kultury, biblioteka, NGO, gmina): ma problem, rekomendację rządową i granty.</li>
+    <li><b>Płacą Organizacje i instytucje</b>: darowa wymiana między ludźmi nie zarabia (Olio, Yerdle, Freegle).</li>
+    <li><b>Punktów nigdy nie sprzedawać ani nie wymieniać na pieniądze</b> (Bunz, Listia, Geev).</li>
+    <li><b>Jedno miasto na start</b>: gęstość ważniejsza od zasięgu.</li>
+  </ul>
+  <h3>Open Questions / Risks</h3>
+  <ul>
+    <li><span class="sev critical">critical</span>Brak rozmów z organizatorami i gminami: gotowość do zmiany FB i do płacenia jest niezbadana.</li>
+    <li><span class="sev warning">warning</span>Nie wiadomo, czy abonament można sfinansować z grantów (NFOŚiGW/WFOŚiGW, konkursy miejskie).</li>
+    <li><span class="sev warning">warning</span>„Brak konkurenta” = nie znaleźliśmy go. Loopami i Givore wyszły późno.</li>
+    <li><span class="sev warning">warning</span>Konkurenci mogą domknąć lukę (Heylo „Stores”, lista wydarzeń w Trash Nothing).</li>
+    <li><span class="sev info">info</span>Copy do poprawy: <code>/about/points</code> mówi „Wkrótce”, a strona główna nie wspomina Organizacji, punktów ani „Szukam”.</li>
+  </ul>
+</section>
+
+<p class="toc">Spis: <a href="#answer">Odpowiedź</a> · <a href="#closest">Najbliżsi</a> · <a href="#matrix">Macierz D1–D14</a> · <a href="#adv">Przewagi</a> · <a href="#gaps">Luki</a> · <a href="#swot">SWOT</a> · <a href="#coldstart">Zimny start</a> · <a href="#money">Kto płaci</a> · <a href="#gtm">Wejście na rynek</a> · <a href="#pos">Pozycjonowanie</a> · <a href="#findings">Ustalenia i pewność</a> · <a href="#glossary">Słowniczek</a></p>
+
+<main>
+
+<h2 id="answer">Odpowiedź wprost</h2>
+<div class="answer">
+  <b class="big">NIE: nie ma aplikacji bardzo podobnej do Gooo.</b><br>
+  Pewność: <span class="conf mh">średnio-wysoka (PL)</span> <span class="conf m">średnia (świat)</span>. Nikt nie ma jednocześnie warstwy rzeczy (oddam, zamienię, punkty, „Szukam”) i warstwy spotkań (Kręgi, cykliczne terminy, wydarzenia). Nikt nie pozwala zarezerwować konkretnej rzeczy na konkretne spotkanie.
+</div>
+
+<h2 id="closest">Kto jest najbliżej (pokrycie podstawowych cech D1–D10)</h2>
+<div class="card">
+<table>
+<tr><th>Podmiot</th><th>Rynek</th><th>Co ma wspólnego</th><th>Czego brakuje</th><th style="width:150px">Pokrycie / 10</th></tr>
+<tr><td><b>Gooo</b></td><td>PL</td><td>—</td><td>—</td><td><div class="bar"><i style="width:95%"></i></div>9,5</td></tr>
+<tr><td>The Swap Club</td><td>NL (offline)</td><td>cykliczne wymianki + punkty w portfelu QR</td><td>aplikacji z rzeczami przed wydarzeniem, kręgów</td><td><div class="bar"><i style="width:60%"></i></div>6</td></tr>
+<tr><td>Grupy FB „Uwaga, Śmieciarka Jedzie”</td><td>PL, ok. 400 tys.</td><td>struktura Kręgów z liderami</td><td>rezerwacji, spotkań, statystyk</td><td><div class="bar"><i style="width:50%"></i></div>5</td></tr>
+<tr><td>Loopami</td><td>IT, pilotaż</td><td>lokalne „pętle” z administratorami: oddaj, pożycz, wymień</td><td>spotkań, wydarzeń, przychodu</td><td><div class="bar"><i style="width:50%"></i></div>5</td></tr>
+<tr><td>Trash Nothing</td><td>globalnie</td><td>grupy + lista wydarzeń</td><td>zapisów, rezerwacji rzeczy</td><td><div class="bar"><i style="width:45%"></i></div>4,5</td></tr>
+<tr><td>Givore</td><td>ES, &gt;17 tys.</td><td>punkty, poziomy, alerty</td><td>spotkań, Organizacji</td><td><div class="bar"><i style="width:45%"></i></div>4,5</td></tr>
+<tr><td>Buy Nothing</td><td>USA+, 13–14 mln</td><td>prywatne kręgi + oddawanie (freemium)</td><td>wymian, punktów, spotkań</td><td><div class="bar"><i style="width:40%"></i></div>4</td></tr>
+<tr><td>Swapping Chain</td><td>AU</td><td>grupy + swap meety + opłata organizatora</td><td>skali; możliwe wycofanie</td><td><div class="bar"><i style="width:40%"></i></div>4</td></tr>
+<tr><td>oddam-za-darmo.pl</td><td>PL</td><td>oddam / przyjmę / zamienię + alerty</td><td>grup, spotkań, punktów</td><td><div class="bar"><i style="width:30%"></i></div>3</td></tr>
+</table>
+</div>
+
+<h2 id="matrix">Macierz funkcji D1–D14</h2>
+<div class="card matrix">
+<table>
+<tr><th>Podmiot</th><th>D1 Oddam</th><th>D2 Wymiana</th><th>D3 Punkty</th><th>D4 Reput.</th><th>D5 Grupy</th><th>D6 Cykliczne</th><th>D7 Wydarz. z rzeczami</th><th>D8 Organizacje</th><th>D9 Szukam</th><th>D10 Lokalnie</th><th>D11 Zarabianie</th><th>D12 Kategorie</th><th>D13 Skala</th><th>D14 Kanał</th></tr>
+<tr class="us"><td>Gooo (PL)</td><td class="y">T</td><td class="y">T</td><td class="y">T</td><td class="p">C</td><td class="y">T</td><td class="y">T</td><td class="y">T</td><td class="y">T</td><td class="y">T</td><td class="y">T</td><td class="p">C (brak przychodu)</td><td>wszystkie bez żywności</td><td>przed startem</td><td>web</td></tr>
+<tr><td>OLX „Oddam”</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="p">C</td><td class="y">T</td><td>T (inne kat.)</td><td>wszystkie</td><td>&gt;16 mln/mies.</td><td>web+app</td></tr>
+<tr><td>oddam-za-darmo.pl</td><td class="y">T</td><td class="p">C</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="y">T</td><td class="q">?</td><td>wszystkie + żywność</td><td>?</td><td>web+app</td></tr>
+<tr><td>Swapie</td><td class="n">N</td><td class="y">T</td><td class="n">N</td><td class="q">?</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="y">T</td><td class="n">N</td><td>1 zł/transakcja</td><td>hobby</td><td>nowa</td><td>app</td></tr>
+<tr><td>Po Sąsiedzku</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="y">T</td><td>brak</td><td>wszystkie</td><td>Warszawa</td><td>app</td></tr>
+<tr><td>FB „Uwaga, Śmieciarka Jedzie”</td><td class="y">T</td><td class="p">C</td><td class="n">N</td><td class="n">N</td><td class="y">T</td><td class="n">N</td><td class="p">C</td><td class="p">C</td><td class="p">C</td><td class="y">T</td><td>granty</td><td>wszystkie + żywność</td><td>ok. 400 tys.</td><td>FB</td></tr>
+<tr><td>Vinted</td><td class="n">N</td><td class="p">C?</td><td class="n">N</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="p">C</td><td class="n">N</td><td>prowizja</td><td>odzież</td><td>1,1 mld EUR</td><td>app+web</td></tr>
+<tr><td>Buy Nothing</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="y">T</td><td>subskrypcja</td><td>wszystkie</td><td>13–14 mln</td><td>app+web+FB</td></tr>
+<tr><td>Freecycle</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="y">T</td><td>darowizny</td><td>wszystkie</td><td>11–12 mln</td><td>web+app</td></tr>
+<tr><td>Trash Nothing</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="y">T</td><td class="n">N</td><td class="p">C</td><td class="n">N</td><td class="p">C</td><td class="y">T</td><td>reklamy+wpłaty</td><td>wszystkie</td><td>tysiące grup</td><td>web+app</td></tr>
+<tr><td>Geev</td><td class="y">T</td><td class="n">N</td><td class="y">T</td><td class="p">C</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="y">T</td><td>subskr.+mikropł.</td><td>rzeczy+żywność</td><td>FR</td><td>app</td></tr>
+<tr><td>Loopami</td><td class="y">T</td><td class="y">T</td><td class="n">N</td><td class="q">?</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="p">C</td><td class="y">T</td><td>brak</td><td>wszystkie</td><td>227 aktywnych</td><td class="q">?</td></tr>
+<tr><td>Givore</td><td class="y">T</td><td class="q">?</td><td class="y">T</td><td class="y">T</td><td class="q">?</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="p">C</td><td class="y">T</td><td>brak</td><td class="q">?</td><td>&gt;17 tys.</td><td class="q">?</td></tr>
+<tr><td>The Swap Club</td><td class="n">N</td><td class="y">T</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="y">T</td><td class="y">T</td><td class="y">T</td><td class="n">N</td><td class="y">T</td><td>bilety</td><td>odzież, dziecięce</td><td>Amsterdam</td><td>Luma+QR</td></tr>
+<tr><td>Swapping Chain</td><td class="n">N</td><td class="y">T</td><td class="n">N</td><td class="n">N</td><td class="y">T</td><td class="n">N</td><td class="y">T</td><td class="p">C</td><td class="n">N</td><td class="p">C</td><td>opłata od wymiany</td><td>wszystkie</td><td>? (404)</td><td>app</td></tr>
+<tr><td>Spond / Fitssey / Meetup</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="n">N</td><td class="y">T</td><td class="y">T</td><td class="p">C</td><td class="p">C</td><td class="n">N</td><td class="p">C</td><td>prowizja/subskr.</td><td>—</td><td>duża</td><td>app+web</td></tr>
+</table>
+<p style="font-size:12px;color:var(--dim)">T = tak, C = częściowo, N = nie, ? = nie zweryfikowano. Wiersz Gooo poprawiony według kodu: reputacja tylko częściowa, plan Organizacji darmowy, dopasowanie semantyczne jeszcze niewłączone.</p>
+</div>
+
+<h2 id="adv">Nasze potencjalne przewagi</h2>
+<div class="card">
+<table>
+<tr><th>#</th><th>Przewaga</th><th>Siła</th><th>Łatwość skopiowania</th><th>Ryzyko</th></tr>
+<tr><td>A1</td><td><b>Rzecz rezerwowana na spotkanie lub wydarzenie</b>, odbiór przy okazji</td><td><span class="conf h">wysoka</span></td><td><span class="conf m">średnia</span></td><td><span class="conf m">średnie</span></td></tr>
+<tr><td>A2</td><td><b>Komplet narzędzi dla organizatora wymianki</b> (zapisy, lista rzeczy, rezerwacje, obecność, statystyki)</td><td><span class="conf h">wysoka</span></td><td><span class="conf m">średnia</span></td><td><span class="conf m">średnie</span></td></tr>
+<tr><td>A3</td><td><b>Konto Organizacji</b>: strona, subdomena, grupy, statystyki wpływu</td><td><span class="conf h">wysoka (B2G/NGO)</span></td><td><span class="conf m">średnia</span></td><td><span class="conf m">średnie</span></td></tr>
+<tr><td>A4</td><td>Spotkania cykliczne dają rytm powrotów</td><td><span class="conf m">średnia</span></td><td><span class="conf l">wysoka</span></td><td><span class="conf h">niskie</span></td></tr>
+<tr><td>A5</td><td><b>Mała sieć wystarcza</b>: jedna wymianka działa od pierwszego dnia</td><td><span class="conf h">wysoka</span></td><td><span class="conf h">niska</span></td><td><span class="conf m">średnie</span></td></tr>
+<tr><td>A6</td><td>Kręgi zamknięte + rodzina jako jednostka</td><td><span class="conf m">średnia</span></td><td><span class="conf l">wysoka</span></td><td><span class="conf h">niskie</span></td></tr>
+<tr><td>A7</td><td>Punkty za obecność i dary, niewymienialne</td><td><span class="conf m">średnia</span></td><td><span class="conf l">wysoka</span></td><td><span class="conf m">średnie</span></td></tr>
+<tr><td>A8</td><td>„Szukam” po polsku (odmiana, znaczenie)</td><td><span class="conf m">średnia</span></td><td><span class="conf h">niska–średnia</span></td><td><span class="conf m">średnie</span></td></tr>
+<tr><td>A9</td><td>Bez pieniędzy między ludźmi</td><td><span class="conf m">średnia</span></td><td><span class="conf l">wysoka</span></td><td><span class="conf h">niskie</span></td></tr>
+<tr><td>A10</td><td>Polska lokalność i moderacja, web bez instalacji</td><td><span class="conf l">niska–średnia</span></td><td><span class="conf l">wysoka</span></td><td><span class="conf h">niskie</span></td></tr>
+<tr><td>A11</td><td>Sceny</td><td><span class="conf l">niska–nieznana</span></td><td><span class="conf m">średnia</span></td><td><span class="conf h">niskie</span></td></tr>
+</table>
+<p>Prawdziwa, trudna do skopiowania przewaga to połączenie <b>A1 + A2 + A3 + A5</b>.</p>
+</div>
+
+<h2 id="gaps">Gdzie konkurencja jest lepsza</h2>
+<div class="card">
+<table>
+<tr><th>Waga</th><th>Luka</th><th>Kto lepszy</th></tr>
+<tr><td><span class="sev critical">critical</span></td><td>Skala i efekt sieci</td><td>OLX, FB, Buy Nothing, Freecycle</td></tr>
+<tr><td><span class="sev critical">critical</span></td><td>Brak modelu przychodu</td><td>Vinted, Meetup, Spond</td></tr>
+<tr><td><span class="sev warning">warning</span></td><td>Brak aplikacji mobilnej, PWA i powiadomień push</td><td>prawie wszyscy</td></tr>
+<tr><td><span class="sev warning">warning</span></td><td>Złożoność produktu (ok. 62 strony)</td><td>proste aplikacje „oddam”</td></tr>
+<tr><td><span class="sev warning">warning</span></td><td>Brak płatności w aplikacji</td><td>Fitssey, Spond, Heylo, Eventbrite</td></tr>
+<tr><td><span class="sev warning">warning</span></td><td>Brak ocen i weryfikacji</td><td>Vinted, Allegro, OLX</td></tr>
+<tr><td><span class="sev warning">warning</span></td><td>Brak mostu do Facebooka</td><td>Buy Nothing, Trash Nothing</td></tr>
+<tr><td><span class="sev info">info</span></td><td>Brak wypożyczania</td><td>Freecycle Friends Circles, Loopami, biblioteki rzeczy</td></tr>
+<tr><td><span class="sev info">info</span></td><td>Brak żywności i wysyłki (świadomie)</td><td>TGTG, Foodsi / Vinted, Allegro Lokalnie</td></tr>
+<tr><td><span class="sev info">info</span></td><td>Sprawiedliwy przydział rzeczy</td><td>Buy Nothing (Simmer/Flash), Geev</td></tr>
+</table>
+</div>
+
+<h2 id="swot">SWOT</h2>
+<div class="swot">
+  <div class="card s"><b>Mocne strony</b><ul><li>Unikalne połączenie rzeczy i spotkań</li><li>Rezerwacja na spotkanie, bez wysyłki</li><li>Konto Organizacji ze statystykami</li><li>Bezpieczny model punktów</li><li>Polskie dopasowanie „Szukam”</li></ul></div>
+  <div class="card w"><b>Słabe strony</b><ul><li>Brak użytkowników (przed startem)</li><li>Brak przychodu i operatora płatności</li><li>Tylko web, bez push</li><li>Duża złożoność, niespójne copy</li><li>Brak ocen i wypożyczania</li></ul></div>
+  <div class="card o"><b>Szanse</b><ul><li>Pismo MKiŚ: „regularne giełdy wymiany” w gminach</li><li>Granty: konkursy miejskie, WFOŚiGW, budżety obywatelskie</li><li>Lawina tekstyliów w PSZOK od 2025</li><li>Dominuje obieg darowy (CBOS)</li><li>ROP tekstyliów od 2028, zakaz niszczenia odzieży (ESPR)</li></ul></div>
+  <div class="card t"><b>Zagrożenia</b><ul><li>Zimny start (Bunz: ok. 1000 DAU/miasto)</li><li>Nawyk Facebooka</li><li>Domknięcie luki przez Heylo, Trash Nothing, Buy Nothing</li><li>Gminy odsyłają do darmowych aplikacji</li><li>Historia upadków polskich serwisów wymiany</li></ul></div>
+</div>
+
+<h2 id="coldstart">Zimny start: lekcje z porażek</h2>
+<div class="grid2">
+  <div class="card"><b>Bunz (Kanada)</b><br>&lt;200 aktywnych dziennie. Próg życia ok. 1000 DAU na miasto. Krypto zniszczyło zaufanie, a społeczność z FB nie przeszła do aplikacji.</div>
+  <div class="card"><b>Polskie serwisy wymiany</b><br>bubbler.pl, Wymieniarka, Mojeciuchy, Gimmy zniknęły. Wymiana 1:1 bez społeczności nie ma płynności.</div>
+  <div class="card"><b>Peerby (NL)</b><br>Potrzeba „raz w roku” to za mało, żeby ludzie wracali. Cykliczne spotkania dają rytm.</div>
+  <div class="card"><b>Olio, Yerdle, Swap.com</b><br>Darmowa wymiana nie zarabia. Wysyłka i magazyn są drogie, więc przychód przechodzi na B2B.</div>
+</div>
+<div class="card">
+<b>Co robimy:</b>
+<ol>
+  <li>Atomowa jednostka = wydarzenie lub Krąg, nie miasto.</li>
+  <li>Jedno miasto na start (Wrocław lub Warszawa).</li>
+  <li>Wejście przez istniejące społeczności: organizatorów wymianek, liderów UŚJ, szkoły, domy kultury.</li>
+  <li>Most do FB: link do wydarzenia Gooo w poście.</li>
+  <li>Mierzyć: wydarzenia w miesiącu, rzeczy na wydarzenie, odsetek odebranych rezerwacji.</li>
+</ol>
+</div>
+
+<h2 id="money">Kto płaci</h2>
+<div class="card">
+<table>
+<tr><th>Płatnik</th><th>Za co</th><th>Ocena</th></tr>
+<tr><td><b>Organizacje</b></td><td>płatny plan: więcej grup, statystyki, subdomena, raporty (model Meetup)</td><td class="pass">Tak, główny</td></tr>
+<tr><td><b>Gminy i NGO z grantów</b></td><td>cyfrowa obsługa re-butiku i giełd, raport wpływu</td><td class="pass">Tak, z ryzykiem</td></tr>
+<tr><td>Organizatorzy płatnych zajęć</td><td>prowizja od płatności w aplikacji (model Spond, Heylo)</td><td>Później</td></tr>
+<tr><td>Marki odzieżowe (CSR)</td><td>sponsoring wymianek, nadwyżki</td><td>Spekulacyjne</td></tr>
+<tr><td>Organizacje odzysku ROP</td><td>finansowanie ponownego użycia (od 2028)</td><td>Przyszłość</td></tr>
+<tr><td>Osoby prywatne</td><td>subskrypcja</td><td class="fail">Nie</td></tr>
+<tr><td>Reklamy lokalne</td><td>—</td><td class="fail">Nie</td></tr>
+<tr><td>Sprzedaż punktów</td><td>—</td><td class="fail">Nigdy</td></tr>
+</table>
+<p>Z gminą rozmawiamy językiem ton i kosztów: Wrocław zebrał 290 t tekstyliów do lipca 2025, wobec 55 t w całym 2024. Statystyki dziś liczą sztuki, więc warto dodać szacunek wagi.</p>
+</div>
+
+<h2 id="gtm">Wejście na rynek</h2>
+<div class="card">
+<table>
+<tr><th>Krok</th><th>Co</th><th>Priorytet</th><th>Wysiłek</th></tr>
+<tr><td>1</td><td>10–15 rozmów z organizatorami wymianek i 2–3 z urzędnikami ds. odpadów</td><td><span class="sev critical">krytyczny</span></td><td>niski</td></tr>
+<tr><td>2</td><td>Pilotaż: 3–5 organizatorów w jednym mieście, za darmo</td><td><span class="sev warning">wysoki</span></td><td>średni</td></tr>
+<tr><td>3</td><td>Uproszczona ścieżka: link, rzeczy, rezerwacja, przyjście. Punkty, sceny i „Szukam” później</td><td><span class="sev warning">wysoki</span></td><td>średni</td></tr>
+<tr><td>4</td><td>Pakiet dla gminy lub NGO do wniosku grantowego</td><td><span class="sev info">średni</span></td><td>niski–średni</td></tr>
+<tr><td>5</td><td>Drugi filar: Kręgi szkolne i rodzinne (ubrania, zabawki)</td><td><span class="sev info">średni</span></td><td>niski</td></tr>
+<tr><td>6</td><td>Kolejne miasto po regularnych wydarzeniach w pierwszym</td><td>później</td><td>—</td></tr>
+</table>
+</div>
+
+<h2 id="pos">Pozycjonowanie</h2>
+<div class="grid2">
+  <div class="card" style="border-left:4px solid var(--crit)"><b>Nie</b><br>„Oddawaj i zamieniaj rzeczy z okolicy”: to komunikat OLX, FB i Po Sąsiedzku, a oni mają skalę.</div>
+  <div class="card" style="border-left:4px solid var(--ok)"><b>Dla organizatorów</b><br>„Zorganizuj wymiankę bez chaosu na Facebooku: zapisy, lista rzeczy, rezerwacje i statystyki dla grantodawcy.”</div>
+  <div class="card" style="border-left:4px solid var(--ok)"><b>Dla uczestników</b><br>„Zobacz przed wymianką, co przyniosą inni, i zarezerwuj. Odbierzesz na miejscu.”</div>
+  <div class="card" style="border-left:4px solid var(--ok)"><b>Dla rodziców i grup</b><br>„Twoja klasa, drużyna czy zajęcia: spotkania i rzeczy krążące między rodzinami.”</div>
+</div>
+<p>Motyw oszczędności przed ekologią (cena jako kluczowy czynnik: 91,5%, badanie sponsorowane). Przed startem poprawić <code>/about/points</code> i stronę główną.</p>
+
+<h2 id="findings">Ustalenia i pewność</h2>
+<div class="card">
+<table>
+<tr><th>Ustalenie</th><th>Kategoria</th><th>Pewność</th><th>Źródła</th></tr>
+<tr><td>Profil produktu (co robi Gooo)</td><td>produkt</td><td><span class="conf h">wysoka</span></td><td>kod (2 pliki)</td></tr>
+<tr><td>Brak bardzo podobnej aplikacji w PL</td><td>konkurencja</td><td><span class="conf mh">średnio-wysoka</span></td><td>3 pliki PL</td></tr>
+<tr><td>Brak bardzo podobnej aplikacji globalnie</td><td>konkurencja</td><td><span class="conf m">średnia</span></td><td>5 plików global + trends</td></tr>
+<tr><td>Nikt nie rezerwuje rzeczy na spotkanie</td><td>konkurencja</td><td><span class="conf mh">średnio-wysoka</span></td><td>4 pliki</td></tr>
+<tr><td>Organizatorzy wymian działają ręcznie (FB, papier, QR)</td><td>rynek</td><td><span class="conf h">wysoka</span></td><td>PL + global + trends</td></tr>
+<tr><td>Rekomendacja MKiŚ i źródła finansowania</td><td>regulacje</td><td><span class="conf h">wysoka</span></td><td>dokument pierwotny</td></tr>
+<tr><td>Gotowość organizatorów i gmin do płacenia</td><td>monetyzacja</td><td><span class="conf l">niska</span></td><td>brak wywiadów</td></tr>
+<tr><td>Darowa wymiana C2C nie zarabia</td><td>monetyzacja</td><td><span class="conf mh">średnio-wysoka</span></td><td>Olio, Yerdle, Freegle, Nextdoor</td></tr>
+<tr><td>Wydarzenie jako atomowa sieć łagodzi zimny start</td><td>strategia</td><td><span class="conf m">średnia</span></td><td>wniosek analityczny</td></tr>
+<tr><td>Skala rynku darowego</td><td>rynek</td><td><span class="conf l">niska</span></td><td>brak pomiarów</td></tr>
+</table>
+<p><b>Ogólny poziom pewności: ŚREDNI.</b></p>
+</div>
+
+<details class="card">
+<summary>Luki i niepewności</summary>
+<ul>
+  <li>Brak wywiadów z organizatorami, gminami i rodzicami.</li>
+  <li>Nie zweryfikowano: Trash Nothing w PL, statusu Nuw, Peerby i Swapping Chain w 2026, nazw z briefu („Zamieniam”, „Wymieniacz”, „Dobrze Oddane”, „Podaj Dalej”, „Swapsity”, „Hapi”), wymiany na Vinted, szczegółów Givore i Loopami.</li>
+  <li>Kwalifikowalność abonamentu w grantach nieznana.</li>
+  <li>Dane CBOS z 2021 r. Liczby UŚJ bez daty. Liczby użytkowników konkurentów podane przedziałami.</li>
+  <li>Stan produkcyjny dopasowania semantycznego i data startu Gooo nieznane.</li>
+  <li>Nextdoor WAU: 45,9 mln (2024) vs 21,0 mln „platform WAU” (2025). Prawdopodobnie zmiana definicji.</li>
+</ul>
+</details>
+
+<details class="card">
+<summary>Najważniejsze liczby rynkowe i źródła</summary>
+<ul>
+  <li>Re-commerce w PL: 9,5 mld zł (2024), +15% r/r, ok. 7% handlu (OLX/UEP, 26.02.2026).</li>
+  <li>Odzież używana online w PL: &gt;3 mld EUR w 2029 (OC&amp;C 2025).</li>
+  <li>Odzież second-hand w Europie: 15,9 → 26 mld EUR (2024 → 2030, KPMG/FMC).</li>
+  <li>CBOS 2021: 39% oddaje instytucjom, 31% rodzinie, znajomym i sąsiadom, 6% sprzedaje.</li>
+  <li>Pismo MKiŚ DGO-OK.055.6.2025.IR (13.01.2025): re-butiki i „regularne giełdy wymiany”.</li>
+  <li>Dyrektywa (UE) 2025/1892 (ROP tekstyliów, transpozycja do 17.06.2027). ESPR art. 25 (zakaz niszczenia od 19.07.2026).</li>
+  <li>Pliki z ustaleniami (pełne URL-e): <code>analysis/findings/*.md</code>, synteza: <a href="../analysis/synthesis.md" target="_blank" rel="noopener">synthesis.md ↗</a>.</li>
+</ul>
+</details>
+
+<details class="card" id="glossary">
+<summary>Słowniczek</summary>
+<ul>
+  <li><b>Zimny start</b>: nowa platforma bez ludzi i rzeczy, więc nikt nie zostaje.</li>
+  <li><b>Gęstość lokalna</b>: ilu aktywnych ludzi i rzeczy jest blisko.</li>
+  <li><b>Efekt sieci</b>: im więcej użytkowników, tym cenniejszy serwis.</li>
+  <li><b>DAU</b>: liczba osób aktywnych dziennie.</li>
+  <li><b>Freemium</b>: podstawa za darmo, więcej za opłatą.</li>
+  <li><b>B2G / B2B</b>: sprzedaż do instytucji publicznych / do firm.</li>
+  <li><b>Swap party / wymianka</b>: spotkanie wymiany rzeczy bez pieniędzy.</li>
+  <li><b>ROP / EPR</b>: producenci płacą za zbiórkę i ponowne użycie.</li>
+  <li><b>PSZOK</b>: gminny punkt selektywnej zbiórki odpadów.</li>
+</ul>
+</details>
+
+</main>
+</body>
+</html>

@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import type { ReactNode } from "react";
-import { Link, useAppNavigate, useAppPathname, useNavigationState } from "../routing/navigation";
+import { Link, useAppNavigate, useAppPathname, useAppSearch } from "../routing/navigation";
 import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
 import { PanelPageOutlet } from "./PanelPageOutlet";
 import { panelRoutes } from "./panelPages";
@@ -420,17 +420,16 @@ const mockGuardians: familiesApi.GuardianResponse[] = [
   },
 ];
 
-/** Stands in for the public event page: shows where navigation landed and
- * the toast handed over in router state. */
+/** Stands in for the public event page: shows where navigation landed,
+ * query included (the create flow's `?saved=1`). */
 function EventRouteStub() {
   const pathname = useAppPathname();
-  const state = useNavigationState<unknown>();
-  const toast: unknown = typeof state === "object" && state !== null && "toast" in state ? state.toast : null;
+  const search = useAppSearch();
   return (
     <div>
       <p>Strona wydarzenia</p>
       <p>Adres: {pathname}</p>
-      {typeof toast === "string" && <p>Toast z nawigacji: {toast}</p>}
+      {search && <p>Zapytanie: {search}</p>}
     </div>
   );
 }
@@ -3433,7 +3432,7 @@ describe("AppPage — Dodaj › Wydarzenie", () => {
     expect(eventsApi.createEvent).not.toHaveBeenCalled();
   });
 
-  it("saves the event and lands on its page with the toast in router state", async () => {
+  it("saves the event and lands on its page with ?saved=1", async () => {
     mockGuestDefaults();
     vi.mocked(locationsApi.getMyLocations).mockResolvedValue([PLACE]);
     vi.mocked(eventsApi.createEvent).mockResolvedValue(EVENT_FIXTURE);
@@ -3457,7 +3456,7 @@ describe("AppPage — Dodaj › Wydarzenie", () => {
       }),
     );
     expect(await screen.findByText("Adres: /zielony-krag/event/ev-1")).toBeInTheDocument();
-    expect(screen.getByText("Toast z nawigacji: Wydarzenie „Piknik w parku” zapisane")).toBeInTheDocument();
+    expect(screen.getByText("Zapytanie: ?saved=1")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Nowe wydarzenie" })).not.toBeInTheDocument();
     expect(eventsApi.uploadEventBanner).not.toHaveBeenCalled();
   });
@@ -3497,7 +3496,7 @@ describe("AppPage — Dodaj › Wydarzenie", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
 
-    expect(await screen.findByText("Toast z nawigacji: Wydarzenie „Piknik w parku” zapisane")).toBeInTheDocument();
+    expect(await screen.findByText("Zapytanie: ?saved=1")).toBeInTheDocument();
     expect(screen.getByText("Adres: /zielony-krag/event/ev-1")).toBeInTheDocument();
     expect(eventsApi.uploadEventBanner).toHaveBeenNthCalledWith(2, "ev-1", banner);
     expect(eventsApi.createEvent).toHaveBeenCalledTimes(1);

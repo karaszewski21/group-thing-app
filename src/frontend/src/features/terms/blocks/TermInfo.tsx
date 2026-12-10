@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useOrigin } from "../../../lib/useClientValue";
+import { usePublicUrl } from "../../../lib/usePublicUrl";
 import { useAppPathname } from "../../../routing/navigation";
 import { TermBookingCard } from "../components/TermBookingCard";
 import { useTermPage } from "../TermPageContext";
@@ -11,7 +11,7 @@ import { useTermPage } from "../TermPageContext";
  * copy-link actions; nothing without a term. */
 export function TermInfo({ children }: { children?: ReactNode }) {
   const { view, showToast } = useTermPage();
-  const origin = useOrigin();
+  const publicUrl = usePublicUrl();
   const pathname = useAppPathname();
   const { group } = view;
   if (!group.term) {
@@ -25,7 +25,7 @@ export function TermInfo({ children }: { children?: ReactNode }) {
     <TermBookingCard
       term={group.term}
       groupName={group.name}
-      url={`${origin}${pathname}`}
+      url={publicUrl(pathname)}
       onCopyLink={() => showToast("Skopiowano link")}
     >
       {children}

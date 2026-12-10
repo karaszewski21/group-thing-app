@@ -12,6 +12,8 @@ import { authPath } from "../../auth/authPaths";
 import { BottomNav } from "./BottomNav";
 import { homePath } from "../../auth/homePath";
 import { ShieldCheck } from "lucide-react";
+import { usePublicHost } from "../../routing/publicHostContext";
+import { usePublicUrl } from "../../lib/usePublicUrl";
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
@@ -88,11 +90,16 @@ export function PublicLayout({ children }: { children: ReactNode }) {
 }
 
 /** The bell for anonymous visitors: same place and look as NotificationBell,
- * but it sends them to log in (and back here afterwards). */
+ * but it sends them to log in (and back here afterwards). On an Organization
+ * subdomain the apex login gets this page's absolute URL to return to. */
 function LoginBell() {
   const pathname = useAppPathname();
   const search = useAppSearch();
-  const returnTo = pathname === "/" || pathname === "/login" ? null : pathname + search;
+  const { config, currentLabel } = usePublicHost();
+  const publicUrl = usePublicUrl();
+  const onSubdomain = config.enabled && currentLabel !== null;
+  const internalReturnTo = pathname === "/" || pathname === "/login" ? null : pathname + search;
+  const returnTo = onSubdomain ? publicUrl(pathname + search) : internalReturnTo;
   return (
     <Link to={authPath("login", returnTo)} aria-label="Powiadomienia" className={HEADER_BUTTON}>
       <BellIcon c="currentColor" />

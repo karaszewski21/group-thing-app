@@ -3,11 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import * as eventsApi from "../api/events";
 import type { EventAttendanceResponse, EventDetailResponse, EventParticipant } from "../api/events";
-import { peekNavigationState } from "../routing/navigationState";
 import { pageFor } from "./appRoutes";
 import { eventRouteElement } from "./eventRoute";
 import { createQueryWrapper } from "./queryClient";
-import { renderWithRoute } from "./renderWithRoute";
+import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
 
 vi.mock("../api/server", () => ({ getEventOnServer: async () => null }));
 vi.mock("../api/events", async (importOriginal) => ({
@@ -80,12 +79,11 @@ const ATTENDANCE: EventAttendanceResponse = {
 
 const EVENT_PAGE = await eventRouteElement(PAGE_PATH);
 
-function renderPage(state?: { toast: string }) {
+function renderPage(url = PAGE_PATH) {
   return renderWithRoute(EVENT_PAGE, {
-    url: PAGE_PATH,
+    url,
     pattern: "/:slug/event/:eventId",
     routes: { "/meetings": <p>Strona spotkań</p> },
-    state,
     wrapper: createQueryWrapper(),
   });
 }
@@ -240,12 +238,25 @@ describe("EventPage", () => {
     expect(screen.getByRole("heading", { name: "Piknik w parku", level: 1 })).toBeInTheDocument();
   });
 
-  it("shows the toast handed over in router state once and clears the state", async () => {
+  it("?saved=1 shows the saved toast once the event loads and strips the param, keeping the scroll", async () => {
     vi.mocked(eventsApi.getEvent).mockResolvedValue(event());
-    renderPage({ toast: "Dodano wydarzenie" });
+    renderPage(`${PAGE_PATH}?saved=1`);
 
-    expect(await screen.findByRole("status")).toHaveTextContent("Dodano wydarzenie");
-    await waitFor(() => expect(peekNavigationState(PAGE_PATH)).toBeNull());
+    expect(await screen.findByRole("status")).toHaveTextContent("Wydarzenie „Piknik w parku” zapisane");
+    await waitFor(() => expect(getTestLocation()).toEqual({ pathname: PAGE_PATH, search: "" }));
+    expect(getTestRouter().calls.at(-1)).toMatchObject({ method: "replace", url: PAGE_PATH, scroll: false });
+  });
+
+  it("an event of another author redirects to the author's slug, keeping the query", async () => {
+    vi.mocked(eventsApi.getEvent).mockResolvedValue(event());
+    renderPage(`/ania/event/${EVENT_ID}?saved=1`);
+
+    await waitFor(() =>
+      expect(getTestRouter().calls).toContainEqual(
+        expect.objectContaining({ method: "replace", url: `${PAGE_PATH}?saved=1` }),
+      ),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("Wydarzenie „Piknik w parku” zapisane");
   });
 
   it("links the header chip to the organization, else to the author's person profile", async () => {

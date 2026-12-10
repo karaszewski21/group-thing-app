@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E2E Verification Report — 2026-12-09-organization-subdomains</title>
+<style>:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.verdict { border-left:4px solid var(--warn); background:var(--warn-soft); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:760px){ .grid2 { grid-template-columns:1fr; } }
+.status { font-weight:700; } .st-ok { color:var(--ok);} .st-warn{color:var(--warn);} .st-fail{color:var(--crit);}
+</style>
+</head>
+<body>
+<nav class="crumbs"><a href="../dashboard.html">← Dashboard</a> <a href="../implementation/spec.html">Spec</a> <a href="../implementation/implementation-plan.html">Plan</a> <a href="implementation-verification.html">Verification</a> <span class="here">E2E</span> <a href="visual-fidelity.html">Visual fidelity</a> <a href="e2e-verification-report.md" target="_blank" rel="noopener" class="md">md twin ↗</a></nav>
+<header><h1>E2E Verification Report</h1><span class="badge">e2e</span> <span class="badge">2026-12-09</span> · Organization subdomains · git ce4e53e8 (main + working tree)</header>
+<div class="tiles"><div class="tile"><b>GO w/ caveats</b><span>verdict</span></div><div class="tile"><b>10 / 11</b><span>passed</span></div><div class="tile"><b>0</b><span>failed</span></div><div class="tile"><b>1</b><span>blocked</span></div><div class="tile"><b>2</b><span>minor</span></div><div class="tile"><b>1</b><span>cosmetic</span></div></div>
+<section class="tldr card verdict"><h2 style="margin-top:0">TL;DR</h2>
+<p><b>Verdict: ⚠️ GO WITH CAVEATS.</b> 11 scenarios: 10 passed, 0 failed, 1 blocked (the address-card variant needs an Organization slug without a subdomain, and the demo DB has none).
+Founding → subdomain hand-off, welcome banner, owner card, shared <code>.lvh.me</code> session, the proxy 301/302/rewrite table, the subdomain AuthSheet login round trip, logout on both hosts, canonical/og:url and cross-host owner redirects all work in a real browser. No hydration errors.</p>
+<h3>Key Decisions</h3><ul>
+<li>Host <code>next dev</code> on :5173 with <code>APP_PUBLIC_BASE_URL=http://lvh.me:5173</code> set only on that process; docker backend :8080.</li>
+<li>Two fresh test accounts; founded „Żółte Skrzaty E2E” (<code>zolte-skrzaty-e2e</code>); read-only checks on <code>rodzinny-grajdolek</code>.</li>
+<li>Logout tested via Konto → apex <code>/account</code>; subdomain pages have no logout control.</li>
+<li>Proxy rules checked with curl as well as in the browser.</li></ul>
+<h3>Open Questions / Risks</h3><ul>
+<li><span class="sev warning">minor</span>M1: guest header bell <code>returnTo</code> on a subdomain is a relative internal path (works via an extra apex 301).</li>
+<li><span class="sev warning">minor</span>M2: unknown subdomain label answers 200 with an in-page „nie istnieje” message instead of a 404.</li>
+<li><span class="sev info">info</span>Address-card variant footnotes not verified live (no data).</li></ul></section>
+<nav class="toc">Contents: <a href="#env">Environment</a> · <a href="#scenarios">Scenarios</a> · <a href="#findings">Discrepancies</a> · <a href="#console">Console</a> · <a href="#exit">Exit criteria</a> · <a href="#variances">Variances</a> · <a href="#reco">Recommendations</a></nav>
+<h2 id="env">Test environment</h2><div class="card"><table>
+<tr><th>Base URL</th><td>http://lvh.me:5173 (apex); http://&lt;slug&gt;.lvh.me:5173 (subdomains)</td></tr>
+<tr><th>Browser</th><td>Chromium via Playwright MCP (Playwright 1.65.2)</td></tr>
+<tr><th>Viewport</th><td>1536×674 (main), 1280×800 (guest context)</td></tr>
+<tr><th>Auth</th><td>Owner account (founder of zolte-skrzaty-e2e); anonymous guest context, later logged in; second account for hint checks</td></tr>
+<tr><th>Data</th><td>Local dev DB (demo data) + the fresh accounts and Organization</td></tr></table></div>
+<h2 id="scenarios">Scenarios</h2>
+<div class="card"><h3 style="margin-top:0">4.1 Founding hint on apex /organization — <span class="status st-ok">✅</span> Passed</h3><ul><li><span class="status st-ok">✅</span> Register; cookie Domain=lvh.me</li><li><span class="status st-ok">✅</span> Hint „Twoja strona będzie pod adresem zolte-skrzaty-e2e.lvh.me …”</li><li><span class="status st-ok">✅</span> Reserved names preview mail-2 / admin-2</li><li><span class="status st-ok">✅</span> Long Polish name capped at 63 chars</li><li><span class="status st-ok">✅</span> Blank name → no hint</li></ul><p><b>Issues:</b> C1 (dev-only port difference)</p><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/01-org-found-hint.png" alt="01-org-found-hint.png"><figcaption><code>screenshots/01-org-found-hint.png</code></figcaption></figure><figure style="margin:0"><img class="shot" src="screenshots/10-org-hint-reserved-name.png" alt="10-org-hint-reserved-name.png"><figcaption><code>screenshots/10-org-hint-reserved-name.png</code></figcaption></figure></div></div>
+<div class="card"><h3 style="margin-top:0">4.2 After founding: subdomain hand-off and welcome banner — <span class="status st-ok">✅</span> Passed</h3><ul><li><span class="status st-ok">✅</span> Full navigation to zolte-skrzaty-e2e.lvh.me:5173/?welcome=1</li><li><span class="status st-ok">✅</span> welcome=1 stripped</li><li><span class="status st-ok">✅</span> Banner heading, copy, address, Kopiuj</li><li><span class="status st-ok">✅</span> Kopiuj copies full URL; „✓ Skopiowano” status</li><li><span class="status st-ok">✅</span> Banner gone without the param</li></ul><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/02-subdomain-welcome-banner.png" alt="02-subdomain-welcome-banner.png"><figcaption><code>screenshots/02-subdomain-welcome-banner.png</code></figcaption></figure><figure style="margin:0"><img class="shot" src="screenshots/03-welcome-copied.png" alt="03-welcome-copied.png"><figcaption><code>screenshots/03-welcome-copied.png</code></figcaption></figure></div></div>
+<div class="card"><h3 style="margin-top:0">4.3 Owner address card „Adres Twojej strony” — <span class="status st-ok">✅</span> Passed</h3><ul><li><span class="status st-ok">✅</span> Apex /organization as owner → own subdomain</li><li><span class="status st-ok">✅</span> Eyebrow, address, Kopiuj, Udostępnij, footnote</li><li><span class="status st-ok">✅</span> Kopiuj copies subdomain URL</li><li><span class="status st-ok">✅</span> Udostępnij shares title + subdomain URL</li><li><span class="status st-ok">✅</span> Guest sees no card / banner</li></ul><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/09-owner-address-card.png" alt="09-owner-address-card.png"><figcaption><code>screenshots/09-owner-address-card.png</code></figcaption></figure></div></div>
+<div class="card"><h3 style="margin-top:0">4.4 Shared session, subdomain pages, links, canonical — <span class="status st-ok">✅</span> Passed</h3><ul><li><span class="status st-ok">✅</span> /, /groups, /items, /meetings render logged in</li><li><span class="status st-ok">✅</span> 0 prefixed links; own pages relative</li><li><span class="status st-ok">✅</span> Logo, search, Terminy → apex</li><li><span class="status st-ok">✅</span> In-app clicks stay on subdomain</li><li><span class="status st-ok">✅</span> Logo click → apex full load</li><li><span class="status st-ok">✅</span> canonical + og:url = subdomain URL on 7 page types</li></ul><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/04-subdomain-groups-logged-in.png" alt="04-subdomain-groups-logged-in.png"><figcaption><code>screenshots/04-subdomain-groups-logged-in.png</code></figcaption></figure><figure style="margin:0"><img class="shot" src="screenshots/11-subdomain-product.png" alt="11-subdomain-product.png"><figcaption><code>screenshots/11-subdomain-product.png</code></figcaption></figure></div></div>
+<div class="card"><h3 style="margin-top:0">4.5 Proxy host routing (curl) — <span class="status st-ok">✅</span> Passed</h3><ul><li><span class="status st-ok">✅</span> Apex /&lt;slug&gt;/groups?x=1 → 301 subdomain, query kept</li><li><span class="status st-ok">✅</span> Prefixed subdomain path → unprefixed</li><li><span class="status st-ok">✅</span> /search, /home, /events, /oauth2 → 301 apex</li><li><span class="status st-ok">✅</span> /terms?group_id → /group/&lt;g&gt;/terms</li><li><span class="status st-ok">✅</span> /appearance without session → 302 apex login, absolute returnTo</li><li><span class="status st-ok">✅</span> www / mail / a.b labels → apex</li><li><span class="status st-ok">✅</span> Upper-case host rewritten</li><li><span class="status st-ok">✅</span> /mail/groups keeps today&#x27;s rules</li></ul><p><b>Issues:</b> M2 (unknown label → 200)</p></div>
+<div class="card"><h3 style="margin-top:0">4.6 Guest AuthSheet on subdomain and login round trip — <span class="status st-ok">✅</span> Passed</h3><ul><li><span class="status st-ok">✅</span> AuthSheet subdomain branch with explanation</li><li><span class="status st-ok">✅</span> Two apex links with absolute returnTo</li><li><span class="status st-ok">✅</span> Login on apex → back on the subdomain event page, logged in</li><li><span class="status st-ok">✅</span> Header bell link round trip (via extra 301)</li></ul><p><b>Issues:</b> M1 (relative returnTo on header link)</p><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/05-authsheet-subdomain-guest.png" alt="05-authsheet-subdomain-guest.png"><figcaption><code>screenshots/05-authsheet-subdomain-guest.png</code></figcaption></figure><figure style="margin:0"><img class="shot" src="screenshots/06-returned-to-subdomain-logged-in.png" alt="06-returned-to-subdomain-logged-in.png"><figcaption><code>screenshots/06-returned-to-subdomain-logged-in.png</code></figcaption></figure></div></div>
+<div class="card"><h3 style="margin-top:0">4.7 Logout clears the session on both hosts — <span class="status st-warn">⚠️</span> Passed with issues</h3><ul><li><span class="status st-ok">✅</span> Konto on subdomain → apex /account</li><li><span class="status st-ok">✅</span> Wyloguj → apex /login, cookies cleared</li><li><span class="status st-ok">✅</span> Subdomain reload → guest, localStorage cleared</li><li><span class="status st-warn">⚠️</span> Logout control on a subdomain page</li></ul><p><b>Issues:</b> Variance: no subdomain logout entry point</p><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/07-subdomain-after-apex-logout.png" alt="07-subdomain-after-apex-logout.png"><figcaption><code>screenshots/07-subdomain-after-apex-logout.png</code></figcaption></figure></div></div>
+<div class="card"><h3 style="margin-top:0">4.8 Person page and k-hash circle stay on apex — <span class="status st-ok">✅</span> Passed</h3><ul><li><span class="status st-ok">✅</span> Person page + term on apex, 200</li><li><span class="status st-ok">✅</span> Person-id label → 301 apex</li><li><span class="status st-ok">✅</span> k-hash path on apex</li><li><span class="status st-ok">✅</span> k-hash label → 301 apex</li></ul><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/08-person-page-apex.png" alt="08-person-page-apex.png"><figcaption><code>screenshots/08-person-page-apex.png</code></figcaption></figure></div></div>
+<div class="card"><h3 style="margin-top:0">4.9 Canonical owner redirects across hosts — <span class="status st-ok">✅</span> Passed</h3><ul><li><span class="status st-ok">✅</span> Event under wrong subdomain → author&#x27;s subdomain, query kept</li><li><span class="status st-ok">✅</span> Term under wrong subdomain → organizer&#x27;s subdomain</li><li><span class="status st-ok">✅</span> Product page renders</li></ul><div class="grid2"><figure style="margin:0"><img class="shot" src="screenshots/11-subdomain-product.png" alt="11-subdomain-product.png"><figcaption><code>screenshots/11-subdomain-product.png</code></figcaption></figure></div></div>
+<div class="card"><h3 style="margin-top:0">4.10 No hydration errors — <span class="status st-ok">✅</span> Passed</h3><ul><li><span class="status st-ok">✅</span> All console logs + pageerror</li><li><span class="status st-ok">✅</span> Dev server log</li></ul></div>
+<div class="card"><h3 style="margin-top:0">4.11 Address-card variant (slug without subdomain) — <span class="status st-fail">❌</span> Blocked (no data)</h3><ul><li><span class="status st-fail">❌</span> Find a slug failing hasSubdomain in the dev DB</li></ul><p><b>Issues:</b> Blocked by data, counted as Blocked</p></div>
+<h2 id="findings">Discrepancies</h2><div class="card"><p><b>Critical:</b> none observed · <b>Major:</b> none observed</p><table><tr><th>Severity</th><th>Finding</th><th>Detail</th></tr>
+<tr><td><span class="sev warning">Minor</span></td><td>M1 — Guest header login link on a subdomain uses a relative internal returnTo</td><td>Bell link is <code>http://lvh.me:5173/login?returnTo=%2Frodzinny-grajdolek%2Fevent%2F…</code>; works through an apex 301 hop. Source: <code>components/layout/PublicLayout.tsx:95-97</code>. Fix: build returnTo with <code>publicUrl()</code> on a subdomain.</td></tr>
+<tr><td><span class="sev warning">Minor</span></td><td>M2 — Unknown subdomain label answers 200 instead of the not-found page</td><td><code>no-such-org-xyz.lvh.me:5173/</code> → 200 with „…nie istnieje albo strona została usunięta.”; spec expects the Next not-found page. Fix: <code>notFound()</code> when the Organization is missing.</td></tr>
+<tr><td><span class="sev info">Cosmetic</span></td><td>C1 — Founding hint omits the port that the banner/card show (dev only)</td><td>Hint <code>zolte-skrzaty-e2e.lvh.me</code> vs banner/card <code>…lvh.me:5173</code>. No effect in production.</td></tr>
+</table></div>
+<h2 id="console">Console &amp; network</h2><div class="card"><table><tr><th>Source</th><th>Message</th><th>Severity</th><th>Impact</th></tr>
+<tr><td>accounts.google.com/gsi</td><td>403 / origin not allowed for client ID</td><td><span class="sev info">Cosmetic</span></td><td>Environmental (lvh.me not a GIS origin)</td></tr>
+<tr><td>GSI client</td><td>initialize() called multiple times</td><td><span class="sev info">Cosmetic</span></td><td>Pre-existing, unrelated</td></tr>
+<tr><td>GET /api/organizations/mine</td><td>404 before founding</td><td><span class="sev info">Cosmetic</span></td><td>Expected</td></tr></table>
+<p>No hydration errors, page errors or server errors anywhere.</p></div>
+<h2 id="exit">Exit criteria</h2><div class="card"><table><tr><th>Criterion</th><th>Status</th></tr><tr><td>Apex /acme/groups?x=1 → 301 subdomain /groups?x=1</td><td><span class="status st-ok">✅</span></td></tr><tr><td>Subdomain /, /groups, /event, /term, /product render</td><td><span class="status st-ok">✅</span></td></tr><tr><td>Subdomain /search → 301 apex</td><td><span class="status st-ok">✅</span></td></tr><tr><td>Subdomain /acme/items → 301 /items</td><td><span class="status st-ok">✅</span></td></tr><tr><td>lvh.me dev 301 + render</td><td><span class="status st-ok">✅</span></td></tr><tr><td>70-char / mail slug on apex, variant card</td><td><span class="status st-warn">⚠️</span></td></tr><tr><td>New slugs ≤63, not reserved, not k-hex</td><td><span class="status st-ok">✅</span></td></tr><tr><td>Session shared; logout on both hosts after next load</td><td><span class="status st-ok">✅</span></td></tr><tr><td>Links unprefixed / app links to apex / no hydration error</td><td><span class="status st-ok">✅</span></td></tr><tr><td>Share, copy, canonical, og:url subdomain URLs</td><td><span class="status st-ok">✅</span></td></tr><tr><td>UI matches the three mockups</td><td><span class="status st-ok">✅</span></td></tr><tr><td>Feature off identical to today (not exercised)</td><td><span class="status st-warn">⚠️</span></td></tr></table></div>
+<h2 id="variances">Variances from plan</h2><div class="card"><ul>
+<li>Host next dev (:5173) instead of nginx; nginx subdomain rules and TLS not exercised.</li>
+<li>Logout tested from apex /account; 401 subdomain branch not triggered.</li>
+<li>Variant card blocked by data; ?saved=1, ?photosFailed, register-tab AuthSheet order and e-mail links not exercised.</li>
+<li>Clipboard and navigator.share stubbed (permission grant refused for lvh.me).</li></ul></div>
+<h2 id="reco">Recommendations</h2><div class="card"><ul>
+<li><b>Must fix before merge:</b> none</li>
+<li><b>Should fix soon:</b> M1, M2</li>
+<li><b>Nice-to-have:</b> C1</li></ul>
+<p><b>Conclusion:</b> ⚠️ GO WITH CAVEATS. Merge, then fix M1 and M2 in a follow-up.</p>
+<p>Artifacts: <code>screenshots/</code> (14 files) · <a href="visual-fidelity.html">visual-fidelity.html</a></p></div>
+</body>
+</html>

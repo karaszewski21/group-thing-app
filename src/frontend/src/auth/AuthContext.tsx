@@ -5,6 +5,7 @@ import { getMyProfile } from "../api/people";
 import { getQueryClient } from "../api/queryClient";
 import { CATEGORIES_KEY } from "../hooks/useCategories";
 import { useRouterRefresh } from "../routing/navigation";
+import { usePublicHost } from "../routing/publicHostContext";
 import {
   clearSession,
   decodeJwtPayload,
@@ -173,10 +174,13 @@ export function AuthProvider({ children, initialSession }: { children: ReactNode
     [applyToken],
   );
 
+  const publicHost = usePublicHost();
   const logout = useCallback(() => {
     resetAuth();
-    window.location.href = "/login";
-  }, [resetAuth]);
+    // A subdomain serves no /login; logging in again happens on the apex.
+    const onSubdomain = publicHost.config.enabled && publicHost.currentLabel !== null;
+    window.location.href = onSubdomain ? `${publicHost.config.origin}/login` : "/login";
+  }, [resetAuth, publicHost]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

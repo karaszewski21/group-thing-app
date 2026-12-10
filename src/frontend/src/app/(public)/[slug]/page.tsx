@@ -2,13 +2,19 @@ import type { Metadata } from "next";
 import { getPublicOrganizationOnServer } from "../../../api/server";
 import { PublicOrganizationPage } from "../../../features/organization-public/PublicOrganizationPage";
 import { PartyProfilePage } from "../../../features/profile-public/PartyProfilePage";
-import { organizationMetadata } from "../../../lib/publicMetadata";
+import { publicHostConfig } from "../../../lib/publicHostServer";
+import { organizationMetadata, withCanonical } from "../../../lib/publicMetadata";
 import { isPartyId } from "../../../routing/paths";
 
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return organizationMetadata(await getPublicOrganizationOnServer((await params).slug));
+  const organization = await getPublicOrganizationOnServer((await params).slug);
+  return withCanonical(
+    organizationMetadata(organization),
+    organization === null ? null : `/${organization.slug}`,
+    publicHostConfig(),
+  );
 }
 
 /** `/:slug`: a party id opens the person's profile, anything else the

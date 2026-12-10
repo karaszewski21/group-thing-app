@@ -42,7 +42,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core import clock
-from app.email.infrastructure import users_acl
+from app.email.infrastructure import organizations_acl, users_acl
 from app.email.links import sign_unsubscribe
 from app.email.models import (
     EmailCategory,
@@ -405,10 +405,12 @@ def _context(row: _Claimed, display_name: str | None) -> dict[str, Any]:
     if row.template is EmailTemplate.NOTIFICATION:
         if row.category is None:
             raise ValueError("a notification mail without a category")
+        link_path = _app_path(payload.get("link_path"))
         context |= {
             "kind": row.notification_kind,
             "message": payload["message"],
-            "link_path": _app_path(payload.get("link_path")),
+            "link_path": link_path,
+            "link_url": organizations_acl.public_link_url(link_path),
             "unsubscribe_token": sign_unsubscribe(row.party_id, row.category),
         }
     elif row.template is EmailTemplate.PASSWORD_RESET:

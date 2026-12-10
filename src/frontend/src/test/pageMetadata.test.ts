@@ -8,7 +8,9 @@ import { generateMetadata as itemPageMetadata } from "../app/(public)/[slug]/pro
 import { generateMetadata as eventPageMetadata } from "../app/(public)/[slug]/event/[eventId]/page";
 import { generateMetadata as termPageMetadata } from "../app/(public)/[slug]/group/[groupId]/term/[termId]/page";
 import { generateMetadata as ownerPageMetadata } from "../app/(public)/[slug]/page";
-import { eventMetadata, itemMetadata, organizationMetadata, termMetadata } from "../lib/publicMetadata";
+import { generateMetadata as groupsPageMetadata } from "../app/(public)/[slug]/groups/page";
+import { eventMetadata, itemMetadata, organizationMetadata, termMetadata, withCanonical } from "../lib/publicMetadata";
+import { DISABLED_PUBLIC_HOST, parsePublicHost } from "../routing/subdomains";
 
 vi.mock("server-only", () => ({}));
 
@@ -115,6 +117,7 @@ const PAGES = [
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 describe("page generateMetadata", () => {
@@ -160,5 +163,50 @@ describe("page generateMetadata", () => {
 
     expect(metadata).toEqual({});
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("canonical metadata", () => {
+  const CONFIG = parsePublicHost("https://gooo.pl");
+
+  it("withCanonical adds the base and canonical URL and merges og:url into the existing openGraph", () => {
+    const metadata = withCanonical(eventMetadata(EVENT), "/muzyczne-skrzaty/event/ev-1", CONFIG);
+
+    expect(metadata.metadataBase).toEqual(new URL("https://gooo.pl"));
+    expect(metadata.alternates).toEqual({ canonical: "https://muzyczne-skrzaty.gooo.pl/event/ev-1" });
+    expect(metadata.openGraph).toEqual({
+      ...eventMetadata(EVENT).openGraph,
+      url: "https://muzyczne-skrzaty.gooo.pl/event/ev-1",
+    });
+    expect(metadata.title).toBe("Piknik wymiany");
+  });
+
+  it("withCanonical leaves the metadata unchanged with the feature off or without a source", () => {
+    const base = eventMetadata(EVENT);
+
+    expect(withCanonical(base, "/muzyczne-skrzaty/event/ev-1", DISABLED_PUBLIC_HOST)).toBe(base);
+    expect(withCanonical(base, null, CONFIG)).toBe(base);
+  });
+
+  it("the event page takes its canonical URL from the author slug", async () => {
+    vi.stubEnv("APP_PUBLIC_BASE_URL", "https://gooo.pl");
+    stubFetch(() => Promise.resolve(Response.json(EVENT)));
+
+    const metadata = await eventPageMetadata({ params: Promise.resolve({ slug: "inny-slug", eventId: "ev-1" }) });
+
+    expect(metadata.alternates).toEqual({ canonical: "https://muzyczne-skrzaty.gooo.pl/event/ev-1" });
+    expect(metadata.openGraph).toMatchObject({ title: "Piknik wymiany", url: "https://muzyczne-skrzaty.gooo.pl/event/ev-1" });
+  });
+
+  it("the groups page is canonical only for an existing Organization", async () => {
+    vi.stubEnv("APP_PUBLIC_BASE_URL", "https://gooo.pl");
+    stubFetch(() => Promise.resolve(Response.json(ORGANIZATION)));
+
+    await expect(groupsPageMetadata({ params: Promise.resolve({ slug: "muzyczne-skrzaty" }) })).resolves.toMatchObject({
+      alternates: { canonical: "https://muzyczne-skrzaty.gooo.pl/groups" },
+    });
+
+    stubFetch(() => Promise.resolve(new Response("{}", { status: 404 })));
+    await expect(groupsPageMetadata({ params: Promise.resolve({ slug: "nie-ma" }) })).resolves.toEqual({});
   });
 });

@@ -17,6 +17,7 @@ import {
   type TermPlaceLocation,
 } from "../../utils/appHelpers";
 import dayjs from "../../utils/dayjs";
+import { usePublicUrl } from "../../lib/usePublicUrl";
 import { termPlaceMapsUrl } from "../../utils/locationLabel";
 import { eventEditPath, eventPath, termAttendeesPath, termEditPath } from "../../routing/paths";
 import { pluralPl } from "../../utils/plural";
@@ -142,11 +143,12 @@ const ACTION_ICON = "flex h-9 w-9 flex-none items-center justify-center rounded-
  * only once the sheet is open, so a card renders without the panel data. */
 function CopyLinkAction({ label, href, onDone }: { label: string; href: string; onDone: () => void }) {
   const { showToast } = useAppData();
+  const publicUrl = usePublicUrl();
   return (
     <button
       type="button"
       onClick={() => {
-        void navigator.clipboard.writeText(`${window.location.origin}${href}`);
+        void navigator.clipboard.writeText(publicUrl(href));
         showToast("Skopiowano link");
         onDone();
       }}

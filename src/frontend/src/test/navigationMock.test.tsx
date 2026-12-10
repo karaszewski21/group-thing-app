@@ -38,6 +38,20 @@ describe("next/navigation mock", () => {
     expect(renderHook(useParams).result.current).toEqual({ slug: "ania", eventId: "e-1" });
   });
 
+  it("reports the browser pathname of a rewritten route while useParams keeps the rewritten params", () => {
+    resetMockNavigation("/groups?x=1", ["/:slug/groups", "*"], { rewrittenPrefix: "/acme" });
+    const { result } = renderHook(() => ({ ...useUrl(), params: useParams() }));
+
+    expect(result.current).toMatchObject({ pathname: "/groups", search: "x=1", params: { slug: "acme" } });
+
+    act(() => result.current.router.push("/"));
+    expect(result.current).toMatchObject({ pathname: "/", params: { "*": ["acme"] } });
+    expect(window.location.pathname).toBe("/");
+
+    act(() => resetMockNavigation("/acme/groups", ["/:slug/groups", "*"]));
+    expect(renderHook(usePathname).result.current).toBe("/acme/groups");
+  });
+
   it("throws sentinels from redirect and notFound", () => {
     expect(() => redirect("/login")).toThrow(RedirectSentinel);
     expect(() => notFound()).toThrow(NotFoundSentinel);

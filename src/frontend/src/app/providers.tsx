@@ -10,6 +10,9 @@ import { getQueryClient } from "../api/queryClient";
 import { AuthProvider } from "../auth/AuthContext";
 import type { InitialSession } from "../auth/session";
 import { NavigationTracker } from "../routing/NavigationTracker";
+import { PublicHostContext } from "../routing/publicHostContext";
+import { setBrowserPublicHost } from "../routing/publicHostStore";
+import type { PublicHost } from "../routing/subdomains";
 import { system } from "../theme/system";
 
 /** Collects the Emotion styles Chakra inserts while rendering on the server
@@ -63,17 +66,35 @@ function EmotionRegistry({ children }: { children: ReactNode }) {
   return <CacheProvider value={registry.cache}>{children}</CacheProvider>;
 }
 
-export function Providers({ children, initialSession }: { children: ReactNode; initialSession: InitialSession | null }) {
+/** Provides the request's public host and, in the browser, writes it to the
+ * store during render, so it is set before any descendant layout effect
+ * (`AuthProvider`'s session reconcile included). */
+export function PublicHostProvider({ children, publicHost }: { children: ReactNode; publicHost: PublicHost }) {
+  if (typeof window !== "undefined") setBrowserPublicHost(publicHost);
+  return <PublicHostContext.Provider value={publicHost}>{children}</PublicHostContext.Provider>;
+}
+
+export function Providers({
+  children,
+  initialSession,
+  publicHost,
+}: {
+  children: ReactNode;
+  initialSession: InitialSession | null;
+  publicHost: PublicHost;
+}) {
   return (
-    <QueryClientProvider client={getQueryClient()}>
-      <EmotionRegistry>
-        <ChakraProvider value={system}>
-          <AuthProvider initialSession={initialSession}>
-            <NavigationTracker />
-            {children}
-          </AuthProvider>
-        </ChakraProvider>
-      </EmotionRegistry>
-    </QueryClientProvider>
+    <PublicHostProvider publicHost={publicHost}>
+      <QueryClientProvider client={getQueryClient()}>
+        <EmotionRegistry>
+          <ChakraProvider value={system}>
+            <AuthProvider initialSession={initialSession}>
+              <NavigationTracker />
+              {children}
+            </AuthProvider>
+          </ChakraProvider>
+        </EmotionRegistry>
+      </QueryClientProvider>
+    </PublicHostProvider>
   );
 }

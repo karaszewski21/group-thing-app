@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { clearSession, reconcileSession, setSession } from "../auth/session";
+import { setBrowserPublicHost } from "../routing/publicHostStore";
+import { DISABLED_PUBLIC_HOST, parsePublicHost } from "../routing/subdomains";
 
 const NOW_SECONDS = 1_800_000_000;
 
@@ -31,6 +33,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setBrowserPublicHost({ config: DISABLED_PUBLIC_HOST, currentLabel: null });
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -98,5 +101,85 @@ describe("auth session", () => {
 
     expect(localStorage.getItem("auth_token")).toBeNull();
     expect(cookieToken()).toBeNull();
+  });
+});
+
+describe("auth session after Organization subdomains are switched off", () => {
+  it("clearSession also expires a domain cookie left from when they were on", () => {
+    vi.stubGlobal("location", { origin: "https://gooo.pl", protocol: "https:" });
+    const setter = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    clearSession();
+
+    expect(setter.mock.calls.map(([value]) => value)).toEqual([
+      "auth_token=; Path=/; SameSite=Lax; Max-Age=0; Secure",
+      "auth_token=; Path=/; Domain=gooo.pl; SameSite=Lax; Max-Age=0; Secure",
+    ]);
+  });
+
+  it("clearSession writes only the host-only expiry on localhost", () => {
+    const setter = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    clearSession();
+
+    expect(setter.mock.calls.map(([value]) => value)).toEqual(["auth_token=; Path=/; SameSite=Lax; Max-Age=0"]);
+  });
+});
+
+describe("auth session with Organization subdomains", () => {
+  const HOST_ONLY_EXPIRY = "auth_token=; Path=/; SameSite=Lax; Max-Age=0";
+  const DOMAIN_EXPIRY = "auth_token=; Path=/; Domain=gooo.pl; SameSite=Lax; Max-Age=0";
+
+  beforeEach(() => {
+    setBrowserPublicHost({ config: parsePublicHost("https://gooo.pl"), currentLabel: "acme" });
+  });
+
+  // jsdom on localhost drops a `Domain=gooo.pl` cookie, so the tests check
+  // the cookie writes rather than the jar.
+  it("setSession expires the host-only cookie first, then writes the domain cookie", () => {
+    const setter = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    const jwt = fakeJwt("anna", NOW_SECONDS + 3600);
+    setSession(jwt);
+
+    const writes = setter.mock.calls.map(([value]) => value);
+    expect(writes).toEqual([
+      HOST_ONLY_EXPIRY,
+      `auth_token=${encodeURIComponent(jwt)}; Path=/; Domain=gooo.pl; SameSite=Lax; Max-Age=3600`,
+    ]);
+    expect(localStorage.getItem("auth_token")).toBe(jwt);
+  });
+
+  it("clearSession expires both the host-only and the domain cookie", () => {
+    const setter = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    localStorage.setItem("auth_token", fakeJwt("anna", NOW_SECONDS + 3600));
+    clearSession();
+
+    const writes = setter.mock.calls.map(([value]) => value);
+    expect(writes).toEqual(expect.arrayContaining([HOST_ONLY_EXPIRY, DOMAIN_EXPIRY]));
+    expect(writes).toHaveLength(2);
+    expect(localStorage.getItem("auth_token")).toBeNull();
+  });
+
+  it("reconciliation with two auth_token cookies drops the host-only copy and adopts the domain cookie", () => {
+    const hostOnly = fakeJwt("host-only", NOW_SECONDS + 3600);
+    const domain = fakeJwt("domain", NOW_SECONDS + 3600);
+    vi.spyOn(document, "cookie", "get")
+      .mockReturnValueOnce(`auth_token=${hostOnly}; auth_token=${domain}`)
+      .mockReturnValue(`auth_token=${domain}`);
+    const setter = vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    localStorage.setItem("auth_token", fakeJwt("stored", NOW_SECONDS + 3600));
+
+    expect(reconcileSession()).toBe(domain);
+
+    expect(setter.mock.calls[0][0]).toBe(HOST_ONLY_EXPIRY);
+    expect(localStorage.getItem("auth_token")).toBe(domain);
+    expect(setter.mock.calls.at(-1)?.[0]).toContain("; Domain=gooo.pl;");
+  });
+
+  it("reconciliation without a cookie clears the stored token: the cookie is the source of truth", () => {
+    vi.spyOn(document, "cookie", "get").mockReturnValue("");
+    vi.spyOn(document, "cookie", "set").mockImplementation(() => {});
+    localStorage.setItem("auth_token", fakeJwt("stored", NOW_SECONDS + 3600));
+
+    expect(reconcileSession()).toBeNull();
+    expect(localStorage.getItem("auth_token")).toBeNull();
   });
 });

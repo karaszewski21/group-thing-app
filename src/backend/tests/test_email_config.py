@@ -84,6 +84,11 @@ def test_emailConfigurationErrors_enabledWithNothingSet_listsCommonNames(
         ({"EMAIL_BACKEND": "log", "APP_PUBLIC_BASE_URL": "http://localhost:5174"}, []),
         ({"EMAIL_BACKEND": "log", "APP_PUBLIC_BASE_URL": "http://localhost"}, []),
         ({"EMAIL_BACKEND": "log", "APP_PUBLIC_BASE_URL": "http://127.0.0.1:5173/"}, []),
+        ({"EMAIL_BACKEND": "log", "APP_PUBLIC_BASE_URL": "http://lvh.me:5174"}, []),
+        (
+            {"EMAIL_BACKEND": "log", "APP_PUBLIC_BASE_URL": "http://lvh.me.evil.tld"},
+            ["APP_PUBLIC_BASE_URL"],
+        ),
         (
             {"EMAIL_BACKEND": "log", "APP_PUBLIC_BASE_URL": "http://localhost.evil.test"},
             ["APP_PUBLIC_BASE_URL"],

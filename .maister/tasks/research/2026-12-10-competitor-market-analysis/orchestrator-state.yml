@@ -1,0 +1,86 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases: [phase-1, phase-2, phase-3, phase-4, phase-6]
+  failed_phases: []
+  auto_fix_attempts: {}
+  options:
+    html_output: true
+    brainstorming_enabled: true
+    design_enabled: false
+  created: "2026-12-10T07:45:24Z"
+  updated: "2026-12-10T08:32:37Z"
+  task_path: .maister/tasks/research/2026-12-10-competitor-market-analysis
+  task_ids: {}
+task:
+  title: "Konkurencja i przewaga rynkowa aplikacji"
+  description: "Czy jest na rynku aplikacja podobna do naszej? W czym możemy mieć przewagę, jeśli jest unikatowa?"
+  status: completed
+  tags: [research, market, competitors]
+  priority: null
+research_context:
+  research_type: mixed
+  research_question: "Czy na rynku istnieje aplikacja podobna do naszej (wymiana/oddawanie rzeczy w grupach, spotkania, wydarzenia, punkty, Szukam)? W czym możemy mieć przewagę?"
+  scope:
+    included:
+      - "Profil produktu z kodu i architektury"
+      - "Konkurencja w Polsce"
+      - "Konkurencja globalna"
+      - "Modele biznesowe i trendy regulacyjne (UE, PL)"
+    excluded:
+      - "Szczegółowa analiza finansowa"
+      - "Badania z użytkownikami"
+    constraints:
+      - "Brak dokumentu wizji produktu; profil odtwarzany z kodu"
+  project_doc_paths:
+    - .maister/docs/project/tech-stack.md
+    - .maister/docs/project/architecture.md
+  methodology: ["codebase product profiling", "competitive analysis (D1-D14 grid)", "market and regulatory trend review"]
+  sources: []
+  confidence_level: medium
+  gathering_strategy:
+    categories: [codebase-product-profile, external-competitors-pl, external-competitors-global, external-market-trends]
+    count: 4
+    source: planner
+  phase_summaries:
+    phase-1:
+      summary: "Nie ma aplikacji bardzo podobnej (PL ani świat); najbliżej Loopami, Buy Nothing, The Swap Club, grupy Uwaga Śmieciarka Jedzie. Przewaga: narzędzie dla organizatorów wymianek; płacą Organizacje i gminy. Pewność: średnia."
+      steps_completed: [initialize, plan, gather, synthesize]
+      decisions:
+        - {decision: "Pozycjonowanie: „narzędzie do wymianek i spotkań, na których rzeczy zmieniają właściciela”, a nie „kolejne oddam za darmo”.", rationale: "Z OLX i Facebookiem nie wygramy skalą, a tego połączenia nikt nie ma."}
+        - {decision: "Pierwszy klient to organizator regularnych wymian (dom kultury, biblioteka, NGO, gmina).", rationale: "Ma realny problem (ręczna koordynacja), rekomendację rządową i dostęp do grantów."}
+        - {decision: "Płacą Organizacje i instytucje, nie użytkownicy.", rationale: "Lekcja z Olio, Yerdle, Freegle i Meetup: darowa wymiana między ludźmi nie zarabia."}
+        - {decision: "Punktów nigdy nie sprzedawać ani nie wymieniać na pieniądze.", rationale: "Bunz i Listia straciły na tym zaufanie, a Geevowi zarzucano „płacenie za darmowe”."}
+        - {decision: "Start w jednym mieście, gęstość ważniejsza od zasięgu.", rationale: "Wszystkie udane serwisy oddawania są hiperlokalne, a polskie serwisy wymiany online upadały z braku płynności."}
+      risks:
+        - "Nie rozmawialiśmy z żadnym organizatorem ani z gminą. Nie wiemy, czy zmienią Facebooka na nasze narzędzie i czy zapłacą. To najważniejszy następny krok."
+        - "Nie wiadomo, czy abonament na oprogramowanie można sfinansować z grantów (NFOŚiGW/WFOŚiGW, konkursy miejskie). Od tego zależy model sprzedaży do gmin."
+        - "„Brak konkurenta” znaczy tylko, że go nie znaleźliśmy. Loopami i Givore wyszły na jaw późno, więc mogą istnieć inne małe projekty lokalne."
+        - "Konkurenci mogą domknąć lukę od swojej strony: platformy spotkań mogą dodać rzeczy (Heylo ma już „sklepy”), a aplikacje rzeczy mogą dodać wydarzenia (Trash Nothing ma listę wydarzeń)."
+        - "Produkt nie jest jeszcze gotowy do startu w komunikacji: strona o punktach mówi „Wkrótce”, choć funkcja działa, a strona główna nie wspomina Organizacji, punktów ani „Szukam”."
+      artifacts:
+        - {path: planning/research-brief.md, label: "Research brief", html: null}
+        - {path: planning/research-plan.md, label: "Research plan", html: null}
+        - {path: planning/sources.md, label: "Sources", html: null}
+        - {path: analysis/findings/global-comparison-grid.md, label: "Global comparison grid (D1-D14)", html: null}
+        - {path: analysis/findings/pl-direct-competitors.md, label: "PL direct competitors", html: null}
+        - {path: analysis/findings/product-feature-inventory.md, label: "Product feature inventory", html: null}
+        - {path: analysis/synthesis.md, label: "Synthesis", html: null}
+        - {path: outputs/research-report.md, label: "Research report", html: outputs/research-report.html}
+    phase-3:
+      summary: "5 obszarów, 22 warianty; rekomendacja: organizatorzy wymianek + zestaw organizatora + pilotaż w jednym mieście; płaci grant organizatora, potem abonament."
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: outputs/solution-exploration.md, label: "Solution exploration", html: outputs/solution-exploration.html}
+    phase-4:
+      summary: "Wybrano: rodzice i przedszkola na rozruch (1A później), za darmo potem abonament Organizacji, pełny produkt, linki w grupach rodziców, miasto założyciela."
+      decision_areas:
+        - {area: "Pierwszy klient", alternatives_count: 5, chosen_approach: "1C Rodzice i przedszkola na rozruch i słuchanie klientów; 1A organizatorzy wymianek jako kierunek później (wybór użytkownika)"}
+        - {area: "Model przychodu", alternatives_count: 5, chosen_approach: "Za darmo na rozruch, potem 2A abonament Organizacji (przedszkole, szkoła, klub, rada rodziców); 2B z grantów organizatorów wymianek później; punktów nigdy nie sprzedajemy"}
+        - {area: "Zakres produktu na start", alternatives_count: 4, chosen_approach: "3A Pełny produkt od pierwszego dnia (wybór użytkownika wbrew rekomendacji 3D); ryzyko złożoności do obserwacji w rozmowach z rodzicami"}
+        - {area: "Zimny start", alternatives_count: 4, chosen_approach: "4A sam most do grup: linki do Kręgów i wymianek Gooo wklejane w istniejące grupy rodziców (FB, Messenger, WhatsApp), bez osobistego pilotażu"}
+        - {area: "Miasto startowe", alternatives_count: 4, chosen_approach: "5D Miasto założyciela (własne kontakty z rodzicami i przedszkolami)"}
+      deferred_ideas: []
+      decisions: []
+      risks: []
+      artifacts: []

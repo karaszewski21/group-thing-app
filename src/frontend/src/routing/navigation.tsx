@@ -1,6 +1,11 @@
 /* The app's only door to the router (Next.js App Router). Every page,
  * layout and hook navigates and reads the URL through these exports, so the
- * router underneath can be swapped without touching the call sites. */
+ * router underneath can be swapped without touching the call sites.
+ *
+ * Everything here works on internal paths (`/<slug>/…`). On an Organization
+ * subdomain the browser shows them without the slug, so the pathname read
+ * from the router is made internal first and every href is translated only
+ * at output (`resolveHref`); a target on another host is a full page load. */
 "use client";
 
 import NextLink from "next/link";
@@ -17,11 +22,14 @@ import {
   type MouseEvent,
   type Ref,
 } from "react";
-import { replaceDocument } from "./documentNavigation";
+import { assignDocument, replaceDocument } from "./documentNavigation";
 import { interceptNavigation } from "./navigationGuard";
 import { clearNavigationState, peekNavigationState, setNavigationState } from "./navigationState";
 import { recordNavigation } from "./NavigationTracker";
 import { normalizeAppPath } from "./paths";
+import { usePublicHost } from "./publicHostContext";
+import { browserPublicHost } from "./publicHostStore";
+import { internalPathname, resolveHref } from "./subdomains";
 
 export { useNavigationGuard, type NavigationBlocker, type NavigationTarget } from "./navigationGuard";
 export { useHasInAppHistory } from "./NavigationTracker";
@@ -45,6 +53,12 @@ function resolveTo(to: string, currentPathname: string): string {
   return to.startsWith("?") || to.startsWith("#") ? currentPathname + to : to;
 }
 
+/** The router's pathname in its internal form (`/acme/groups` for the
+ * browser's `/groups` on `acme.<base host>`). */
+function useInternalPathname(): string {
+  return internalPathname(usePathname(), usePublicHost());
+}
+
 function pathnameOf(to: string): string {
   return normalizeAppPath(new URL(to, "http://app.invalid").pathname);
 }
@@ -63,12 +77,13 @@ function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
 
 export function useAppNavigate(): AppNavigate {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useInternalPathname();
+  const publicHost = usePublicHost();
   // The returned function stays stable across locations so effects that
   // navigate run once.
-  const latest = useRef({ router, pathname });
+  const latest = useRef({ router, pathname, publicHost });
   useLayoutEffect(() => {
-    latest.current = { router, pathname };
+    latest.current = { router, pathname, publicHost };
   });
 
   return useCallback((target, options = {}) => {
@@ -78,12 +93,18 @@ export function useAppNavigate(): AppNavigate {
       return;
     }
     const to = resolveTo(target, latest.current.pathname);
+    const { href, crossHost } = resolveHref(to, latest.current.publicHost);
     const { replace = false, state, scroll = true } = options;
     const go = () => {
+      if (crossHost) {
+        if (replace) replaceDocument(href);
+        else assignDocument(href);
+        return;
+      }
       setNavigationState(to, state);
       recordNavigation({ method: replace ? "replace" : "push", url: to, scroll });
-      if (replace) latest.current.router.replace(to, { scroll });
-      else latest.current.router.push(to, { scroll });
+      if (replace) latest.current.router.replace(href, { scroll });
+      else latest.current.router.push(href, { scroll });
     };
     if (!interceptNavigation({ pathname: pathnameOf(to) }, go)) go();
   }, []);
@@ -97,13 +118,16 @@ export interface LinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>,
   ref?: Ref<HTMLAnchorElement>;
 }
 
-/** An in-app link. A guard (`useNavigationGuard`) can hold its click back. */
+/** An in-app link. A guard (`useNavigationGuard`) can hold its click back.
+ * A target on another host is a plain anchor: a full page load, no state. */
 export function Link({ to: target, replace = false, state, scroll = true, onClick, ...anchorProps }: LinkProps) {
-  const to = resolveTo(target, usePathname());
+  const to = resolveTo(target, useInternalPathname());
+  const { href, crossHost } = resolveHref(to, usePublicHost());
+  if (crossHost) return <a {...anchorProps} href={href} onClick={onClick} />;
   return (
     <NextLink
       {...anchorProps}
-      href={to}
+      href={href}
       replace={replace}
       scroll={scroll}
       onClick={(event) => {
@@ -123,10 +147,11 @@ export function Link({ to: target, replace = false, state, scroll = true, onClic
  * right after the session changes can replay the guest's answer. */
 export function Navigate({ to, replace = false, reload = false }: { to: string; replace?: boolean; reload?: boolean }) {
   const navigate = useAppNavigate();
+  const publicHost = usePublicHost();
   useEffect(() => {
-    if (reload) replaceDocument(to);
+    if (reload) replaceDocument(resolveHref(to, publicHost).href);
     else navigate(to, { replace });
-  }, [navigate, to, replace, reload]);
+  }, [navigate, publicHost, to, replace, reload]);
   return null;
 }
 
@@ -146,9 +171,10 @@ export function useAppParams<
   }, [params]);
 }
 
-/** The app pathname: `/home` (the session holder's `/`) reads as `/`. */
+/** The internal app pathname: `/home` (the session holder's `/`) reads as
+ * `/`, a subdomain's `/groups` as `/<slug>/groups`. */
 export function useAppPathname(): string {
-  return normalizeAppPath(usePathname());
+  return normalizeAppPath(useInternalPathname());
 }
 
 /** The query string, with its leading `?` (empty when there is none). */
@@ -188,7 +214,7 @@ export type SetSearchParams = (
 /** The query string as `URLSearchParams`, and a setter that keeps the
  * pathname and the scroll position. */
 export function useAppSearchParams(): [URLSearchParams, SetSearchParams] {
-  const pathname = usePathname();
+  const pathname = useInternalPathname();
   const search = useAppSearch();
   const navigate = useAppNavigate();
   const searchParams = useMemo(() => new URLSearchParams(search), [search]);
@@ -224,10 +250,11 @@ export function useNavigationState<T>(isAddressed?: (state: T) => boolean): T | 
   return addressed ? (current.state as T) : null;
 }
 
-/** Rewrites the address bar without navigating, so the page keeps its state
- * (an embedded plugin frame is not reloaded); `useAppPathname` follows it. */
+/** Rewrites the address bar to the internal `path` without navigating, so
+ * the page keeps its state (an embedded plugin frame is not reloaded);
+ * `useAppPathname` follows it. Same-host paths only. */
 export function replaceAddress(path: string): void {
-  window.history.replaceState(null, "", path);
+  window.history.replaceState(null, "", resolveHref(path, browserPublicHost()).href);
 }
 
 /** Re-renders server-provided data (server components, metadata). */

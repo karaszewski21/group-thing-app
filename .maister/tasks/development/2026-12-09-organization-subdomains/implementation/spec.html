@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specification — Organization subdomains</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:760px) { .grid2 { grid-template-columns:1fr; } }
+.stories { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; }
+.stories .card { margin:0; }
+.toc { font-size:13px; color:var(--dim); }
+ul { padding-left:20px; } li { margin:3px 0; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Spec</span>
+  <a href="implementation-plan.html">Plan</a>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="../verification/spec-audit.md" target="_blank" rel="noopener">Spec audit (md) ↗</a>
+  <a href="spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Specification</span> <span class="badge">revised after spec audit</span>
+  <h1>Organization subdomains (<code>&lt;slug&gt;.gooo.pl</code>)</h1>
+  <div style="color:var(--dim);font-size:12.5px">2026-12-09 · task 2026-12-09-organization-subdomains · <a href="spec.md" target="_blank" rel="noopener">spec.md</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>36</b><span>requirements</span></div>
+  <div class="tile"><b>18</b><span>reused areas</span></div>
+  <div class="tile"><b>6</b><span>new components</span></div>
+  <div class="tile"><b>3</b><span>binding mockups</span></div>
+  <div class="tile"><b style="color:var(--crit)">high</b><span>risk</span></div>
+</div>
+
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <ul>
+    <li>Every Organization whose slug passes <code>hasSubdomain</code> is served at <code>https://&lt;slug&gt;.gooo.pl</code>, its canonical address; apex <code>gooo.pl/&lt;slug&gt;/…</code> answers 301 to it.</li>
+    <li>Host routing lives in the Next proxy; inside the app every path stays internal (<code>/&lt;slug&gt;/…</code>) and the routing facade translates only at its output, so cross-host targets become full loads.</li>
+    <li>The session is one <code>Domain=.gooo.pl</code> cookie that wins over localStorage; login stays on the apex. One runtime <code>APP_PUBLIC_BASE_URL</code> drives web, nginx and e-mail links.</li>
+    <li>Hosts are compared by hostname only (no port); absolute URLs are built from the configured origin (port included). Empty, <code>localhost</code> or an IP → feature off, app unchanged.</li>
+    <li>nginx gains optional TLS 443 and the subdomain-to-apex redirects; the DNS/TLS runbook (incl. a zone-name check) goes into <code>architecture.md</code>.</li>
+  </ul>
+  <div class="grid2">
+    <div>
+      <h2>Key Decisions</h2>
+      <ul>
+        <li><b>One predicate, two stacks.</b> DNS-label regex, not in the full backend reserved set, not a hyphenated UUID, not <code>k-&lt;12 hex&gt;</code>. Shared case table <code>tests/data/subdomain_cases.json</code> incl. host rows.</li>
+        <li><b>Two separate lists.</b> Label reservation = backend <code>RESERVED_SLUGS</code> as a set. Path routing on a subdomain = <code>APEX_ONLY_SEGMENTS</code> (frontend route list minus <code>groups</code>/<code>items</code>/<code>meetings</code>); <code>event</code>, <code>group</code>, <code>product</code>, <code>appearance</code> stay.</li>
+        <li><b>Existing slugs are not migrated</b> (user decision).</li>
+        <li><b>Internal paths everywhere.</b> <code>resolveTo</code>, navigation-state keys, guards and <code>recordNavigation</code> use <code>/&lt;slug&gt;/…</code>; only hrefs, router arguments and <code>history.replaceState</code> get the external form.</li>
+        <li><b>Hostname-only comparison</b>; absolute URLs from the configured origin with its port.</li>
+        <li><b>Browser config through a leaf store</b> written by the <code>Providers</code> render before any child effect; read by <code>session.ts</code>, <code>api/client.ts</code>, <code>replaceAddress</code>.</li>
+        <li><b>Cookie wins.</b> Every <code>setSession</code> first expires the host-only cookie, then writes the domain cookie.</li>
+        <li><b>A new <code>isSafeReturnTarget</code></b>; <code>isSafeReturnPath</code> stays relative-only.</li>
+        <li><b>One-shot URL params</b>: <code>?saved=1</code>, <code>?photosFailed</code>/<code>descriptionFailed</code>, <code>?welcome=1</code>.</li>
+        <li><b>E-mail CTAs are absolute subdomain URLs</b> (<code>link_url</code>, no DB lookup; templates fall back to the apex root).</li>
+        <li><b>lvh.me dev works with e-mail on</b> (<code>_LOCAL_BASE_URL</code> accepts <code>http://lvh.me[:port]</code>).</li>
+        <li><b>nginx is the TLS edge</b> and reads the same variable; 443 only when certificates are mounted.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Open Questions / Risks</h2>
+      <ul>
+        <li><span class="sev critical">critical</span>DNS zone contents unknown: explicit records shadow <code>*</code>, and a third-party-served name would receive the domain cookie. Mail/ESP labels reserved now; the runbook requires a zone check before go-live.</li>
+        <li><span class="sev info">info</span>DNS provider unknown: certbot DNS-01 with a <code>&lt;dns-plugin&gt;</code> placeholder.</li>
+        <li><span class="sev warning">warning</span><code>usePathname</code> may report the rewritten or the browser path. The facade normalises both; a jsdom <code>hydrateRoot</code> test and a smoke check guard it.</li>
+        <li><span class="sev warning">warning</span>Stale identity window (accepted): first render may show a previous account until reconcile; other-host tabs keep their Bearer until reload.</li>
+        <li><span class="sev warning">warning</span>Legacy host-only cookie on the apex is adopted once after a subdomain logout (accepted, demo code).</li>
+        <li><span class="sev info">info</span><code>real_ip</code> moved to a runbook note (deviation from FR13), needs user confirmation.</li>
+        <li><span class="sev info">info</span>Unknown labels show not-found; multi-level labels fall outside the wildcard certificate.</li>
+        <li><span class="sev info">info</span>The pre-existing <code>_generate_unique_slug</code> race is out of scope.</li>
+        <li><span class="sev warning">warning</span>Wildcard DNS, the certificate and the Google console are outside the repo (runbook).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<p class="toc">Contents: <a href="#scope">Scope</a> · <a href="#stories">User Stories</a> · <a href="#requirements">Requirements</a> · <a href="#proxy">Proxy table</a> · <a href="#metadata">Canonical sources</a> · <a href="#visual">Visual Design</a> · <a href="#reuse">Reuse vs New</a> · <a href="#tech">Technical Approach</a> · <a href="#testing">Testing &amp; Standards</a> · <a href="#success">Success Criteria</a></p>
+
+<main>
+<h2 id="scope">Scope</h2>
+<div class="grid2">
+  <div class="card"><b class="pass">In scope</b>
+    <ul>
+      <li>Slug rules: 63-character cap, DNS and mail/ESP words reserved, <code>icons</code> reserved, <code>k-hex</code> forbidden</li>
+      <li>Shared predicate + host parsing on both stacks with a parity case table</li>
+      <li>Proxy host routing (subdomain, <code>www</code>, invalid labels, apex 301)</li>
+      <li>Routing facade on internal paths, translated at its output</li>
+      <li>Domain cookie session (cookie wins), apex-only login, <code>isSafeReturnTarget</code></li>
+      <li>Public URLs, canonical metadata, owner redirects, one-shot URL params</li>
+      <li>Founding hint, welcome banner, owner address card, subdomain <code>AuthSheet</code></li>
+      <li>E-mail CTA <code>link_url</code>, lvh.me in the base-URL check</li>
+      <li>nginx TLS + redirects, compose, runbook with a zone check</li>
+    </ul>
+  </div>
+  <div class="card"><b class="fail">Out of scope</b>
+    <ul>
+      <li>User-chosen or editable slugs; any slug migration or renaming</li>
+      <li>Subdomains for persons (<code>/&lt;party-uuid&gt;</code>) and <code>k-&lt;hash&gt;</code> circles</li>
+      <li>Custom domains, per-subdomain Google sign-in, login forms on subdomains</li>
+      <li>An automated TLS container (Caddy/Traefik)</li>
+      <li>Fixing the <code>_generate_unique_slug</code> race</li>
+      <li>Admin, plugins, OAuth2 and the panel on subdomains</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="stories">User Stories</h2>
+<div class="stories">
+  <div class="card"><b>Founder</b><br>Sees the page's address before and right after founding, and copies it for posters and parents.</div>
+  <div class="card"><b>Owner</b><br>An owner-only "Adres Twojej strony" card with Kopiuj/Udostępnij.</div>
+  <div class="card"><b>Guest</b><br><code>acme.gooo.pl</code> opens home, groups, items, meetings, events and terms.</div>
+  <div class="card"><b>Logged-in user</b><br>RSVP, reserve and pledge on the subdomain without logging in again.</div>
+  <div class="card"><b>Anonymous visitor</b><br>"Zaloguj się na gooo.pl" returns to the same page after login.</div>
+  <div class="card"><b>Old-link holder</b><br><code>gooo.pl/acme/…</code> lands on <code>acme.gooo.pl/…</code> with the query intact.</div>
+</div>
+
+<h2 id="requirements">Requirements</h2>
+<div class="card">
+<table>
+<tr><th>#</th><th>Requirement</th><th>Area</th><th>Priority</th></tr>
+<tr><td>1</td><td><code>slugify</code> and <code>_generate_unique_slug</code> keep every candidate ≤ 63 characters (suffix included)</td><td>A · backend</td><td>must</td></tr>
+<tr><td>2</td><td><code>RESERVED_SLUGS</code> gains DNS/infra words, mail/ESP labels (<code>mg</code>, <code>mta</code>, <code>bounce(s)</code>, <code>em</code>, <code>link(s)</code>, <code>track</code>, <code>click</code>, <code>url</code>, <code>send</code>, <code>mailgun</code>, <code>newsletter</code>) and <code>icons</code></td><td>A</td><td>must</td></tr>
+<tr><td>3</td><td>Reject <code>k-&lt;12 hex&gt;</code>; keep <code>_is_uuid_shaped</code> for every UUID spelling</td><td>A</td><td>must</td></tr>
+<tr><td>4</td><td>Existing rows untouched; no migration</td><td>A</td><td>must</td></tr>
+<tr><td>5</td><td>Predicate on both stacks with the hyphenated UUID regex; <code>SUBDOMAIN_RESERVED_LABELS</code> equals the backend set (comments stripped, set comparison; <code>""</code>, <code>favicon.ico</code>, <code>index.html</code> kept); used only for labels</td><td>B · shared</td><td>must</td></tr>
+<tr><td>6</td><td><code>previewSlug</code> mirrors <code>slugify</code> and applies the reserved → <code>-2</code> rule</td><td>B</td><td>should</td></tr>
+<tr><td>7</td><td>Config from <code>APP_PUBLIC_BASE_URL</code>: <code>enabled</code>, <code>scheme</code>, <code>hostname</code> (no port), <code>port</code>, <code>origin</code>, <code>cookieDomain</code>; hostname-only comparison, URLs from the origin</td><td>B</td><td>must</td></tr>
+<tr><td>8</td><td><code>resolveProxy</code>: optional <code>host</code> and optional third config parameter; redirects carry status and absolute location</td><td>C · proxy</td><td>must</td></tr>
+<tr><td>9</td><td>Subdomain rules: prefix strip → <code>/terms</code> → <code>APEX_ONLY_SEGMENTS</code> to apex → <code>/appearance</code> login → rewrite (incl. <code>event</code>, <code>group</code>, <code>product</code>, <code>appearance</code>)</td><td>C</td><td>must</td></tr>
+<tr><td>10</td><td><code>www</code> → apex path; invalid or multi-level label → apex root</td><td>C</td><td>must</td></tr>
+<tr><td>11</td><td>Apex <code>/&lt;seg&gt;/…</code> with a subdomain → 301; existing redirects use the apex origin while on</td><td>C</td><td>must</td></tr>
+<tr><td>12</td><td>Other hosts or feature off → today's rules</td><td>C</td><td>must</td></tr>
+<tr><td>13</td><td>Root layout computes <code>{config, currentLabel}</code> from <code>host</code>; <code>PublicHostContext</code></td><td>D · facade</td><td>must</td></tr>
+<tr><td>14</td><td><code>publicHostStore.ts</code> written in the <code>Providers</code> render (browser only) before child effects</td><td>D</td><td>must</td></tr>
+<tr><td>15</td><td><code>resolveHref</code> (absolute inputs pass through as cross-host)</td><td>D</td><td>must</td></tr>
+<tr><td>16</td><td>Facade on internal paths: <code>internalPathname</code>, <code>resolveTo</code>, state keys, guards, then <code>resolveHref</code> at the output</td><td>D</td><td>must</td></tr>
+<tr><td>17</td><td>Session: <code>setSession</code> expires host-only then writes domain cookie; <code>clearSession</code> both; cookie-wins reconcile resolving two entries</td><td>E · session</td><td>must</td></tr>
+<tr><td>18</td><td><code>isSafeReturnTarget</code> (scheme, host, configured port, no userinfo)</td><td>E</td><td>must</td></tr>
+<tr><td>19</td><td>401, logout and <code>/appearance</code> go to the apex login</td><td>E</td><td>must</td></tr>
+<tr><td>20</td><td><code>AuthSheet</code> subdomain branch</td><td>E</td><td>must</td></tr>
+<tr><td>21</td><td><code>usePublicUrl</code>/<code>publicUrl</code> replace <code>useOrigin</code> in 9 share/copy sites</td><td>F</td><td>must</td></tr>
+<tr><td>22</td><td><code>withCanonical</code> metadata with per-page slug sources (new <code>generateMetadata</code> for groups, items, meetings, group-terms)</td><td>F</td><td>should</td></tr>
+<tr><td>23</td><td>Event and term views redirect to the owner's canonical slug</td><td>G</td><td>must</td></tr>
+<tr><td>24</td><td><code>?saved=1</code> toast on the event page, then stripped</td><td>G</td><td>must</td></tr>
+<tr><td>25</td><td><code>?photosFailed</code>/<code>descriptionFailed</code> replace navigation state</td><td>G</td><td>must</td></tr>
+<tr><td>26</td><td>Place pickers unchanged</td><td>G</td><td>—</td></tr>
+<tr><td>27</td><td>Founding address hint</td><td>H · UI</td><td>must</td></tr>
+<tr><td>28</td><td>Full navigation to <code>publicUrl(...)?welcome=1</code> after founding</td><td>H</td><td>must</td></tr>
+<tr><td>29</td><td>Welcome banner</td><td>H</td><td>must</td></tr>
+<tr><td>30</td><td>"Adres Twojej strony" card + variant</td><td>H</td><td>must</td></tr>
+<tr><td>31</td><td>E-mail <code>link_url</code>; two existing tests updated (<code>/swaps/1</code> → <code>/messages/1</code>; <code>"link_url": None</code>)</td><td>I · e-mail</td><td>must</td></tr>
+<tr><td>32</td><td><code>_LOCAL_BASE_URL</code> accepts <code>http://lvh.me[:port]</code></td><td>I</td><td>should</td></tr>
+<tr><td>33</td><td>nginx: shared <code>locations.conf</code>, entrypoint writes hostname + origin, subdomain redirects, optional 443</td><td>J · infra</td><td>must</td></tr>
+<tr><td>34</td><td><code>allowedDevOrigins</code>; docker and host-<code>next dev</code> lvh.me setups</td><td>J</td><td>should</td></tr>
+<tr><td>35</td><td>Runbook (11 steps, zone check first)</td><td>J</td><td>must</td></tr>
+<tr><td>36</td><td>Docs: <code>architecture.md</code>, <code>tech-stack.md</code>, <code>INDEX.md</code></td><td>J</td><td>must</td></tr>
+</table>
+</div>
+
+<details class="card" id="proxy" open>
+<summary>Proxy table rows (<code>proxy.test.ts</code>)</summary>
+<table>
+<tr><th>Host</th><th>Path</th><th>Expected</th></tr>
+<tr><td><code>acme.gooo.pl</code></td><td><code>/</code>, <code>/groups?x=1</code>, <code>/event/&lt;id&gt;</code>, <code>/group/&lt;g&gt;/term/&lt;t&gt;</code>, <code>/group/&lt;g&gt;/terms</code>, <code>/product/&lt;id&gt;</code></td><td>rewrite <code>/acme…</code></td></tr>
+<tr><td><code>acme.gooo.pl</code></td><td><code>/appearance</code></td><td>session: rewrite; none: 302 apex login with absolute <code>returnTo</code></td></tr>
+<tr><td><code>acme.gooo.pl</code></td><td><code>/acme/items?x</code></td><td>301 <code>https://acme.gooo.pl/items?x</code></td></tr>
+<tr><td><code>acme.gooo.pl</code></td><td><code>/terms?group_id=g</code></td><td>301 <code>/group/g/terms</code></td></tr>
+<tr><td><code>acme.gooo.pl</code></td><td><code>/search?q=a</code>, <code>/events</code>, <code>/oauth2/authorize</code>, <code>/home</code></td><td>301 apex, same path and query</td></tr>
+<tr><td><code>www.gooo.pl</code></td><td><code>/x</code></td><td>301 <code>https://gooo.pl/x</code></td></tr>
+<tr><td><code>mail.gooo.pl</code>, <code>a.b.gooo.pl</code></td><td><code>/x</code></td><td>301 <code>https://gooo.pl/</code></td></tr>
+<tr><td><code>gooo.pl</code></td><td><code>/acme/groups?x=1</code></td><td>301 <code>https://acme.gooo.pl/groups?x=1</code></td></tr>
+<tr><td><code>gooo.pl</code></td><td><code>/mail/groups</code>, <code>/&lt;70-char slug&gt;</code></td><td>today's rules</td></tr>
+<tr><td><code>ACME.gooo.pl:443</code></td><td><code>/</code></td><td>rewrite <code>/acme</code> (case and port ignored)</td></tr>
+<tr><td><code>acme.lvh.me</code> (base <code>http://lvh.me:5174</code>)</td><td><code>/</code></td><td>rewrite <code>/acme</code></td></tr>
+<tr><td><code>lvh.me</code> (base <code>http://lvh.me:5174</code>)</td><td><code>/acme</code></td><td>301 <code>http://acme.lvh.me:5174/</code></td></tr>
+<tr><td>any</td><td>any; base empty / localhost / IP</td><td>today's decision</td></tr>
+</table>
+<p><code>APEX_ONLY_SEGMENTS</code> today: <code>login</code>, <code>home</code>, <code>profile</code>, <code>settings</code>, <code>places</code>, <code>family</code>, <code>account</code>, <code>search</code>, <code>wanted</code>, <code>points</code>, <code>plan</code>, <code>scenes</code>, <code>add</code>, <code>events</code>, <code>terms</code>, <code>messages</code>, <code>organization</code>, <code>oauth2</code>, <code>admin</code>, <code>about</code>, <code>verify-email</code>, <code>reset-password</code>, <code>unsubscribe</code> — derived in code from the frontend <code>RESERVED_SLUGS</code>. The matcher gains <code>icons/</code>.</p>
+</details>
+
+<details class="card" id="facade">
+<summary>Facade on internal paths (§D.16)</summary>
+<ul>
+  <li><code>internalPathname(raw)</code>: on a subdomain, prefixes <code>/&lt;label&gt;</code> when missing; otherwise unchanged.</li>
+  <li><code>useAppPathname</code> = <code>normalizeAppPath(internalPathname(usePathname()))</code>.</li>
+  <li><code>resolveTo</code> in <code>useAppNavigate</code>, <code>Link</code>, <code>useAppSearchParams</code> receives the internal pathname, so <code>?x=1</code> and <code>setSearchParams</code> stay on the subdomain.</li>
+  <li>Internal target first → <code>setNavigationState</code>, <code>recordNavigation</code>, <code>interceptNavigation</code> → then <code>resolveHref</code> for the output.</li>
+  <li>Cross-host: plain <code>&lt;a&gt;</code>, <code>location.assign/replace</code>, no navigation state.</li>
+  <li><code>replaceAddress</code> translates same-host via the browser store (apex-only callers).</li>
+</ul>
+</details>
+
+<details class="card" id="session">
+<summary>Session cookie handling (§E.17)</summary>
+<ul>
+  <li><code>setSession</code>: expire host-only <code>auth_token</code>, then write localStorage + <code>Domain=&lt;cookieDomain&gt;</code> cookie.</li>
+  <li><code>clearSession</code>: expire both cookies and localStorage.</li>
+  <li><code>reconcileSession</code>: read all <code>auth_token</code> entries; if more than one, expire host-only and re-read; adopt a valid cookie or clear.</li>
+  <li>Config from <code>browserPublicHost()</code>; feature off = today's behaviour, signatures unchanged.</li>
+</ul>
+</details>
+
+<h2 id="metadata">Canonical metadata sources</h2>
+<div class="card">
+<table>
+<tr><th>Page</th><th><code>generateMetadata</code></th><th>Slug source</th></tr>
+<tr><td>home</td><td>existing</td><td><code>organization.slug</code> (<code>getPublicOrganizationOnServer</code>)</td></tr>
+<tr><td>groups, items, meetings</td><td><b>new</b></td><td>URL slug, only when the Organization exists (memoised loader)</td></tr>
+<tr><td>group-terms</td><td><b>new</b></td><td>same as above</td></tr>
+<tr><td>event</td><td>existing</td><td><code>event.author_slug</code></td></tr>
+<tr><td>term</td><td>existing</td><td><code>circle.organizer_slug</code>; omitted when null</td></tr>
+<tr><td>product</td><td>existing</td><td>URL slug, only when the Organization exists</td></tr>
+<tr><td>appearance</td><td>none</td><td>—</td></tr>
+</table>
+</div>
+
+<h2 id="visual">Visual Design</h2>
+<p>Mockups in <code>analysis/design-context/</code> are binding inputs; the implementation-planner attaches <code>Visual References</code> to UI task groups.</p>
+<div class="card">
+<table>
+<tr><th>ID</th><th>Mockup</th><th>Key elements</th><th>Fidelity</th></tr>
+<tr><td><code>screen:org-founded</code></td><td><a href="../analysis/design-context/mockups/po-za-o-eniu-organizacji-strona-na-subdomenie.html">po-za-o-eniu-organizacji…</a></td><td>Address hint under the name field; welcome card with 🎉 heading and "Kopiuj" → "✓ Skopiowano"</td><td>Mid</td></tr>
+<tr><td><code>screen:owner-address-card</code></td><td><a href="../analysis/design-context/mockups/adres-strony-na-stronie-w-a-ciciela-i-wariant-bez-subdomeny.html">adres-strony-na-stronie…</a></td><td>Owner-only card: eyebrow, address, Kopiuj/Udostępnij, footnote; variant with apex path</td><td>Mid</td></tr>
+<tr><td><code>component:authsheet-subdomain</code></td><td><a href="../analysis/design-context/mockups/panel-logowania-gooo-pl-vs-subdomena.html">panel-logowania…</a></td><td>Explanation + "Zaloguj się na gooo.pl" (primary) and "Załóż konto na gooo.pl" (ghost)</td><td>Mid</td></tr>
+</table>
+</div>
+
+<h2 id="reuse">Reuse vs New</h2>
+<div class="grid2">
+  <div class="card"><b>Reused</b>
+    <ul>
+      <li><code>proxy.ts</code> + proxy tests</li>
+      <li><code>routing/navigation.tsx</code>, <code>replaceDocument</code></li>
+      <li><code>routing/paths.ts</code> builders</li>
+      <li><code>RESERVED_SLUGS</code> (both stacks) + parity test</li>
+      <li><code>lib/publicMetadata.ts</code> metadata functions</li>
+      <li><code>api/server.ts</code> loaders</li>
+      <li><code>useClientValue</code>/<code>useOrigin</code></li>
+      <li><code>auth/session.ts</code>, <code>utils/url.ts</code>, <code>authPath</code></li>
+      <li><code>AuthSheet</code>, <code>ModalSheet</code>, <code>uiStyles</code>, <code>ShareButton</code></li>
+      <li>Existing view-state redirects</li>
+      <li>Founding page, owner page, mutation hook</li>
+      <li><code>slugify</code>, <code>_generate_unique_slug</code>, <code>_is_uuid_shaped</code></li>
+      <li><code>app/config.py</code> base-URL check</li>
+      <li>E-mail context and templates</li>
+      <li><code>ssrSafety.test.tsx</code>, <code>renderWithRoute</code>, <code>navigationMock</code></li>
+      <li>nginx config + image</li>
+    </ul>
+  </div>
+  <div class="card"><b>New</b>
+    <ul>
+      <li><code>routing/subdomains.ts</code> (predicate, lists, parsing, <code>resolveHref</code>, <code>publicUrl</code>)</li>
+      <li><code>PublicHostContext</code>, <code>publicHostStore.ts</code>, <code>lib/publicHostServer.ts</code></li>
+      <li><code>has_subdomain</code>, <code>public_host</code>, <code>email/infrastructure/organizations_acl.py</code></li>
+      <li><code>tests/data/subdomain_cases.json</code></li>
+      <li><code>OrganizationAddressCard</code>, <code>OrganizationWelcomeBanner</code></li>
+      <li>nginx entrypoint script + <code>locations.conf</code></li>
+    </ul>
+  </div>
+</div>
+
+<details class="card" id="tech">
+<summary>Technical Approach</summary>
+<ol>
+  <li>Browser → nginx (TLS, <code>Host $host</code> without port).</li>
+  <li>Proxy rewrites <code>acme.gooo.pl/…</code> to <code>/acme/…</code>.</li>
+  <li><code>[slug]</code> pages render with <code>slug = "acme"</code>.</li>
+  <li>Root layout passes <code>{config, currentLabel}</code> to <code>Providers</code> (context + browser store).</li>
+  <li>The facade resolves internal paths to hrefs; <code>/api</code> stays same-origin.</li>
+</ol>
+<p>Ordering: slug rules → config/context/<code>resolveHref</code> → proxy → facade/session → URLs/metadata/redirects → UI → e-mail/config → nginx/runbook. The feature is off while the variable is empty, so each step ships safely. No schema change, migration, endpoint or matrix row.</p>
+<p>Runbook: zone check first (reserve every existing name, no third-party HTTP host under the domain cookie), DNS, certbot DNS-01, ports, variable, <code>AUTH_COOKIE_SECURE</code>, Google console, <code>real_ip</code> note, info query, smoke checks (incl. hydration console), rollback. Presence-only variable checks; never print secret values.</p>
+</details>
+
+<h2 id="testing">Testing &amp; Standards</h2>
+<div class="card">
+<p>2–8 focused tests per step group; only new tests run during a group, the full suites (pytest, vitest, typecheck, ESLint) run at least once at verification.</p>
+<ol>
+  <li>Backend slug rules</li>
+  <li>Predicate + host parity table (vitest reads the JSON with <code>readFileSync</code>), set-equality reserved test</li>
+  <li>Proxy host table (ports, case)</li>
+  <li>Pure tables: <code>resolveHref</code>, <code>internalPathname</code>, <code>publicUrl</code>, <code>isSafeReturnTarget</code>, <code>previewSlug</code></li>
+  <li>Facade: query-only and <code>setSearchParams</code> on a subdomain, navigation state, cross-host anchor; mock rewritten-prefix option, identical markup for both pathname forms, jsdom <code>hydrateRoot</code> with a <code>console.error</code> spy, <code>ssrSafety</code> case</li>
+  <li>Session: cookie-wins, two entries, host-only expiry</li>
+  <li>UI: <code>AuthSheet</code>, hint, banner, card, <code>?saved=1</code>, item notice</li>
+  <li>E-mail <code>link_url</code>, two updated tests, lvh.me config check</li>
+</ol>
+<p>Standards: <code>frontend/components.md</code>, <code>accessibility.md</code>, <code>data-fetching.md</code>, <code>css.md</code>, <code>testing/frontend-testing.md</code>, <code>backend/security.md</code>, <code>global/validation.md</code>, module boundaries, <code>global/minimal-implementation.md</code>, CLAUDE.md secrets rule.</p>
+</div>
+
+<h2 id="success">Success Criteria</h2>
+<div class="card">
+<ul>
+  <li><code>gooo.pl/acme/groups?x=1</code> → 301 <code>https://acme.gooo.pl/groups?x=1</code>; subdomain home, groups, event, term and product pages render; <code>acme.gooo.pl/search</code> → apex; <code>acme.gooo.pl/acme/items</code> → <code>/items</code>.</li>
+  <li>Docker dev with <code>http://lvh.me:5174</code>: apex 301 to <code>http://acme.lvh.me:5174/</code>; backend starts with <code>EMAIL_ENABLED=true</code>.</li>
+  <li>70-character or <code>mail</code> slugs stay on the apex; the card shows the variant.</li>
+  <li>New slugs never exceed 63 characters, are never reserved or <code>k-&lt;12 hex&gt;</code>.</li>
+  <li>Login shared across hosts; logout on either host logs out both after the next load.</li>
+  <li>Subdomain links, query-only navigations and <code>setSearchParams</code> stay on the subdomain; app links go to the apex; identical facade markup for both pathname forms; no <code>hydrateRoot</code> error.</li>
+  <li>Share, copy, canonical, <code>og:url</code> and e-mail CTAs are subdomain URLs.</li>
+  <li>UI matches the three mockups.</li>
+  <li>Feature off: identical behaviour; all existing tests pass except the two e-mail tests updated per §I.31.</li>
+  <li>nginx starts with and without certificates; subdomain <code>/oauth2/token</code> and <code>/.well-known/…</code> → apex.</li>
+</ul>
+</div>
+</main>
+</body>
+</html>
