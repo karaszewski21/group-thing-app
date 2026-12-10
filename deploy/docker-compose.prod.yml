@@ -1,8 +1,8 @@
 # Production stack on the shared VPS (next to eduservice), in
 # /var/www/education/gooo.pl/deploy. As in eduservice, the images are built
 # on the server from the pulled code (deploy/remote-deploy.sh builds them one
-# at a time). Next to this file: `.env` (root-owned, chmod 600, from
-# env.prod.example). The Hugging Face token for the Bielik-Guard export is a
+# at a time). Settings: the repository root's `.env` (root-owned, chmod 600,
+# from env.prod.example), passed with `--env-file ../.env`. The Hugging Face token for the Bielik-Guard export is a
 # root-only file outside the repository (HF_TOKEN_FILE).
 #
 # The host's nginx owns ports 80/443 and terminates TLS for gooo.pl and

@@ -8,8 +8,9 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
-[ -f .env ] || { echo "$(pwd)/.env is missing (see deploy/README.md, step 6)" >&2; exit 1; }
-compose() { docker compose -f docker-compose.prod.yml "$@"; }
+# The settings live in the repository root's .env (git-ignored).
+[ -f ../.env ] || { echo "$(cd .. && pwd)/.env is missing (see deploy/README.md, step 6)" >&2; exit 1; }
+compose() { docker compose --env-file ../.env -f docker-compose.prod.yml "$@"; }
 services=(backend matcher web frontend)
 backups=/var/backups/gooo
 # Root reading a repository owned by the deploy user needs safe.directory.
@@ -52,5 +53,5 @@ echo "Backend not healthy after 10 minutes. Last backend logs:" >&2
 compose logs --tail 80 backend >&2
 echo "Roll back (only when the release added no migration, otherwise see architecture.md):" >&2
 echo "  for s in ${services[*]}; do docker tag gooo-\$s:previous gooo-\$s:latest; done" >&2
-echo "  docker compose -f docker-compose.prod.yml up -d" >&2
+echo "  docker compose --env-file ../.env -f docker-compose.prod.yml up -d" >&2
 exit 1

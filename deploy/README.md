@@ -35,7 +35,7 @@ Pliki:
 | `deploy/docker-compose.prod.yml` | kontenery gooo.pl na serwerze |
 | `deploy/remote-deploy.sh` | skrypt na serwerze: budowa, zrzut bazy, restart, kontrola |
 | `deploy/host-nginx-gooo.pl.conf` | wpis dla nginx na serwerze (vhost) |
-| `deploy/env.prod.example` | wzór `deploy/.env` z sekretami serwera |
+| `deploy/env.prod.example` | wzór `.env` (w katalogu głównym `gooo.pl`) z sekretami serwera |
 
 Wszystkie polecenia `docker` na serwerze wymagają `sudo`, tak jak w eduservice.
 
@@ -131,14 +131,16 @@ sudo nginx -t && sudo systemctl reload nginx
 
 `nginx -t` sprawdza całą konfigurację, także eduservice. Jeśli zgłosi błąd, nie przeładowuj nginx, tylko pokaż mi komunikat. Do czasu pierwszego wdrożenia `https://gooo.pl` zwraca błąd 502, bo kontenery jeszcze nie działają. To normalne.
 
-## 6. Plik `deploy/.env` (raz)
+## 6. Plik `.env` w katalogu głównym `gooo.pl` (raz)
 
 ```bash
-cd /var/www/education/gooo.pl/deploy
-sudo cp env.prod.example .env
+cd /var/www/education/gooo.pl
+sudo cp deploy/env.prod.example .env
 sudo chmod 600 .env
 sudo nano .env
 ```
+
+Skrypt i polecenia `docker compose` w tym README czytają go przez `--env-file ../.env` (uruchamiane z katalogu `deploy/`). Plik musi mieć nazwy zmiennych z `deploy/env.prod.example`, a nie z lokalnego `.env` do developmentu.
 
 - `POSTGRES_PASSWORD` i `JWT_SECRET` wygeneruj poleceniem `openssl rand -hex 32`.
 - Klucze `SPACES_*` (zdjęcia) przepisz ze swojego lokalnego `.env`. Bez nich dodawanie zdjęć jest wyłączone.
@@ -175,8 +177,8 @@ Sprawdzenie na serwerze:
 
 ```bash
 cd /var/www/education/gooo.pl/deploy
-sudo docker compose -f docker-compose.prod.yml ps
-sudo docker compose -f docker-compose.prod.yml logs frontend | grep 40-public-host.sh
+sudo docker compose --env-file ../.env -f docker-compose.prod.yml ps
+sudo docker compose --env-file ../.env -f docker-compose.prod.yml logs frontend | grep 40-public-host.sh
 # oczekiwane: "client address from X-Forwarded-For" i "subdomains on for *.gooo.pl"
 # ("TLS off" jest tu poprawne, bo HTTPS obsługuje nginx na serwerze)
 sudo docker stats --no-stream      # zużycie RAM przez kontenery gooo-* i eduservice
@@ -188,7 +190,7 @@ Migracje zakładają trzy konta deweloperskie, `admin`, `editor` i `viewer`, a i
 
 ```bash
 cd /var/www/education/gooo.pl/deploy
-sudo docker compose -f docker-compose.prod.yml exec backend python -c '
+sudo docker compose --env-file ../.env -f docker-compose.prod.yml exec backend python -c '
 import asyncio, getpass, os, asyncpg
 from app.core.security import hash_password
 h = hash_password(getpass.getpass("Nowe haslo admina: "))
@@ -218,7 +220,7 @@ Każde wdrożenie robi zrzut bazy do `/var/backups/gooo/pre-deploy-*.dump`, poza
 
 ```bash
 sudo tee /etc/cron.d/gooo-backup >/dev/null <<'EOF'
-30 3 * * * root cd /var/www/education/gooo.pl/deploy && docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U aj -Fc aj > /var/backups/gooo/gooo-$(date +\%F).dump && find /var/backups/gooo -name '*.dump' -mtime +14 -delete
+30 3 * * * root cd /var/www/education/gooo.pl/deploy && docker compose --env-file ../.env -f docker-compose.prod.yml exec -T postgres pg_dump -U aj -Fc aj > /var/backups/gooo/gooo-$(date +\%F).dump && find /var/backups/gooo -name '*.dump' -mtime +14 -delete
 EOF
 ```
 
@@ -232,10 +234,10 @@ Kopie leżą na tym samym serwerze, więc raz na jakiś czas pobierz je do siebi
   ```bash
   cd /var/www/education/gooo.pl/deploy
   for s in backend matcher web frontend; do sudo docker tag gooo-$s:previous gooo-$s:latest; done
-  sudo docker compose -f docker-compose.prod.yml up -d
+  sudo docker compose --env-file ../.env -f docker-compose.prod.yml up -d
   ```
   Następny push zbuduje obrazy od nowa z aktualnego kodu.
 - **Miejsce na dysku:** cache budowy rośnie z czasem. Sprawdzisz go poleceniem `sudo docker system df`. W razie potrzeby usuń go: `sudo docker builder prune` (następna budowa znowu wyeksportuje model, więc potrwa dłużej).
 - **Wycofanie wydania z migracją:** według runbooka w `architecture.md` albo przez przywrócenie zrzutu `pre-deploy-*.dump`.
 
-Bazę obejrzysz bez otwierania portu: `sudo docker compose -f docker-compose.prod.yml exec postgres psql -U aj -d aj`.
+Bazę obejrzysz bez otwierania portu: `sudo docker compose --env-file ../.env -f docker-compose.prod.yml exec postgres psql -U aj -d aj`.
