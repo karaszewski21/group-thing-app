@@ -1,8 +1,9 @@
 # Production stack on the shared VPS (next to eduservice), in
-# /var/www/education/gooo.pl/deploy. Images are built by the GitHub Actions
-# workflow .github/workflows/deploy.yml and pulled from ghcr.io; nothing is
-# built on the server. Next to this file: `.env` (root-owned, chmod 600, from
-# env.prod.example); remote-deploy.sh keeps IMAGE_PREFIX and IMAGE_TAG in it.
+# /var/www/education/gooo.pl/deploy. As in eduservice, the images are built
+# on the server from the pulled code (deploy/remote-deploy.sh builds them one
+# at a time). Next to this file: `.env` (root-owned, chmod 600, from
+# env.prod.example). The Hugging Face token for the Bielik-Guard export is a
+# root-only file outside the repository (HF_TOKEN_FILE).
 #
 # The host's nginx owns ports 80/443 and terminates TLS for gooo.pl and
 # *.gooo.pl, then proxies to this stack's nginx on 127.0.0.1:GOOO_HTTP_PORT
@@ -29,7 +30,15 @@ services:
       retries: 10
 
   backend:
-    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}/aj-backend:${IMAGE_TAG:?set IMAGE_TAG}
+    image: gooo-backend:latest
+    build:
+      context: ../src/backend
+      target: runtime
+      args:
+        # The VPS runs EMBEDDINGS_ENABLED=false, so the embedding model is not built.
+        WITH_EMBED_MODEL: "false"
+      secrets:
+        - hf_token
     restart: unless-stopped
     # Room for the text-moderation model (~0.5 GB) and the app.
     mem_limit: 1536m
@@ -48,7 +57,7 @@ services:
       SPACES_PUBLIC_BASE_URL: ${SPACES_PUBLIC_BASE_URL:-}
       MODERATION_TEXT_ENABLED: ${MODERATION_TEXT_ENABLED:-true}
       MODERATION_IMAGE_ENABLED: ${MODERATION_IMAGE_ENABLED:-false}
-      EMBEDDINGS_ENABLED: ${EMBEDDINGS_ENABLED:-false}
+      EMBEDDINGS_ENABLED: "false"
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       AUTH_COOKIE_SECURE: "true"
       EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
@@ -68,7 +77,8 @@ services:
         condition: service_healthy
 
   matcher:
-    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}/aj-matcher:${IMAGE_TAG:?set IMAGE_TAG}
+    image: gooo-matcher:latest
+    build: ../src/matcher
     restart: unless-stopped
     mem_limit: 256m
     environment:
@@ -80,7 +90,14 @@ services:
         condition: service_started
 
   web:
-    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}/aj-web:${IMAGE_TAG:?set IMAGE_TAG}
+    image: gooo-web:latest
+    build:
+      # Repo root: the frontend imports the sibling plugins/server-sdk.ts.
+      context: ..
+      dockerfile: src/frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${NEXT_PUBLIC_GOOGLE_MAPS_API_KEY:-}
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${NEXT_PUBLIC_GOOGLE_CLIENT_ID:-}
     restart: unless-stopped
     mem_limit: 512m
     environment:
@@ -91,7 +108,10 @@ services:
         condition: service_started
 
   frontend:
-    image: ${IMAGE_PREFIX:?set IMAGE_PREFIX}/aj-frontend:${IMAGE_TAG:?set IMAGE_TAG}
+    image: gooo-frontend:latest
+    build:
+      context: ..
+      dockerfile: src/frontend/nginx.Dockerfile
     restart: unless-stopped
     mem_limit: 128m
     environment:
@@ -108,3 +128,7 @@ services:
 
 volumes:
   postgres_data:
+
+secrets:
+  hf_token:
+    file: ${HF_TOKEN_FILE:-/root/.secrets/hf_token}

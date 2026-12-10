@@ -48,12 +48,20 @@ get('speakleash/Bielik-Guard-0.1B-v1.1', 'tokenizer.json', local_dir='/models/te
 # the build log, so two builds of the same id can be compared.
 ARG EMBED_MODEL=sdadas/mmlw-roberta-base
 ARG EMBED_REVISION=bdeb29a43c3d58af1e6ed9d1836703a1ddfbe1d7
+# `false` skips the embedding model and leaves /models/embed empty, for an
+# image that runs with EMBEDDINGS_ENABLED=false (the VPS deploy workflow);
+# such an image refuses to start with the flag on.
+ARG WITH_EMBED_MODEL=true
 COPY scripts/check_embed_parity.py /tmp/check_embed_parity.py
 # `optimum-cli export onnx` has no revision option, so the pinned snapshot is
 # downloaded first and exported from the local directory. Only MatMul weights
 # are quantized: with the embedding table quantized too the parity was 0.9895,
 # with `per_channel=True` 0.63 (measured 2026-11-18; MatMul-only gave 0.9904).
-RUN python -c "from huggingface_hub import snapshot_download as get; \
+RUN if [ "$WITH_EMBED_MODEL" != "true" ]; then \
+        mkdir -p /models/embed && echo "embedding model skipped (WITH_EMBED_MODEL=$WITH_EMBED_MODEL)"; \
+        exit 0; \
+    fi \
+    && python -c "from huggingface_hub import snapshot_download as get; \
 get('${EMBED_MODEL}', revision='${EMBED_REVISION}', local_dir='/models/embed-src')" \
     && optimum-cli export onnx --model /models/embed-src \
         --task feature-extraction /models/embed-fp32 \

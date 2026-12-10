@@ -1,19 +1,19 @@
 # Wdrożenie gooo.pl na VPS (obok eduservice)
 
-gooo.pl działa na tym samym serwerze co eduservice, według tego samego schematu, z jedną różnicą: **obrazy buduje GitHub, a nie serwer**.
+gooo.pl działa na tym samym serwerze co eduservice i jest wdrażane tak samo: **serwer sam buduje obrazy** z pobranego kodu.
 
 Po `git push` do `main` dzieje się kolejno:
 
-1. **GitHub Actions** buduje 4 obrazy (`aj-backend`, `aj-matcher`, `aj-web`, `aj-frontend`) i zapisuje je w **GitHub Container Registry** (`ghcr.io`), czyli prywatnym magazynie obrazów przy repozytorium.
-2. GitHub loguje się na VPS przez SSH (`appleboy/ssh-action`, jak w eduservice) i w `/var/www/education/gooo.pl` robi `git pull`.
-3. Przez `sudo` uruchamia `deploy/remote-deploy.sh`, który:
-   - pobiera nowe obrazy,
-   - robi zrzut bazy,
-   - restartuje kontenery,
-   - czeka, aż backend odpowie na `/api/health`,
-   - usuwa obrazy starsze niż poprzednie wydanie.
+1. GitHub loguje się na VPS przez SSH (`appleboy/ssh-action`, jak w eduservice) i w `/var/www/education/gooo.pl` robi `git pull`.
+2. Przez `sudo` uruchamia `deploy/remote-deploy.sh`, który:
+   - buduje 4 obrazy (`gooo-backend`, `gooo-matcher`, `gooo-web`, `gooo-frontend`) **po jednym**, żeby zużycie pamięci przy budowie było jak najmniejsze; w tym czasie stara wersja dalej działa;
+   - robi zrzut bazy;
+   - restartuje kontenery;
+   - czeka, aż backend odpowie na `/api/health`.
 
-**Dlaczego nie budujemy na serwerze:** budowanie backendu obejmuje eksport modeli AI i potrzebuje kilku GB RAM. Na współdzielonym VPS mogłoby zabraknąć pamięci, a wtedy system zabija procesy, także te należące do eduservice.
+Jeśli budowa się nie uda, nic nie zostaje zrestartowane i działa poprzednia wersja.
+
+**Pamięć przy budowie.** Najcięższy krok to eksport modelu moderacji tekstów (Bielik) w obrazie backendu: potrzebuje ok. 2–3 GB RAM. Wykonuje się w całości tylko przy pierwszej budowie. Później Docker bierze go z cache, dopóki nie zmienią się zależności backendu. Model „Powiązanych rzeczy” (embeddingi) nie jest w ogóle budowany (`WITH_EMBED_MODEL=false`). Pierwsze wdrożenie najlepiej uruchomić poza godzinami pracy eduservice i obserwować `free -h` (krok 7).
 
 **Jak to wygląda na serwerze:**
 
@@ -31,9 +31,9 @@ Pliki:
 
 | Plik | Do czego |
 |---|---|
-| `.github/workflows/deploy.yml` | pipeline: budowa obrazów i wdrożenie |
+| `.github/workflows/deploy.yml` | pipeline: SSH na serwer, `git pull`, uruchomienie skryptu |
 | `deploy/docker-compose.prod.yml` | kontenery gooo.pl na serwerze |
-| `deploy/remote-deploy.sh` | skrypt uruchamiany na serwerze przy każdym wdrożeniu |
+| `deploy/remote-deploy.sh` | skrypt na serwerze: budowa, zrzut bazy, restart, kontrola |
 | `deploy/host-nginx-gooo.pl.conf` | wpis dla nginx na serwerze (vhost) |
 | `deploy/env.prod.example` | wzór `deploy/.env` z sekretami serwera |
 
@@ -43,9 +43,17 @@ Wszystkie polecenia `docker` na serwerze wymagają `sudo`, tak jak w eduservice.
 
 ```bash
 free -h                          # ile RAM jest wolne; gooo.pl potrzebuje ok. 1,5–2 GB
-df -h /                          # potrzeba ok. 10 GB wolnego miejsca
+df -h /                          # potrzeba ok. 15 GB wolnego miejsca (obrazy + cache budowy)
+swapon --show                    # pusto = brak swapu; przy budowie na serwerze dodaj 2 GB (niżej)
 sudo ss -tlnp | grep ':8180 '    # pusto = port 8180 wolny (inaczej zmień GOOO_HTTP_PORT i vhost)
 nginx -v                         # wersja nginx na serwerze
+```
+
+Jeśli serwer nie ma swapu, dodaj go. Swap to zapas pamięci na dysku: chroni eduservice, gdy budowa chwilowo zużyje więcej RAM-u.
+
+```bash
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
 Jeśli wolnego RAM-u jest mniej niż ok. 1,5 GB, ustaw w `.env` `MODERATION_TEXT_ENABLED=false`. Oszczędza to ok. 0,5 GB, ale wyłącza automatyczną moderację tekstów.
@@ -75,12 +83,9 @@ W repo `group-thing-app` otwórz *Settings → Environments → New environment*
 | `SSH_KEY` | klucz prywatny, którym GitHub loguje się na serwer |
 | `SUDO_PASSWORD` | hasło `sudo` tego użytkownika |
 
-W *Settings → Secrets and variables → Actions* dodaj:
+Nic więcej w GitHubie nie jest potrzebne. Token Hugging Face i klucze Google leżą na serwerze (krok 6). Jeśli wcześniej dodałeś w GitHubie `HF_TOKEN` albo zmienne `NEXT_PUBLIC_*`, możesz je usunąć.
 
-- **Repository secret** `HF_TOKEN`: token Hugging Face z dostępem do `speakleash/Bielik-Guard-0.1B-v1.1` (potrzebny przy budowie obrazu backendu).
-- **Repository variables** (opcjonalnie) `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` i `NEXT_PUBLIC_GOOGLE_CLIENT_ID`. To wartości publiczne, wbudowywane w obraz `aj-web`.
-
-W ustawieniach środowiska `production` możesz włączyć *Required reviewers*. Wtedy obrazy budują się po każdym pushu, ale wdrożenie czeka na Twoje „Approve”. Przydaje się to przy wydaniach z migracją, które wymagają wcześniejszych kroków z runbooka w `architecture.md`.
+W ustawieniach środowiska `production` możesz włączyć *Required reviewers*. Wtedy każde wdrożenie czeka na Twoje „Approve”. Przydaje się to przy wydaniach z migracją, które wymagają wcześniejszych kroków z runbooka w `architecture.md`.
 
 ## 3. DNS
 
@@ -137,16 +142,34 @@ sudo nano .env
 
 - `POSTGRES_PASSWORD` i `JWT_SECRET` wygeneruj poleceniem `openssl rand -hex 32`.
 - Klucze `SPACES_*` (zdjęcia) przepisz ze swojego lokalnego `.env`. Bez nich dodawanie zdjęć jest wyłączone.
-- Linie `IMAGE_PREFIX` i `IMAGE_TAG` dopisze pipeline.
+- `GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID` i `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` przepisz z lokalnego `.env`. To wartości publiczne, wbudowywane w obraz `gooo-web` przy budowie.
+
+Token Hugging Face (do eksportu modelu moderacji przy budowie) trzymaj w osobnym pliku, dostępnym tylko dla roota i leżącym poza repozytorium:
+
+```bash
+sudo install -d -m 700 /root/.secrets
+sudo nano /root/.secrets/hf_token       # sam token, jedna linia
+sudo chmod 600 /root/.secrets/hf_token
+```
 
 Nie zapisuj tych wartości w repo ani w czacie. Git ignoruje plik `.env`, więc `git pull` go nie ruszy.
 
 ## 7. Pierwsze wdrożenie
 
-1. Zacommituj i wypchnij kod razem z folderem `deploy/` i plikiem `.github/workflows/deploy.yml`.
-2. Push do `main` uruchamia pipeline. Postęp widać w zakładce *Actions → Deploy to VPS*.
-3. Pierwsza budowa trwa ok. 15–30 minut, bo przygotowuje modele AI. Kolejne korzystają z cache.
-4. Krok *Deploy* kończy się komunikatem `=== DEPLOY OK ===`. Przy pierwszym starcie backend zakłada schemat bazy i wgrywa słowniki, czyli kategorie i ok. 54 tys. miejscowości. Może to potrwać kilka minut, a skrypt czeka do 10.
+Pierwsze wdrożenie uruchom **poza godzinami pracy eduservice**: pushem do `main` albo przyciskiem *Run workflow*. W tym czasie obserwuj pamięć na serwerze:
+
+```bash
+watch -n 5 free -h                         # wolny RAM i swap
+```
+
+Możesz też uruchomić je ręcznie na serwerze, żeby widzieć postęp na bieżąco: `cd /var/www/education/gooo.pl && git pull && sudo bash deploy/remote-deploy.sh`. Nie rób tego jednak, gdy w GitHubie trwa wdrożenie, bo dwie budowy naraz zużyją podwójną ilość pamięci.
+
+Trwa to ok. 20–40 minut, a najdłużej eksport modelu w `=== build backend ===`. Jeśli wolny RAM i swap zaczną się kończyć, przerwij budowę klawiszami `Ctrl+C`. Stara wersja i eduservice działają dalej.
+
+Kolejne wdrożenia idą już przez pipeline, po pushu do `main` (*Actions → Deploy to VPS*), i korzystają z cache, więc są dużo krótsze.
+
+1. Krok *Deploy* kończy się komunikatem `=== DEPLOY OK ===`.
+2. Przy pierwszym starcie backend zakłada schemat bazy i wgrywa słowniki, czyli kategorie i ok. 54 tys. miejscowości. Może to potrwać kilka minut, a skrypt czeka do 10.
 
 Sprawdzenie na serwerze:
 
@@ -205,7 +228,14 @@ Kopie leżą na tym samym serwerze, więc raz na jakiś czas pobierz je do siebi
 
 - **Wydanie:** `git push` do `main` i gotowe. Zrzut bazy robi się automatycznie. Jeśli wydanie dodaje migrację z runbookiem w `architecture.md`, wykonaj jego wcześniejsze kroki **przed** pushem albo włącz *Required reviewers* (krok 2).
 - **Ponowne wdrożenie bez nowego commita:** *Actions → Deploy to VPS → Run workflow*.
-- **Wycofanie, gdy wydanie nie miało migracji:** w `deploy/.env` ustaw `IMAGE_TAG` na poprzedni SHA (skrypt wypisuje go w logu jako `previous`) i uruchom `sudo docker compose -f docker-compose.prod.yml up -d`. Serwer trzyma obrazy bieżącego i poprzedniego wydania.
+- **Wycofanie, gdy wydanie nie miało migracji:** przed każdą budową skrypt zapisuje działające obrazy pod nazwą `:previous`. Żeby do nich wrócić:
+  ```bash
+  cd /var/www/education/gooo.pl/deploy
+  for s in backend matcher web frontend; do sudo docker tag gooo-$s:previous gooo-$s:latest; done
+  sudo docker compose -f docker-compose.prod.yml up -d
+  ```
+  Następny push zbuduje obrazy od nowa z aktualnego kodu.
+- **Miejsce na dysku:** cache budowy rośnie z czasem. Sprawdzisz go poleceniem `sudo docker system df`. W razie potrzeby usuń go: `sudo docker builder prune` (następna budowa znowu wyeksportuje model, więc potrwa dłużej).
 - **Wycofanie wydania z migracją:** według runbooka w `architecture.md` albo przez przywrócenie zrzutu `pre-deploy-*.dump`.
 
 Bazę obejrzysz bez otwierania portu: `sudo docker compose -f docker-compose.prod.yml exec postgres psql -U aj -d aj`.
