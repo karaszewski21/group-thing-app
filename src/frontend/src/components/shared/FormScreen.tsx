@@ -7,24 +7,28 @@ const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus
  * way back and the title, one column of cards and a `FormSubmitBar` at the
  * end, in a region named by the title. On a phone PublicLayout hides the
  * app's bars for it, the top bar stays
- * at the top and the submit bar at the bottom of the screen. */
+ * at the top and the submit bar at the bottom of the screen. `wide` widens
+ * the screen for a form that lays itself out in columns on a wide screen. */
 export function FormScreen({
   title,
   backTo,
   backLabel,
+  wide = false,
   children,
 }: {
   title: string;
   backTo: string;
   /** The back link's accessible name. */
   backLabel: string;
+  wide?: boolean;
   children: ReactNode;
 }) {
   const titleId = useId();
+  const width = wide ? "max-w-180 lg:max-w-260" : "max-w-180";
   return (
     <section aria-labelledby={titleId} className="flex min-h-full flex-col">
       <div className="sticky top-0 z-10 border-b border-line bg-paper max-[899.98px]:shadow-none">
-        <div className="mx-auto flex min-h-15 w-full max-w-180 items-center gap-1.5 px-1.5 md:px-4">
+        <div className={`mx-auto flex min-h-15 w-full ${width} items-center gap-1.5 px-1.5 md:px-4`}>
           <Link
             to={backTo}
             aria-label={backLabel}
@@ -37,7 +41,7 @@ export function FormScreen({
           <h1 id={titleId} className="min-w-0 truncate font-serif text-xl font-extrabold text-ink">{title}</h1>
         </div>
       </div>
-      <div className="mx-auto flex w-full max-w-180 flex-1 flex-col gap-3.5 px-4 pt-3.5">{children}</div>
+      <div className={`mx-auto flex w-full ${width} flex-1 flex-col gap-3.5 px-4 pt-3.5 lg:pt-5`}>{children}</div>
     </section>
   );
 }
@@ -82,6 +86,8 @@ export function FormSubmitBar({
   onClick,
   errorAction,
   note,
+  tone = "mint",
+  secondary,
 }: {
   label: string;
   busy: boolean;
@@ -95,6 +101,10 @@ export function FormSubmitBar({
   errorAction?: ReactNode;
   /** A line above the summary, e.g. what saving changes. */
   note?: string;
+  /** `orange` (dark text) for an offer in points. */
+  tone?: "mint" | "orange";
+  /** A second, quieter action under the button, e.g. saving a draft. */
+  secondary?: ReactNode;
 }) {
   const errorRef = useRef<HTMLParagraphElement>(null);
 
@@ -120,10 +130,13 @@ export function FormSubmitBar({
         disabled={busy}
         aria-disabled={!busy && !ready ? true : undefined}
         aria-describedby={summaryId}
-        className={`min-h-14 w-full rounded-full bg-mint px-5 text-[17px] font-extrabold text-white disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 ${FOCUS_RING}`}
+        className={`min-h-14 w-full rounded-full px-5 text-[17px] font-extrabold disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-45 ${
+          tone === "orange" ? "bg-orange text-ink" : "bg-mint text-white"
+        } ${FOCUS_RING}`}
       >
         {busy ? "Zapisywanie…" : label}
       </button>
+      {secondary && <div className="mt-1">{secondary}</div>}
     </div>
   );
 }

@@ -3333,12 +3333,12 @@ describe("AppPage — redesigned navigation and pages", () => {
     expect(screen.getByRole("textbox", { name: "Czego szukasz?" })).toHaveValue("Kask rowerowy");
   });
 
-  it("/add/product is a panel view with the item form", async () => {
+  it("/add/product is a full-screen form with the item form", async () => {
     mockGuestDefaults();
     renderPanel("/add/product");
 
     const page = await screen.findByRole("region", { name: "Dodaj rzecz" });
-    expect(within(page).getByRole("button", { name: "Wersja robocza" })).toBeInTheDocument();
+    expect(within(page).getByRole("button", { name: "Zapisz jako wersję roboczą" })).toBeInTheDocument();
   });
 
   it("Dodaj links to the item form and, without groups, sends a term to the new-group page", async () => {

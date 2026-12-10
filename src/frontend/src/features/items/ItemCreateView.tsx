@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { useAppNavigate } from "../../routing/navigation";
+import { viewPath } from "../../routing/paths";
+import type { ItemCondition } from "../../api/inventories";
 import type { ListingMode } from "../../api/itemListingPreferences";
-import { Field } from "../../components/shared/appComponents";
+import { CategoryTreePicker } from "../../components/shared/CategoryTreePicker";
+import { FormCard, FormScreen, FormSubmitBar } from "../../components/shared/FormScreen";
 import { ItemPointsPreview } from "../../components/shared/ItemPointsPreview";
-import { ItemQuickAddForm } from "../../components/shared/ItemQuickAddForm";
-import { LocationPicker } from "../../components/shared/LocationPicker";
+import { ModalSheet } from "../../components/shared/ModalSheet";
+import { PlaceField } from "../../components/shared/PlaceField";
 import { PointsPriceStepper } from "../../components/shared/PointsPriceStepper";
+import { SheetRow, SheetRowsCard } from "../../components/shared/SheetRows";
 import { useCreateItem, type CreateItemOffer } from "../../hooks/useCreateItem";
 import { useItemPointsPreview } from "../../hooks/useItemPointsPreview";
 import { useMyLocations } from "../../hooks/useMyLocations";
@@ -16,26 +20,40 @@ import {
   liveLocationId,
   prefillLocationId,
 } from "../../utils/itemQuickAdd";
+import { CONDITION_LABELS } from "../../utils/productCategory";
 import { EXCHANGE_MODE_LABELS } from "../terms/components/termLabels";
 import { PhotoGalleryField } from "../../components/shared/PhotoGalleryField";
-import { FIELD_LABEL, MAX_PRODUCT_PHOTOS, photoFileError, type ItemCreatedState } from "../product/itemPageShared";
+import {
+  DESCRIPTION_FAILED_PARAM,
+  MAX_PRODUCT_PHOTOS,
+  PHOTOS_FAILED_PARAM,
+  PRODUCT_DESCRIPTION_MAX,
+  photoFileError,
+} from "../product/itemPageShared";
 import { itemPagePath } from "../product/useItemRoutes";
 import { useAppData } from "../panel/appDataStore";
 
-const ACTION_CLASS =
-  "rounded-[13px] px-4 py-3 text-[13.5px] font-extrabold disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
-const MISSING_FIELDS_HINT_ID = "item-create-missing-fields";
+const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+const INPUT_CLASS = `w-full rounded-2xl border-[1.5px] border-line bg-cream px-3.5 text-ink placeholder:text-ink-soft disabled:opacity-60 ${FOCUS_RING}`;
+const SUMMARY_ID = "item-create-summary";
 const PHOTO_HINT_ID = "item-create-photo-hint";
 const PRICE_ID = "item-create-price";
+const PLACE_ID = "item-create-place";
+const CATEGORY_LABEL_ID = "item-create-category-label";
+const NAME_ID = "item-create-name";
+const DESCRIPTION_ID = "item-create-description";
 const TITLE = "Dodaj rzecz";
-const MODES: ListingMode[] = ["GIFT", "SWAP", "POINTS"];
-const MODE_CLASS =
-  "min-h-[52px] rounded-[13px] border border-line-strong bg-paper text-[13px] font-extrabold text-ink disabled:opacity-60";
-const MODE_PRESSED_CLASS: Record<ListingMode, string> = {
-  GIFT: "aria-pressed:border-mint aria-pressed:bg-mint aria-pressed:text-white",
-  SWAP: "aria-pressed:border-mint aria-pressed:bg-mint aria-pressed:text-white",
-  // Dark text on the orange, as everywhere it is used (contrast).
-  POINTS: "aria-pressed:border-orange aria-pressed:bg-orange aria-pressed:text-ink",
+const MODES: { mode: ListingMode; icon: string; hint: string }[] = [
+  { mode: "GIFT", icon: "🎁", hint: "Za darmo" },
+  { mode: "SWAP", icon: "🔁", hint: "Na inną rzecz" },
+  { mode: "POINTS", icon: "⭐", hint: "Kupujący płaci punktami" },
+];
+const CONDITION_HINTS: Record<ItemCondition, string> = {
+  NEW: "Nieużywany, często z metką",
+  LIKE_NEW: "Używany chwilę, bez śladów",
+  GOOD: "Widać, że używany, wszystko działa",
+  FAIR: "Wyraźne ślady, drobne braki",
+  POOR: "Do naprawy lub na części",
 };
 
 /** The typed POINTS price, tied to the category and condition it was typed
@@ -46,16 +64,45 @@ interface PriceText {
   text: string;
 }
 
-/** `/add/product`: adds an item to the caller's own inventory — photos,
- * name, condition, category, an optional description and the required
- * place — offered at once (one mode group, Oddam / Zamienię / Za punkty,
- * and one primary action) or saved as a draft — then
- * replaces itself with the new item's page (handing it what could not be
- * saved). The typed values and photos live in AppDataContext (`itemDraft`,
- * `itemPhotos`), so the place picker's trip to /places/new keeps them; they
- * are cleared only after a successful create, together with `itemCreated`,
- * the item a failed POINTS offer left behind (the form stays locked on it and
- * a retry only repeats the offer). */
+/** The bottom bar's one line: what is missing, else what „Wystaw” does. */
+function summaryOf({
+  missing,
+  photoMissing,
+  priceInvalid,
+  mode,
+  name,
+  price,
+}: {
+  missing: string[];
+  photoMissing: boolean;
+  priceInvalid: boolean;
+  mode: ListingMode;
+  name: string;
+  price: number | null | undefined;
+}): string {
+  if (missing.length > 0) {
+    const list = missing.length > 1 ? `${missing.slice(0, -1).join(", ")} i ${missing.at(-1)}` : missing[0];
+    return `Uzupełnij ${list}`;
+  }
+  if (photoMissing) return "Dodaj zdjęcie, aby wystawić za punkty";
+  if (priceInvalid) return "Popraw cenę w punktach";
+  if (mode === "GIFT") return `Oddasz za darmo: ${name}`;
+  if (mode === "SWAP") return `Wymienisz na inną rzecz: ${name}`;
+  return `Za ${price} pkt: ${name}`;
+}
+
+/** `/add/product`: adds an item to the caller's own inventory on a
+ * `FormScreen` — photos, „Co dodajesz?” (name, optional description),
+ * „Szczegóły” (category and condition rows opening sheets), the required
+ * pickup place and „Jak chcesz ją przekazać?” (Oddam / Zamienię / Za punkty
+ * with the price) — offered at once by the bottom bar's „Wystaw” or saved
+ * with „Zapisz jako wersję roboczą”, then replaced by the new item's page
+ * (handed what could not be saved). On a wide screen the photos sit in a
+ * column of their own. The typed values and photos live in AppDataContext
+ * (`itemDraft`, `itemPhotos`), so the place sheet's trip to /places/new keeps
+ * them; they are cleared only after a successful create, together with
+ * `itemCreated`, the item a failed POINTS offer left behind (the fields stay
+ * locked on it and a retry only repeats the offer). */
 export function ItemCreateView() {
   const navigate = useAppNavigate();
   const {
@@ -77,6 +124,7 @@ export function ItemCreateView() {
   const [attempted, setAttempted] = useState(false);
   const [mode, setMode] = useState<ListingMode>("GIFT");
   const [priceText, setPriceText] = useState<PriceText | null>(null);
+  const [conditionOpen, setConditionOpen] = useState(false);
   const points = useItemPointsPreview(value.category_id || null, value.condition);
 
   // Suggest a place only on an untouched draft: never over the user's choice.
@@ -88,18 +136,17 @@ export function ItemCreateView() {
   }, [untouched, suggestion, setValue]);
 
   const locationId = liveLocationId(value.location_id, places);
-  const fieldsMissing = value.name.trim() === "" || value.category_id === "" || locationId === null;
+  const missing = [
+    value.name.trim() === "" && "nazwę",
+    value.category_id === "" && "kategorię",
+    locationId === null && "miejsce odbioru",
+  ].filter((part): part is string => part !== false);
+  const fieldsMissing = missing.length > 0;
   const canSubmit = !busy && !fieldsMissing;
-  // Missing fields keep the actions focusable (aria-disabled) so the hint reaches
-  // keyboard and screen-reader users; only a running save disables them natively.
-  const actionState = {
-    disabled: busy,
-    "aria-disabled": !busy && fieldsMissing ? true : undefined,
-    "aria-describedby": fieldsMissing ? MISSING_FIELDS_HINT_ID : undefined,
-  };
 
   // After a failed POINTS PUT the item exists: its fields stay fixed, only the offer is retried.
   const locked = itemCreated !== null;
+  const fieldsDisabled = busy || locked;
   const isPoints = mode === "POINTS";
   const priceKey = `${value.category_id}|${value.condition}`;
   const suggestedPrice = points.data;
@@ -112,15 +159,9 @@ export function ItemCreateView() {
   const priceInvalid = isPoints && typeof price !== "number";
   const photoMissing = isPoints && photos.length === 0;
   const primaryBlocked = fieldsMissing || photoMissing || priceInvalid;
-  const primaryDescribedBy = [
-    fieldsMissing ? MISSING_FIELDS_HINT_ID : null,
-    photoMissing ? PHOTO_HINT_ID : null,
-    priceInvalid && points.bounds ? `${PRICE_ID}-error` : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
   let primaryLabel = "Wystaw";
   if (isPoints) primaryLabel = typeof price === "number" ? `Wystaw za ${price} pkt` : "Wystaw za punkty";
+  const summary = summaryOf({ missing, photoMissing, priceInvalid, mode, name: value.name.trim(), price });
 
   function offerFor(listing: boolean): CreateItemOffer | null {
     if (!listing) return { mode: null };
@@ -142,14 +183,16 @@ export function ItemCreateView() {
         photos,
         offer,
       );
-      const state: ItemCreatedState | undefined =
-        failedPhotos > 0 || failedDescription ? { failedPhotos, failedDescription } : undefined;
+      const notice = new URLSearchParams();
+      if (failedPhotos > 0) notice.set(PHOTOS_FAILED_PARAM, String(failedPhotos));
+      if (failedDescription) notice.set(DESCRIPTION_FAILED_PARAM, "1");
+      const query = notice.toString();
       setValue(createEmptyItemQuickAddValue());
       setPhotos([]);
       setItemCreated(null);
       // The next create's place suggestion reads the newest item.
       void refreshItems();
-      navigate(itemPagePath(ownSlug, item.id), { replace: true, state });
+      navigate(itemPagePath(ownSlug, item.id) + (query ? `?${query}` : ""), { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Nie udało się dodać rzeczy.");
       setBusy(false);
@@ -157,116 +200,213 @@ export function ItemCreateView() {
   }
 
   return (
-    <section aria-label={TITLE}>
+    <FormScreen title={TITLE} backTo={viewPath("add")} backLabel="Wróć do Dodaj" wide>
       {/* No submit button: implicit Enter submission from the name input must do nothing. */}
-      <form onSubmit={(e) => e.preventDefault()} className="rounded-[22px] border border-line bg-paper p-5">
-        <NewPhotosField files={photos} onChange={setPhotos} disabled={busy || locked} />
-        {isPoints && (
-          <p className="mt-3 rounded-[14px] bg-accent-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-accent-fg">
-            Do oferty za punkty potrzebne jest co najmniej jedno Twoje zdjęcie.
-          </p>
-        )}
-        <div className="mt-4">
-          <ItemQuickAddForm value={value} onChange={setValue} disabled={busy || locked} />
+      <form
+        onSubmit={(e) => e.preventDefault()}
+        className="flex flex-1 flex-col gap-3.5 lg:grid lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-5"
+      >
+        <div className="lg:sticky lg:top-[76px]">
+          <NewPhotosField files={photos} onChange={setPhotos} disabled={fieldsDisabled} />
         </div>
-        {!isPoints && (
-          <div className="mt-3">
-            <ItemPointsPreview categoryId={value.category_id || null} condition={value.condition} />
-          </div>
-        )}
-        {/* The picker names itself through its aria-label; the Field label is visible copy. */}
-        <div className="mt-3">
-          <Field label="Lokalizacja" required labelId="item-create-place-label">
-            <LocationPicker
-              value={locationId}
-              onChange={(id) => setValue((prev) => ({ ...prev, location_id: id }))}
-              label="Lokalizacja"
-              idPrefix="item-create-place"
-              required
-              invalid={attempted && locationId === null}
-              disabled={busy || locked}
-            />
-          </Field>
-        </div>
-        <h3 className="mt-5 font-serif text-lg font-bold text-ink">Jak chcesz ją przekazać?</h3>
-        <div role="group" aria-label="Tryb oferty" className="mt-2 grid grid-cols-3 gap-2">
-          {MODES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={mode === option}
-              disabled={busy}
-              onClick={() => setMode(option)}
-              className={`${MODE_CLASS} ${MODE_PRESSED_CLASS[option]}`}
-            >
-              {EXCHANGE_MODE_LABELS[option]}
-            </button>
-          ))}
-        </div>
-        {isPoints && (
-          <div className="mt-3.5">
-            {points.bounds && suggestedPrice !== null ? (
-              <PointsPriceStepper
-                id={PRICE_ID}
-                value={priceRaw}
-                onChange={(text) => setPriceText({ key: priceKey, text })}
-                bounds={points.bounds}
-                suggestion={suggestedPrice}
-                disabled={busy}
+
+        <div className="flex flex-1 flex-col gap-3.5 lg:self-stretch">
+          <FormCard title="Co dodajesz?" headingId="item-create-what">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={NAME_ID} className="text-[13px] font-extrabold text-ink-soft">
+                Nazwa
+              </label>
+              <input
+                id={NAME_ID}
+                className={`${INPUT_CLASS} min-h-13 text-[17px] font-bold`}
+                placeholder="np. Rowerek biegowy"
+                value={value.name}
+                onChange={(e) => setValue({ ...value, name: e.target.value })}
+                disabled={fieldsDisabled}
+                aria-invalid={attempted && value.name.trim() === "" ? true : undefined}
               />
-            ) : (
-              <p aria-live="polite" className="text-[12.5px] text-ink-soft">
-                {pointsPlaceholder(Boolean(value.category_id), points.error !== null)}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-extrabold text-ink-soft">
+                <label htmlFor={DESCRIPTION_ID}>Opis</label> <span className="font-semibold">(opcjonalnie)</span>
+              </span>
+              <textarea
+                id={DESCRIPTION_ID}
+                className={`${INPUT_CLASS} resize-y py-3 text-[15px] leading-normal`}
+                rows={3}
+                maxLength={PRODUCT_DESCRIPTION_MAX}
+                placeholder="Rozmiar, wady, co jest w zestawie"
+                value={value.description}
+                onChange={(e) => setValue({ ...value, description: e.target.value })}
+                disabled={fieldsDisabled}
+              />
+            </div>
+          </FormCard>
+
+          {/* `contents`: the cards stay in the column; a locked form disables every control in them. */}
+          <fieldset disabled={fieldsDisabled} className="contents">
+            <SheetRowsCard title="Szczegóły" headingId="item-create-details">
+              <CategoryTreePicker
+                labelledBy={CATEGORY_LABEL_ID}
+                value={value.category_id || null}
+                onChange={(id) => setValue({ ...value, category_id: id ?? "" })}
+                disabled={fieldsDisabled}
+                renderTrigger={({ selectedName, open }) => (
+                  <SheetRow
+                    icon="🏷️"
+                    iconClass="bg-accent-soft"
+                    label="Kategoria"
+                    labelId={CATEGORY_LABEL_ID}
+                    hint="Np. wózki albo rowerki"
+                    value={selectedName ?? "Wybierz"}
+                    warn={attempted && !selectedName}
+                    onOpen={open}
+                  />
+                )}
+              />
+              <SheetRow
+                icon="✨"
+                iconClass="bg-primary-soft"
+                label="Stan"
+                hint="Jak bardzo jest używana"
+                value={CONDITION_LABELS[value.condition]}
+                onOpen={() => setConditionOpen(true)}
+              />
+            </SheetRowsCard>
+
+            <FormCard title="Gdzie można odebrać?" headingId="item-create-where" note="Kupujący zobaczą tylko miejscowość.">
+              <PlaceField
+                value={locationId}
+                onChange={(id) => setValue((prev) => ({ ...prev, location_id: id }))}
+                idPrefix={PLACE_ID}
+                invalid={attempted && locationId === null}
+                errorText="Wybierz miejsce odbioru."
+              />
+            </FormCard>
+          </fieldset>
+
+          <FormCard title="Jak chcesz ją przekazać?" headingId="item-create-how">
+            <div role="group" aria-label="Tryb oferty" className="grid grid-cols-3 gap-2">
+              {MODES.map((option) => {
+                const on = mode === option.mode;
+                const hintId = `item-create-mode-${option.mode}`;
+                const labelId = `${hintId}-label`;
+                return (
+                  <button
+                    key={option.mode}
+                    type="button"
+                    aria-pressed={on}
+                    aria-labelledby={labelId}
+                    aria-describedby={hintId}
+                    disabled={busy}
+                    onClick={() => setMode(option.mode)}
+                    className={`flex min-h-26 flex-col items-center justify-center gap-0.5 rounded-[18px] px-1.5 py-2 text-center text-ink disabled:opacity-60 ${FOCUS_RING} ${
+                      on
+                        ? option.mode === "POINTS"
+                          ? "border-2 border-orange bg-accent-soft"
+                          : "border-2 border-primary bg-primary-soft"
+                        : "border-[1.5px] border-line bg-paper hover:border-line-strong"
+                    }`}
+                  >
+                    <span aria-hidden="true" className="text-xl">
+                      {option.icon}
+                    </span>
+                    <span id={labelId} className="text-[14.5px] font-extrabold">
+                      {EXCHANGE_MODE_LABELS[option.mode]}
+                    </span>
+                    <span id={hintId} className="text-[11.5px] leading-tight text-ink-soft">
+                      {option.hint}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {isPoints &&
+              (points.bounds && suggestedPrice !== null ? (
+                <PointsPriceStepper
+                  id={PRICE_ID}
+                  value={priceRaw}
+                  onChange={(text) => setPriceText({ key: priceKey, text })}
+                  bounds={points.bounds}
+                  suggestion={suggestedPrice}
+                  disabled={busy}
+                />
+              ) : (
+                <p aria-live="polite" className="text-[12.5px] text-ink-soft">
+                  {pointsPlaceholder(Boolean(value.category_id), points.error !== null)}
+                </p>
+              ))}
+            {isPoints &&
+              (photoMissing ? (
+                <p id={PHOTO_HINT_ID} className="rounded-[14px] bg-danger-soft px-3.5 py-2.5 text-[12.5px] font-bold text-danger">
+                  Dodaj przynajmniej jedno zdjęcie, aby wystawić za punkty.
+                </p>
+              ) : (
+                <p className="rounded-[14px] bg-accent-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-accent-fg">
+                  Do oferty za punkty potrzebne jest co najmniej jedno Twoje zdjęcie.
+                </p>
+              ))}
+            {!isPoints && <ItemPointsPreview categoryId={value.category_id || null} condition={value.condition} />}
+            {locked && (
+              <p className="text-[12.5px] text-ink-soft">
+                Rzecz jest już zapisana jako wersja robocza w Moich rzeczach — możesz spróbować wystawić ją ponownie.
               </p>
             )}
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="mt-3 rounded-xl bg-danger-soft px-3 py-2.5 text-[13px] text-danger">
-            {error}
-          </p>
-        )}
-        {locked && (
-          <p className="mt-3 text-[12.5px] text-ink-soft">
-            Rzecz jest już zapisana jako wersja robocza w Moich rzeczach — możesz spróbować wystawić ją ponownie.
-          </p>
-        )}
-        {photoMissing && (
-          <p
-            id={PHOTO_HINT_ID}
-            className="mt-3 rounded-[14px] bg-danger-soft px-3.5 py-2.5 text-[12.5px] font-bold text-danger"
-          >
-            Dodaj przynajmniej jedno zdjęcie, aby wystawić za punkty.
-          </p>
-        )}
-        {/* Not shown, but still describes the blocked actions to screen readers. */}
-        {fieldsMissing && (
-          <p id={MISSING_FIELDS_HINT_ID} className="sr-only">
-            Podaj nazwę, wybierz kategorię i lokalizację, aby zapisać.
-          </p>
-        )}
-        <div className="mt-4 grid gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            aria-disabled={!busy && primaryBlocked ? true : undefined}
-            aria-describedby={primaryDescribedBy || undefined}
+          </FormCard>
+
+          <FormSubmitBar
+            label={primaryLabel}
+            busy={busy}
+            ready={!primaryBlocked}
+            summary={summary}
+            summaryId={SUMMARY_ID}
+            error={error}
+            tone={isPoints ? "orange" : "mint"}
             onClick={() => void submit(true)}
-            className={`${ACTION_CLASS} ${isPoints ? "bg-orange text-ink" : "bg-mint text-white"}`}
-          >
-            {primaryLabel}
-          </button>
-          <button
-            type="button"
-            {...actionState}
-            onClick={() => void submit(false)}
-            className={`${ACTION_CLASS} border-[1.5px] border-line-strong bg-transparent text-ink`}
-          >
-            Wersja robocza
-          </button>
+            secondary={
+              <button
+                type="button"
+                disabled={busy}
+                aria-disabled={!busy && fieldsMissing ? true : undefined}
+                aria-describedby={fieldsMissing ? SUMMARY_ID : undefined}
+                onClick={() => void submit(false)}
+                className={`min-h-11 w-full rounded-full text-[14.5px] font-extrabold text-primary-fg disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 ${FOCUS_RING}`}
+              >
+                Zapisz jako wersję roboczą
+              </button>
+            }
+          />
         </div>
       </form>
-    </section>
+
+      {conditionOpen && (
+        <ModalSheet title="Stan rzeczy" onClose={() => setConditionOpen(false)}>
+          <ul className="flex flex-col gap-2">
+            {(Object.keys(CONDITION_LABELS) as ItemCondition[]).map((condition) => {
+              const on = condition === value.condition;
+              return (
+                <li key={condition}>
+                  <button
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      setValue({ ...value, condition });
+                      setConditionOpen(false);
+                    }}
+                    className={`flex min-h-15 w-full flex-col justify-center rounded-2xl px-3.5 py-2 text-left ${FOCUS_RING} ${
+                      on ? "border-2 border-primary bg-primary-soft" : "border-[1.5px] border-line bg-paper hover:border-line-strong"
+                    }`}
+                  >
+                    <span className="text-[15px] font-extrabold text-ink">{CONDITION_LABELS[condition]}</span>{" "}
+                    <span className="text-[13px] text-ink-soft">{CONDITION_HINTS[condition]}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </ModalSheet>
+      )}
+    </FormScreen>
   );
 }
 
@@ -315,10 +455,15 @@ function NewPhotosField({ files, onChange, disabled }: NewPhotosFieldProps) {
   }
 
   return (
-    <section aria-labelledby="new-item-photos-heading">
-      <h3 id="new-item-photos-heading" className={FIELD_LABEL}>
-        Zdjęcia ({files.length}/{MAX_PRODUCT_PHOTOS})
-      </h3>
+    <section aria-labelledby="new-item-photos-heading" className="flex flex-col gap-3 rounded-3xl border border-line bg-paper p-4 md:p-5">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="new-item-photos-heading" className="font-serif text-[19px] font-extrabold text-ink">
+          Zdjęcia
+        </h2>
+        <span className="text-[13px] font-extrabold text-ink-soft">
+          {files.length}/{MAX_PRODUCT_PHOTOS}
+        </span>
+      </div>
       <PhotoGalleryField
         photos={previews.map(({ url }) => ({ id: url, src: url }))}
         max={MAX_PRODUCT_PHOTOS}
@@ -331,10 +476,11 @@ function NewPhotosField({ files, onChange, disabled }: NewPhotosFieldProps) {
         variant="create"
       />
       {error && (
-        <p role="alert" className="mt-1.5 text-[12.5px] font-semibold text-danger">
+        <p role="alert" className="text-[12.5px] font-semibold text-danger">
           {error}
         </p>
       )}
+      {files.length > 0 && <p className="text-[12.5px] text-ink-soft">Pierwsze zdjęcie jest okładką.</p>}
     </section>
   );
 }

@@ -19,7 +19,7 @@ import { useAppParams } from "../routing/navigation";
 import { createEmptyItemQuickAddValue, type ItemQuickAddValue } from "../utils/itemQuickAdd";
 import { makeLocality, makeLocationResponse } from "./fixtures/locations";
 import { createQueryWrapper } from "./queryClient";
-import { renderWithRoute } from "./renderWithRoute";
+import { getTestLocation, getTestRouter, renderWithRoute } from "./renderWithRoute";
 
 /** A stand-in for the panel's AppDataContext: the item draft slices live
  * outside the page, so they survive its unmount as they do in the panel. */
@@ -126,10 +126,12 @@ const POZNAN = makeLocationResponse({
   locality: makeLocality({ id: "0969400", name: "Poznań", gmina: "Poznań", powiat: "Poznań", voivodeship: "wielkopolskie" }),
   label: "Poznań, wielkopolskie",
 });
-const MISSING_HINT = "Podaj nazwę, wybierz kategorię i lokalizację, aby zapisać.";
+const DRAFT = "Zapisz jako wersję roboczą";
+const PLACE_ERROR = "Wybierz miejsce odbioru.";
 
 const CONFLICT_MESSAGE = "Ustaw lokalizację przedmiotu, aby go wystawić";
 const PHOTO_HINT = "Dodaj przynajmniej jedno zdjęcie, aby wystawić za punkty.";
+const PHOTO_SUMMARY = "Dodaj zdjęcie, aby wystawić za punkty";
 const LIMIT_MESSAGE = "Masz już maksymalną liczbę ofert za punkty (5).";
 
 function category(id: string, name: string, parent_id: string | null, sort_order: number): Category {
@@ -195,8 +197,30 @@ function renderPage() {
   });
 }
 
-function placeSelect() {
-  return screen.getByRole("combobox", { name: "Lokalizacja" });
+/** The picked place's „Zmień” button, described by the place's title. */
+function placeChange() {
+  return screen.getByRole("button", { name: "Zmień miejsce" });
+}
+
+/** Waits for the place card to show `label`. */
+async function expectPlace(label: string) {
+  await waitFor(() => expect(placeChange()).toHaveAccessibleDescription(label));
+}
+
+/** Waits for the empty place field („+ Wybierz miejsce”). */
+async function expectNoPlace() {
+  return waitFor(() => screen.getByRole("button", { name: "Wybierz miejsce" }));
+}
+
+/** Picks a condition through the „Stan rzeczy” sheet. */
+function chooseCondition(label: string) {
+  fireEvent.click(screen.getByRole("button", { name: /^Stan/ }));
+  const sheet = screen.getByRole("dialog", { name: "Stan rzeczy" });
+  fireEvent.click(within(sheet).getByRole("button", { name: new RegExp(`^${label} `) }));
+}
+
+function summary() {
+  return document.getElementById("item-create-summary");
 }
 
 function categoryTrigger() {
@@ -204,7 +228,7 @@ function categoryTrigger() {
 }
 
 function actionButtons() {
-  return ["Wystaw", "Wersja robocza"].map((name) => screen.getByRole("button", { name }));
+  return ["Wystaw", DRAFT].map((name) => screen.getByRole("button", { name }));
 }
 
 function modeButton(name: string) {
@@ -223,7 +247,7 @@ async function chooseStrollers() {
 /** Fills the name and category; the only saved place (Kęty) is prefilled. */
 async function fillForm(name = "Rowerek") {
   const view = renderPage();
-  await waitFor(() => expect(placeSelect()).toHaveValue(KETY.id));
+  await expectPlace(KETY.label);
   fireEvent.change(screen.getByLabelText("Nazwa"), { target: { value: name } });
   await chooseStrollers();
   return view;
@@ -271,7 +295,7 @@ beforeEach(() => {
 });
 
 describe("ItemCreateView", () => {
-  it("keeps Wystaw and Wersja robocza aria-disabled until a name and a category are set", async () => {
+  it("keeps Wystaw and the draft action aria-disabled until a name and a category are set", async () => {
     renderPage();
 
     expect(screen.getByRole("region", { name: "Dodaj rzecz" })).toBeInTheDocument();
@@ -286,7 +310,7 @@ describe("ItemCreateView", () => {
       expect(button).toHaveFocus();
     }
 
-    await waitFor(() => expect(placeSelect()).toHaveValue(KETY.id));
+    await expectPlace(KETY.label);
     fireEvent.change(screen.getByLabelText("Nazwa"), { target: { value: "   " } });
     await chooseStrollers();
     for (const button of actionButtons()) {
@@ -303,46 +327,49 @@ describe("ItemCreateView", () => {
     }
   });
 
-  it("tells screen-reader users why the disabled actions are disabled", async () => {
+  it("says in the bottom bar what is missing, and what Wystaw will do once nothing is", async () => {
     renderPage();
-    await waitFor(() => expect(placeSelect()).toHaveValue(KETY.id));
+    await expectPlace(KETY.label);
 
-    // Screen-reader only: the description stays, the visible hint is gone.
-    expect(screen.getByText(MISSING_HINT)).toHaveClass("sr-only");
-    for (const button of actionButtons()) expect(button).toHaveAccessibleDescription(MISSING_HINT);
+    const missing = "Uzupełnij nazwę i kategorię";
+    expect(summary()).toHaveTextContent(missing);
+    for (const button of actionButtons()) expect(button).toHaveAccessibleDescription(missing);
 
     fireEvent.change(screen.getByLabelText("Nazwa"), { target: { value: "Rowerek" } });
-    for (const button of actionButtons()) expect(button).toHaveAccessibleDescription(MISSING_HINT);
+    for (const button of actionButtons()) expect(button).toHaveAccessibleDescription("Uzupełnij kategorię");
 
     await chooseStrollers();
-    expect(screen.queryByText(MISSING_HINT)).not.toBeInTheDocument();
-    for (const button of actionButtons()) {
-      expect(button).not.toHaveAttribute("aria-disabled");
-      expect(button).not.toHaveAttribute("aria-describedby");
-    }
+    const [primary, draft] = actionButtons();
+    expect(primary).toHaveAccessibleDescription("Oddasz za darmo: Rowerek");
+    expect(draft).not.toHaveAttribute("aria-describedby");
+    for (const button of actionButtons()) expect(button).not.toHaveAttribute("aria-disabled");
+
+    fireEvent.click(modeButton("Zamienię"));
+    expect(summary()).toHaveTextContent("Wymienisz na inną rzecz: Rowerek");
   });
 
   it("keeps the actions blocked without a place: empty picker, hint, and an error on a click", async () => {
     vi.mocked(locationsApi.getMyLocations).mockResolvedValue([]);
     renderPage();
-    await waitFor(() => expect(placeSelect()).toHaveTextContent("Nie masz jeszcze miejsc"));
+    const choose = await expectNoPlace();
     fireEvent.change(screen.getByLabelText("Nazwa"), { target: { value: "Rowerek" } });
     await chooseStrollers();
 
-    expect(
-      screen.getByText("Dodaj miejsce przyciskiem „+”. Wrócisz tu z zachowanymi danymi i zdjęciami."),
-    ).toBeVisible();
-    expect(screen.getByRole("link", { name: "Dodaj nowe miejsce" })).toBeInTheDocument();
     for (const button of actionButtons()) {
       expect(button).toHaveAttribute("aria-disabled", "true");
-      expect(button).toHaveAccessibleDescription(MISSING_HINT);
+      expect(button).toHaveAccessibleDescription("Uzupełnij miejsce odbioru");
     }
-    expect(placeSelect()).not.toHaveAttribute("aria-invalid");
+    expect(screen.queryByText(PLACE_ERROR)).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Wystaw" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Wybierz lokalizację");
-    expect(placeSelect()).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent(PLACE_ERROR);
+    expect(choose).toHaveAccessibleDescription(PLACE_ERROR);
+
+    fireEvent.click(choose);
+    const sheet = screen.getByRole("dialog", { name: "Gdzie?" });
+    expect(within(sheet).getByText(/Nie masz jeszcze zapisanych miejsc/)).toBeInTheDocument();
+    expect(within(sheet).getByRole("link", { name: "+ Nowe miejsce" })).toBeInTheDocument();
     expect(peopleApi.getMyProfile).not.toHaveBeenCalled();
     expect(inventoriesApi.registerInventoryItem).not.toHaveBeenCalled();
   });
@@ -361,7 +388,7 @@ describe("ItemCreateView", () => {
     expect(screen.getByLabelText("Opis")).toHaveValue("Mało używany");
     expect(screen.getByRole("button", { name: "Usuń zdjęcie 1" })).toBeInTheDocument();
     await waitFor(() => expect(categoryTrigger()).toHaveTextContent("Wózki"));
-    await waitFor(() => expect(placeSelect()).toHaveValue(KETY.id));
+    await expectPlace(KETY.label);
   });
 
   it("gives a kept draft photo a fresh, unrevoked preview when the page's effects re-run (back from /places/new)", async () => {
@@ -396,7 +423,7 @@ describe("ItemCreateView", () => {
     await fillForm();
     addPhoto(new File(["a"], "a.jpg", { type: "image/jpeg" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Wersja robocza" }));
+    fireEvent.click(screen.getByRole("button", { name: DRAFT }));
 
     expect(await screen.findByText(`ITEM PAGE ${NEW_ITEM_ID}`)).toBeInTheDocument();
     expect(screen.getByText("DRAFT NAME []")).toBeInTheDocument();
@@ -416,14 +443,20 @@ describe("ItemCreateView", () => {
       [myItem("i1", KETY.id, "2026-10-01T10:00:00"), myItem("i2", "loc-deleted", "2026-10-03T10:00:00")],
       KETY.id,
     ],
-    ["nothing with several places and no located item", [myItem("i1", null, "2026-10-01T10:00:00")], ""],
+    ["nothing with several places and no located item", [myItem("i1", null, "2026-10-01T10:00:00")], null],
   ])("prefills %s", async (_label, items, expected) => {
     vi.mocked(locationsApi.getMyLocations).mockResolvedValue([KETY, POZNAN]);
     panel.reset({ ...panel.get(), items });
     renderPage();
 
-    await waitFor(() => expect(within(placeSelect()).getAllByRole("option")).toHaveLength(3));
-    await waitFor(() => expect(placeSelect()).toHaveValue(expected));
+    if (expected === null) {
+      await expectNoPlace();
+      await act(async () => {});
+      expect(storedDraft().location_id).toBeNull();
+    } else {
+      await expectPlace(expected === KETY.id ? KETY.label : POZNAN.label);
+      expect(storedDraft().location_id).toBe(expected);
+    }
   });
 
   it("keeps the resumed draft and its place when /places/new hands back a cancelled (null) pick", async () => {
@@ -440,8 +473,7 @@ describe("ItemCreateView", () => {
       wrapper: createQueryWrapper(),
     });
 
-    await waitFor(() => expect(within(placeSelect()).getAllByRole("option")).toHaveLength(3));
-    expect(placeSelect()).toHaveValue(POZNAN.id);
+    await expectPlace(POZNAN.label);
     expect(screen.getByLabelText("Nazwa")).toHaveValue("Rowerek");
     expect(storedDraft().location_id).toBe(POZNAN.id);
   });
@@ -452,14 +484,14 @@ describe("ItemCreateView", () => {
       itemDraft: { ...createEmptyItemQuickAddValue(), name: "Rowerek", location_id: "loc-deleted" },
     });
     renderPage();
-    await waitFor(() => expect(within(placeSelect()).getAllByRole("option")).toHaveLength(2));
+    const choose = await expectNoPlace();
     await chooseStrollers();
 
     for (const button of actionButtons()) expect(button).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("button", { name: "Wystaw" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Wybierz lokalizację");
-    expect(placeSelect()).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("alert")).toHaveTextContent(PLACE_ERROR);
+    expect(choose).toHaveAccessibleDescription(PLACE_ERROR);
     expect(inventoriesApi.registerInventoryItem).not.toHaveBeenCalled();
   });
 
@@ -467,11 +499,12 @@ describe("ItemCreateView", () => {
     panel.reset({ ...panel.get(), itemDraft: { ...createEmptyItemQuickAddValue(), name: "Rowerek" } });
     renderPage();
 
-    await waitFor(() => expect(within(placeSelect()).getAllByRole("option")).toHaveLength(2));
-    expect(placeSelect()).toHaveValue("");
+    await expectNoPlace();
+    await act(async () => {});
+    expect(storedDraft().location_id).toBeNull();
   });
 
-  it("orders the page Zdjęcia, Nazwa, Stan, Kategoria, Opis, Lokalizacja and saves the description to the product", async () => {
+  it("orders the page Zdjęcia, Nazwa, Opis, Kategoria, Stan, miejsce, tryb and saves the description to the product", async () => {
     vi.mocked(productsApi.updateProductDescription).mockResolvedValue(
       {} as Awaited<ReturnType<typeof productsApi.updateProductDescription>>,
     );
@@ -480,17 +513,18 @@ describe("ItemCreateView", () => {
     const fields = [
       screen.getByLabelText("Dodaj zdjęcia"),
       screen.getByLabelText("Nazwa"),
-      screen.getByLabelText("Stan"),
-      categoryTrigger(),
       screen.getByLabelText("Opis"),
-      placeSelect(),
+      categoryTrigger(),
+      screen.getByRole("button", { name: /^Stan/ }),
+      placeChange(),
+      modeButton("Oddam"),
     ];
     for (const [before, after] of fields.slice(0, -1).map((field, i) => [field, fields[i + 1]])) {
       expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-    expect(screen.queryByText("Kupujący zobaczą tylko miejscowość. Adres widzisz tylko Ty.")).not.toBeInTheDocument();
+    expect(screen.getByText("Kupujący zobaczą tylko miejscowość.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Opis"), { target: { value: "  Mało używany  " } });
-    fireEvent.click(screen.getByRole("button", { name: "Wersja robocza" }));
+    fireEvent.click(screen.getByRole("button", { name: DRAFT }));
 
     expect(await screen.findByText(`ITEM PAGE ${NEW_ITEM_ID}`)).toBeInTheDocument();
     expect(productsApi.updateProductDescription).toHaveBeenCalledWith(PRODUCT_ID, "Mało używany");
@@ -499,14 +533,14 @@ describe("ItemCreateView", () => {
   it.each([
     ["Oddam", "Wystaw", "GIFT"],
     ["Zamienię", "Wystaw", "SWAP"],
-    ["Zamienię", "Wersja robocza", null],
+    ["Zamienię", DRAFT, null],
   ] as const)("%s + %s registers the item at its place with listing_mode %s, then uploads the photos", async (picked, label, mode) => {
     const photo = new File(["a"], "a.jpg", { type: "image/jpeg" });
     vi.mocked(productsApi.addProductPhoto).mockResolvedValue(
       {} as Awaited<ReturnType<typeof productsApi.addProductPhoto>>,
     );
     await fillForm("  Rowerek  ");
-    fireEvent.change(screen.getByLabelText("Stan"), { target: { value: "LIKE_NEW" } });
+    chooseCondition("Jak nowy");
     addPhoto(photo);
     fireEvent.click(modeButton(picked));
 
@@ -529,18 +563,22 @@ describe("ItemCreateView", () => {
 
   it("skips an empty description", async () => {
     await fillForm();
-    fireEvent.click(screen.getByRole("button", { name: "Wersja robocza" }));
+    fireEvent.click(screen.getByRole("button", { name: DRAFT }));
     expect(await screen.findByText(`ITEM PAGE ${NEW_ITEM_ID}`)).toBeInTheDocument();
     expect(productsApi.updateProductDescription).not.toHaveBeenCalled();
+    expect(getTestLocation()).toEqual({ pathname: `/ania/product/${NEW_ITEM_ID}`, search: "" });
   });
 
   it("still opens the new item when the description is refused, with a notice", async () => {
     vi.mocked(productsApi.updateProductDescription).mockRejectedValue(new ApiError(500, "Internal Server Error", {}));
     await fillForm();
     fireEvent.change(screen.getByLabelText("Opis"), { target: { value: "Opis" } });
-    fireEvent.click(screen.getByRole("button", { name: "Wersja robocza" }));
+    fireEvent.click(screen.getByRole("button", { name: DRAFT }));
 
     expect(await screen.findByText(`ITEM PAGE ${NEW_ITEM_ID}`)).toBeInTheDocument();
+    expect(getTestRouter().calls).toContainEqual(
+      expect.objectContaining({ method: "replace", url: `/ania/product/${NEW_ITEM_ID}?descriptionFailed=1` }),
+    );
     expect(screen.getByRole("status")).toHaveTextContent("nie udało się zapisać opisu");
   });
 
@@ -563,7 +601,8 @@ describe("ItemCreateView", () => {
       new ApiError(409, "Conflict", { status: 409, error: "Conflict", message: CONFLICT_MESSAGE }),
     );
     await fillForm();
-    fireEvent.change(screen.getByLabelText("Stan"), { target: { value: "NEW" } });
+    chooseCondition("Nowy");
+    expect(screen.queryByRole("dialog", { name: "Stan rzeczy" })).not.toBeInTheDocument();
     addPhoto(new File(["a"], "a.jpg", { type: "image/jpeg" }));
 
     fireEvent.click(screen.getByRole("button", { name: "Wystaw" }));
@@ -571,7 +610,7 @@ describe("ItemCreateView", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(CONFLICT_MESSAGE);
     expect(productsApi.addProductPhoto).not.toHaveBeenCalled();
     expect(screen.getByLabelText("Nazwa")).toHaveValue("Rowerek");
-    expect(screen.getByLabelText("Stan")).toHaveValue("NEW");
+    expect(screen.getByRole("button", { name: /^Stan/ })).toHaveTextContent("Nowy");
     expect(categoryTrigger()).toHaveTextContent("Wózki");
     expect(screen.getByRole("button", { name: "Usuń zdjęcie 1" })).toBeInTheDocument();
     for (const button of actionButtons()) expect(button).toBeEnabled();
@@ -607,10 +646,13 @@ describe("ItemCreateView", () => {
     addPhoto(new File(["a"], "a.jpg", { type: "image/jpeg" }));
     addPhoto(new File(["b"], "b.png", { type: "image/png" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Wersja robocza" }));
+    fireEvent.click(screen.getByRole("button", { name: DRAFT }));
 
     expect(await screen.findByText(`ITEM PAGE ${NEW_ITEM_ID}`)).toBeInTheDocument();
     expect(productsApi.addProductPhoto).toHaveBeenCalledTimes(2);
+    expect(getTestRouter().calls).toContainEqual(
+      expect.objectContaining({ method: "replace", url: `/ania/product/${NEW_ITEM_ID}?photosFailed=1` }),
+    );
     expect(screen.getByRole("status")).toHaveTextContent("nie udało się dodać części zdjęć (1)");
   });
 
@@ -629,7 +671,8 @@ describe("ItemCreateView", () => {
 
     const group = screen.getByRole("group", { name: "Tryb oferty" });
     const modes = within(group).getAllByRole("button");
-    expect(modes.map((button) => button.textContent)).toEqual(["Oddam", "Zamienię", "Za punkty"]);
+    expect(modes).toEqual(["Oddam", "Zamienię", "Za punkty"].map((name) => within(group).getByRole("button", { name })));
+    expect(modeButton("Oddam")).toHaveAccessibleDescription("Za darmo");
     expect(modes.map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
     for (const button of modes) expect(button).toHaveAttribute("type", "button");
     // GIFT/SWAP keep the system valuation; no stepper.
@@ -644,10 +687,12 @@ describe("ItemCreateView", () => {
     fireEvent.click(modeButton("Za punkty"));
     expect(await screen.findByRole("button", { name: "Wystaw za 40 pkt" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Wystaw" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Wersja robocza" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: DRAFT })).toBeInTheDocument();
     expect(screen.getByLabelText("Cena w punktach")).toHaveValue("40");
     expect(screen.getByText("Dozwolone 20–60 pkt, co 10")).toBeInTheDocument();
     expect(screen.queryByText("Wycena systemu:")).not.toBeInTheDocument();
+    expect(screen.getByText(PHOTO_HINT)).toBeInTheDocument();
+    addPhoto(new File(["a"], "a.jpg", { type: "image/jpeg" }));
     expect(screen.getByText("Do oferty za punkty potrzebne jest co najmniej jedno Twoje zdjęcie.")).toBeInTheDocument();
   });
 
@@ -658,11 +703,12 @@ describe("ItemCreateView", () => {
 
     expect(action).toHaveAttribute("aria-disabled", "true");
     expect(action).toBeEnabled();
-    expect(action).toHaveAccessibleDescription(PHOTO_HINT);
+    expect(action).toHaveAccessibleDescription(PHOTO_SUMMARY);
+    expect(screen.getByText(PHOTO_HINT)).toBeInTheDocument();
     fireEvent.click(action);
     expect(inventoriesApi.registerInventoryItem).not.toHaveBeenCalled();
     // The draft never needs a photo.
-    expect(screen.getByRole("button", { name: "Wersja robocza" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("button", { name: DRAFT })).not.toHaveAttribute("aria-disabled");
 
     addPhoto(new File(["a"], "a.jpg", { type: "image/jpeg" }));
     expect(action).not.toHaveAttribute("aria-disabled");
@@ -757,9 +803,9 @@ describe("ItemCreateView", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Wystaw za 40 pkt" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(LIMIT_MESSAGE);
 
-    expect(placeSelect()).toBeDisabled();
-    expect(screen.queryByRole("link", { name: "Dodaj nowe miejsce" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Dodaj nowe miejsce" })).toBeDisabled();
+    expect(placeChange()).toBeDisabled();
+    expect(screen.getByLabelText("Nazwa")).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Kategoria/ })).toBeDisabled();
 
     // As after a trip to /places/new and back: the view remounts on the kept draft.
     view.unmount();
@@ -789,13 +835,13 @@ describe("ItemCreateView", () => {
     fireEvent.click(modeButton("Za punkty"));
     fireEvent.click(await screen.findByRole("button", { name: "Wystaw za 40 pkt" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(LIMIT_MESSAGE);
-    expect(placeSelect()).toBeDisabled();
+    expect(placeChange()).toBeDisabled();
 
     fireEvent.click(screen.getByRole("button", { name: "Wystaw za 40 pkt" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Ta rzecz została w międzyczasie usunięta");
     expect(panel.get().itemCreated).toBeNull();
-    await waitFor(() => expect(placeSelect()).not.toBeDisabled());
+    await waitFor(() => expect(placeChange()).not.toBeDisabled());
   });
 
   it("defaults the POINTS price to the suggestion fitted into a non-default config, with no error", async () => {

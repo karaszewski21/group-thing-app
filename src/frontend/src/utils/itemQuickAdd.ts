@@ -13,7 +13,7 @@ export interface ItemQuickAddValue {
   location_id: string | null;
 }
 
-/** Empty value for `ItemQuickAddForm`, used by `ItemCreateView`. The
+/** Empty value of the `ItemCreateView` draft. The
  * category and the place are required and have no default: the user picks
  * a leaf, and the place comes from `prefillLocationId` or the picker. */
 export function createEmptyItemQuickAddValue(): ItemQuickAddValue {

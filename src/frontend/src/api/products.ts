@@ -100,7 +100,7 @@ export function deleteProduct(id: string): Promise<void> {
 
 /**
  * Get-or-create a `Product` by freeform name+category (case-insensitive
- * name match within category). Backs `ItemQuickAddForm`'s submission flow —
+ * name match within category). Backs `ItemCreateView`'s submission flow —
  * callers resolve a `Product` here before calling `registerInventoryItem`.
  */
 export function resolveProduct(request: ResolveProductRequest): Promise<ProductResponse> {

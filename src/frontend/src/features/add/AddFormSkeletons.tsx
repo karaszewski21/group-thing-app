@@ -12,7 +12,7 @@ function Busy({ children }: { children: ReactNode }) {
   );
 }
 
-/** The white form card the item, event and term forms sit in. */
+/** The white form card the event and term forms sit in. */
 function FormCard({ children }: { children: ReactNode }) {
   return <div className="flex flex-col gap-3 rounded-[22px] border border-line bg-paper p-5">{children}</div>;
 }
@@ -31,26 +31,59 @@ function ButtonSkeleton({ className = "" }: { className?: string }) {
   return <Skeleton className={`h-11 w-full rounded-[13px] ${className}`} />;
 }
 
-/** `/add/product`: photos, name, condition, category, description, points,
- * place, then Oddam / Zamienię and the draft button. */
+/** One `FormScreen` card: its heading bar, then `children`. */
+function ScreenCard({ heading = "w-32", children }: { heading?: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-3xl border border-line bg-paper p-4 md:p-5">
+      <Skeleton className={`h-5 rounded-lg ${heading}`} />
+      {children}
+    </div>
+  );
+}
+
+/** `/add/product` on its `FormScreen`: the photos card (a column of its own on
+ * a wide screen), „Co dodajesz?”, the category and condition rows, the place,
+ * the three mode tiles and the submit bar. */
 export function ItemFormSkeleton() {
   return (
     <Busy>
-      <FormCard>
-        <Skeleton className="h-3 w-24 rounded-md" />
-        <Skeleton className="-mt-1 aspect-4/3 w-full rounded-2xl" />
-        <FieldSkeleton label="w-14" />
-        <FieldSkeleton label="w-10" />
-        <FieldSkeleton label="w-20" />
-        <FieldSkeleton label="w-10" tall />
-        <Skeleton className="h-4 w-40 rounded-md" />
-        <FieldSkeleton label="w-24" />
-        <div className="mt-1 grid grid-cols-2 gap-2">
-          <ButtonSkeleton />
-          <ButtonSkeleton />
-          <ButtonSkeleton className="col-span-2" />
+      <div className="mx-auto flex w-full max-w-180 flex-col gap-3.5 px-4 pt-3.5 pb-6 lg:grid lg:max-w-260 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start lg:gap-5 lg:pt-5">
+        <ScreenCard heading="w-20">
+          <Skeleton className="aspect-4/3 w-full rounded-2xl lg:aspect-square" />
+        </ScreenCard>
+        <div className="flex flex-col gap-3.5">
+          <ScreenCard heading="w-36">
+            <FieldSkeleton label="w-14" />
+            <FieldSkeleton label="w-24" tall />
+          </ScreenCard>
+          <ScreenCard heading="w-24">
+            {[0, 1].map((row) => (
+              <div key={row} className="flex items-center gap-3">
+                <Skeleton className="size-10.5 flex-none rounded-[14px]" />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <Skeleton className="h-3.5 w-24 rounded-md" />
+                  <Skeleton className="h-3 w-36 rounded-md" />
+                </div>
+                <Skeleton className="h-3.5 w-16 rounded-md" />
+              </div>
+            ))}
+          </ScreenCard>
+          <ScreenCard heading="w-44">
+            <Skeleton className="h-15 w-full rounded-[18px]" />
+          </ScreenCard>
+          <ScreenCard heading="w-52">
+            <div className="grid grid-cols-3 gap-2">
+              {[0, 1, 2].map((tile) => (
+                <Skeleton key={tile} className="h-26 rounded-[18px]" />
+              ))}
+            </div>
+          </ScreenCard>
+          <div className="flex flex-col items-center gap-2 rounded-3xl border border-line bg-paper p-4">
+            <Skeleton className="h-3.5 w-56 rounded-md" />
+            <Skeleton className="h-14 w-full rounded-full" />
+          </div>
         </div>
-      </FormCard>
+      </div>
     </Busy>
   );
 }
