@@ -3,8 +3,8 @@ import { useState } from "react";
 import type { ModerationGroupResponse } from "../../../api/groups";
 import dayjs from "../../../utils/dayjs";
 
-/** The deleted-at, deleted-by and Restore cells of one soft-deleted Circle in
- * the admin overview. The Restore button keeps its own busy/error state; on
+/** The deleted-at, deleted-by and Przywróć cells of one soft-deleted Circle in
+ * the admin overview. The Przywróć button keeps its own busy/error state; on
  * success the row leaves the list, so `onRestored` moves focus elsewhere. */
 export function DeletedGroupRow({
   group,
@@ -32,13 +32,13 @@ export function DeletedGroupRow({
 
   return (
     <>
-      <Table.Cell color="#64748B" fontSize="13px">
+      <Table.Cell color="#5c7069" fontSize="13px">
         {dayjs.utc(group.deleted_at).local().format("DD.MM.YYYY HH:mm")}
       </Table.Cell>
-      <Table.Cell color="#334155" fontSize="13px">
+      <Table.Cell color="#1e2e27" fontSize="13px">
         {group.deleted_by_name ?? (
-          <Text as="span" color="#94A3B8" fontStyle="italic">
-            Unknown
+          <Text as="span" color="#8a9a92" fontStyle="italic">
+            Nieznane
           </Text>
         )}
       </Table.Cell>
@@ -48,13 +48,13 @@ export function DeletedGroupRow({
           colorPalette="green"
           variant="outline"
           disabled={busy}
-          aria-label={`Restore ${group.name}`}
+          aria-label={`Przywróć: ${group.name}`}
           onClick={() => void restore()}
         >
-          {busy ? "Restoring…" : "Restore"}
+          {busy ? "Przywracanie…" : "Przywróć"}
         </Button>
         {error && (
-          <Text role="alert" fontSize="13px" color="red.500" mt="4px">
+          <Text role="alert" fontSize="13px" color="#b23b3b" mt="4px">
             {error}
           </Text>
         )}

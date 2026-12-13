@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Heading, Input, Text } from "@chakra-ui/react";
+import { Box, Button, Flex, Input, Text } from "@chakra-ui/react";
 import { useState, type ReactNode } from "react";
 import type { PointsConfig } from "../../api/points";
 import { PrimaryButton } from "../../components/shared/PrimaryButton";
@@ -13,11 +13,12 @@ import {
   type PointsConfigField,
   type PointsConfigForm,
 } from "./pointsConfigForm";
+import { AdminPageHeader } from "./AdminPageHeader";
 
 const labelStyle: React.CSSProperties = {
   fontSize: "14px",
   fontWeight: 600,
-  color: "#334155",
+  color: "#1e2e27",
   display: "block",
   marginBottom: "6px",
 };
@@ -40,17 +41,17 @@ export function PointsConfigPage() {
 
   return (
     <Box maxW="800px">
-      <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A" mb="16px">
-        Konfiguracja punktów
-      </Heading>
-      <Box bg="#EAF2CE" color="#56701F" borderRadius="8px" px="14px" py="10px" fontSize="13px" fontWeight="600" mb="20px">
+      <Box mb="20px">
+        <AdminPageHeader title="Konfiguracja punktów" />
+      </Box>
+      <Box bg="#EAF2CE" color="#56701F" borderRadius="12px" px="14px" py="10px" fontSize="13px" fontWeight="600" mb="20px">
         Zmiany dotyczą tylko przyszłych zdarzeń. Nie zmieniają już przyznanych punktów ani wycen istniejących
         przedmiotów.
       </Box>
       {error ? (
-        <Text color="red.500">Błąd: {error}</Text>
+        <Text color="#b23b3b">Błąd: {error}</Text>
       ) : loading || data === null ? (
-        <Text>Ładowanie…</Text>
+        <Text color="#5c7069">Ładowanie…</Text>
       ) : (
         // A fresh form per saved version, so it shows the stored (sorted) values.
         <PointsConfigEditor
@@ -132,7 +133,7 @@ function PointsConfigEditor({
     .join(" ");
 
   return (
-    <Box as="form" onSubmit={handleSubmit} bg="white" border="1px solid" borderColor="#E2E8F0" borderRadius="12px" p={{ base: "18px", md: "32px" }}>
+    <Box as="form" onSubmit={handleSubmit} bg="white" border="1px solid" borderColor="#ece5da" borderRadius="24px" p={{ base: "18px", md: "32px" }}>
       <Section legend="Wycena przedmiotu – baza wg klasy wielkości">
         <FieldGrid>
           {field("base_small", "Mała")}
@@ -169,9 +170,9 @@ function PointsConfigEditor({
                 align="center"
                 gap="4px"
                 border="1px solid"
-                borderColor="#CBD5E1"
-                borderRadius="8px"
-                bg="#F8FAFC"
+                borderColor="#e2dacd"
+                borderRadius="12px"
+                bg="#f6f1e8"
                 pl="10px"
                 pr="2px"
                 py="2px"
@@ -242,7 +243,7 @@ function PointsConfigEditor({
           {field("price_step", "Krok ceny")}
         </FieldGrid>
         {priceExample && (
-          <Text bg="#F1F5F9" borderRadius="8px" px="14px" py="10px" fontSize="13px" color="#334155" mt="12px">
+          <Text bg="#f6f1e8" borderRadius="12px" px="14px" py="10px" fontSize="13px" color="#1e2e27" mt="12px">
             {priceExample}
           </Text>
         )}
@@ -252,7 +253,7 @@ function PointsConfigEditor({
         Zapisz konfigurację
       </PrimaryButton>
       {saveError && (
-        <Box role="alert" mt="12px" p="12px" bg="#FEE2E2" borderRadius="8px" fontSize="13px" color="#991B1B">
+        <Box role="alert" mt="12px" p="12px" bg="#f6e4e2" borderRadius="12px" fontSize="13px" color="#b23b3b">
           {saveError}
         </Box>
       )}
@@ -270,14 +271,14 @@ function Section({ legend, children }: { legend: string; children: ReactNode }) 
     <Box
       as="fieldset"
       border="1px solid"
-      borderColor="#E2E8F0"
+      borderColor="#ece5da"
       borderRadius="10px"
       px="20px"
       pt="8px"
       pb="16px"
       mb="20px"
     >
-      <Box as="legend" fontWeight="700" fontSize="15px" color="#0F172A" px="6px">
+      <Box as="legend" fontWeight="700" fontSize="15px" color="#1e2e27" px="6px">
         {legend}
       </Box>
       {children}
@@ -295,7 +296,7 @@ function FieldGrid({ children }: { children: ReactNode }) {
 
 function Hint({ children }: { children: ReactNode }) {
   return (
-    <Text fontSize="12.5px" color="#64748B" mt="6px">
+    <Text fontSize="12.5px" color="#5c7069" mt="6px">
       {children}
     </Text>
   );

@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Heading, HStack, Table, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Table, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import type { ChatReportResponse, ChatReportStatus, ChatReportTab } from "../../api/adminChat";
 import type { ChatReportReason } from "../../api/conversations";
@@ -8,6 +8,8 @@ import { EmptyState } from "../../components/shared/EmptyState";
 import { useAdminChatReports } from "../../hooks/useAdminChatReports";
 import dayjs from "../../utils/dayjs";
 import { pluralPl } from "../../utils/plural";
+import { AdminFilterChips } from "./AdminFilterChips";
+import { AdminPageHeader } from "./AdminPageHeader";
 
 const REASON_LABELS: Record<ChatReportReason, string> = {
   NATARCZYWY: "Natarczywe wiadomości",
@@ -78,38 +80,31 @@ export function ChatReportsPage() {
   return (
     <Box>
       <Box mb="24px">
-        <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A">
-          Zgłoszenia
-        </Heading>
-        <Text fontSize="14px" color="#64748B" mt="4px">
-          Zgłoszenia osób z czatu. Blokada na czacie zabiera możliwość pisania i rozpatruje wszystkie nowe zgłoszenia tej osoby.
-        </Text>
+        <AdminPageHeader
+          title="Zgłoszenia"
+          subtitle="Zgłoszenia osób z czatu. Blokada na czacie zabiera możliwość pisania i rozpatruje wszystkie nowe zgłoszenia tej osoby."
+        />
       </Box>
-      <HStack gap="8px" mb="16px" flexWrap="wrap" role="group" aria-label="Status zgłoszeń">
-        {tabs.map((t) => (
-          <Button
-            key={t.key}
-            size="sm"
-            variant={t.key === tab ? "solid" : "outline"}
-            aria-pressed={t.key === tab}
-            onClick={() => {
-              setTab(t.key);
-              setActionError(null);
-            }}
-          >
-            {t.label}
-          </Button>
-        ))}
-      </HStack>
+      <Box mb="16px">
+        <AdminFilterChips
+          label="Status zgłoszeń"
+          options={tabs}
+          value={tab}
+          onChange={(key) => {
+            setTab(key);
+            setActionError(null);
+          }}
+        />
+      </Box>
       {actionError && (
-        <Box role="alert" mb="12px" p="12px" bg="#FEE2E2" borderRadius="8px" fontSize="13px" color="#991B1B">
+        <Box role="alert" mb="12px" p="12px" bg="#f6e4e2" borderRadius="12px" fontSize="13px" color="#b23b3b">
           {actionError}
         </Box>
       )}
       {error ? (
-        <Text color="red.500">Błąd: {error}</Text>
+        <Text color="#b23b3b">Błąd: {error}</Text>
       ) : loading ? (
-        <Text>Ładowanie…</Text>
+        <Text color="#5c7069">Ładowanie…</Text>
       ) : reports.length === 0 ? (
         <EmptyState title={tab === "NEW" ? "Brak nowych zgłoszeń" : "Brak rozpatrzonych zgłoszeń"} />
       ) : (
@@ -118,20 +113,20 @@ export function ChatReportsPage() {
           footer={`${reports.length} ${pluralPl(reports.length, "zgłoszenie", "zgłoszenia", "zgłoszeń")}`}
         >
           {reports.map((report) => (
-            <Table.Row key={report.id} verticalAlign="top" _hover={{ bg: "#F8FAFC" }}>
-              <Table.Cell color="#1E293B">
+            <Table.Row key={report.id} verticalAlign="top" _hover={{ bg: "#f6f1e8" }}>
+              <Table.Cell color="#1e2e27">
                 <Text fontWeight="700">{report.reported_name}</Text>
-                <Text fontSize="12px" color="#64748B">
+                <Text fontSize="12px" color="#5c7069">
                   {`${report.reports_against_count} ${pluralPl(report.reports_against_count, "zgłoszenie", "zgłoszenia", "zgłoszeń")}`}
                 </Text>
               </Table.Cell>
               <Table.Cell>
                 <Badge colorPalette={report.reason === "NATARCZYWY" ? "gray" : "red"}>{REASON_LABELS[report.reason]}</Badge>
               </Table.Cell>
-              <Table.Cell color="#334155" fontSize="13px">
+              <Table.Cell color="#1e2e27" fontSize="13px">
                 <Text>{report.reporter_name}</Text>
-                <Text color="#64748B">{report.comment ? `„${report.comment}”` : "(bez komentarza)"}</Text>
-                <Text color="#64748B" whiteSpace="nowrap">
+                <Text color="#5c7069">{report.comment ? `„${report.comment}”` : "(bez komentarza)"}</Text>
+                <Text color="#5c7069" whiteSpace="nowrap">
                   {local(report.created_at).format("D MMM, HH:mm")}
                 </Text>
               </Table.Cell>
@@ -144,12 +139,12 @@ export function ChatReportsPage() {
                   maxW="320px"
                   overflowY="auto"
                   p="8px 10px"
-                  bg="#F8FAFC"
+                  bg="#f6f1e8"
                   border="1px solid"
-                  borderColor="#E2E8F0"
-                  borderRadius="8px"
+                  borderColor="#ece5da"
+                  borderRadius="12px"
                   fontSize="12.5px"
-                  color="#334155"
+                  color="#1e2e27"
                   listStyleType="none"
                 >
                   {report.snapshot.length === 0 ? (
@@ -184,7 +179,7 @@ export function ChatReportsPage() {
                       {OUTCOME_LABELS[report.status].label}
                     </Badge>
                     {report.resolved_at && (
-                      <Text fontSize="12px" color="#64748B" mt="4px" whiteSpace="nowrap">
+                      <Text fontSize="12px" color="#5c7069" mt="4px" whiteSpace="nowrap">
                         {local(report.resolved_at).format("D MMM, HH:mm")}
                       </Text>
                     )}

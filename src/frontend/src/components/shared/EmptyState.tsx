@@ -9,17 +9,17 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <Box textAlign="center" py="60px" px="24px">
+    <Box textAlign="center" py="56px" px="24px" bg="white" border="1px solid" borderColor="#ece5da" borderRadius="24px">
       {icon && (
-        <Box color="#94A3B8" mb="16px">
+        <Box color="#8a9a92" mb="16px">
           {icon}
         </Box>
       )}
-      <Text fontSize="18px" fontWeight="600" color="#0F172A" mb="8px">
+      <Text fontSize="18px" fontWeight="800" fontFamily="heading" color="#1e2e27" mb="8px">
         {title}
       </Text>
       {description && (
-        <Text fontSize="14px" color="#64748B" mb="24px">
+        <Text fontSize="14px" color="#5c7069" mb="24px">
           {description}
         </Text>
       )}

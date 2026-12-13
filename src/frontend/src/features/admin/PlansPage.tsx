@@ -1,9 +1,10 @@
-import { Box, Heading, Input, Text } from "@chakra-ui/react";
+import { Box, Input, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import type { AdminPlan, AdminPlansUpdateRequest, PlanCode } from "../../api/plans";
 import { PrimaryButton } from "../../components/shared/PrimaryButton";
 import { useAdminPlans } from "../../hooks/useAdminPlans";
 import { PLAN_LIMIT_MAX, parsePlanLimit } from "./plansForm";
+import { AdminPageHeader } from "./AdminPageHeader";
 
 type LimitField = "max_active_groups" | "max_featured_items" | "max_user_scenes";
 
@@ -15,13 +16,13 @@ const ROWS: { field: LimitField; label: string; max: number }[] = [
 
 const HINT_ID = "plans-save-hint";
 
-const cellStyle = { padding: "10px 8px", borderTop: "1px solid #E2E8F0", textAlign: "left", verticalAlign: "top" } as const;
+const cellStyle = { padding: "10px 8px", borderTop: "1px solid #ece5da", textAlign: "left", verticalAlign: "top" } as const;
 const headStyle = {
   padding: "8px",
   textAlign: "left",
   fontSize: "12px",
   fontWeight: 600,
-  color: "#64748B",
+  color: "#5c7069",
   textTransform: "uppercase",
   letterSpacing: ".04em",
 } as const;
@@ -38,21 +39,20 @@ export function PlansPage() {
 
   return (
     <Box maxW="800px">
-      <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A" mb="4px">
-        Plany kont
-      </Heading>
-      <Text fontSize="14px" color="#64748B" mb="20px">
-        Limity dla każdego planu. 0 = funkcja wyłączona w tym planie. Zmiana działa od razu — istniejące grupy, sceny i
-        wyróżnienia zostają.
-      </Text>
+      <Box mb="20px">
+        <AdminPageHeader
+          title="Plany kont"
+          subtitle="Limity dla każdego planu. 0 = funkcja wyłączona w tym planie. Zmiana działa od razu — istniejące grupy, sceny i wyróżnienia zostają."
+        />
+      </Box>
       {error ? (
-        <Text color="red.500">Błąd: {error}</Text>
+        <Text color="#b23b3b">Błąd: {error}</Text>
       ) : loading ? (
-        <Text>Ładowanie…</Text>
+        <Text color="#5c7069">Ładowanie…</Text>
       ) : (
         <PlansEditor plans={data} saved={saved} onEdit={() => setSaved(false)} onSave={handleSave} />
       )}
-      <Text fontSize="13px" color="#64748B" mt="16px">
+      <Text fontSize="13px" color="#5c7069" mt="16px">
         Plan wynika z konta: osoba = Użytkownik, właściciel organizacji = Organizacja Basic. Oba plany są darmowe.
       </Text>
     </Box>
@@ -152,8 +152,8 @@ function PlansEditor({
       onSubmit={handleSubmit}
       bg="white"
       border="1px solid"
-      borderColor="#E2E8F0"
-      borderRadius="12px"
+      borderColor="#ece5da"
+      borderRadius="24px"
       p={{ base: "18px", md: "32px" }}
     >
       <Box overflowX="auto">
@@ -173,9 +173,9 @@ function PlansEditor({
           <tbody>
             {ROWS.map((row, rowIndex) => (
               <tr key={row.field}>
-                <th scope="row" style={{ ...cellStyle, fontSize: "14px", fontWeight: 600, color: "#334155" }}>
+                <th scope="row" style={{ ...cellStyle, fontSize: "14px", fontWeight: 600, color: "#1e2e27" }}>
                   {row.label}
-                  <Text as="span" display="block" fontSize="12.5px" fontWeight="400" color="#64748B">
+                  <Text as="span" display="block" fontSize="12.5px" fontWeight="400" color="#5c7069">
                     0–{row.max}
                   </Text>
                 </th>
@@ -211,7 +211,7 @@ function PlansEditor({
         </table>
       </Box>
       {saveError && (
-        <Box role="alert" mt="16px" p="12px" bg="#FEE2E2" borderRadius="8px" fontSize="13px" color="#991B1B">
+        <Box role="alert" mt="16px" p="12px" bg="#f6e4e2" borderRadius="12px" fontSize="13px" color="#b23b3b">
           {saveError}
         </Box>
       )}
@@ -225,7 +225,7 @@ function PlansEditor({
           Zapisz
         </PrimaryButton>
         {invalid && (
-          <Text id={HINT_ID} fontSize="13px" color="#64748B">
+          <Text id={HINT_ID} fontSize="13px" color="#5c7069">
             Popraw błędy, aby zapisać.
           </Text>
         )}

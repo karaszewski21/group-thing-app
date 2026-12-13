@@ -4,5 +4,5 @@ import type { ComponentProps } from "react";
 type ButtonProps = ComponentProps<typeof Button>;
 
 export function PrimaryButton(props: ButtonProps) {
-  return <Button colorPalette="blue" {...props} />;
+  return <Button colorPalette="brand" {...props} />;
 }

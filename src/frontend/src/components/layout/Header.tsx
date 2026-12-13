@@ -1,86 +1,26 @@
+import { Menu } from "lucide-react";
 import { useAppPathname } from "../../routing/navigation";
-import { Button, Flex, IconButton, Text } from "@chakra-ui/react";
-import { useAuth } from "../../auth/AuthContext";
-
-function MenuIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-      <path d="M3 12h18M3 6h18M3 18h18" />
-    </svg>
-  );
-}
+import { adminSectionTitle } from "./adminSections";
 
 interface HeaderProps {
   onMenuOpen: () => void;
 }
 
-function getBreadcrumbs(pathname: string): string[] {
-  const segments = pathname.split("/").filter(Boolean);
-  if (segments[0] === "admin") segments.shift();
-  const crumbs: string[] = [];
-
-  if (segments[0] === "products") {
-    crumbs.push("Products");
-    if (segments[1] === "new") crumbs.push("New Product");
-    else if (segments[2] === "edit") crumbs.push("Edit Product");
-  }
-
-  return crumbs;
-}
-
+/** The admin panel's top bar on a phone: ☰ opening the menu and the current
+ * section's name. Wider screens have the side menu instead. */
 export function Header({ onMenuOpen }: HeaderProps) {
-  const pathname = useAppPathname();
-  const breadcrumbs = getBreadcrumbs(pathname);
-  const { displayName, logout } = useAuth();
-
+  const title = adminSectionTitle(useAppPathname());
   return (
-    <Flex
-      as="header"
-      align="center"
-      gap="12px"
-      px={{ base: "16px", md: "40px" }}
-      py="12px"
-      borderBottom="1px solid"
-      borderColor="#E2E8F0"
-      bg="white"
-    >
-      <IconButton
-        aria-label="Open menu"
-        variant="ghost"
-        display={{ base: "flex", md: "none" }}
+    <header className="sticky top-0 z-10 flex h-14 items-center gap-2 bg-[#0b3c31] px-2.5 text-white md:hidden">
+      <button
+        type="button"
         onClick={onMenuOpen}
-        size="sm"
+        aria-label="Menu panelu"
+        className="flex size-11 items-center justify-center rounded-xl hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
       >
-        <MenuIcon />
-      </IconButton>
-      <Flex as="nav" aria-label="Breadcrumb" gap="8px" align="center">
-        {breadcrumbs.map((crumb, index) => (
-          <Flex key={crumb} align="center" gap="8px">
-            {index > 0 && (
-              <Text color="#94A3B8" fontSize="14px">
-                /
-              </Text>
-            )}
-            <Text
-              fontSize="14px"
-              fontWeight={index === breadcrumbs.length - 1 ? "600" : "400"}
-              color={index === breadcrumbs.length - 1 ? "#0F172A" : "#64748B"}
-            >
-              {crumb}
-            </Text>
-          </Flex>
-        ))}
-      </Flex>
-      <Flex ml="auto" align="center" gap="12px">
-        {displayName && (
-          <Text fontSize="13px" color="#64748B">
-            {displayName}
-          </Text>
-        )}
-        <Button variant="ghost" size="sm" onClick={logout} aria-label="Logout">
-          Logout
-        </Button>
-      </Flex>
-    </Flex>
+        <Menu size={22} aria-hidden="true" />
+      </button>
+      <span className="font-serif text-[19px] font-extrabold">{title}</span>
+    </header>
   );
 }

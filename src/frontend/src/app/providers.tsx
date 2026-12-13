@@ -20,7 +20,10 @@ import { system } from "../theme/system";
  * `<style>` siblings, which the client does not render and so fails to hydrate. */
 function EmotionRegistry({ children }: { children: ReactNode }) {
   const [registry] = useState(() => {
-    const cache = createCache({ key: "css", prepend: true });
+    // Appended, not prepended: a client-inserted `@layer recipes{…}` block
+    // ahead of globals.css would make `recipes` the lowest layer, under
+    // Tailwind's preflight, which then resets every Chakra button and input.
+    const cache = createCache({ key: "css" });
     cache.compat = true;
     const insert = cache.insert;
     let inserted: { name: string; isGlobal: boolean }[] = [];

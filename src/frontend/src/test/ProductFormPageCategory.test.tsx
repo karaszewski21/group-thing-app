@@ -43,7 +43,7 @@ const mockCategories: Category[] = [
 ];
 
 async function chooseCategory(path: string[]) {
-  const trigger = await screen.findByRole("button", { name: /^Category/ });
+  const trigger = await screen.findByRole("button", { name: /^Kategoria/ });
   trigger.focus();
   fireEvent.click(trigger);
   const dialog = await screen.findByRole("dialog", { name: "Wybierz kategorię" });
@@ -81,14 +81,14 @@ describe("ProductFormPage — category data source", () => {
   it("picks a leaf with the leaf-mode picker without submitting and posts category_id", async () => {
     renderForm();
 
-    await screen.findByText("Select a category...");
-    fireEvent.change(screen.getByLabelText(/product name/i), { target: { value: "Rowerek" } });
+    await screen.findByText("Wybierz kategorię…");
+    fireEvent.change(screen.getByLabelText(/^Nazwa/), { target: { value: "Rowerek" } });
     fireEvent.change(screen.getByLabelText(/sku/i), { target: { value: "ABC" } });
     await chooseCategory(["Dzieci", "Książki"]);
 
     expect(productsApi.createProduct).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /^Category \* Dzieci › Książki/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /save product/i }));
+    expect(screen.getByRole("button", { name: /^Kategoria \* Dzieci › Książki/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /zapisz rzecz/i }));
 
     await waitFor(() => {
       expect(productsApi.createProduct).toHaveBeenCalledWith(
@@ -104,12 +104,12 @@ describe("ProductFormPage — category data source", () => {
     const invalidateSpy = vi.spyOn(client, "invalidateQueries");
     renderForm(client);
 
-    await screen.findByText("Select a category...");
-    fireEvent.change(screen.getByLabelText(/product name/i), { target: { value: "Rowerek" } });
+    await screen.findByText("Wybierz kategorię…");
+    fireEvent.change(screen.getByLabelText(/^Nazwa/), { target: { value: "Rowerek" } });
     fireEvent.change(screen.getByLabelText(/sku/i), { target: { value: "ABC" } });
     await chooseCategory(["Dzieci", "Zabawki"]);
     expect(categoriesApi.getCategories).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: /save product/i }));
+    fireEvent.click(screen.getByRole("button", { name: /zapisz rzecz/i }));
 
     await waitFor(() => expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["categories"] }));
     await waitFor(() => expect(categoriesApi.getCategories).toHaveBeenCalledTimes(2));
@@ -118,13 +118,13 @@ describe("ProductFormPage — category data source", () => {
   it("does not submit without a category and marks the picker invalid", async () => {
     renderForm();
 
-    await screen.findByText("Select a category...");
-    fireEvent.change(screen.getByLabelText(/product name/i), { target: { value: "Rowerek" } });
+    await screen.findByText("Wybierz kategorię…");
+    fireEvent.change(screen.getByLabelText(/^Nazwa/), { target: { value: "Rowerek" } });
     fireEvent.change(screen.getByLabelText(/sku/i), { target: { value: "ABC" } });
-    fireEvent.click(screen.getByRole("button", { name: /save product/i }));
+    fireEvent.click(screen.getByRole("button", { name: /zapisz rzecz/i }));
 
-    expect(await screen.findByText("Select a category.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Category/ })).toHaveAttribute("aria-invalid", "true");
+    expect(await screen.findByText("Wybierz kategorię.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Kategoria/ })).toHaveAttribute("aria-invalid", "true");
     expect(productsApi.createProduct).not.toHaveBeenCalled();
   });
 });
@@ -142,14 +142,14 @@ describe("ProductFormPage — server error message", () => {
     );
     renderForm();
 
-    await screen.findByText("Select a category...");
-    fireEvent.change(screen.getByLabelText(/product name/i), { target: { value: "Rowerek" } });
+    await screen.findByText("Wybierz kategorię…");
+    fireEvent.change(screen.getByLabelText(/^Nazwa/), { target: { value: "Rowerek" } });
     fireEvent.change(screen.getByLabelText(/sku/i), { target: { value: "ABC" } });
     await chooseCategory(["Dzieci", "Zabawki"]);
-    fireEvent.click(screen.getByRole("button", { name: /save product/i }));
+    fireEvent.click(screen.getByRole("button", { name: /zapisz rzecz/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
-    expect(screen.getByLabelText(/product name/i)).toHaveValue("Rowerek");
+    expect(screen.getByLabelText(/^Nazwa/)).toHaveValue("Rowerek");
   });
 });
 
@@ -162,12 +162,12 @@ describe("ProductFormPage — picker inside the admin form", () => {
   it("never submits from Enter in the picker search or the ✕ close button", async () => {
     renderForm();
 
-    await screen.findByText("Select a category...");
-    fireEvent.change(screen.getByLabelText(/product name/i), { target: { value: "Rowerek" } });
+    await screen.findByText("Wybierz kategorię…");
+    fireEvent.change(screen.getByLabelText(/^Nazwa/), { target: { value: "Rowerek" } });
     fireEvent.change(screen.getByLabelText(/sku/i), { target: { value: "ABC" } });
     await chooseCategory(["Dzieci", "Zabawki"]);
 
-    const trigger = screen.getByRole("button", { name: /^Category \* Dzieci › Zabawki/ });
+    const trigger = screen.getByRole("button", { name: /^Kategoria \* Dzieci › Zabawki/ });
     trigger.focus();
     fireEvent.click(trigger);
     const dialog = await screen.findByRole("dialog", { name: "Wybierz kategorię" });
@@ -180,6 +180,6 @@ describe("ProductFormPage — picker inside the admin form", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(productsApi.createProduct).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /^Category \* Dzieci › Zabawki/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Kategoria \* Dzieci › Zabawki/ })).toBeInTheDocument();
   });
 });

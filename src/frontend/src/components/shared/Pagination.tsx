@@ -24,16 +24,16 @@ export function Pagination({
   if (totalPages <= 1) return null;
 
   return (
-    <Flex as="nav" aria-label="Pagination" justify="space-between" align="center" mt="16px" gap="12px">
-      <Text fontSize="13px" color="#64748B">
-        Page {page} of {totalPages} · {total} total
+    <Flex as="nav" aria-label="Strony" justify="space-between" align="center" mt="16px" gap="12px">
+      <Text fontSize="13px" color="#5c7069">
+        Strona {page} z {totalPages} · razem {total}
       </Text>
       <Flex gap="8px">
         <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
-          Previous
+          <span aria-hidden="true">←</span> Poprzednia
         </Button>
         <Button size="sm" variant="outline" disabled={page >= totalPages} onClick={() => onPageChange(page + 1)}>
-          Next
+          Następna <span aria-hidden="true">→</span>
         </Button>
       </Flex>
     </Flex>

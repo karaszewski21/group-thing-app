@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Heading, Input, Text } from "@chakra-ui/react";
+import { Box, Button, Flex, Input, Text } from "@chakra-ui/react";
 import { useMemo, useState } from "react";
 import { Link } from "../../routing/navigation";
 import type { Category } from "../../api/categories";
@@ -17,6 +17,7 @@ import {
   type CategoryIndex,
   type ResolvedSizeClass,
 } from "../../utils/categoryTree";
+import { AdminPageHeader } from "./AdminPageHeader";
 
 const HAS_PRODUCTS_TITLE = "Kategoria ma przypisane rzeczy";
 const NEW_ROOT_LABEL = "+ Nowa kategoria główna";
@@ -166,7 +167,7 @@ export function CategoryListPage() {
   if (error) {
     return (
       <Box>
-        <Text color="red.500">Błąd: {error}</Text>
+        <Text color="#b23b3b">Błąd: {error}</Text>
       </Box>
     );
   }
@@ -179,26 +180,18 @@ export function CategoryListPage() {
 
   return (
     <Box>
-      <Flex justify="space-between" align="flex-start" mb="24px" gap="12px" wrap="wrap">
-        <Box>
-          <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A">
-            Kategorie
-          </Heading>
-          <Text fontSize="14px" color="#64748B" mt="4px">
-            Drzewo kategorii rzeczy
-          </Text>
-        </Box>
-        {newRootButton}
-      </Flex>
+      <Box mb="24px">
+        <AdminPageHeader title="Kategorie" subtitle="Drzewo kategorii rzeczy" action={newRootButton} />
+      </Box>
 
       {actionError && (
-        <Box role="alert" mb="14px" p="12px" bg="#FEE2E2" borderRadius="8px" fontSize="13px" color="#991B1B">
+        <Box role="alert" mb="14px" p="12px" bg="#f6e4e2" borderRadius="12px" fontSize="13px" color="#b23b3b">
           {actionError}
         </Box>
       )}
 
       {loading ? (
-        <Text>Ładowanie…</Text>
+        <Text color="#5c7069">Ładowanie…</Text>
       ) : categories.length === 0 ? (
         <EmptyState title="Brak kategorii" description="Dodaj pierwszą kategorię główną." action={newRootButton} />
       ) : (
@@ -211,9 +204,9 @@ export function CategoryListPage() {
             bg="white"
             mb="12px"
           />
-          <Box borderRadius="12px" border="1px solid" borderColor="#E2E8F0" overflow="hidden" bg="white">
+          <Box borderRadius="24px" border="1px solid" borderColor="#ece5da" overflow="hidden" bg="white">
             {filtered && filtered.matches.size === 0 ? (
-              <Text px="16px" py="12px" fontSize="14px" color="#64748B">
+              <Text px="16px" py="12px" fontSize="14px" color="#5c7069">
                 Brak kategorii pasujących do „{filter.trim()}”.
               </Text>
             ) : (
@@ -225,10 +218,10 @@ export function CategoryListPage() {
                   px="12px"
                   py="8px"
                   borderBottom="1px solid"
-                  borderColor="#E2E8F0"
+                  borderColor="#ece5da"
                   fontSize="12px"
                   fontWeight="600"
-                  color="#64748B"
+                  color="#5c7069"
                   textTransform="uppercase"
                   letterSpacing="0.03em"
                 >
@@ -270,8 +263,8 @@ function SizeClassTag({ sizeClass }: { sizeClass: ResolvedSizeClass }) {
         borderRadius="6px"
         px="8px"
         py="2px"
-        bg={sizeClass.inherited ? "#F1F5F9" : "#DCF5EC"}
-        color={sizeClass.inherited ? "#64748B" : "#117B63"}
+        bg={sizeClass.inherited ? "#f6f1e8" : "#DCF5EC"}
+        color={sizeClass.inherited ? "#5c7069" : "#117B63"}
       >
         <span className="sr-only">Klasa wielkości:</span>{" "}
         {sizeClass.inherited ? `${label} · dziedziczona` : label}
@@ -319,8 +312,8 @@ function CategoryRow({
       pr="12px"
       pl={`${12 + depth * INDENT_PX}px`}
       borderBottom="1px solid"
-      borderColor="#F1F5F9"
-      _hover={{ bg: "#F8FAFC" }}
+      borderColor="#f6f1e8"
+      _hover={{ bg: "#f6f1e8" }}
     >
       <Box flex="1" minW="160px">
         {childCount > 0 ? (
@@ -328,21 +321,21 @@ function CategoryRow({
             type="button"
             aria-expanded={isOpen}
             onClick={onToggle}
-            style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 500, color: "#1E293B" }}
+            style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 500, color: "#1e2e27" }}
           >
-            <Box as="span" aria-hidden="true" w="16px" color="#64748B" textAlign="center">
+            <Box as="span" aria-hidden="true" w="16px" color="#5c7069" textAlign="center">
               {isOpen ? "▾" : "▸"}
             </Box>
             {category.name}
           </button>
         ) : (
-          <Text as="span" fontWeight="500" color="#1E293B" pl="22px">
+          <Text as="span" fontWeight="500" color="#1e2e27" pl="22px">
             {category.name}
           </Text>
         )}
       </Box>
       <SizeClassTag sizeClass={sizeClass} />
-      <Text as="span" fontSize="12px" color="#64748B" minW="120px">
+      <Text as="span" fontSize="12px" color="#5c7069" minW="120px">
         {metaLabel(childCount, category.product_count)}
       </Text>
       {isAdmin && (
@@ -380,7 +373,7 @@ function CategoryRow({
           <Button
             variant="ghost"
             size="sm"
-            color="#DC2626"
+            color="#b23b3b"
             aria-label={`Usuń ${category.name}`}
             disabled={hasProducts}
             title={lockedTitle}

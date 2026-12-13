@@ -69,21 +69,21 @@ describe("UserScenesPage", () => {
   it("renders heading, description and filters with counts (aria-pressed)", async () => {
     renderPage();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "User scenes" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Sceny użytkowników" })).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Scenes created by users. Images are not moderated automatically — block a scene to hide it everywhere.",
+        "Sceny tworzone przez użytkowników. Obrazy nie są moderowane automatycznie — zablokuj scenę, aby ukryć ją wszędzie.",
       ),
     ).toBeInTheDocument();
-    const all = await screen.findByRole("button", { name: "All (128)" });
+    const all = await screen.findByRole("button", { name: "Wszystkie (128)" });
     expect(all).toHaveAttribute("aria-pressed", "true");
-    const blocked = screen.getByRole("button", { name: "Blocked (3)" });
+    const blocked = screen.getByRole("button", { name: "Zablokowane (3)" });
     expect(blocked).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: "Active (125)" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Aktywne (125)" })).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(blocked);
     await waitFor(() => expect(scenesApi.getAdminUserScenes).toHaveBeenLastCalledWith(true, 1));
-    expect(screen.getByRole("button", { name: "Blocked (3)" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Zablokowane (3)" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("table row shows name, role, owner, usage, date and status", async () => {
@@ -92,19 +92,19 @@ describe("UserScenesPage", () => {
     const row = (await screen.findByText("Ognisko na plaży")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Rola: gospodarz")).toBeInTheDocument();
     expect(within(row).getByText("Anna Kowalska")).toBeInTheDocument();
-    expect(within(row).getByText("2 groups, 1 term")).toBeInTheDocument();
-    expect(within(row).getByText("2026-12-01")).toBeInTheDocument();
-    expect(within(row).getByText("Active")).toBeInTheDocument();
-    expect(within(row).getByRole("button", { name: "Block" })).toBeInTheDocument();
+    expect(within(row).getByText("2 grupy, 1 termin")).toBeInTheDocument();
+    expect(within(row).getByText("01.12.2026")).toBeInTheDocument();
+    expect(within(row).getByText("Aktywna")).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Zablokuj" })).toBeInTheDocument();
 
     const unused = screen.getByText("Wieczór gier").closest("tr") as HTMLElement;
     expect(within(unused).getByText("—")).toBeInTheDocument();
     expect(within(unused).queryByText(/^Rola:/)).not.toBeInTheDocument();
 
     const blocked = screen.getByText("Kuchnia").closest("tr") as HTMLElement;
-    expect(within(blocked).getByText("1 group")).toBeInTheDocument();
-    expect(within(blocked).getByText("Blocked")).toBeInTheDocument();
-    expect(within(blocked).getByRole("button", { name: "Unblock" })).toBeInTheDocument();
+    expect(within(blocked).getByText("1 grupa")).toBeInTheDocument();
+    expect(within(blocked).getByText("Zablokowana")).toBeInTheDocument();
+    expect(within(blocked).getByRole("button", { name: "Odblokuj" })).toBeInTheDocument();
   });
 
   it("Block opens confirm with usage body, confirm calls setUserSceneBlocked(true)", async () => {
@@ -112,20 +112,20 @@ describe("UserScenesPage", () => {
     renderPage();
 
     const row = (await screen.findByText("Ognisko na plaży")).closest("tr") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Block" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Zablokuj" }));
 
     const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText("Block this scene?")).toBeInTheDocument();
+    expect(within(dialog).getByText("Zablokować scenę?")).toBeInTheDocument();
     expect(
       within(dialog).getByText(
-        "„Ognisko na plaży” by Anna Kowalska is used in 2 groups and 1 term. They will show the group or default scene instead. The owner sees it as blocked and cannot assign it.",
+        "Scena „Ognisko na plaży” (Anna Kowalska) jest używana w: 2 grupy i 1 termin. Pokażą one zamiast niej scenę grupy albo domyślną. Właściciel zobaczy ją jako zablokowaną i nie przypisze jej ponownie.",
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Anuluj" })).toBeInTheDocument();
     expect(scenesApi.setUserSceneBlocked).not.toHaveBeenCalled();
 
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Block" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Zablokuj" }));
     });
 
     expect(scenesApi.setUserSceneBlocked).toHaveBeenCalledWith(BEACH.id, true);
@@ -136,12 +136,12 @@ describe("UserScenesPage", () => {
     renderPage();
 
     const row = (await screen.findByText("Wieczór gier")).closest("tr") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: "Block" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Zablokuj" }));
 
     const dialog = await screen.findByRole("alertdialog");
     expect(
       within(dialog).getByText(
-        "„Wieczór gier” by Piotr Nowak is not used anywhere. The owner sees it as blocked and cannot assign it.",
+        "Scena „Wieczór gier” (Piotr Nowak) nie jest nigdzie używana. Właściciel zobaczy ją jako zablokowaną i nie przypisze jej ponownie.",
       ),
     ).toBeInTheDocument();
   });
@@ -152,7 +152,7 @@ describe("UserScenesPage", () => {
 
     const row = (await screen.findByText("Kuchnia")).closest("tr") as HTMLElement;
     await act(async () => {
-      fireEvent.click(within(row).getByRole("button", { name: "Unblock" }));
+      fireEvent.click(within(row).getByRole("button", { name: "Odblokuj" }));
     });
 
     expect(scenesApi.setUserSceneBlocked).toHaveBeenCalledWith(KITCHEN.id, false);

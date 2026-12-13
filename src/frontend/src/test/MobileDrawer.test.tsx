@@ -74,12 +74,12 @@ function renderDrawer(onClose: () => void) {
 }
 
 describe("MobileDrawer plugin items", () => {
-  it("shows the Pluginy section for an admin and closes the drawer on a click", async () => {
+  it("shows the plugin items in the Konfiguracja section for an admin and closes the drawer on a click", async () => {
     mockPermissions(["ADMIN"]);
     const onClose = vi.fn();
     renderDrawer(onClose);
 
-    const group = await screen.findByRole("group", { name: "Pluginy" });
+    const group = await screen.findByRole("group", { name: "Konfiguracja" });
     const link = screen.getByRole("link", { name: "Sceny" });
     expect(group).toContainElement(link);
     expect(link).toHaveAttribute("href", "/admin/plugins/scenes/");
@@ -92,8 +92,8 @@ describe("MobileDrawer plugin items", () => {
     mockPermissions([]);
     renderDrawer(vi.fn());
 
-    await screen.findByRole("link", { name: "Products" });
-    expect(screen.queryByRole("group", { name: "Pluginy" })).not.toBeInTheDocument();
+    await screen.findByRole("link", { name: "Rzeczy" });
+    expect(screen.queryByRole("group", { name: "Konfiguracja" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Sceny" })).not.toBeInTheDocument();
   });
 });
@@ -103,35 +103,35 @@ describe("MobileDrawer admin items", () => {
     mockPermissions(["ADMIN"]);
     const admin = renderDrawer(vi.fn());
 
-    const link = await screen.findByRole("link", { name: "Plans" });
+    const link = await screen.findByRole("link", { name: "Plany kont" });
     expect(link).toHaveAttribute("href", "/admin/plans");
     const labels = screen.getAllByRole("link").map((item) => item.textContent?.trim());
-    const plans = labels.indexOf("Plans");
-    expect(labels.slice(plans - 1, plans + 2)).toEqual(["Points", "Plans", "Settings"]);
+    const plans = labels.indexOf("Plany kont");
+    expect(labels.slice(plans - 1, plans + 2)).toEqual(["Punkty", "Plany kont", "Ustawienia"]);
     admin.unmount();
 
     mockPermissions(["PLUGIN_MANAGEMENT"]);
     renderDrawer(vi.fn());
-    await screen.findByRole("link", { name: "Products" });
-    expect(screen.queryByRole("link", { name: "Plans" })).not.toBeInTheDocument();
+    await screen.findByRole("link", { name: "Rzeczy" });
+    expect(screen.queryByRole("link", { name: "Plany kont" })).not.toBeInTheDocument();
   });
 
   it("User scenes nav entry after Settings for admins", async () => {
     mockPermissions(["ADMIN"]);
     renderDrawer(vi.fn());
 
-    const link = await screen.findByRole("link", { name: "User scenes" });
+    const link = await screen.findByRole("link", { name: "Sceny użytkowników" });
     expect(link).toHaveAttribute("href", "/admin/user-scenes");
     const labels = screen.getAllByRole("link").map((item) => item.textContent?.trim());
-    expect(labels[labels.indexOf("Settings") + 1]).toBe("User scenes");
+    expect(labels[labels.indexOf("Terminy") + 1]).toBe("Sceny użytkowników");
   });
 
   it("hides User scenes without admin", async () => {
     mockPermissions(["PLUGIN_MANAGEMENT"]);
     renderDrawer(vi.fn());
 
-    await screen.findByRole("link", { name: "Products" });
-    expect(screen.queryByRole("link", { name: "User scenes" })).not.toBeInTheDocument();
+    await screen.findByRole("link", { name: "Rzeczy" });
+    expect(screen.queryByRole("link", { name: "Sceny użytkowników" })).not.toBeInTheDocument();
   });
 
   it("Zgłoszenia with the counter and Zablokowane konta for admins, no counter at 0", async () => {

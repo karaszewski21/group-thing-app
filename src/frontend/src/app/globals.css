@@ -68,6 +68,10 @@
   max-width: 1200px;
   margin-inline: auto;
 }
+/* The admin panel uses the whole window: sidebar at the left edge. */
+#root:has(> [data-admin-shell]) {
+  max-width: none;
+}
 
 /* Search tiles: without transparency the gradient over a scene avatar
  * becomes a solid dark band behind the text. */

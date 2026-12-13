@@ -35,7 +35,7 @@ export function ConfirmDialog({
   onConfirm,
   title,
   message,
-  confirmLabel = "Delete",
+  confirmLabel = "Usuń",
   loading = false,
   error = null,
 }: ConfirmDialogProps) {
@@ -49,7 +49,7 @@ export function ConfirmDialog({
     >
       <DialogBackdrop />
       <DialogPositioner>
-        <DialogContent>
+        <DialogContent borderRadius="24px">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
@@ -59,9 +59,9 @@ export function ConfirmDialog({
               <Box
                 mt="12px"
                 p="12px"
-                bg="#FEE2E2"
-                color="#991B1B"
-                borderRadius="8px"
+                bg="#f6e4e2"
+                color="#b23b3b"
+                borderRadius="12px"
                 fontSize="13px"
                 aria-live="polite"
               >
@@ -72,7 +72,7 @@ export function ConfirmDialog({
           <DialogFooter>
             <Flex gap="12px">
               <Button variant="outline" onClick={onClose} disabled={loading}>
-                Cancel
+                Anuluj
               </Button>
               <Button
                 colorPalette="red"
@@ -83,7 +83,7 @@ export function ConfirmDialog({
               </Button>
             </Flex>
           </DialogFooter>
-          <DialogCloseTrigger />
+          <DialogCloseTrigger aria-label="Zamknij" />
         </DialogContent>
       </DialogPositioner>
     </DialogRoot>

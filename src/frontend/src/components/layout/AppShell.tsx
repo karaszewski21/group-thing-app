@@ -1,4 +1,3 @@
-import { Box, Flex } from "@chakra-ui/react";
 import { useState } from "react";
 import { Header } from "./Header";
 import { MobileDrawer } from "./MobileDrawer";
@@ -8,19 +7,19 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
+/** The admin panel's frame: the side menu (a drawer behind ☰ on a phone) and
+ * the page on the cream background, at most 1000 px wide. */
 export function AppShell({ children }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
-    <Flex minH="100vh">
+    <div data-admin-shell className="flex min-h-screen bg-[#fbf8f3] text-ink">
       <Sidebar />
       <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
-      <Flex direction="column" flex="1" overflow="auto">
+      <div className="flex min-w-0 flex-1 flex-col">
         <Header onMenuOpen={() => setDrawerOpen(true)} />
-        <Box as="main" flex="1" px={{ base: "16px", md: "40px" }} py="32px">
-          {children}
-        </Box>
-      </Flex>
-    </Flex>
+        <main className="w-full max-w-250 flex-1 px-3.5 pt-4 pb-8 md:px-10 md:pt-8">{children}</main>
+      </div>
+    </div>
   );
 }

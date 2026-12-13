@@ -131,9 +131,8 @@ describe("Sidebar with plugin menu items", () => {
     );
 
     // Hardcoded items should be present immediately
-    expect(screen.getByText("Products")).toBeInTheDocument();
-    expect(screen.getByText("Panel")).toBeInTheDocument();
-    expect(screen.getByText("Plugins")).toBeInTheDocument();
+    expect(screen.getByText("Rzeczy")).toBeInTheDocument();
+    expect(screen.getByText("Pluginy")).toBeInTheDocument();
 
     // Plugin-contributed menu items appear after loading
     expect(await screen.findByText("Warehouse")).toBeInTheDocument();
@@ -163,7 +162,7 @@ describe("ProductDetailPage", () => {
     expect(screen.getByText("WHP-001")).toBeInTheDocument();
 
     // Tab navigation: Details tab plus plugin tabs
-    expect(screen.getByRole("tab", { name: /details/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /szczegóły/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /insights/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /stock/i })).toBeInTheDocument();
 
@@ -184,8 +183,8 @@ describe("ProductListPage with plugin filters", () => {
       </PluginProvider>,
     );
 
-    // Product data loads
-    expect(await screen.findByText("Wireless Headphones Pro")).toBeInTheDocument();
+    // Product data loads (in the phone card list and the desktop table)
+    expect((await screen.findAllByText("Wireless Headphones Pro")).length).toBeGreaterThan(0);
 
     // Plugin filters are native controls built from filterKey/filterType
     expect(await screen.findByPlaceholderText("Warehouse Filter")).toBeInTheDocument();
@@ -242,7 +241,7 @@ describe("ProductDetailPage with no plugins", () => {
     expect(await screen.findByRole("heading", { name: "Wireless Headphones Pro" })).toBeInTheDocument();
 
     // Only Details tab should exist, no plugin tabs
-    expect(screen.getByRole("tab", { name: /details/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /szczegóły/i })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /insights/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /stock/i })).not.toBeInTheDocument();
 
@@ -273,12 +272,12 @@ describe("PluginListPage", () => {
     expect(screen.getByText("http://localhost:3001")).toBeInTheDocument();
 
     // Column headers
-    expect(screen.getByText("Name")).toBeInTheDocument();
-    expect(screen.getByText("Version")).toBeInTheDocument();
+    expect(screen.getByText("Nazwa")).toBeInTheDocument();
+    expect(screen.getByText("Wersja")).toBeInTheDocument();
     expect(screen.getByText("URL")).toBeInTheDocument();
-    expect(screen.getByText("Enabled")).toBeInTheDocument();
+    expect(screen.getByText("Włączony")).toBeInTheDocument();
 
     // Add Plugin button
-    expect(screen.getByRole("link", { name: /add plugin/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /dodaj plugin/i })).toBeInTheDocument();
   });
 });

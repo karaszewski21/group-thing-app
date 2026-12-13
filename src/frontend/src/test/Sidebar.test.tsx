@@ -84,53 +84,53 @@ describe("Sidebar ADMIN gating", () => {
   it("shows Categories nav item only for ADMIN principals", () => {
     mockAuth(["ADMIN"]);
     const admin = renderSidebar();
-    expect(screen.getByText("Categories")).toBeInTheDocument();
+    expect(screen.getByText("Kategorie")).toBeInTheDocument();
     admin.unmount();
 
     mockAuth(["PLUGIN_MANAGEMENT"]);
     const pluginOnly = renderSidebar();
-    expect(screen.queryByText("Categories")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kategorie")).not.toBeInTheDocument();
     pluginOnly.unmount();
 
     mockAuth([]);
     const neither = renderSidebar();
-    expect(screen.queryByText("Categories")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kategorie")).not.toBeInTheDocument();
     neither.unmount();
   });
 
   it("shows the Points nav item linking to /admin/points only for ADMIN principals", () => {
     mockAuth(["ADMIN"]);
     const admin = renderSidebar();
-    expect(screen.getByText("Points").closest("a")).toHaveAttribute("href", "/admin/points");
+    expect(screen.getByText("Punkty").closest("a")).toHaveAttribute("href", "/admin/points");
     admin.unmount();
 
     mockAuth(["PLUGIN_MANAGEMENT"]);
     const pluginOnly = renderSidebar();
-    expect(screen.queryByText("Points")).not.toBeInTheDocument();
+    expect(screen.queryByText("Punkty")).not.toBeInTheDocument();
     pluginOnly.unmount();
 
     mockAuth([]);
     renderSidebar();
-    expect(screen.queryByText("Points")).not.toBeInTheDocument();
+    expect(screen.queryByText("Punkty")).not.toBeInTheDocument();
   });
 
   it("shows the Plans nav item between Points and Settings, linking to /admin/plans, only for ADMIN principals", () => {
     mockAuth(["ADMIN"]);
     const admin = renderSidebar();
     const labels = Array.from(admin.container.querySelectorAll("a"), (link) => link.textContent?.trim());
-    const plans = labels.indexOf("Plans");
-    expect(labels.slice(plans - 1, plans + 2)).toEqual(["Points", "Plans", "Settings"]);
-    expect(screen.getByText("Plans").closest("a")).toHaveAttribute("href", "/admin/plans");
+    const plans = labels.indexOf("Plany kont");
+    expect(labels.slice(plans - 1, plans + 2)).toEqual(["Punkty", "Plany kont", "Ustawienia"]);
+    expect(screen.getByText("Plany kont").closest("a")).toHaveAttribute("href", "/admin/plans");
     admin.unmount();
 
     mockAuth(["PLUGIN_MANAGEMENT"]);
     const pluginOnly = renderSidebar();
-    expect(screen.queryByText("Plans")).not.toBeInTheDocument();
+    expect(screen.queryByText("Plany kont")).not.toBeInTheDocument();
     pluginOnly.unmount();
 
     mockAuth([]);
     renderSidebar();
-    expect(screen.queryByText("Plans")).not.toBeInTheDocument();
+    expect(screen.queryByText("Plany kont")).not.toBeInTheDocument();
   });
 
   it("shows the Settings nav item right after Plans, linking to /admin/settings, only for ADMIN principals", () => {
@@ -138,26 +138,26 @@ describe("Sidebar ADMIN gating", () => {
     const admin = renderSidebar();
     // The sidebar is hidden below `md`, so its links are not in the accessibility tree.
     const labels = Array.from(admin.container.querySelectorAll("a"), (link) => link.textContent?.trim());
-    expect(labels[labels.indexOf("Plans") + 1]).toBe("Settings");
-    expect(screen.getByText("Settings").closest("a")).toHaveAttribute("href", "/admin/settings");
+    expect(labels[labels.indexOf("Plany kont") + 1]).toBe("Ustawienia");
+    expect(screen.getByText("Ustawienia").closest("a")).toHaveAttribute("href", "/admin/settings");
     admin.unmount();
 
     mockAuth(["PLUGIN_MANAGEMENT"]);
     renderSidebar();
-    expect(screen.queryByText("Settings")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ustawienia")).not.toBeInTheDocument();
   });
 
   it("User scenes nav entry after Settings for admins", () => {
     mockAuth(["ADMIN"]);
     const admin = renderSidebar();
     const labels = Array.from(admin.container.querySelectorAll("a"), (link) => link.textContent?.trim());
-    expect(labels[labels.indexOf("Settings") + 1]).toBe("User scenes");
-    expect(screen.getByText("User scenes").closest("a")).toHaveAttribute("href", "/admin/user-scenes");
+    expect(labels[labels.indexOf("Terminy") + 1]).toBe("Sceny użytkowników");
+    expect(screen.getByText("Sceny użytkowników").closest("a")).toHaveAttribute("href", "/admin/user-scenes");
     admin.unmount();
 
     mockAuth(["PLUGIN_MANAGEMENT"]);
     renderSidebar();
-    expect(screen.queryByText("User scenes")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sceny użytkowników")).not.toBeInTheDocument();
   });
 
   it("shows Plugins NavItem and PluginMenuItems sub-items for PLUGIN_MANAGEMENT-only principal", () => {
@@ -165,7 +165,7 @@ describe("Sidebar ADMIN gating", () => {
     mockPlugins(PLUGIN_MENU_ITEMS);
     renderSidebar();
 
-    expect(screen.getByText("Plugins")).toBeInTheDocument();
+    expect(screen.getByText("Pluginy")).toBeInTheDocument();
     expect(screen.getByText("Warehouse")).toBeInTheDocument();
   });
 
@@ -174,7 +174,7 @@ describe("Sidebar ADMIN gating", () => {
     mockPlugins(PLUGIN_MENU_ITEMS);
     renderSidebar();
 
-    expect(screen.getByText("Plugins")).toBeInTheDocument();
+    expect(screen.getByText("Pluginy")).toBeInTheDocument();
     expect(screen.getByText("Warehouse")).toBeInTheDocument();
   });
 
@@ -183,8 +183,8 @@ describe("Sidebar ADMIN gating", () => {
     mockPlugins(PLUGIN_MENU_ITEMS);
     renderSidebar();
 
-    expect(screen.queryByText("Categories")).not.toBeInTheDocument();
-    expect(screen.queryByText("Plugins")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kategorie")).not.toBeInTheDocument();
+    expect(screen.queryByText("Pluginy")).not.toBeInTheDocument();
     expect(screen.queryByText("Warehouse")).not.toBeInTheDocument();
   });
 
@@ -198,7 +198,7 @@ describe("Sidebar ADMIN gating", () => {
     expect(reports?.querySelector("[data-counter]")).toHaveTextContent("3");
     const hrefs = links.map((link) => link.getAttribute("href"));
     const at = hrefs.indexOf("/admin/chat-reports");
-    expect(hrefs.slice(at, at + 3)).toEqual(["/admin/chat-reports", "/admin/chat-bans", "/admin/points"]);
+    expect(hrefs.slice(at, at + 3)).toEqual(["/admin/chat-reports", "/admin/chat-bans", "/admin/groups"]);
     expect(links[at + 1]).toHaveTextContent("Zablokowane konta");
     admin.unmount();
 

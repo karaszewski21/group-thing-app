@@ -53,11 +53,10 @@ describe("Frontend Foundation", () => {
       </AppShell>,
     );
     // Sidebar nav is hidden at base breakpoint (mobile-first) but present in DOM
-    expect(screen.getByRole("navigation", { name: "Main navigation", hidden: true })).toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Panel admina", hidden: true })).toBeInTheDocument();
     expect(screen.getByText("Gooo")).toBeInTheDocument();
-    expect(screen.getByText("Panel admina")).toBeInTheDocument();
-    expect(screen.getByText("Products")).toBeInTheDocument();
-    expect(screen.getByText("Panel")).toBeInTheDocument();
+    expect(screen.getAllByText("Panel admina").length).toBeGreaterThan(0);
+    expect(screen.getByText("Rzeczy")).toBeInTheDocument();
     expect(screen.getByText("page content")).toBeInTheDocument();
   });
 
@@ -70,7 +69,7 @@ describe("Frontend Foundation", () => {
     );
     expect(container).toBeTruthy();
     expect(screen.getByText("routed content")).toBeInTheDocument();
-    // Breadcrumb should show "Products" for /products route
-    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument();
+    // The phone top bar names the section: the sidebar link plus the bar title.
+    expect(screen.getAllByText("Rzeczy")).toHaveLength(2);
   });
 });

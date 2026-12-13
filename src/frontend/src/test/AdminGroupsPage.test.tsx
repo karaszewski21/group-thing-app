@@ -76,10 +76,10 @@ describe("AdminGroupsPage", () => {
     expect(screen.getByText("Jan Kowalski")).toBeInTheDocument();
     expect(screen.getByText("(jan@example.com)")).toBeInTheDocument();
     expect(screen.getByText("Krąg Bez Lidera")).toBeInTheDocument();
-    expect(screen.getByText("No organizer")).toBeInTheDocument();
-    expect(screen.getByText("Showing 2 of 2 circles")).toBeInTheDocument();
+    expect(screen.getByText("Brak organizatora")).toBeInTheDocument();
+    expect(screen.getByText("2 z 2 grup")).toBeInTheDocument();
     expect(groupsApi.getGroupsForModeration).toHaveBeenCalledWith(1, false);
-    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Strony" })).not.toBeInTheDocument();
   });
 
   it("pages through circles with Next", async () => {
@@ -87,11 +87,11 @@ describe("AdminGroupsPage", () => {
 
     renderPage();
 
-    expect(await screen.findByText("Page 1 of 3 · 45 total")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Strona 1 z 3 · razem 45")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Następna" }));
 
     await waitFor(() => expect(groupsApi.getGroupsForModeration).toHaveBeenLastCalledWith(2, false));
-    expect(await screen.findByText("Page 2 of 3 · 45 total")).toBeInTheDocument();
+    expect(await screen.findByText("Strona 2 z 3 · razem 45")).toBeInTheDocument();
   });
 
   it("renders EmptyState when there are no circles", async () => {
@@ -99,7 +99,7 @@ describe("AdminGroupsPage", () => {
 
     renderPage();
 
-    expect(await screen.findByText("No circles found")).toBeInTheDocument();
+    expect(await screen.findByText("Brak grup")).toBeInTheDocument();
   });
 
   it("shows the backend error message when the request fails", async () => {
@@ -118,20 +118,20 @@ describe("AdminGroupsPage", () => {
     renderPage();
 
     expect(await screen.findByText("Krąg Sportowy")).toBeInTheDocument();
-    expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Active" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("columnheader", { name: "Akcje" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aktywne" })).toHaveAttribute("aria-pressed", "true");
 
-    fireEvent.click(screen.getByRole("button", { name: "Deleted" }));
+    fireEvent.click(screen.getByRole("button", { name: "Usunięte" }));
 
     await waitFor(() => expect(groupsApi.getGroupsForModeration).toHaveBeenLastCalledWith(1, true));
-    expect(await screen.findByRole("columnheader", { name: "Deleted at" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Deleted by" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Deleted" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("columnheader", { name: "Usunięto" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Usunął(-ęła)" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Akcje" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Usunięte" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText(localWallClock("2026-10-14T09:12:00Z"))).toBeInTheDocument();
     expect(screen.getByText("Anna Nowak")).toBeInTheDocument();
-    expect(screen.getByText("Unknown")).toBeInTheDocument();
-    expect(screen.getByText("Showing 2 of 2 deleted circles")).toBeInTheDocument();
+    expect(screen.getByText("Nieznane")).toBeInTheDocument();
+    expect(screen.getByText("2 z 2 usuniętych grup")).toBeInTheDocument();
   });
 
   it("toggling while the next listing loads shows Loading... instead of the previous view's rows", async () => {
@@ -142,9 +142,9 @@ describe("AdminGroupsPage", () => {
     renderPage();
     expect(await screen.findByText("Krąg Sportowy")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Deleted" }));
+    fireEvent.click(screen.getByRole("button", { name: "Usunięte" }));
 
-    expect(await screen.findByText("Loading...")).toBeInTheDocument();
+    expect(await screen.findByText("Ładowanie…")).toBeInTheDocument();
     expect(screen.queryByText("Krąg Sportowy")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Restore/ })).not.toBeInTheDocument();
   });
@@ -156,8 +156,8 @@ describe("AdminGroupsPage", () => {
     vi.mocked(groupsApi.restoreGroup).mockResolvedValue(undefined);
 
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Deleted" }));
-    const restoreButton = await screen.findByRole("button", { name: "Restore Krąg Sportowy" });
+    fireEvent.click(await screen.findByRole("button", { name: "Usunięte" }));
+    const restoreButton = await screen.findByRole("button", { name: "Przywróć: Krąg Sportowy" });
     const callsBefore = vi.mocked(groupsApi.getGroupsForModeration).mock.calls.length;
 
     vi.mocked(groupsApi.getGroupsForModeration).mockImplementation(async (_page, deleted) =>
@@ -166,9 +166,9 @@ describe("AdminGroupsPage", () => {
     fireEvent.click(restoreButton);
 
     expect(groupsApi.restoreGroup).toHaveBeenCalledWith("1");
-    expect(await screen.findByText("No deleted circles")).toBeInTheDocument();
+    expect(await screen.findByText("Brak usuniętych grup")).toBeInTheDocument();
     expect(vi.mocked(groupsApi.getGroupsForModeration).mock.calls.length).toBeGreaterThan(callsBefore);
-    expect(screen.getByRole("button", { name: "Deleted" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Usunięte" })).toHaveFocus();
   });
 
   it("restore error shows role=alert in the row", async () => {
@@ -178,11 +178,11 @@ describe("AdminGroupsPage", () => {
     );
 
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Deleted" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Restore Krąg Sportowy" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Usunięte" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Przywróć: Krąg Sportowy" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Group is not deleted.");
-    expect(screen.getByRole("button", { name: "Restore Krąg Sportowy" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Przywróć: Krąg Sportowy" })).toBeEnabled();
   });
 
   it("Deleted empty state shows No deleted circles", async () => {
@@ -191,9 +191,9 @@ describe("AdminGroupsPage", () => {
     );
 
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Deleted" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Usunięte" }));
 
-    expect(await screen.findByText("No deleted circles")).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Group status" })).toBeInTheDocument();
+    expect(await screen.findByText("Brak usuniętych grup")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Status grup" })).toBeInTheDocument();
   });
 });

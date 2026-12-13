@@ -38,14 +38,14 @@ describe("ConfirmDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("existing callers that don't pass `error` (e.g. ProductListPage's delete flow) are unaffected: no banner renders and Cancel still closes the dialog", () => {
+  it("existing callers that don't pass `error` (e.g. ProductListPage's delete flow) are unaffected: no banner renders and Anuluj still closes the dialog", () => {
     const { onClose } = renderDialog();
 
     expect(
       screen.queryByText(/product\(s\) still use this category/i),
     ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Anuluj" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

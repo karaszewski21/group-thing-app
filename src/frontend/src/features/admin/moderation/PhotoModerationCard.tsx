@@ -1,43 +1,48 @@
-import { Box, Button, HStack, Image, Text } from "@chakra-ui/react";
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { ModerationQueueEntry, ModerationSubjectType } from "../../../api/moderation";
 import type { ModerationStatus } from "../../../api/products";
 import dayjs from "../../../utils/dayjs";
 import { ConfirmDialog } from "../../../components/shared/ConfirmDialog";
 
-const STATUS_LABELS: Record<ModerationStatus, string> = {
-  APPROVED: "Approved",
-  NEEDS_REVIEW: "Needs review",
-  PENDING: "Pending",
-  REJECTED: "Rejected",
+const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+
+const STATUS_CHIPS: Record<ModerationStatus, { label: string; tone: string }> = {
+  APPROVED: { label: "Zatwierdzone", tone: "bg-primary-soft text-primary-fg" },
+  NEEDS_REVIEW: { label: "Do sprawdzenia", tone: "bg-[#ffe3cf] text-[#8a3704]" },
+  PENDING: { label: "Oczekuje", tone: "bg-[#ece5da] text-ink-soft" },
+  REJECTED: { label: "Odrzucone", tone: "bg-danger-soft text-danger" },
 };
 
 const MEDIA_KIND_LABELS: Record<NonNullable<ModerationQueueEntry["media_kind"]>, string> = {
   LOGO: "Logo",
-  AVATAR: "Avatar",
-  COVER: "Cover",
-  GALLERY: "Gallery",
+  AVATAR: "Awatar",
+  COVER: "Baner",
+  GALLERY: "Galeria",
 };
 
 const TITLES: Record<ModerationSubjectType, (entry: ModerationQueueEntry) => string> = {
   PHOTO: (entry) => entry.product_name,
-  MEDIA: (entry) =>
-    entry.media_kind
-      ? `Page · ${entry.product_name} · ${MEDIA_KIND_LABELS[entry.media_kind]}`
-      : `Page · ${entry.product_name}`,
+  MEDIA: (entry) => (entry.media_kind ? `${MEDIA_KIND_LABELS[entry.media_kind]} · ${entry.product_name}` : entry.product_name),
+};
+
+const KIND_LABELS: Record<ModerationSubjectType, string> = {
+  PHOTO: "Rzecz",
+  MEDIA: "Strona",
 };
 
 function formatScores(scores: Record<string, number> | null): string {
-  if (!scores) return "No model score";
+  if (!scores) return "Bez oceny modelu";
   return Object.entries(scores)
     .sort(([, a], [, b]) => b - a)
     .map(([label, score]) => `${label} ${score.toFixed(2)}`)
     .join(" · ");
 }
 
-/** One uploaded photo with its status, model scores and the admin's
- * actions: Approve/Reject (each offered only when it changes the status)
- * and a confirmed, irreversible Delete. */
+/** One uploaded photo as a grid card: the photo with its status chip, what it
+ * shows, when, the model scores and the admin's actions — Zatwierdź/Odrzuć
+ * (each offered only when it changes the status) and a confirmed,
+ * irreversible delete. */
 export function PhotoModerationCard({
   entry,
   onDecide,
@@ -76,45 +81,61 @@ export function PhotoModerationCard({
     }
   }
 
+  const chip = STATUS_CHIPS[entry.status];
   return (
-    <Box as="li" listStyleType="none" border="1px solid" borderColor="#E2E8F0" borderRadius="12px" bg="white" p="16px">
-      <HStack align="flex-start" gap="16px">
+    <li className="flex flex-col overflow-hidden rounded-[20px] border border-line bg-paper">
+      <div className="relative aspect-square bg-[#f6f1e8]">
         {entry.photo_url && (
-          <Image src={entry.photo_url} alt={`Photo of ${title}`} boxSize="120px" objectFit="cover" borderRadius="8px" />
+          // eslint-disable-next-line @next/next/no-img-element -- storage URL of a photo under review
+          <img src={entry.photo_url} alt={`Zdjęcie: ${title}`} className="absolute inset-0 size-full object-cover" />
         )}
-        <Box flex="1" minW="0">
-          <Text fontSize="12px" fontWeight="600" color="brand.500" textTransform="uppercase">
-            {STATUS_LABELS[entry.status]}
-          </Text>
-          <Text fontWeight="600" color="#0F172A">
-            {title}
-          </Text>
-          <Text fontSize="12px" color="#64748B" mt="8px">
-            {formatScores(entry.scores)}
-            {entry.model_id ? ` (${entry.model_id})` : ""} · {dayjs(entry.submitted_at).format("DD.MM.YYYY HH:mm")}
-          </Text>
-          {error && (
-            <Text role="alert" fontSize="13px" color="red.500" mt="4px">
-              {error}
-            </Text>
-          )}
-        </Box>
-        <HStack gap="8px">
-          {entry.status !== "APPROVED" && (
-            <Button size="sm" colorPalette="green" disabled={busy} onClick={() => void decide("APPROVED")}>
-              Approve
-            </Button>
-          )}
-          {entry.status !== "REJECTED" && (
-            <Button size="sm" colorPalette="red" variant="outline" disabled={busy} onClick={() => void decide("REJECTED")}>
-              Reject
-            </Button>
-          )}
-          <Button size="sm" colorPalette="red" variant="ghost" disabled={busy} onClick={() => setConfirmingDelete(true)}>
-            Delete
-          </Button>
-        </HStack>
-      </HStack>
+        <span className={`absolute top-2 left-2 rounded-full px-2.5 py-1 text-[11.5px] font-extrabold ${chip.tone}`}>{chip.label}</span>
+      </div>
+      <div className="flex flex-col gap-0.5 px-3 pt-2.5 pb-1">
+        <p className="truncate text-sm font-extrabold text-ink">{title}</p>
+        <p className="text-xs text-ink-soft">
+          {KIND_LABELS[entry.subject_type]} · {dayjs(entry.submitted_at).format("DD.MM.YYYY HH:mm")}
+        </p>
+        <p className="truncate text-xs font-bold text-ink-soft" title={entry.model_id ?? undefined}>
+          {formatScores(entry.scores)}
+        </p>
+        {error && (
+          <p role="alert" className="text-[12.5px] font-semibold text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="mt-auto flex gap-1.5 px-3 pt-2 pb-3">
+        {entry.status !== "APPROVED" && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void decide("APPROVED")}
+            className={`min-h-9 flex-1 rounded-full bg-primary text-[13px] font-extrabold text-on-primary disabled:opacity-60 ${FOCUS_RING}`}
+          >
+            Zatwierdź
+          </button>
+        )}
+        {entry.status !== "REJECTED" && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void decide("REJECTED")}
+            className={`min-h-9 flex-1 rounded-full border-[1.5px] border-line bg-paper text-[13px] font-extrabold text-ink hover:border-line-strong disabled:opacity-60 ${FOCUS_RING}`}
+          >
+            Odrzuć
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setConfirmingDelete(true)}
+          aria-label={`Usuń zdjęcie: ${title}`}
+          className={`flex size-9 flex-none items-center justify-center rounded-full border-[1.5px] border-danger-soft bg-paper text-danger hover:bg-danger-soft disabled:opacity-60 ${FOCUS_RING}`}
+        >
+          <Trash2 size={15} aria-hidden="true" />
+        </button>
+      </div>
       <ConfirmDialog
         open={confirmingDelete}
         onClose={() => {
@@ -122,11 +143,11 @@ export function PhotoModerationCard({
           setDeleteError(null);
         }}
         onConfirm={() => void confirmDelete()}
-        title="Delete photo"
-        message={`Delete this photo of "${title}"? It is removed from the database and storage. This action cannot be undone.`}
+        title="Usunąć zdjęcie?"
+        message={`Zdjęcie „${title}” zniknie z bazy i z magazynu plików. Tego nie da się cofnąć.`}
         loading={deleting}
         error={deleteError}
       />
-    </Box>
+    </li>
   );
 }

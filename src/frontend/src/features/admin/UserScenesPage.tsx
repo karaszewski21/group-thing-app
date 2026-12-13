@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Heading, HStack, Table, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Table, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import { PAGE_SIZE } from "../../api/pagination";
 import type { AdminUserSceneResponse, SceneUsage } from "../../api/scenes";
@@ -8,38 +8,38 @@ import { EmptyState } from "../../components/shared/EmptyState";
 import { Pagination } from "../../components/shared/Pagination";
 import { useAdminUserScenes } from "../../hooks/useAdminUserScenes";
 import dayjs from "../../utils/dayjs";
+import { pluralPl } from "../../utils/plural";
+import { AdminFilterChips } from "./AdminFilterChips";
+import { AdminPageHeader } from "./AdminPageHeader";
 import { SceneAvatar } from "../scenes/SceneAvatar";
 
 type Filter = "all" | "active" | "blocked";
 
 const FILTERS: { key: Filter; blocked: boolean | null; label: string }[] = [
-  { key: "all", blocked: null, label: "All" },
-  { key: "active", blocked: false, label: "Active" },
-  { key: "blocked", blocked: true, label: "Blocked" },
+  { key: "all", blocked: null, label: "Wszystkie" },
+  { key: "active", blocked: false, label: "Aktywne" },
+  { key: "blocked", blocked: true, label: "Zablokowane" },
 ];
 
-function plural(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
-
-/** „2 groups” and „1 term” parts, empty when the scene is not used anywhere. */
+/** „2 grupy” and „1 termin” parts, empty when the scene is not used anywhere. */
 function usageParts(usage: SceneUsage): string[] {
   const parts: string[] = [];
-  if (usage.groups > 0) parts.push(plural(usage.groups, "group"));
-  if (usage.terms > 0) parts.push(plural(usage.terms, "term"));
+  if (usage.groups > 0) parts.push(`${usage.groups} ${pluralPl(usage.groups, "grupa", "grupy", "grup")}`);
+  if (usage.terms > 0) parts.push(`${usage.terms} ${pluralPl(usage.terms, "termin", "terminy", "terminów")}`);
   return parts;
 }
 
 function blockMessage(scene: AdminUserSceneResponse) {
   const parts = usageParts(scene.usage);
-  const subject = `„${scene.name}” by ${scene.owner_name}`;
+  const subject = `Scena „${scene.name}” (${scene.owner_name})`;
+  const owner = "Właściciel zobaczy ją jako zablokowaną i nie przypisze jej ponownie.";
   return parts.length === 0
-    ? `${subject} is not used anywhere. The owner sees it as blocked and cannot assign it.`
-    : `${subject} is used in ${parts.join(" and ")}. They will show the group or default scene instead. The owner sees it as blocked and cannot assign it.`;
+    ? `${subject} nie jest nigdzie używana. ${owner}`
+    : `${subject} jest używana w: ${parts.join(" i ")}. Pokażą one zamiast niej scenę grupy albo domyślną. ${owner}`;
 }
 
 /** ADMIN-only: every user-created scene, newest first, filterable by status,
- * with Block (after a confirm naming the owner and usage) and Unblock. */
+ * with Zablokuj (after a confirm naming the owner and usage) and Odblokuj. */
 export function UserScenesPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [page, setPage] = useState(1);
@@ -88,49 +88,42 @@ export function UserScenesPage() {
   return (
     <Box>
       <Box mb="24px">
-        <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A">
-          User scenes
-        </Heading>
-        <Text fontSize="14px" color="#64748B" mt="4px">
-          Scenes created by users. Images are not moderated automatically — block a scene to hide it everywhere.
-        </Text>
+        <AdminPageHeader
+          title="Sceny użytkowników"
+          subtitle="Sceny tworzone przez użytkowników. Obrazy nie są moderowane automatycznie — zablokuj scenę, aby ukryć ją wszędzie."
+        />
       </Box>
-      <HStack gap="8px" mb="16px" flexWrap="wrap" role="group" aria-label="Scene status">
-        {FILTERS.map((f) => (
-          <Button
-            key={f.key}
-            size="sm"
-            variant={f.key === filter ? "solid" : "outline"}
-            aria-pressed={f.key === filter}
-            onClick={() => {
-              setFilter(f.key);
-              setPage(1);
-            }}
-          >
-            {`${f.label} (${data.counts[f.key]})`}
-          </Button>
-        ))}
-      </HStack>
+      <Box mb="16px">
+        <AdminFilterChips
+          label="Status scen"
+          options={FILTERS.map((f) => ({ key: f.key, label: `${f.label} (${data.counts[f.key]})` }))}
+          value={filter}
+          onChange={(key) => {
+            setFilter(key);
+            setPage(1);
+          }}
+        />
+      </Box>
       {actionError && (
-        <Box role="alert" mb="12px" p="12px" bg="#FEE2E2" borderRadius="8px" fontSize="13px" color="#991B1B">
+        <Box role="alert" mb="12px" p="12px" bg="#f6e4e2" borderRadius="12px" fontSize="13px" color="#b23b3b">
           {actionError}
         </Box>
       )}
       {error ? (
-        <Text color="red.500">Error: {error}</Text>
+        <Text color="#b23b3b">Błąd: {error}</Text>
       ) : loading ? (
-        <Text>Loading...</Text>
+        <Text color="#5c7069">Ładowanie…</Text>
       ) : scenes.length === 0 ? (
-        <EmptyState title="No user scenes" />
+        <EmptyState title="Brak scen użytkowników" />
       ) : (
         <AdminTable
-          columns={["", "Scene", "Owner", "Used in", "Created", "Status", "Actions"]}
-          footer={`Showing ${scenes.length} of ${data.total} ${data.total === 1 ? "scene" : "scenes"}`}
+          columns={["", "Scena", "Właściciel", "Używana w", "Dodano", "Status", "Akcje"]}
+          footer={`${scenes.length} z ${data.total} ${pluralPl(data.total, "sceny", "scen", "scen")}`}
         >
           {scenes.map((scene) => {
             const usage = usageParts(scene.usage);
             return (
-              <Table.Row key={scene.id} _hover={{ bg: "#F8FAFC" }}>
+              <Table.Row key={scene.id} _hover={{ bg: "#f6f1e8" }}>
                 <Table.Cell>
                   <Box w="44px" borderRadius="6px" overflow="hidden">
                     <SceneAvatar
@@ -141,25 +134,25 @@ export function UserScenesPage() {
                     />
                   </Box>
                 </Table.Cell>
-                <Table.Cell color="#1E293B">
+                <Table.Cell color="#1e2e27">
                   <Text fontWeight="600">{scene.name}</Text>
                   {scene.organizer_role && (
-                    <Text fontSize="12px" color="#64748B">
+                    <Text fontSize="12px" color="#5c7069">
                       Rola: {scene.organizer_role}
                     </Text>
                   )}
                 </Table.Cell>
-                <Table.Cell color="#334155" fontSize="13px">
+                <Table.Cell color="#1e2e27" fontSize="13px">
                   {scene.owner_name}
                 </Table.Cell>
-                <Table.Cell color="#334155" fontSize="13px">
+                <Table.Cell color="#1e2e27" fontSize="13px">
                   {usage.length > 0 ? usage.join(", ") : "—"}
                 </Table.Cell>
-                <Table.Cell color="#334155" fontSize="13px" whiteSpace="nowrap">
-                  {dayjs(scene.created_at).format("YYYY-MM-DD")}
+                <Table.Cell color="#1e2e27" fontSize="13px" whiteSpace="nowrap">
+                  {dayjs(scene.created_at).format("DD.MM.YYYY")}
                 </Table.Cell>
                 <Table.Cell>
-                  <Badge colorPalette={scene.blocked ? "red" : "green"}>{scene.blocked ? "Blocked" : "Active"}</Badge>
+                  <Badge colorPalette={scene.blocked ? "red" : "green"}>{scene.blocked ? "Zablokowana" : "Aktywna"}</Badge>
                 </Table.Cell>
                 <Table.Cell>
                   {scene.blocked ? (
@@ -169,11 +162,11 @@ export function UserScenesPage() {
                       loading={unblockingId === scene.id}
                       onClick={() => void unblock(scene)}
                     >
-                      Unblock
+                      Odblokuj
                     </Button>
                   ) : (
                     <Button size="sm" variant="outline" colorPalette="red" onClick={() => openBlock(scene)}>
-                      Block
+                      Zablokuj
                     </Button>
                   )}
                 </Table.Cell>
@@ -187,9 +180,9 @@ export function UserScenesPage() {
         open={toBlock !== null}
         onClose={() => setToBlock(null)}
         onConfirm={() => void confirmBlock()}
-        title="Block this scene?"
+        title="Zablokować scenę?"
         message={toBlock ? blockMessage(toBlock) : ""}
-        confirmLabel="Block"
+        confirmLabel="Zablokuj"
         loading={blocking}
         error={blockError}
       />

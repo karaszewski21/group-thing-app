@@ -2,13 +2,14 @@ import {
   Box,
   Button,
   Flex,
-  Heading,
   Text,
 } from "@chakra-ui/react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useAppParams } from "../../routing/navigation";
 import { getPlugin, setPluginEnabled } from "../../api/plugins";
 import type { PluginResponse } from "../../api/plugins";
+import { AdminBackLink } from "./AdminBackLink";
+import { AdminPageHeader } from "./AdminPageHeader";
 
 export function PluginDetailPage() {
   const { pluginId } = useAppParams<{ pluginId: string }>();
@@ -25,7 +26,7 @@ export function PluginDetailPage() {
       const data = await getPlugin(pluginId);
       setPlugin(data);
     } catch {
-      setError("Failed to load plugin.");
+      setError("Nie udało się wczytać pluginu.");
     } finally {
       setLoading(false);
     }
@@ -42,67 +43,61 @@ export function PluginDetailPage() {
       const updated = await setPluginEnabled(pluginId, !plugin.enabled);
       setPlugin(updated);
     } catch {
-      setError("Failed to update plugin status.");
+      setError("Nie udało się zmienić stanu pluginu.");
     } finally {
       setToggling(false);
     }
   }
 
-  if (loading) return <Text>Loading...</Text>;
-  if (error) return <Text color="red.500">{error}</Text>;
-  if (!plugin) return <Text>Plugin not found.</Text>;
+  if (loading) return <Text color="#5c7069">Ładowanie…</Text>;
+  if (error) return <Text color="#b23b3b">{error}</Text>;
+  if (!plugin) return <Text>Nie znaleziono pluginu.</Text>;
 
   return (
     <Box maxW="800px">
       <Box mb="24px">
-        <Flex as="nav" fontSize="13px" color="#64748B" gap="4px" aria-label="Breadcrumb">
-          <Link to="/admin/plugins" style={{ color: "var(--chakra-colors-brand-600)", textDecoration: "none" }}>
-            Plugins
-          </Link>
-          <Text as="span">/</Text>
-          <Text as="span">{plugin.name}</Text>
-        </Flex>
-        <Flex justify="space-between" align="center" mt="4px">
-          <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A">
-            {plugin.name}
-          </Heading>
-          <Button asChild variant="outline" size="sm">
-            <Link to={`/admin/plugins/${plugin.id}/edit`}>Edit</Link>
-          </Button>
-        </Flex>
+        <AdminPageHeader
+          before={<AdminBackLink to="/admin/plugins" label="Pluginy" />}
+          title={plugin.name}
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/admin/plugins/${plugin.id}/edit`}>Edytuj</Link>
+            </Button>
+          }
+        />
       </Box>
 
-      <Box bg="white" border="1px solid" borderColor="#E2E8F0" borderRadius="12px" p="32px">
+      <Box bg="white" border="1px solid" borderColor="#ece5da" borderRadius="24px" p="32px">
         <Flex direction="column" gap="16px">
           <Box>
-            <Text fontSize="12px" fontWeight="600" color="#64748B" textTransform="uppercase">
-              Plugin ID
+            <Text fontSize="12px" fontWeight="600" color="#5c7069" textTransform="uppercase">
+              ID pluginu
             </Text>
-            <Text fontFamily="monospace" color="#334155">{plugin.id}</Text>
+            <Text fontFamily="monospace" color="#1e2e27">{plugin.id}</Text>
           </Box>
           <Box>
-            <Text fontSize="12px" fontWeight="600" color="#64748B" textTransform="uppercase">
-              Version
+            <Text fontSize="12px" fontWeight="600" color="#5c7069" textTransform="uppercase">
+              Wersja
             </Text>
-            <Text color="#334155">{plugin.version}</Text>
+            <Text color="#1e2e27">{plugin.version}</Text>
           </Box>
           <Box>
-            <Text fontSize="12px" fontWeight="600" color="#64748B" textTransform="uppercase">
+            <Text fontSize="12px" fontWeight="600" color="#5c7069" textTransform="uppercase">
               URL
             </Text>
-            <Text color="#334155">{plugin.url}</Text>
+            <Text color="#1e2e27">{plugin.url}</Text>
           </Box>
           {plugin.description && (
             <Box>
-              <Text fontSize="12px" fontWeight="600" color="#64748B" textTransform="uppercase">
-                Description
+              <Text fontSize="12px" fontWeight="600" color="#5c7069" textTransform="uppercase">
+                Opis
               </Text>
-              <Text color="#334155">{plugin.description}</Text>
+              <Text color="#1e2e27">{plugin.description}</Text>
             </Box>
           )}
           <Box>
-            <Text fontSize="12px" fontWeight="600" color="#64748B" textTransform="uppercase" mb="8px">
-              Enabled
+            <Text fontSize="12px" fontWeight="600" color="#5c7069" textTransform="uppercase" mb="8px">
+              Stan
             </Text>
             <Button
               size="sm"
@@ -111,26 +106,26 @@ export function PluginDetailPage() {
               onClick={handleToggleEnabled}
               loading={toggling}
             >
-              {plugin.enabled ? "Enabled" : "Disabled"}
+              {plugin.enabled ? "Włączony" : "Wyłączony"}
             </Button>
           </Box>
           <Box>
-            <Text fontSize="12px" fontWeight="600" color="#64748B" textTransform="uppercase" mb="8px">
-              Extension Points
+            <Text fontSize="12px" fontWeight="600" color="#5c7069" textTransform="uppercase" mb="8px">
+              Punkty rozszerzeń
             </Text>
             {plugin.extensionPoints.length === 0 ? (
-              <Text color="#94A3B8" fontSize="13px">No extension points defined.</Text>
+              <Text color="#8a9a92" fontSize="13px">Brak punktów rozszerzeń.</Text>
             ) : (
               <Box
                 as="pre"
                 p="16px"
-                bg="#F8FAFC"
-                borderRadius="8px"
+                bg="#f6f1e8"
+                borderRadius="12px"
                 fontSize="13px"
                 fontFamily="monospace"
                 overflow="auto"
                 border="1px solid"
-                borderColor="#E2E8F0"
+                borderColor="#ece5da"
               >
                 {JSON.stringify(plugin.extensionPoints, null, 2)}
               </Box>

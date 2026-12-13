@@ -1,4 +1,4 @@
-import { Box, Button, Heading, Input, Text } from "@chakra-ui/react";
+import { Box, Button, Input, Text , Heading } from "@chakra-ui/react";
 import { useRef, useState, type ReactNode } from "react";
 import type { MeetingAvatarResponse } from "../../api/scenes";
 import type { AppSettingsResponse, AppSettingsUpdateRequest } from "../../api/settings";
@@ -7,6 +7,7 @@ import { useAppSettings } from "../../hooks/useAppSettings";
 import { useSceneTemplates } from "../../hooks/useSceneTemplates";
 import { parseWholeNumber } from "../../utils/appHelpers";
 import { FittedImage, SceneAvatar } from "../scenes/SceneAvatar";
+import { AdminPageHeader } from "./AdminPageHeader";
 
 const SCENE_FIELD_ID = "settings-default-scene";
 const SCENE_LEGEND_ID = `${SCENE_FIELD_ID}-legend`;
@@ -31,7 +32,7 @@ const ARCHIVE_DAYS_ERROR = "Podaj liczbę od 7 do 365.";
 
 const fieldsetProps = {
   border: "1px solid",
-  borderColor: "#E2E8F0",
+  borderColor: "#ece5da",
   borderRadius: "10px",
   px: "20px",
   pt: "8px",
@@ -39,7 +40,7 @@ const fieldsetProps = {
   mb: "20px",
 } as const;
 const selectStyle = {
-  border: "1px solid #CBD5E1",
+  border: "1px solid #e2dacd",
   borderRadius: "8px",
   padding: "8px 10px",
   fontSize: "14px",
@@ -68,16 +69,13 @@ export function SettingsPage() {
 
   return (
     <Box maxW="800px">
-      <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A" mb="4px">
-        Ustawienia
-      </Heading>
-      <Text fontSize="14px" color="#64748B" mb="20px">
-        Ogólne ustawienia aplikacji
-      </Text>
+      <Box mb="20px">
+        <AdminPageHeader title="Ustawienia" subtitle="Ogólne ustawienia aplikacji" />
+      </Box>
       {error ? (
-        <Text color="red.500">Błąd: {error}</Text>
+        <Text color="#b23b3b">Błąd: {error}</Text>
       ) : loading || data === null ? (
-        <Text>Ładowanie…</Text>
+        <Text color="#5c7069">Ładowanie…</Text>
       ) : (
         <SettingsEditor
           settings={data}
@@ -184,16 +182,16 @@ function SettingsEditor({
       onSubmit={handleSubmit}
       bg="white"
       border="1px solid"
-      borderColor="#E2E8F0"
-      borderRadius="12px"
+      borderColor="#ece5da"
+      borderRadius="24px"
       p={{ base: "18px", md: "32px" }}
       mb="16px"
     >
       <Box as="fieldset" {...fieldsetProps}>
-        <Box as="legend" id={SCENE_LEGEND_ID} fontWeight="700" fontSize="15px" color="#0F172A" px="6px">
+        <Box as="legend" id={SCENE_LEGEND_ID} fontWeight="700" fontSize="15px" color="#1e2e27" px="6px">
           Domyślna scena
         </Box>
-        <Text id={SCENE_HELP_ID} fontSize="12.5px" color="#64748B" mb="12px">
+        <Text id={SCENE_HELP_ID} fontSize="12.5px" color="#5c7069" mb="12px">
           Pokazuje się w grupach i terminach, które nie mają własnej sceny. Domyślną sceną może być tylko scena systemowa.
         </Text>
         <Box display="flex" flexWrap="wrap" gap="18px" alignItems="flex-start">
@@ -216,7 +214,7 @@ function SettingsEditor({
                 </option>
               ))}
             </select>
-            <Text id={SCENE_NOTE_ID} fontSize="12.5px" color="#64748B" mt="8px">
+            <Text id={SCENE_NOTE_ID} fontSize="12.5px" color="#5c7069" mt="8px">
               „Brak” = grupy bez sceny mają stronę terminu bez sceny i awatar systemowy na kaflach.
             </Text>
           </Box>
@@ -226,10 +224,10 @@ function SettingsEditor({
       {avatarBlock}
 
       <Box as="fieldset" {...fieldsetProps}>
-        <Box as="legend" fontWeight="700" fontSize="15px" color="#0F172A" px="6px">
+        <Box as="legend" fontWeight="700" fontSize="15px" color="#1e2e27" px="6px">
           Wiadomości
         </Box>
-        <Text asChild display="block" fontSize="14px" fontWeight="600" color="#334155" mb="6px">
+        <Text asChild display="block" fontSize="14px" fontWeight="600" color="#1e2e27" mb="6px">
           <label htmlFor={ARCHIVE_FIELD_ID}>Archiwizuj rozmowy po (dniach bez wiadomości)</label>
         </Text>
         <Input
@@ -243,7 +241,7 @@ function SettingsEditor({
           aria-describedby={archiveInvalid ? `${ARCHIVE_HELP_ID} ${ARCHIVE_ERROR_ID}` : ARCHIVE_HELP_ID}
           onChange={(e) => edit({ archiveDays: e.target.value })}
         />
-        <Text id={ARCHIVE_HELP_ID} fontSize="12.5px" color="#64748B" mt="6px">
+        <Text id={ARCHIVE_HELP_ID} fontSize="12.5px" color="#5c7069" mt="6px">
           Od 7 do 365. Rozmowa w archiwum jest tylko do odczytu; przycisk „Napisz” ją przywraca.
         </Text>
         {archiveInvalid && (
@@ -257,7 +255,7 @@ function SettingsEditor({
         Zapisz
       </PrimaryButton>
       {saveError && (
-        <Box role="alert" mt="12px" p="12px" bg="#FEE2E2" borderRadius="8px" fontSize="13px" color="#991B1B">
+        <Box role="alert" mt="12px" p="12px" bg="#f6e4e2" borderRadius="12px" fontSize="13px" color="#b23b3b">
           {saveError}
         </Box>
       )}
@@ -308,10 +306,10 @@ function MeetingAvatarBox({
 
   return (
     <Box as="section" aria-labelledby={AVATAR_HEADING_ID} {...fieldsetProps} pt="16px">
-      <Heading as="h2" id={AVATAR_HEADING_ID} fontSize="15px" fontWeight="700" color="#0F172A" mb="4px">
+      <Heading as="h2" id={AVATAR_HEADING_ID} fontSize="15px" fontWeight="700" color="#1e2e27" mb="4px">
         Domyślny awatar spotkania
       </Heading>
-      <Text id={AVATAR_HELP_ID} fontSize="12.5px" color="#64748B">
+      <Text id={AVATAR_HELP_ID} fontSize="12.5px" color="#5c7069">
         Kafel terminu lub grupy bez sceny (i bez domyślnej sceny z obrazem). Format 4:5, JPG/PNG/WebP do 15 MB.
       </Text>
       <Box display="flex" flexWrap="wrap" gap="18px" alignItems="flex-start" mt="12px">
@@ -321,10 +319,10 @@ function MeetingAvatarBox({
               <FittedImage src={avatar.url} fit={null} />
             </Box>
             <Box w="64px">
-              <Box position="relative" overflow="hidden" borderRadius="8px" className="aspect-[4/5]">
+              <Box position="relative" overflow="hidden" borderRadius="12px" className="aspect-[4/5]">
                 <FittedImage src={avatar.thumb_url} fit={null} />
               </Box>
-              <Text fontSize="12px" color="#64748B" mt="4px">
+              <Text fontSize="12px" color="#5c7069" mt="4px">
                 miniatura
               </Text>
             </Box>

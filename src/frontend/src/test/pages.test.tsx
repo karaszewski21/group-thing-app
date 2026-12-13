@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderWithRoute } from "./renderWithRoute";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { ChakraProvider } from "@chakra-ui/react";
@@ -101,14 +101,16 @@ describe("ProductListPage", () => {
     const { ProductListPage } = await import("../features/admin/ProductListPage");
     renderWithProviders(<ProductListPage />);
 
-    expect(await screen.findByText("Wireless Headphones Pro")).toBeInTheDocument();
-    expect(screen.getByText("Premium wireless headphones")).toBeInTheDocument();
-    expect(await screen.findByText("Dzieci › Zabawka", { selector: "td span" })).toBeInTheDocument();
-    expect(screen.getByText("28 mar 2026")).toBeInTheDocument();
+    // The phone card list renders too (hidden by CSS), so read the desktop table.
+    const table = await screen.findByRole("table");
+    expect(await within(table).findByText("Wireless Headphones Pro")).toBeInTheDocument();
+    expect(within(table).getByText("Premium wireless headphones")).toBeInTheDocument();
+    expect(await within(table).findByText("Dzieci › Zabawka", { selector: "td span" })).toBeInTheDocument();
+    expect(within(table).getByText("28 mar 2026")).toBeInTheDocument();
     expect(screen.queryByText("Invalid Date")).not.toBeInTheDocument();
     expect(screen.queryByText("WHP-001")).not.toBeInTheDocument();
-    expect(screen.getByPlaceholderText(/search/i)).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Filter by category" })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/szukaj/i)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Filtruj po kategorii" })).toBeInTheDocument();
   });
 
   it("lists only leaf categories in the filter, labelled and sorted by full path", async () => {
@@ -116,9 +118,9 @@ describe("ProductListPage", () => {
     renderWithProviders(<ProductListPage />);
     await screen.findByRole("option", { name: "Ubranie" });
 
-    const select = screen.getByRole("combobox", { name: "Filter by category" }) as HTMLSelectElement;
+    const select = screen.getByRole("combobox", { name: "Filtruj po kategorii" }) as HTMLSelectElement;
     expect(Array.from(select.options).map((o) => o.textContent)).toEqual([
-      "All Categories",
+      "Wszystkie kategorie",
       "Dzieci › Zabawka",
       "Ubranie",
     ]);
@@ -127,10 +129,10 @@ describe("ProductListPage", () => {
   it("filters products by the selected category", async () => {
     const { ProductListPage } = await import("../features/admin/ProductListPage");
     renderWithProviders(<ProductListPage />);
-    await screen.findByText("Wireless Headphones Pro");
+    await screen.findByRole("table");
     await screen.findByRole("option", { name: "Ubranie" });
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Filter by category" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: "Filtruj po kategorii" }), {
       target: { value: "4" },
     });
 
@@ -148,11 +150,11 @@ describe("ProductFormPage", () => {
     const { ProductFormPage } = await import("../features/admin/ProductFormPage");
     renderWithProviders(<ProductFormPage />, "/admin/products/new");
 
-    expect(await screen.findByLabelText(/product name/i)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Nazwa/)).toBeInTheDocument();
     expect(screen.getByLabelText(/sku/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Category/ })).toHaveAttribute("aria-haspopup", "dialog");
-    expect(screen.getByLabelText(/description/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/photo url/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /save/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Kategoria/ })).toHaveAttribute("aria-haspopup", "dialog");
+    expect(screen.getByLabelText(/^Opis/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/adres zdjęcia/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /zapisz/i })).toBeInTheDocument();
   });
 });

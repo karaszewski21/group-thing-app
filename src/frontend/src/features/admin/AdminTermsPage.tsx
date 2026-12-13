@@ -1,4 +1,4 @@
-import { Box, Heading, Table, Text } from "@chakra-ui/react";
+import { Box, Table, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import { PAGE_SIZE } from "../../api/pagination";
 import { AdminTable } from "../../components/shared/AdminTable";
@@ -6,10 +6,12 @@ import { EmptyState } from "../../components/shared/EmptyState";
 import { Pagination } from "../../components/shared/Pagination";
 import { useModerationTerms } from "../../hooks/useModerationTerms";
 import dayjs from "../../utils/dayjs";
+import { pluralPl } from "../../utils/plural";
+import { AdminPageHeader } from "./AdminPageHeader";
 
 function EmptyCell() {
   return (
-    <Text as="span" color="#94A3B8" fontStyle="italic">
+    <Text as="span" color="#8a9a92" fontStyle="italic">
       —
     </Text>
   );
@@ -25,53 +27,48 @@ export function AdminTermsPage() {
   return (
     <Box>
       <Box mb="24px">
-        <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A">
-          Terms
-        </Heading>
-        <Text fontSize="14px" color="#64748B" mt="4px">
-          Every Circle's terms, latest first
-        </Text>
+        <AdminPageHeader title="Terminy" subtitle="Terminy wszystkich kręgów, od najnowszych" />
       </Box>
       {error ? (
-        <Text color="red.500">Error: {error}</Text>
+        <Text color="#b23b3b">Błąd: {error}</Text>
       ) : loading ? (
-        <Text>Loading...</Text>
+        <Text color="#5c7069">Ładowanie…</Text>
       ) : terms.length === 0 ? (
-        <EmptyState title="No terms found" />
+        <EmptyState title="Brak terminów" />
       ) : (
         <AdminTable
-          columns={["Date", "Circle", "Description", "Miejsce", "Signups", "Children", "Miejsca"]}
-          footer={`Showing ${terms.length} of ${total} ${total === 1 ? "term" : "terms"}`}
+          columns={["Data", "Grupa", "Opis", "Miejsce", "Zapisani", "Dzieci", "Miejsca"]}
+          footer={`${terms.length} z ${total} ${pluralPl(total, "terminu", "terminów", "terminów")}`}
         >
           {terms.map((term) => (
-            <Table.Row key={term.id} _hover={{ bg: "#F8FAFC" }}>
-              <Table.Cell fontWeight="500" color="#1E293B" whiteSpace="nowrap">
+            <Table.Row key={term.id} _hover={{ bg: "#f6f1e8" }}>
+              <Table.Cell fontWeight="500" color="#1e2e27" whiteSpace="nowrap">
                 {dayjs(term.occurs_on).format("D MMM YYYY, HH:mm")}
               </Table.Cell>
-              <Table.Cell color="#334155" fontSize="13px">
+              <Table.Cell color="#1e2e27" fontSize="13px">
                 {term.group_name}
               </Table.Cell>
-              <Table.Cell color="#334155" fontSize="13px">
+              <Table.Cell color="#1e2e27" fontSize="13px">
                 {term.description ?? (
-                  <Text as="span" color="#94A3B8" fontStyle="italic">
-                    No description
+                  <Text as="span" color="#8a9a92" fontStyle="italic">
+                    Brak opisu
                   </Text>
                 )}
               </Table.Cell>
-              <Table.Cell color="#334155" fontSize="13px">
+              <Table.Cell color="#1e2e27" fontSize="13px">
                 {term.location ? (
                   <Text fontWeight="500">{term.location.label}</Text>
                 ) : (
                   <EmptyCell />
                 )}
               </Table.Cell>
-              <Table.Cell color="#334155" fontSize="13px">
+              <Table.Cell color="#1e2e27" fontSize="13px">
                 {term.attendee_count}
               </Table.Cell>
-              <Table.Cell color="#334155" fontSize="13px">
+              <Table.Cell color="#1e2e27" fontSize="13px">
                 {term.child_count}
               </Table.Cell>
-              <Table.Cell color="#334155" fontSize="13px" whiteSpace="nowrap">
+              <Table.Cell color="#1e2e27" fontSize="13px" whiteSpace="nowrap">
                 {term.capacity != null ? `${term.attendee_count} / ${term.capacity}` : <EmptyCell />}
               </Table.Cell>
             </Table.Row>

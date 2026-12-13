@@ -1,4 +1,4 @@
-import { Box, Button, Heading, Table, Text } from "@chakra-ui/react";
+import { Box, Button, Table, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import type { ChatBanResponse } from "../../api/adminChat";
 import type { ChatReportReason } from "../../api/conversations";
@@ -7,6 +7,7 @@ import { EmptyState } from "../../components/shared/EmptyState";
 import { useAdminChatBans } from "../../hooks/useAdminChatBans";
 import dayjs from "../../utils/dayjs";
 import { pluralPl } from "../../utils/plural";
+import { AdminPageHeader } from "./AdminPageHeader";
 
 const REASON_LABELS: Record<ChatReportReason, string> = {
   NATARCZYWY: "Natarczywe wiadomości",
@@ -49,37 +50,35 @@ export function ChatBansPage() {
   return (
     <Box>
       <Box mb="24px">
-        <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A">
-          Zablokowane konta (czat)
-        </Heading>
+        <AdminPageHeader title="Zablokowane konta (czat)" />
       </Box>
       {actionError && (
-        <Box role="alert" mb="12px" p="12px" bg="#FEE2E2" borderRadius="8px" fontSize="13px" color="#991B1B">
+        <Box role="alert" mb="12px" p="12px" bg="#f6e4e2" borderRadius="12px" fontSize="13px" color="#b23b3b">
           {actionError}
         </Box>
       )}
       {error ? (
-        <Text color="red.500">Błąd: {error}</Text>
+        <Text color="#b23b3b">Błąd: {error}</Text>
       ) : loading ? (
-        <Text>Ładowanie…</Text>
+        <Text color="#5c7069">Ładowanie…</Text>
       ) : bans.length === 0 ? (
         <>
           <EmptyState title="Brak zablokowanych kont" />
-          <Text fontSize="13px" color="#64748B" mt="12px">
+          <Text fontSize="13px" color="#5c7069" mt="12px">
             {FOOTER_NOTE}
           </Text>
         </>
       ) : (
         <AdminTable columns={["Konto", "Od", "Powód / zgłoszenie", ""]} footer={FOOTER_NOTE}>
           {bans.map((ban) => (
-            <Table.Row key={ban.party_id} _hover={{ bg: "#F8FAFC" }}>
-              <Table.Cell color="#1E293B" fontWeight="700">
+            <Table.Row key={ban.party_id} _hover={{ bg: "#f6f1e8" }}>
+              <Table.Cell color="#1e2e27" fontWeight="700">
                 {ban.name}
               </Table.Cell>
-              <Table.Cell color="#334155" fontSize="13px" whiteSpace="nowrap">
+              <Table.Cell color="#1e2e27" fontSize="13px" whiteSpace="nowrap">
                 {dayjs.utc(ban.created_at).local().format("D MMM YYYY")}
               </Table.Cell>
-              <Table.Cell color="#334155" fontSize="13px">
+              <Table.Cell color="#1e2e27" fontSize="13px">
                 {reasonText(ban)}
               </Table.Cell>
               <Table.Cell>

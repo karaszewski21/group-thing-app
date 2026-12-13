@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Heading, Input, Text, Textarea } from "@chakra-ui/react";
+import { Box, Button, Flex, Input, Text, Textarea } from "@chakra-ui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useAppNavigate, useAppParams, useAppSearchParams } from "../../routing/navigation";
 import { getCategory, type SizeClass } from "../../api/categories";
@@ -14,11 +14,13 @@ import {
   resolveSizeClass,
   SIZE_CLASS_LABELS,
 } from "../../utils/categoryTree";
+import { AdminBackLink } from "./AdminBackLink";
+import { AdminPageHeader } from "./AdminPageHeader";
 
 const labelStyle: React.CSSProperties = {
   fontSize: "14px",
   fontWeight: 600,
-  color: "#334155",
+  color: "#1e2e27",
   display: "block",
   marginBottom: "6px",
 };
@@ -32,11 +34,11 @@ const SIZE_CLASSES: readonly SizeClass[] = ["SMALL", "MEDIUM", "LARGE"];
 const selectStyle: React.CSSProperties = {
   width: "100%",
   padding: "8px 12px",
-  border: "1px solid #E2E8F0",
+  border: "1px solid #ece5da",
   borderRadius: "8px",
   fontSize: "14px",
   background: "white",
-  color: "#334155",
+  color: "#1e2e27",
 };
 
 /**
@@ -108,7 +110,7 @@ export function CategoryFormPage() {
   }
 
   if (loadingData) {
-    return <Text>Ładowanie…</Text>;
+    return <Text color="#5c7069">Ładowanie…</Text>;
   }
 
   const title = isEdit ? "Edytuj kategorię" : parentId ? "Nowa podkategoria" : "Nowa kategoria główna";
@@ -116,26 +118,20 @@ export function CategoryFormPage() {
   return (
     <Box maxW="800px">
       <Box mb="24px">
-        <Flex as="nav" fontSize="13px" color="#64748B" gap="4px" aria-label="Breadcrumb">
-          <Link to="/admin/categories" style={{ color: "var(--chakra-colors-brand-600)", textDecoration: "none" }}>
-            Kategorie
-          </Link>
-          <Text as="span">/</Text>
-          <Text as="span">{title}</Text>
-        </Flex>
-        <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A" mt="4px">
-          {title}
-        </Heading>
+        <AdminPageHeader
+          before={<AdminBackLink to="/admin/categories" label="Kategorie" />}
+          title={title}
+        />
       </Box>
 
-      <Box as="form" onSubmit={handleSubmit} bg="white" border="1px solid" borderColor="#E2E8F0" borderRadius="12px" p="32px">
+      <Box as="form" onSubmit={handleSubmit} bg="white" border="1px solid" borderColor="#ece5da" borderRadius="24px" p="32px">
         <Flex direction="column" gap="20px" maxW="520px">
           <Box>
             <span id={PARENT_LABEL_ID} style={labelStyle}>
               Kategoria nadrzędna
             </span>
             {isEdit ? (
-              <Text color="#334155" fontSize="14px">
+              <Text color="#1e2e27" fontSize="14px">
                 {parentId ? formatCategoryPath(index, parentId) || `#${parentId}` : ROOT_TEXT}
               </Text>
             ) : (
@@ -149,7 +145,7 @@ export function CategoryFormPage() {
                   placeholder={ROOT_TEXT}
                   aria-describedby={PARENT_HINT_ID}
                 />
-                <Text id={PARENT_HINT_ID} fontSize="12px" color="#94A3B8" mt="6px">
+                <Text id={PARENT_HINT_ID} fontSize="12px" color="#8a9a92" mt="6px">
                   Puste = kategoria główna. Nie można zmienić po utworzeniu.
                 </Text>
               </>
@@ -181,7 +177,7 @@ export function CategoryFormPage() {
                 </option>
               ))}
             </select>
-            <Text id={SIZE_CLASS_HINT_ID} fontSize="12px" color="#64748B" mt="6px">
+            <Text id={SIZE_CLASS_HINT_ID} fontSize="12px" color="#5c7069" mt="6px">
               Podkategorie bez ustawionej klasy dziedziczą tę wartość. Zmiana nie wpływa na ceny już wystawionych
               rzeczy.
             </Text>
@@ -201,12 +197,12 @@ export function CategoryFormPage() {
         </Flex>
 
         {error && (
-          <Box role="alert" mt="16px" p="12px" bg="#FEE2E2" borderRadius="8px" fontSize="13px" color="#991B1B">
+          <Box role="alert" mt="16px" p="12px" bg="#f6e4e2" borderRadius="12px" fontSize="13px" color="#b23b3b">
             {error}
           </Box>
         )}
 
-        <Flex gap="12px" mt="28px" pt="20px" borderTop="1px solid" borderColor="#F1F5F9">
+        <Flex gap="12px" mt="28px" pt="20px" borderTop="1px solid" borderColor="#f6f1e8">
           <PrimaryButton type="submit" loading={loading}>
             Zapisz
           </PrimaryButton>

@@ -17,15 +17,15 @@ describe("Pagination", () => {
   it("renders nothing when everything fits on one page", () => {
     renderPager(1, 20);
 
-    expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Strony" })).not.toBeInTheDocument();
   });
 
   it("disables Previous on the first page and moves forward with Next", () => {
     const onPageChange = renderPager(1, 41);
 
-    expect(screen.getByText("Page 1 of 3 · 41 total")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Previous" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Strona 1 z 3 · razem 41")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Poprzednia" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Następna" }));
 
     expect(onPageChange).toHaveBeenCalledWith(2);
   });
@@ -33,8 +33,8 @@ describe("Pagination", () => {
   it("disables Next on the last page and moves back with Previous", () => {
     const onPageChange = renderPager(3, 41);
 
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(screen.getByRole("button", { name: "Następna" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Poprzednia" }));
 
     expect(onPageChange).toHaveBeenCalledWith(2);
   });

@@ -2,6 +2,11 @@ import { createSystem, defaultConfig, defineConfig } from "@chakra-ui/react";
 
 const config = defineConfig({
   globalCss: {
+    // Chakra components without their own `colorPalette` (admin buttons,
+    // spinners, checkboxes) take the brand green instead of Chakra's blue.
+    html: {
+      colorPalette: "brand",
+    },
     body: {
       bg: "#f4f8f0",
       fontFamily: "'Figtree', 'Segoe UI', system-ui, sans-serif",
@@ -12,6 +17,15 @@ const config = defineConfig({
     },
   },
   theme: {
+    // The app's shapes on Chakra's admin controls: pill buttons, rounded fields.
+    recipes: {
+      button: { base: { borderRadius: "full", fontWeight: "extrabold" } },
+      input: { base: { borderRadius: "xl" } },
+      textarea: { base: { borderRadius: "xl" } },
+    },
+    slotRecipes: {
+      nativeSelect: { slots: ["root", "field", "indicator"], base: { field: { borderRadius: "xl" } } },
+    },
     tokens: {
       fonts: {
         heading: { value: "'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif" },

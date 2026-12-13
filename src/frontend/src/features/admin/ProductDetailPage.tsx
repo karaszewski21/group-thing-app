@@ -1,12 +1,11 @@
 import {
   Box,
   Flex,
-  Heading,
   Image,
   Text,
 } from "@chakra-ui/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useAppParams } from "../../routing/navigation";
+import { useAppParams } from "../../routing/navigation";
 import { getProduct } from "../../api/products";
 import type { ProductResponse } from "../../api/products";
 import { useCategories } from "../../hooks/useCategories";
@@ -16,6 +15,8 @@ import { PluginFrame } from "../../plugins/slots/PluginFrame";
 import { PhotoPlaceholder } from "../../components/shared/Icons";
 import { isValidImageUrl } from "../../utils/url";
 import { buildCategoryIndex, formatCategoryPath } from "../../utils/categoryTree";
+import { AdminBackLink } from "./AdminBackLink";
+import { AdminPageHeader } from "./AdminPageHeader";
 
 export function ProductDetailPage() {
   const { id } = useAppParams<{ id: string }>();
@@ -35,7 +36,7 @@ export function ProductDetailPage() {
       const data = await getProduct(id);
       setProduct(data);
     } catch {
-      setError("Failed to load product.");
+      setError("Nie udało się wczytać rzeczy.");
     } finally {
       setLoading(false);
     }
@@ -45,14 +46,14 @@ export function ProductDetailPage() {
     void loadProduct();
   }, [loadProduct]);
 
-  if (loading) return <Text>Loading...</Text>;
-  if (error) return <Text color="red.500">{error}</Text>;
-  if (!product) return <Text>Product not found.</Text>;
+  if (loading) return <Text color="#5c7069">Ładowanie…</Text>;
+  if (error) return <Text color="#b23b3b">{error}</Text>;
+  if (!product) return <Text>Nie znaleziono rzeczy.</Text>;
 
   const pluginTabs = getProductDetailTabs();
 
   const tabs = [
-    { label: "Details", key: "details" },
+    { label: "Szczegóły", key: "details" },
     ...pluginTabs.map((tab) => ({
       label: tab.label ?? tab.pluginName,
       key: `${tab.pluginId}-${tab.path}`,
@@ -66,18 +67,10 @@ export function ProductDetailPage() {
   return (
     <Box>
       <Box mb="24px">
-        <Flex as="nav" fontSize="13px" color="#64748B" gap="4px" aria-label="Breadcrumb">
-          <Link to="/admin/products" style={{ color: "var(--chakra-colors-brand-600)", textDecoration: "none" }}>
-            Products
-          </Link>
-          <Text as="span">/</Text>
-          <Text as="span">{product.name}</Text>
-        </Flex>
-        <Flex mt="4px" align="center" justify="space-between" gap="12px" wrap="wrap">
-          <Heading as="h1" fontSize="24px" fontWeight="700" color="#0F172A">
-            {product.name}
-          </Heading>
-        </Flex>
+        <AdminPageHeader
+          before={<AdminBackLink to="/admin/products" label="Rzeczy" />}
+          title={product.name}
+        />
       </Box>
 
       <Flex
@@ -85,7 +78,7 @@ export function ProductDetailPage() {
         role="tablist"
         gap="0"
         borderBottom="2px solid"
-        borderColor="#E2E8F0"
+        borderColor="#ece5da"
         mb="24px"
       >
         {tabs.map((tab, index) => (
@@ -98,10 +91,10 @@ export function ProductDetailPage() {
               padding: "10px 20px",
               fontSize: "14px",
               fontWeight: 600,
-              color: activeTab === index ? "#0D9488" : "#64748B",
+              color: activeTab === index ? "#117b63" : "#5c7069",
               background: "none",
               border: "none",
-              borderBottom: activeTab === index ? "2px solid #0D9488" : "2px solid transparent",
+              borderBottom: activeTab === index ? "2px solid #117b63" : "2px solid transparent",
               marginBottom: "-2px",
               cursor: "pointer",
               transition: "all 0.15s",
@@ -114,14 +107,14 @@ export function ProductDetailPage() {
 
       {/* Details tab panel */}
       <Box display={activeTab === 0 ? "block" : "none"} role="tabpanel">
-        <Box bg="white" border="1px solid" borderColor="#E2E8F0" borderRadius="12px" p="32px">
+        <Box bg="white" border="1px solid" borderColor="#ece5da" borderRadius="24px" p="32px">
           <Flex gap="32px" direction={{ base: "column", md: "row" }}>
             <Box
               w={{ base: "100%", md: "200px" }}
               h="200px"
-              borderRadius="12px"
+              borderRadius="24px"
               overflow="hidden"
-              bg="#F1F5F9"
+              bg="#f6f1e8"
               display="flex"
               alignItems="center"
               justifyContent="center"
@@ -142,27 +135,27 @@ export function ProductDetailPage() {
             <Box flex="1">
               <Flex direction="column" gap="12px">
                 <Box>
-                  <Text fontSize="12px" fontWeight="600" color="#64748B" textTransform="uppercase">
+                  <Text fontSize="12px" fontWeight="600" color="#5c7069" textTransform="uppercase">
                     SKU
                   </Text>
-                  <Text fontFamily="monospace" color="#334155">
+                  <Text fontFamily="monospace" color="#1e2e27">
                     {product.sku}
                   </Text>
                 </Box>
                 <Box>
-                  <Text fontSize="12px" fontWeight="600" color="#64748B" textTransform="uppercase">
+                  <Text fontSize="12px" fontWeight="600" color="#5c7069" textTransform="uppercase">
                     Category
                   </Text>
-                  <Text color="#334155">
+                  <Text color="#1e2e27">
                     {formatCategoryPath(categoryIndex, product.category_id) || `#${product.category_id}`}
                   </Text>
                 </Box>
                 {product.description && (
                   <Box>
-                    <Text fontSize="12px" fontWeight="600" color="#64748B" textTransform="uppercase">
+                    <Text fontSize="12px" fontWeight="600" color="#5c7069" textTransform="uppercase">
                       Description
                     </Text>
-                    <Text color="#334155">{product.description}</Text>
+                    <Text color="#1e2e27">{product.description}</Text>
                   </Box>
                 )}
               </Flex>

@@ -55,7 +55,7 @@ describe("AdminTermsPage", () => {
     expect(await screen.findByText("Drugie spotkanie")).toBeInTheDocument();
     expect(screen.getAllByText("Muzyczne Skrzaty")).toHaveLength(2);
     expect(screen.getAllByText("9 lis 2026, 17:30")).toHaveLength(2);
-    expect(screen.getByText("No description")).toBeInTheDocument();
+    expect(screen.getByText("Brak opisu")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
     expect(screen.getByText("Poznań — ul. Polna 12, Poznań")).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe("AdminTermsPage", () => {
     expect(screen.getAllByText("—")).toHaveLength(2);
     expect(screen.getByRole("columnheader", { name: "Miejsce" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Miejsca" })).toBeInTheDocument();
-    expect(screen.getByText("Showing 2 of 2 terms")).toBeInTheDocument();
+    expect(screen.getByText("2 z 2 terminów")).toBeInTheDocument();
     expect(termsApi.getTermsForModeration).toHaveBeenCalledWith(1);
   });
 
@@ -72,7 +72,7 @@ describe("AdminTermsPage", () => {
 
     renderPage();
 
-    expect(await screen.findByText("No terms found")).toBeInTheDocument();
+    expect(await screen.findByText("Brak terminów")).toBeInTheDocument();
   });
 
   it("shows the backend error message when the request fails", async () => {

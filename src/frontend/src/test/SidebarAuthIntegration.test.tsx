@@ -83,7 +83,7 @@ describe("Sidebar x AuthContext integration — real JWT-decoded permissions, no
 
     await renderSidebarWithRealAuth();
 
-    expect(await screen.findByText("Categories")).toBeInTheDocument();
+    expect(await screen.findByText("Kategorie")).toBeInTheDocument();
   });
 
   it("hides Categories when the real JWT payload carries READ+EDIT only (no ADMIN)", async () => {
@@ -93,7 +93,7 @@ describe("Sidebar x AuthContext integration — real JWT-decoded permissions, no
 
     // Sanity: Sidebar did render (not just an empty/error tree) before
     // asserting on the absence of Categories.
-    expect(await screen.findByText("Products")).toBeInTheDocument();
-    expect(screen.queryByText("Categories")).not.toBeInTheDocument();
+    expect(await screen.findByText("Rzeczy")).toBeInTheDocument();
+    expect(screen.queryByText("Kategorie")).not.toBeInTheDocument();
   });
 });

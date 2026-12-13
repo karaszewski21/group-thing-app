@@ -67,20 +67,20 @@ describe("PhotoModerationPage", () => {
     vi.mocked(moderationApi.getModerationPhotos).mockResolvedValue(pageOf([APPROVED]));
     renderPage();
 
-    expect(await screen.findByAltText("Photo of Wózek spacerowy")).toHaveAttribute("src", APPROVED.photo_url);
+    expect(await screen.findByAltText("Zdjęcie: Wózek spacerowy")).toHaveAttribute("src", APPROVED.photo_url);
     expect(moderationApi.getModerationPhotos).toHaveBeenCalledWith(null, 1);
-    expect(screen.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Reject" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wszystkie" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Odrzuć" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Zatwierdź" })).not.toBeInTheDocument();
   });
 
   it("photos_statusFilter_requestsThatStatusFromPageOne", async () => {
     vi.mocked(moderationApi.getModerationPhotos).mockResolvedValue(pageOf([APPROVED], 30));
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Next" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Następna" }));
     await waitFor(() => expect(moderationApi.getModerationPhotos).toHaveBeenLastCalledWith(null, 2));
-    fireEvent.click(screen.getByRole("button", { name: "Rejected" }));
+    fireEvent.click(screen.getByRole("button", { name: "Odrzucone" }));
 
     await waitFor(() => expect(moderationApi.getModerationPhotos).toHaveBeenLastCalledWith("REJECTED", 1));
   });
@@ -92,7 +92,7 @@ describe("PhotoModerationPage", () => {
     vi.mocked(moderationApi.decideModeration).mockResolvedValue(undefined);
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Odrzuć" }));
 
     await waitFor(() =>
       expect(moderationApi.decideModeration).toHaveBeenCalledWith({
@@ -101,7 +101,7 @@ describe("PhotoModerationPage", () => {
         outcome: "REJECTED",
       }),
     );
-    expect(await screen.findByRole("button", { name: "Approve" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Zatwierdź" })).toBeInTheDocument();
   });
 
   it("photos_deleteConfirmed_deletesPhotoAndReloads", async () => {
@@ -109,13 +109,13 @@ describe("PhotoModerationPage", () => {
     vi.mocked(moderationApi.deleteModerationPhoto).mockResolvedValue(undefined);
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Usuń zdjęcie:/ }));
     const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText(/This action cannot be undone/)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(within(dialog).getByText(/Tego nie da się cofnąć/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Usuń" }));
 
     await waitFor(() => expect(moderationApi.deleteModerationPhoto).toHaveBeenCalledWith("photo-1"));
-    expect(await screen.findByText("No photos")).toBeInTheDocument();
+    expect(await screen.findByText("Brak zdjęć")).toBeInTheDocument();
   });
 
   it("photos_deleteFails_showsErrorInDialog", async () => {
@@ -125,9 +125,9 @@ describe("PhotoModerationPage", () => {
     );
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Usuń zdjęcie:/ }));
     const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Usuń" }));
 
     expect(await within(dialog).findByText("Nie znaleziono zdjęcia")).toBeInTheDocument();
   });
@@ -136,9 +136,9 @@ describe("PhotoModerationPage", () => {
     vi.mocked(moderationApi.getModerationPhotos).mockResolvedValue(pageOf([APPROVED]));
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Usuń zdjęcie:/ }));
     const dialog = await screen.findByRole("alertdialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Anuluj" }));
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(moderationApi.deleteModerationPhoto).not.toHaveBeenCalled();
@@ -150,9 +150,9 @@ describe("PhotoModerationPage", () => {
     );
     renderPage();
 
-    expect(await screen.findByText("Page · Rodzinny Grajdołek · Logo")).toBeInTheDocument();
-    expect(screen.getByText("Page · Rodzinny Grajdołek · Gallery")).toBeInTheDocument();
-    expect(screen.getByAltText("Photo of Page · Rodzinny Grajdołek · Logo")).toHaveAttribute(
+    expect(await screen.findByText("Logo · Rodzinny Grajdołek")).toBeInTheDocument();
+    expect(screen.getByText("Galeria · Rodzinny Grajdołek")).toBeInTheDocument();
+    expect(screen.getByAltText("Zdjęcie: Logo · Rodzinny Grajdołek")).toHaveAttribute(
       "src",
       ORG_LOGO.photo_url,
     );
@@ -163,7 +163,7 @@ describe("PhotoModerationPage", () => {
     vi.mocked(moderationApi.decideModeration).mockResolvedValue(undefined);
     renderPage();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Zatwierdź" }));
 
     await waitFor(() =>
       expect(moderationApi.decideModeration).toHaveBeenCalledWith({
@@ -179,6 +179,6 @@ describe("PhotoModerationPage", () => {
     renderPage();
 
     expect(await screen.findByText("Wózek spacerowy")).toBeInTheDocument();
-    expect(screen.getByText("Page · Anna Nowak · Avatar")).toBeInTheDocument();
+    expect(screen.getByText("Awatar · Anna Nowak")).toBeInTheDocument();
   });
 });
