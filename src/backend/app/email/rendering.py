@@ -18,7 +18,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined, select_autoes
 from app.config import settings
 from app.core import clock
 from app.email.models import EmailTemplate
-from app.email.rules import CATEGORY_LABELS, KIND_RULES
+from app.email.rules import ADMIN_ALERT_RULES, CATEGORY_LABELS, KIND_RULES
 
 _environment = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "templates"),
@@ -53,7 +53,8 @@ def _naive_utc(value: str | datetime) -> datetime:
 
 def render(template: EmailTemplate, context: Mapping[str, Any]) -> RenderedEmail:
     """`context` carries the template's own values: `kind`, `message`,
-    `link_path` and `unsubscribe_token` for a bell; `token` (plus
+    `link_path` and `unsubscribe_token` for a bell (an admin alert has no
+    token); `token` (plus
     `google_only` for a reset) or `changed_at` (naive UTC) for account mail;
     and optionally `display_name`."""
     base_url = (settings.app_public_base_url or "").rstrip("/")
@@ -71,6 +72,10 @@ def render(template: EmailTemplate, context: Mapping[str, Any]) -> RenderedEmail
         values["subject"] = rule.subject
         values["cta_label"] = rule.cta_label
         values["category_label"] = CATEGORY_LABELS[rule.category]
+    elif template is EmailTemplate.ADMIN_ALERT:
+        alert = ADMIN_ALERT_RULES[context["kind"]]
+        values["subject"] = alert.subject
+        values["cta_label"] = alert.cta_label
     else:
         values["subject"] = _ACCOUNT_SUBJECTS[template]
     if template is EmailTemplate.PASSWORD_CHANGED:

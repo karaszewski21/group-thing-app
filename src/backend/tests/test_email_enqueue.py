@@ -14,6 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.config import settings
+from app.core import clock
+from app.email import rules
 from app.email.models import (
     EmailCategory,
     EmailMessage,
@@ -288,3 +290,110 @@ async def test_writeBellRows_matchMailKeyedByTheWant_expiringNotMailed(
     (mail,) = await _mails(db_session, seeker_id)
     assert mail.idempotency_key == f"want_match:{want_id}:2026-11-27"
     assert mail.notification_kind == "WANT_MATCH_FOUND"
+
+
+@pytest.mark.parametrize(
+    ("local_now", "send_after", "key_day"),
+    [
+        (datetime(2026, 11, 27, 21, 59), datetime(2026, 11, 27, 21, 59), "2026-11-27"),
+        (datetime(2026, 11, 27, 22, 0), datetime(2026, 11, 28, 7, 0), "2026-11-28"),
+        (datetime(2026, 11, 28, 6, 59), datetime(2026, 11, 28, 7, 0), "2026-11-28"),
+        (datetime(2026, 11, 28, 7, 0), datetime(2026, 11, 28, 7, 0), "2026-11-28"),
+    ],
+)
+def test_quietSendAfter_andChatReportKeyDay_atQuietHourBoundaries(
+    local_now: datetime, send_after: datetime, key_day: str
+) -> None:
+    reported, admin = uuid.uuid4(), uuid.uuid4()
+
+    assert rules.quiet_send_after(local_now) == send_after
+    assert rules.chat_report_key(reported, admin, rules.send_window_day(local_now)) == (
+        f"chat_report:{reported}:{admin}:{key_day}"
+    )
+    assert send_after.date().isoformat() == key_day
+
+
+def _report_entry(admin_id: uuid.UUID, reported_id: uuid.UUID, message: str) -> NotificationEntry:
+    return NotificationEntry(
+        party_id=admin_id,
+        kind=NotificationKind.CHAT_REPORTED,
+        message=message,
+        link_path="/admin/chat-reports",
+        topic_id=reported_id,
+    )
+
+
+async def _alert_mails(db: AsyncSession, party_id: uuid.UUID) -> list[EmailMessage]:
+    result = await db.execute(
+        select(EmailMessage)
+        .where(
+            EmailMessage.party_id == party_id,
+            EmailMessage.template == EmailTemplate.ADMIN_ALERT,
+        )
+        .order_by(EmailMessage.idempotency_key)
+        .execution_options(populate_existing=True)
+    )
+    return list(result.scalars().all())
+
+
+@pytest.mark.parametrize("flag_off", ["email_notifications_enabled", "email_enabled"])
+@pytest.mark.usefixtures("_email_on")
+async def test_createNotifications_chatReported_transactionalRow_onlyEmailEnabledStopsIt(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    freeze_local_now: Callable[[datetime], None],
+    flag_off: str,
+) -> None:
+    admin_id = await _register(client, f"email.enqueue.alert.{flag_off}@example.com")
+    reported_id = uuid.uuid4()
+    monkeypatch.setattr(settings, flag_off, False)
+    freeze_local_now(datetime(2026, 11, 27, 12, 0))
+
+    await notifications_service.create_notifications(
+        db_session, [_report_entry(admin_id, reported_id, "Nowe zgłoszenie na czacie: Ola")]
+    )
+    await db_session.commit()
+
+    mails = await _alert_mails(db_session, admin_id)
+    if flag_off == "email_enabled":
+        assert mails == []
+        return
+    (mail,) = mails
+    assert mail.stream == EmailStream.TRANSACTIONAL
+    assert mail.category is None
+    assert mail.notification_kind == "CHAT_REPORTED"
+    assert mail.notification_id is not None
+    assert mail.payload == {
+        "message": "Nowe zgłoszenie na czacie: Ola",
+        "link_path": "/admin/chat-reports",
+    }
+    assert mail.idempotency_key == f"chat_report:{reported_id}:{admin_id}:2026-11-27"
+    assert mail.send_after == clock.local_to_utc(datetime(2026, 11, 27, 12, 0))
+    assert mail.expires_at - mail.send_after == timedelta(hours=24)
+
+
+@pytest.mark.usefixtures("_email_on")
+async def test_createNotifications_chatReported_quietNightAndNextMorning_oneRowAt7(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    freeze_local_now: Callable[[datetime], None],
+) -> None:
+    admin_id = await _register(client, "email.enqueue.alert.window@example.com")
+    reported_id = uuid.uuid4()
+
+    freeze_local_now(datetime(2026, 11, 27, 23, 0))
+    await notifications_service.create_notifications(
+        db_session, [_report_entry(admin_id, reported_id, "pierwsze")]
+    )
+    await db_session.commit()
+    freeze_local_now(datetime(2026, 11, 28, 8, 0))
+    await notifications_service.create_notifications(
+        db_session, [_report_entry(admin_id, reported_id, "drugie")]
+    )
+    await db_session.commit()
+
+    (mail,) = await _alert_mails(db_session, admin_id)
+    assert mail.idempotency_key == f"chat_report:{reported_id}:{admin_id}:2026-11-28"
+    assert mail.payload["message"] == "pierwsze"
+    assert mail.send_after == clock.local_to_utc(datetime(2026, 11, 28, 7, 0))

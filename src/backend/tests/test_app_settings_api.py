@@ -17,10 +17,16 @@ from tests.test_category_tree import _admin, _register
 from tests.test_scene_template_uploads import CDN, _png, _prefix, _staged_keys
 from tests.test_scene_templates_api import _create, _put, _user_scene
 
-SETTINGS_KEYS = {"default_scene_template_id", "meeting_avatar", "updated_at"}
+SETTINGS_KEYS = {
+    "default_scene_template_id",
+    "meeting_avatar",
+    "message_archive_days",
+    "updated_at",
+}
 
 STALE_MESSAGE = "Ustawienia zostały zmienione w międzyczasie. Odśwież stronę."
 UNPUBLISHED_MESSAGE = "Domyślna scena musi być opublikowanym szablonem."
+ARCHIVE_DAYS_MESSAGE = "Liczba dni do archiwizacji musi być od 7 do 365."
 AVATAR = "/api/admin/settings/meeting-avatar"
 PUBLIC_AVATAR = "/api/public/settings/meeting-avatar"
 
@@ -33,7 +39,7 @@ async def _settings(client: AsyncClient, headers: dict[str, str]) -> dict[str, A
 
 def _body(settings: dict[str, Any], **change: Any) -> dict[str, Any]:
     """The PUT body: the writable fields plus the compare token."""
-    keys = ("default_scene_template_id", "updated_at")
+    keys = ("default_scene_template_id", "message_archive_days", "updated_at")
     return {**{key: settings[key] for key in keys}, **change}
 
 
@@ -60,6 +66,7 @@ async def test_getSettings_admin_returnsExactKeys(
     assert set(settings) == SETTINGS_KEYS
     assert settings["default_scene_template_id"] is None
     assert settings["meeting_avatar"] is None
+    assert settings["message_archive_days"] == 90
 
 
 async def test_getSettings_nonAdmin_forbidden(
@@ -84,8 +91,18 @@ async def test_getSettings_nonAdmin_forbidden(
         ({}, "default_scene_template_id"),
         ({"default_scene_template_id": "not-a-uuid"}, None),
         ({}, "updated_at"),
+        ({}, "message_archive_days"),
+        ({"message_archive_days": "30"}, None),
     ],
-    ids=["extraField", "movedLimit", "missingDefault", "badDefault", "missingToken"],
+    ids=[
+        "extraField",
+        "movedLimit",
+        "missingDefault",
+        "badDefault",
+        "missingToken",
+        "missingArchiveDays",
+        "stringArchiveDays",
+    ],
 )
 async def test_putSettings_malformedBody_badRequest(
     client: AsyncClient, db_session: AsyncSession, change: dict[str, Any], drop: str | None
@@ -120,6 +137,57 @@ async def test_putSettings_staleUpdatedAt_conflict(
     assert stale.status_code == 409
     assert stale.json()["message"] == STALE_MESSAGE
     assert (await _settings(client, headers))["default_scene_template_id"] == template["id"]
+
+
+@pytest.mark.parametrize("days", [6, 366])
+async def test_putSettings_archiveDaysOutOfRange_badRequestPolish(
+    client: AsyncClient, db_session: AsyncSession, days: int
+) -> None:
+    headers = await _admin(client, db_session, f"app-settings-archive-{days}@example.com")
+    settings = await _settings(client, headers)
+
+    response = await client.put(
+        "/api/admin/settings", json=_body(settings, message_archive_days=days), headers=headers
+    )
+
+    assert response.status_code == 400, response.text
+    assert response.json()["message"] == ARCHIVE_DAYS_MESSAGE
+    assert await _settings(client, headers) == settings
+
+
+async def test_putSettings_archiveDaysInRange_persisted(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _admin(client, db_session, "app-settings-archive-ok@example.com")
+    settings = await _settings(client, headers)
+
+    response = await client.put(
+        "/api/admin/settings", json=_body(settings, message_archive_days=30), headers=headers
+    )
+
+    assert response.status_code == 200, response.text
+    assert set(response.json()) == SETTINGS_KEYS
+    assert response.json()["message_archive_days"] == 30
+    assert await _settings(client, headers) == response.json()
+
+
+async def test_putSettings_staleWithOutOfRangeArchiveDays_conflictBeforeCheck(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    headers = await _admin(client, db_session, "app-settings-archive-stale@example.com")
+    settings = await _settings(client, headers)
+    newer = await client.put(
+        "/api/admin/settings", json=_body(settings, message_archive_days=60), headers=headers
+    )
+    assert newer.status_code == 200, newer.text
+
+    stale = await client.put(
+        "/api/admin/settings", json=_body(settings, message_archive_days=6), headers=headers
+    )
+
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["message"] == STALE_MESSAGE
+    assert (await _settings(client, headers))["message_archive_days"] == 60
 
 
 async def test_putSettings_draftOrUnknownDefault_badRequestPolish(

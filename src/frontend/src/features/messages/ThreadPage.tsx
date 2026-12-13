@@ -9,6 +9,8 @@ import { itemPagePath } from "../product/useItemRoutes";
 import { pluralPl } from "../../utils/plural";
 import { MessageBubble } from "./MessageBubble";
 import { MessageComposer } from "./MessageComposer";
+import { ReadOnlyBanner } from "./ReadOnlyBanner";
+import { ThreadActionsMenu } from "./ThreadActionsMenu";
 import { formatDaySeparator, localDayKey } from "./messageTime";
 import { resolveThreadView, type ThreadContentView } from "./threadViewState";
 import { useThreadReadMarker } from "./useThreadReadMarker";
@@ -16,20 +18,25 @@ import { useThreadReadMarker } from "./useThreadReadMarker";
 /** Within this distance of the bottom the list follows new messages. */
 const STICK_TO_BOTTOM_PX = 48;
 
-const CHAT_LABEL: Record<Exclude<ConversationKind, "ITEM">, string> = {
+/** Both 1:1 kinds: one counterpart, no sender names, the „⋯” menu. */
+type OneToOneKind = "ITEM" | "TERM_ORG";
+
+const CHAT_LABEL: Record<Exclude<ConversationKind, OneToOneKind>, string> = {
   TERM: "czat terminu",
   GROUP: "czat grupy",
   EVENT: "czat wydarzenia",
 };
 
-const HEADER_LINE: Record<NonNullable<ReadOnlyReason>, string> = {
+/** The header line a read-only reason puts in place of the usual one;
+ * `null` keeps it. ARCHIVED in a 1:1 chat is a „ · w archiwum” suffix instead. */
+const HEADER_LINE: Record<NonNullable<ReadOnlyReason>, string | null> = {
   GROUP_DELETED: "Grupa usunięta",
   GROUP_PUBLIC: "Grupa publiczna",
-};
-
-const READ_ONLY_BANNER: Record<NonNullable<ReadOnlyReason>, string> = {
-  GROUP_DELETED: "Grupa usunięta — czat jest tylko do odczytu",
-  GROUP_PUBLIC: "Grupa jest publiczna — czat jest tylko do odczytu",
+  CHAT_BANNED: null,
+  ORGANIZER_CHANGED: "Organizator się zmienił",
+  BLOCKED_BY_ME: null,
+  BLOCKED: null,
+  ARCHIVED: "W archiwum",
 };
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
@@ -94,18 +101,13 @@ function ThreadContent({
   send: (body: string) => Promise<void>;
 }) {
   const { conversation } = view;
-  const showSender = conversation.kind !== "ITEM";
+  const showSender = conversation.kind !== "ITEM" && conversation.kind !== "TERM_ORG";
   return (
     <>
       <ThreadHeader conversation={conversation} />
       <MessageList thread={thread} showSender={showSender} />
       {view.kind === "readOnly" ? (
-        <p
-          role="status"
-          className="flex-none border-t border-line bg-stage p-3.5 text-center text-[12.5px] font-bold text-ink-soft"
-        >
-          {READ_ONLY_BANNER[view.reason]}
-        </p>
+        <ReadOnlyBanner conversation={conversation} reason={view.reason} />
       ) : (
         <MessageComposer send={send} />
       )}
@@ -116,25 +118,41 @@ function ThreadContent({
 function ThreadHeader({ conversation }: { conversation: ConversationResponse }) {
   const item = conversation.item;
   const groupName = conversation.group_name ?? conversation.title;
+  const reason = conversation.read_only_reason;
+  const kind = conversation.kind;
+  const oneToOne = kind === "ITEM" || kind === "TERM_ORG";
+  const counterpart = conversation.counterpart_name ?? "";
 
   let title: ReactNode;
   let subtitle: ReactNode;
-  if (conversation.kind === "ITEM") {
-    title = item?.deleted ? (
-      <>
-        {item.name} <span className="font-semibold text-ink-soft">(usunięte)</span>
-      </>
-    ) : (
-      (item?.name ?? conversation.title)
-    );
+  if (oneToOne) {
+    if (kind === "ITEM") {
+      title = item?.deleted ? (
+        <>
+          {item.name} <span className="font-semibold text-ink-soft">(usunięte)</span>
+        </>
+      ) : (
+        (item?.name ?? conversation.title)
+      );
+    } else {
+      title = `${groupName} · pytanie o termin`;
+    }
+    const replaced = reason !== null && reason !== "ARCHIVED" ? HEADER_LINE[reason] : null;
+    const counterpartLine = `Rozmowa z: ${counterpart}${conversation.counterpart_is_organizer ? " (organizator)" : ""}${
+      reason === "ARCHIVED" ? " · w archiwum" : ""
+    }`;
+    const itemLink = kind === "ITEM" && item && !item.deleted ? item : null;
     // The counterpart's name truncates first so the item link stays visible.
-    subtitle = (
+    subtitle = replaced ?? (
       <span className="flex min-w-0">
-        <span className="min-w-0 truncate">Rozmowa z: {conversation.counterpart_name}</span>
-        {item && !item.deleted && (
+        <span className="min-w-0 truncate">{counterpartLine}</span>
+        {itemLink && (
           <>
             <span className="shrink-0 whitespace-pre">{" · "}</span>
-            <Link to={itemPagePath(item.owner_slug, item.id)} className={`shrink-0 whitespace-nowrap underline ${FOCUS_RING}`}>
+            <Link
+              to={itemPagePath(itemLink.owner_slug, itemLink.id)}
+              className={`shrink-0 whitespace-nowrap underline ${FOCUS_RING}`}
+            >
               zobacz rzecz
             </Link>
           </>
@@ -143,20 +161,23 @@ function ThreadHeader({ conversation }: { conversation: ConversationResponse }) 
     );
   } else {
     const count = conversation.participant_count;
-    title = `${groupName} · ${CHAT_LABEL[conversation.kind]}`;
+    title = `${groupName} · ${CHAT_LABEL[kind]}`;
     subtitle =
-      conversation.read_only_reason !== null
-        ? HEADER_LINE[conversation.read_only_reason]
-        : count !== null && `${count} ${pluralPl(count, "uczestnik", "uczestników", "uczestników")}`;
+      (reason !== null && HEADER_LINE[reason]) ||
+      (count !== null && `${count} ${pluralPl(count, "uczestnik", "uczestników", "uczestników")}`);
   }
 
+  const showMenu = oneToOne && reason !== "BLOCKED" && reason !== "CHAT_BANNED";
   return (
     <header className="flex flex-none items-center gap-2.5 border-b border-line px-3 py-2.5">
-      <Avatar name={groupName} size="md" />
+      <Avatar name={oneToOne && counterpart ? counterpart : groupName} size="md" />
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-[14.5px] leading-tight font-bold">{title}</h1>
         {subtitle && <p className="truncate text-[11.5px] text-ink-soft">{subtitle}</p>}
       </div>
+      {showMenu && (
+        <ThreadActionsMenu conversationId={conversation.id} name={counterpart} canBlock={reason !== "BLOCKED_BY_ME"} />
+      )}
     </header>
   );
 }

@@ -15,8 +15,11 @@ from app.db import get_db
 
 from . import service
 from .schemas import (
+    BlockedPartyResponse,
+    ChatReportCreatedResponse,
     ConversationResponse,
-    InboxRowResponse,
+    InboxPage,
+    InboxView,
     MarkReadRequest,
     MessagePage,
     MessageResponse,
@@ -24,6 +27,8 @@ from .schemas import (
     OpenGroupConversationRequest,
     OpenItemConversationRequest,
     OpenTermConversationRequest,
+    OpenTermOrgConversationRequest,
+    ReportRequest,
     SendMessageRequest,
     UnreadCountResponse,
 )
@@ -49,14 +54,29 @@ def _respond(response: Response, result: tuple[ConversationResponse, bool]) -> C
 
 
 # The literal paths are declared before the `/{conversation_id}` routes.
-@router.get("", response_model=list[InboxRowResponse])
-async def list_inbox(db: DbSession, principal: ReadPrincipal) -> list[InboxRowResponse]:
-    return await service.list_inbox(db, principal)
+@router.get("", response_model=InboxPage)
+async def list_inbox(
+    db: DbSession,
+    principal: ReadPrincipal,
+    view: InboxView = "active",
+    cursor: str | None = None,
+) -> InboxPage:
+    return await service.list_inbox(db, principal, view, cursor)
 
 
 @router.get("/unread-count", response_model=UnreadCountResponse)
 async def count_unread(db: DbSession, principal: ReadPrincipal) -> UnreadCountResponse:
     return await service.count_unread(db, principal)
+
+
+@router.get("/blocks", response_model=list[BlockedPartyResponse])
+async def list_blocks(db: DbSession, principal: ReadPrincipal) -> list[BlockedPartyResponse]:
+    return await service.list_blocks(db, principal)
+
+
+@router.delete("/blocks/{party_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def unblock_party(party_id: uuid.UUID, db: DbSession, principal: EditPrincipal) -> None:
+    await service.unblock_party(db, principal, party_id)
 
 
 @router.post(
@@ -68,7 +88,30 @@ async def count_unread(db: DbSession, principal: ReadPrincipal) -> UnreadCountRe
 async def open_item_conversation(
     body: OpenItemConversationRequest, response: Response, db: DbSession, principal: EditPrincipal
 ) -> ConversationResponse:
-    return _respond(response, await service.open_item_conversation(db, principal, body.item_id))
+    return _respond(
+        response,
+        await service.open_item_conversation(
+            db, principal, body.item_id, body.reservation_id, body.proposal_id
+        ),
+    )
+
+
+@router.post(
+    "/term-org",
+    response_model=ConversationResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=_EXISTING,
+)
+async def open_term_org_conversation(
+    body: OpenTermOrgConversationRequest,
+    response: Response,
+    db: DbSession,
+    principal: EditPrincipal,
+) -> ConversationResponse:
+    return _respond(
+        response,
+        await service.open_term_org_conversation(db, principal, body.term_id, body.party_id),
+    )
 
 
 @router.post(
@@ -114,6 +157,13 @@ async def get_conversation(
     return await service.get_conversation(db, principal, conversation_id)
 
 
+@router.post("/{conversation_id}/reopen", response_model=ConversationResponse)
+async def reopen_conversation(
+    conversation_id: uuid.UUID, db: DbSession, principal: EditPrincipal
+) -> ConversationResponse:
+    return await service.reopen_conversation(db, principal, conversation_id)
+
+
 @router.get("/{conversation_id}/messages", response_model=MessagePage)
 async def list_messages(
     conversation_id: uuid.UUID,
@@ -141,3 +191,31 @@ async def mark_read(
     conversation_id: uuid.UUID, body: MarkReadRequest, db: DbSession, principal: EditPrincipal
 ) -> None:
     await service.mark_read(db, principal, conversation_id, body.message_id)
+
+
+@router.put("/{conversation_id}/block", status_code=status.HTTP_204_NO_CONTENT)
+async def block_conversation(
+    conversation_id: uuid.UUID, db: DbSession, principal: EditPrincipal
+) -> None:
+    await service.block_conversation(db, principal, conversation_id)
+
+
+@router.delete("/{conversation_id}/block", status_code=status.HTTP_204_NO_CONTENT)
+async def unblock_conversation(
+    conversation_id: uuid.UUID, db: DbSession, principal: EditPrincipal
+) -> None:
+    await service.unblock_conversation(db, principal, conversation_id)
+
+
+@router.post(
+    "/{conversation_id}/report",
+    response_model=ChatReportCreatedResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def report_conversation(
+    conversation_id: uuid.UUID, body: ReportRequest, db: DbSession, principal: EditPrincipal
+) -> ChatReportCreatedResponse:
+    report_id = await service.report_conversation(
+        db, principal, conversation_id, body.reason, body.comment, body.also_block
+    )
+    return ChatReportCreatedResponse(id=report_id)

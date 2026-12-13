@@ -9,10 +9,12 @@ import {
   Flex,
 } from "@chakra-ui/react";
 import { AdminBrand } from "./AdminBrand";
+import { NavCounter } from "./NavCounter";
 import { Link, useAppPathname } from "../../routing/navigation";
-import { ClipboardList as PlansIcon, Coins as PointsIcon, Drama as UserScenesIcon, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
+import { Ban as ChatBansIcon, ClipboardList as PlansIcon, Coins as PointsIcon, Flag as ChatReportsIcon, Drama as UserScenesIcon, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
 import { ProductsIcon, PluginsIcon, KragIcon, CategoriesIcon, GroupsIcon, TermsIcon, PhotosIcon } from "../shared/Icons";
 import { useAuth } from "../../auth/AuthContext";
+import { useAdminChatReportCount } from "../../hooks/useAdminChatReports";
 import { PluginMenuItems } from "./PluginMenuItems";
 
 interface MobileDrawerProps {
@@ -25,9 +27,11 @@ interface MobileNavItemProps {
   label: string;
   icon: LucideIcon;
   onClick: () => void;
+  /** A danger-tone count after the label, hidden at 0. */
+  count?: number;
 }
 
-function MobileNavItem({ to, label, icon: Icon, onClick }: MobileNavItemProps) {
+function MobileNavItem({ to, label, icon: Icon, onClick, count = 0 }: MobileNavItemProps) {
   const pathname = useAppPathname();
   const isActive = pathname.startsWith(to);
 
@@ -53,8 +57,18 @@ function MobileNavItem({ to, label, icon: Icon, onClick }: MobileNavItemProps) {
       >
         <Icon size={18} />
         {label}
+        <NavCounter count={count} />
       </Link>
     </Flex>
+  );
+}
+
+/** „Zgłoszenia” with the number of NEW chat reports; rendered for admins only,
+ * since the count query is admin-only. */
+function ChatReportsMobileNavItem({ onClick }: { onClick: () => void }) {
+  const count = useAdminChatReportCount();
+  return (
+    <MobileNavItem to="/admin/chat-reports" label="Zgłoszenia" icon={ChatReportsIcon} onClick={onClick} count={count} />
   );
 }
 
@@ -95,6 +109,10 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
               )}
               {isAdmin && (
                 <MobileNavItem to="/admin/photos" label="Photos" icon={PhotosIcon} onClick={onClose} />
+              )}
+              {isAdmin && <ChatReportsMobileNavItem onClick={onClose} />}
+              {isAdmin && (
+                <MobileNavItem to="/admin/chat-bans" label="Zablokowane konta" icon={ChatBansIcon} onClick={onClose} />
               )}
               {isAdmin && (
                 <MobileNavItem to="/admin/points" label="Points" icon={PointsIcon} onClick={onClose} />

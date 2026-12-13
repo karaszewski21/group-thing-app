@@ -1,5 +1,6 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as conversationsApi from "../api/conversations";
 import * as plansApi from "../api/plans";
 import type { MyPlanResponse } from "../api/plans";
 import * as pointsApi from "../api/points";
@@ -13,6 +14,11 @@ vi.mock("../api/points", () => ({
 
 vi.mock("../api/plans", () => ({
   getMyPlan: vi.fn(),
+}));
+
+vi.mock("../api/conversations", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../api/conversations")>()),
+  getChatBlocks: vi.fn(),
 }));
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ token: "tok", username: "ania", permissions: [] }) }));
 
@@ -44,6 +50,7 @@ describe("AccountView", () => {
     vi.resetAllMocks();
     vi.mocked(pointsApi.getMyPoints).mockResolvedValue({ balance: 0, held: 0, reputation: 0 });
     vi.mocked(plansApi.getMyPlan).mockResolvedValue(MY_PLAN);
+    vi.mocked(conversationsApi.getChatBlocks).mockResolvedValue([]);
   });
 
   it("links „Moje sceny” to /scenes right after „Moje terminy”, with no meta", async () => {
@@ -65,5 +72,24 @@ describe("AccountView", () => {
     await vi.waitFor(() => expect(row).toHaveTextContent("Użytkownik"));
     expect(row.closest("li")?.nextElementSibling).toBe(screen.getByRole("link", { name: "Moje lokalizacje" }).closest("li"));
     expect(screen.queryByRole("region", { name: "Twój plan" })).not.toBeInTheDocument();
+  });
+
+  it("„Wiadomości” section above the menu: inbox, archive and blocked people with the block count", async () => {
+    vi.mocked(conversationsApi.getChatBlocks).mockResolvedValue([
+      { party_id: "p-2", name: "Jan N.", created_at: "2026-12-09T10:00:00" },
+      { party_id: "p-3", name: "promo_bot_77", created_at: "2026-12-02T10:00:00" },
+    ]);
+    renderWithRoute(withQueryClient(<AccountView />), { url: "/account" });
+
+    const section = screen.getByRole("region", { name: "Wiadomości" });
+    const links = within(section).getAllByRole("link");
+    expect(links.map((l) => [l.textContent, l.getAttribute("href")])).toEqual([
+      ["💬 Wiadomości", "/messages"],
+      ["🗄️ Archiwum", "/messages/archive"],
+      ["🚫 Zablokowane osoby", "/messages/blocked"],
+    ]);
+    await vi.waitFor(() => expect(links[2]).toHaveTextContent("🚫 Zablokowane osoby2"));
+    const plan = screen.getByRole("link", { name: /^Mój plan/ });
+    expect(section.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

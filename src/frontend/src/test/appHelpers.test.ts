@@ -6,12 +6,27 @@ import {
   ITEM_MODE_TONE,
   ITEM_MODES,
   parsePointsPrice,
+  parseWholeNumber,
   pointsPriceError,
   RESERVATION_TYPE_TO_ITEM_MODE,
   type PointsPriceBounds,
 } from "../utils/appHelpers";
 
 const BOUNDS: PointsPriceBounds = { min: 20, max: 60, step: 10 };
+
+describe("parseWholeNumber", () => {
+  it.each<[string, number | null | undefined]>([
+    ["", null],
+    [" 7 ", 7],
+    ["365", 365],
+    ["6", undefined],
+    ["366", undefined],
+    ["-7", undefined],
+    ["1e2", undefined],
+  ])("%j → %s within 7–365", (raw, expected) => {
+    expect(parseWholeNumber(raw, 7, 365)).toBe(expected);
+  });
+});
 
 describe("parsePointsPrice", () => {
   it.each<[string, number | null | undefined]>([

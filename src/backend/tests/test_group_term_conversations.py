@@ -189,7 +189,7 @@ async def _send(client: AsyncClient, token: str, conversation_id: str, body: str
 async def _inbox_ids(client: AsyncClient, token: str) -> list[str]:
     response = await client.get("/api/conversations", headers=_auth(token))
     assert response.status_code == 200, response.text
-    return [row["id"] for row in response.json()]
+    return [row["id"] for row in response.json()["items"]]
 
 
 async def test_groupChat_softDeletedGroup_readableMarkableListedButSendIs409(

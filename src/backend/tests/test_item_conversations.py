@@ -15,7 +15,8 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.inventory.models import InventoryItem
+from app.groups.models import SwapProposal, SwapProposalStatus
+from app.inventory.models import InventoryItem, Reservation, ReservationStatus, ReservationType
 from app.messaging.application.send_limiter import limiter
 from app.messaging.infrastructure import repository
 from app.messaging.models import Conversation
@@ -29,10 +30,13 @@ CONVERSATION_KEYS = {
     "item",
     "counterpart_name",
     "group_name",
+    "term_id",
     "term_occurs_on",
+    "counterpart_is_organizer",
     "unread_count",
     "read_only_reason",
     "participant_count",
+    "archive_after_days",
 }
 
 
@@ -346,3 +350,175 @@ async def test_itemConversation_askerOwnsOrganization_ownerSeesAskerProfileName(
 
     assert by_owner.status_code == 200, by_owner.text
     assert by_owner.json()["counterpart_name"] == await _display_name(db_session, asker_party_id)
+
+
+INACTIVE = "Ta rezerwacja lub propozycja nie jest już aktywna."
+
+
+async def _open_as_owner(
+    client: AsyncClient, token: str, item_id: uuid.UUID, **counterpart: uuid.UUID
+) -> tuple[int, dict]:
+    body = {"item_id": str(item_id)} | {key: str(value) for key, value in counterpart.items()}
+    response = await client.post("/api/conversations/item", json=body, headers=_auth(token))
+    return response.status_code, response.json()
+
+
+async def _account_user_id(db_session: AsyncSession, party_id: uuid.UUID) -> uuid.UUID:
+    return (
+        await db_session.execute(
+            select(UserProfile.account_user_id).where(UserProfile.party_id == party_id)
+        )
+    ).scalar_one()
+
+
+async def _reserve(
+    db_session: AsyncSession,
+    item_id: uuid.UUID,
+    reserver_party_id: uuid.UUID,
+    giver_party_id: uuid.UUID,
+    status: ReservationStatus = ReservationStatus.PENDING,
+) -> uuid.UUID:
+    reservation = Reservation(
+        item_id=item_id,
+        reservation_type=ReservationType.GIFT,
+        reserved_by_user_id=await _account_user_id(db_session, reserver_party_id),
+        giver_user_id=await _account_user_id(db_session, giver_party_id),
+        reserved_at=datetime.utcnow(),
+        status=status,
+    )
+    db_session.add(reservation)
+    await db_session.commit()
+    return uuid.UUID(str(reservation.id))
+
+
+async def _propose(
+    db_session: AsyncSession,
+    item_id: uuid.UUID,
+    proposer_party_id: uuid.UUID,
+    status: SwapProposalStatus = SwapProposalStatus.PROPOSED,
+) -> uuid.UUID:
+    proposal = SwapProposal(
+        proposer_party_id=proposer_party_id,
+        listing_item_id=item_id,
+        offered_item_id=uuid.uuid4(),
+        proposer_reservation_id=uuid.uuid4(),
+        status=status,
+    )
+    db_session.add(proposal)
+    await db_session.commit()
+    return uuid.UUID(str(proposal.id))
+
+
+async def test_openItemConversation_ownerWithReservationOrProposal_reusesCounterpartyThread(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner_token, owner_party_id = await _register(client, "ic.owner.owner@example.com")
+    reserver_token, reserver_party_id = await _register(client, "ic.owner.reserver@example.com")
+    proposer_token, proposer_party_id = await _register(client, "ic.owner.proposer@example.com")
+    item_id = await _create_item(
+        client, owner_token, await _create_inventory(client, owner_token), "Ic hulajnoga"
+    )
+    reservation_id = await _reserve(db_session, item_id, reserver_party_id, owner_party_id)
+    proposal_id = await _propose(db_session, item_id, proposer_party_id)
+    _, reserver_thread = await _open(client, reserver_token, item_id)
+
+    by_reservation_status, by_reservation = await _open_as_owner(
+        client, owner_token, item_id, reservation_id=reservation_id
+    )
+    by_proposal_status, by_proposal = await _open_as_owner(
+        client, owner_token, item_id, proposal_id=proposal_id
+    )
+    proposer_status, proposer_view = await _open(client, proposer_token, item_id)
+    plain_status, plain = await _open(client, owner_token, item_id)
+
+    assert by_reservation_status == 200, by_reservation
+    assert by_reservation["id"] == reserver_thread["id"]
+    assert set(by_reservation) == CONVERSATION_KEYS
+    assert by_reservation["counterpart_name"] == await _display_name(db_session, reserver_party_id)
+    assert by_proposal_status == 201, by_proposal
+    assert by_proposal["counterpart_name"] == await _display_name(db_session, proposer_party_id)
+    assert proposer_status == 200 and proposer_view["id"] == by_proposal["id"]
+    assert plain_status == 409 and plain["message"] == "Nie możesz zapytać o własną rzecz"
+
+
+async def test_openItemConversation_ownerPath_refusalOrder404Before403Then409And400(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner_token, owner_party_id = await _register(client, "ic.refuse.owner@example.com")
+    reserver_token, reserver_party_id = await _register(client, "ic.refuse.reserver@example.com")
+    outsider_token, _ = await _register(client, "ic.refuse.outsider@example.com")
+    inventory_id = await _create_inventory(client, owner_token)
+    item_id = await _create_item(client, owner_token, inventory_id, "Ic sanki")
+    other_item = await _create_item(client, owner_token, inventory_id, "Ic narty")
+    hidden_item = await _create_item(client, owner_token, inventory_id, "Ic łyżwy")
+    private = await client.put(
+        f"/api/item-listing-preferences/{hidden_item}",
+        json={"mode": "GIFT", "visibility": "PRIVATE"},
+        headers=_auth(owner_token),
+    )
+    assert private.status_code == 200, private.text
+    open_reservation = await _reserve(db_session, item_id, reserver_party_id, owner_party_id)
+    cancelled = await _reserve(
+        db_session, item_id, reserver_party_id, owner_party_id, ReservationStatus.CANCELLED
+    )
+    foreign = await _reserve(db_session, other_item, reserver_party_id, owner_party_id)
+    rejected = await _propose(db_session, item_id, reserver_party_id, SwapProposalStatus.REJECTED)
+    hidden_reservation = await _reserve(db_session, hidden_item, reserver_party_id, owner_party_id)
+
+    visible_status, visible = await _open_as_owner(
+        client, reserver_token, item_id, reservation_id=open_reservation
+    )
+    hidden_status, _ = await _open_as_owner(
+        client, outsider_token, hidden_item, reservation_id=hidden_reservation
+    )
+    both = await client.post(
+        "/api/conversations/item",
+        json={
+            "item_id": str(item_id),
+            "reservation_id": str(open_reservation),
+            "proposal_id": str(rejected),
+        },
+        headers=_auth(owner_token),
+    )
+    unknown_status, _ = await _open_as_owner(
+        client, owner_token, item_id, reservation_id=uuid.uuid4()
+    )
+    refusals = [
+        await _open_as_owner(client, owner_token, item_id, reservation_id=cancelled),
+        await _open_as_owner(client, owner_token, item_id, reservation_id=foreign),
+        await _open_as_owner(client, owner_token, item_id, proposal_id=rejected),
+    ]
+
+    assert visible_status == 403, visible
+    assert hidden_status == 404
+    assert both.status_code == 400, both.text
+    assert any(
+        "Podaj tylko jedno: rezerwację albo propozycję." in message
+        for message in both.json()["fieldErrors"].values()
+    )
+    assert unknown_status == 404
+    assert [(status, body["message"]) for status, body in refusals] == [(409, INACTIVE)] * 3
+    threads = await db_session.execute(
+        select(func.count()).select_from(Conversation).where(Conversation.item_id == item_id)
+    )
+    assert threads.scalar_one() == 0
+
+
+async def test_openItemConversation_ownerOpen_exemptFromNewConversationLimiter(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner_token, owner_party_id = await _register(client, "ic.exempt.owner@example.com")
+    _, reserver_party_id = await _register(client, "ic.exempt.reserver@example.com")
+    item_id = await _create_item(
+        client, owner_token, await _create_inventory(client, owner_token), "Ic deskorolka"
+    )
+    reservation_id = await _reserve(db_session, item_id, reserver_party_id, owner_party_id)
+    for _ in range(20):
+        limiter.record_new_conversation(owner_party_id)
+
+    status, created = await _open_as_owner(
+        client, owner_token, item_id, reservation_id=reservation_id
+    )
+
+    assert status == 201, created
+    assert created["read_only_reason"] is None

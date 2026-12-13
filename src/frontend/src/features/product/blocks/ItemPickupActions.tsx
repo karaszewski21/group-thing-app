@@ -244,6 +244,7 @@ function PickupBody({ view, take, proposals }: { view: ItemActionsView; take: It
         <>
           {view.proposals.length > 0 && (
             <SwapProposalList
+              itemId={item.id}
               proposals={view.proposals}
               busy={proposals.settlement.busy}
               error={proposals.settlement.error}
@@ -256,6 +257,7 @@ function PickupBody({ view, take, proposals }: { view: ItemActionsView; take: It
               party={view.partyReservation}
               counterpartyName={counterpartyName}
               refetch={actions.refetch}
+              ownerItemId={item.id}
             />
           )}
         </>

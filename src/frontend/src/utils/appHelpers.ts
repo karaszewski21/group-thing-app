@@ -128,11 +128,17 @@ export const CAPACITY_ERROR = "Podaj liczbę od 1 do 10000";
  * digits 1–10000 are that number, anything else (`-`, `e`, `1e3`, `2.5`) is
  * `undefined` (invalid — the form shows `CAPACITY_ERROR` and blocks submit). */
 export function parseCapacity(raw: string): number | null | undefined {
+  return parseWholeNumber(raw, 1, MAX_CAPACITY);
+}
+
+/** The raw text of a whole-number input: blank is `null`, plain digits within
+ * `min`–`max` are that number, anything else is `undefined` (invalid). */
+export function parseWholeNumber(raw: string, min: number, max: number): number | null | undefined {
   const trimmed = raw.trim();
   if (trimmed === "") return null;
   if (!/^\d+$/.test(trimmed)) return undefined;
   const parsed = Number(trimmed);
-  return parsed >= 1 && parsed <= MAX_CAPACITY ? parsed : undefined;
+  return parsed >= min && parsed <= max ? parsed : undefined;
 }
 
 /** The allowed POINTS prices of one item: `min`–`max`, multiples of `step`. */

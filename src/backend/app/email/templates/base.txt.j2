@@ -15,6 +15,7 @@
 
 {% endif %}
 --
+{% block footer %}
 {% if unsubscribe_url is defined %}
 Dostajesz ten mail, bo masz włączone powiadomienia „{{ category_label }}”.
 Wypisz się z tej kategorii: {{ unsubscribe_url }}
@@ -22,3 +23,4 @@ Ustawienia powiadomień: {{ settings_url }}
 {% else %}
 Wiadomość o Twoim koncie w {{ brand }}, wysyłana niezależnie od ustawień powiadomień.
 {% endif %}
+{% endblock %}

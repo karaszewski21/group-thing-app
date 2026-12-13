@@ -14,10 +14,13 @@ const conversation: ConversationResponse = {
   item: null,
   counterpart_name: null,
   group_name: "Joga w parku",
+  term_id: null,
   term_occurs_on: null,
+  counterpart_is_organizer: false,
   unread_count: 0,
   read_only_reason: null,
   participant_count: 12,
+  archive_after_days: 90,
 };
 
 const message: MessageResponse = {
@@ -77,4 +80,23 @@ describe("resolveThreadView", () => {
   ])("%s", (_label, conversationState, threadState, expected) => {
     expect(resolveThreadView({ conversation: conversationState, thread: threadState })).toEqual(expected);
   });
+
+  it.each(["CHAT_BANNED", "ORGANIZER_CHANGED", "BLOCKED_BY_ME", "BLOCKED", "ARCHIVED"] as const)(
+    "oneToOne_%s_isReadOnlyCarryingTheReason",
+    (reason) => {
+      const current: ConversationResponse = {
+        ...conversation,
+        kind: reason === "ORGANIZER_CHANGED" ? "TERM_ORG" : "ITEM",
+        counterpart_name: "Anna K.",
+        participant_count: null,
+        read_only_reason: reason,
+      };
+
+      expect(resolveThreadView({ conversation: conv({ conversation: current }), thread: thread() })).toEqual({
+        kind: "readOnly",
+        conversation: current,
+        reason,
+      });
+    },
+  );
 });

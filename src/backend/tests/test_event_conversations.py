@@ -24,10 +24,13 @@ CONVERSATION_KEYS = {
     "item",
     "counterpart_name",
     "group_name",
+    "term_id",
     "term_occurs_on",
+    "counterpart_is_organizer",
     "unread_count",
     "read_only_reason",
     "participant_count",
+    "archive_after_days",
 }
 
 
@@ -177,7 +180,7 @@ async def test_inbox_mixedKinds_showsEventTitleAndUnreadCount(
     unread = await client.get("/api/conversations/unread-count", headers=_auth(author))
 
     assert inbox.status_code == 200, inbox.text
-    rows = {row["kind"]: row for row in inbox.json()}
+    rows = {row["kind"]: row for row in inbox.json()["items"]}
     assert set(rows) == {"EVENT", "GROUP"}
     event_row = rows["EVENT"]
     assert event_row["id"] == event_chat["id"]
@@ -191,10 +194,10 @@ async def test_inbox_mixedKinds_showsEventTitleAndUnreadCount(
     assert unread.json() == {"count": 3}
 
     attendee_inbox = await client.get("/api/conversations", headers=_auth(attendee))
-    assert {row["kind"] for row in attendee_inbox.json()} == {"EVENT", "GROUP"}
+    assert {row["kind"] for row in attendee_inbox.json()["items"]} == {"EVENT", "GROUP"}
     await _withdraw(client, event_id, attendee)
     after_withdraw = await client.get("/api/conversations", headers=_auth(attendee))
-    assert {row["kind"] for row in after_withdraw.json()} == {"GROUP"}
+    assert {row["kind"] for row in after_withdraw.json()["items"]} == {"GROUP"}
 
 
 async def test_deleteEvent_afterWithdrawals_cascadesConversationMessagesAndReads(

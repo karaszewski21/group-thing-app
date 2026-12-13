@@ -19,6 +19,9 @@ from tests.conftest import count_queries
 from tests.test_organizer_page import _circle, _in_days, _term
 from tests.test_term_item_listings import _register
 
+# Every conversation in these tests is fresh, so none is archived.
+_CUTOFF = datetime.utcnow() - timedelta(days=90)
+
 
 async def _conversation(
     db: AsyncSession,
@@ -155,10 +158,10 @@ async def test_unread_excludesOwnMessages_respectsReadMarker_andLastMessageIsNew
 
     other_id = await _conversation(db_session, ConversationKind.ITEM, asker=b, owner=a)
     await _send(db_session, other_id, a)
-    assert await repository.sum_unread(db_session, a, no_ids, no_ids, no_ids) == 1
-    assert await repository.sum_unread(db_session, b, no_ids, no_ids, no_ids) == 1
+    assert await repository.sum_unread(db_session, a, no_ids, no_ids, no_ids, cutoff=_CUTOFF) == 1
+    assert await repository.sum_unread(db_session, b, no_ids, no_ids, no_ids, cutoff=_CUTOFF) == 1
 
-    rows = await repository.select_inbox_rows(db_session, a, no_ids, no_ids, no_ids)
+    rows = await repository.select_inbox_rows(db_session, a, no_ids, no_ids, no_ids, cutoff=_CUTOFF)
     assert [(row.conversation.id, row.unread_count) for row in rows] == [
         (other_id, 0),
         (conversation_id, 1),
@@ -192,12 +195,28 @@ async def test_inboxSelection_audienceSets_excludeEmpty_inOneStatementEach(
             db_session, ConversationKind.TERM, term_id=attended_term, group_id=foreign
         ),
         await _conversation(db_session, ConversationKind.TERM, term_id=led_term, group_id=led),
+        await _conversation(
+            db_session,
+            ConversationKind.TERM_ORG,
+            term_id=foreign_term,
+            group_id=foreign,
+            asker=me,
+            owner=org,
+        ),
     ]
     hidden = [
         await _conversation(db_session, item, asker=stranger, owner=org),
         await _conversation(db_session, ConversationKind.GROUP, group_id=foreign),
         await _conversation(
             db_session, ConversationKind.TERM, term_id=foreign_term, group_id=foreign
+        ),
+        await _conversation(
+            db_session,
+            ConversationKind.TERM_ORG,
+            term_id=foreign_term,
+            group_id=foreign,
+            asker=stranger,
+            owner=org,
         ),
     ]
     await _conversation(db_session, ConversationKind.TERM, term_id=silent_term, group_id=led)
@@ -206,9 +225,13 @@ async def test_inboxSelection_audienceSets_excludeEmpty_inOneStatementEach(
     led_ids, member_ids, attended_ids = {led}, {member}, {attended_term}
 
     with count_queries(engine) as inbox_statements:
-        rows = await repository.select_inbox_rows(db_session, me, led_ids, member_ids, attended_ids)
+        rows = await repository.select_inbox_rows(
+            db_session, me, led_ids, member_ids, attended_ids, cutoff=_CUTOFF
+        )
     with count_queries(engine) as sum_statements:
-        total = await repository.sum_unread(db_session, me, led_ids, member_ids, attended_ids)
+        total = await repository.sum_unread(
+            db_session, me, led_ids, member_ids, attended_ids, cutoff=_CUTOFF
+        )
 
     assert [row.conversation.id for row in rows] == list(reversed(visible))
     assert all(row.unread_count == 1 for row in rows)
@@ -216,6 +239,23 @@ async def test_inboxSelection_audienceSets_excludeEmpty_inOneStatementEach(
     assert len(inbox_statements) == 1
     assert len(sum_statements) == 1
     limited = await repository.select_inbox_rows(
-        db_session, me, led_ids, member_ids, attended_ids, limit=2
+        db_session, me, led_ids, member_ids, attended_ids, cutoff=_CUTOFF, limit=2
     )
     assert [row.conversation.id for row in limited] == list(reversed(visible))[:2]
+    future = datetime.utcnow() + timedelta(days=1)
+    archived = await repository.select_inbox_rows(
+        db_session, me, led_ids, member_ids, attended_ids, cutoff=future, archived=True
+    )
+    assert [row.conversation.id for row in archived] == list(reversed(visible))
+    assert (
+        await repository.select_inbox_rows(
+            db_session, me, led_ids, member_ids, attended_ids, cutoff=future
+        )
+        == []
+    )
+    assert (
+        await repository.sum_unread(
+            db_session, me, led_ids, member_ids, attended_ids, cutoff=future
+        )
+        == 0
+    )

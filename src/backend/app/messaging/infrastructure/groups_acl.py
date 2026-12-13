@@ -6,12 +6,13 @@ import `..schemas` (cycle)."""
 
 from __future__ import annotations
 
-from app.groups.models import Group, GroupVisibility, Term
+from app.groups.models import Group, GroupVisibility, SwapProposal, SwapProposalStatus, Term
 from app.groups.service import (
     ChatAudience,
     can_view_item,
     get_chat_audience_for_party,
     get_group_including_deleted,
+    get_swap_proposal,
     get_term_any,
     has_active_attendance,
     is_in_circle,
@@ -26,10 +27,13 @@ __all__ = [
     "ChatAudience",
     "Group",
     "GroupVisibility",
+    "SwapProposal",
+    "SwapProposalStatus",
     "Term",
     "can_view_item",
     "get_chat_audience_for_party",
     "get_group_including_deleted",
+    "get_swap_proposal",
     "get_term_any",
     "has_active_attendance",
     "is_in_circle",

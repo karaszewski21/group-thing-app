@@ -7,6 +7,8 @@ export interface AppSettingsResponse {
   /** A published scene template, or `null` for none. */
   default_scene_template_id: string | null;
   meeting_avatar: MeetingAvatarResponse | null;
+  /** Days without activity before a chat moves to the archive (7–365). */
+  message_archive_days: number;
   updated_at: string;
 }
 
@@ -14,6 +16,7 @@ export interface AppSettingsResponse {
  * read-only `meeting_avatar` is never sent. */
 export interface AppSettingsUpdateRequest {
   default_scene_template_id: string | null;
+  message_archive_days: number;
   updated_at: string;
 }
 

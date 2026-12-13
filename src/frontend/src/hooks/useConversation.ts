@@ -3,8 +3,7 @@ import { useCallback } from "react";
 import { hasStatus } from "../api/problem";
 import { chatErrorMessage, getConversation, type ConversationResponse } from "../api/conversations";
 import { useAuth } from "../auth/AuthContext";
-
-const CONVERSATION_KEY = "conversation";
+import { CONVERSATION_KEY } from "./conversationKey";
 
 interface UseConversationResult {
   conversation: ConversationResponse | null;

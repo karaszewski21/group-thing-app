@@ -526,7 +526,7 @@ describe("MyItemsView — photos in moderation do not block the mode toggles", (
 });
 
 describe("NotificationKind — frontend union matches backend enum", () => {
-  it("includes all 14 backend NotificationKind members", () => {
+  it("includes all 15 backend NotificationKind members", () => {
     const allKinds: NotificationKind[] = [
       "PLEDGE_CREATED",
       "PLEDGE_WITHDRAWN",
@@ -542,9 +542,10 @@ describe("NotificationKind — frontend union matches backend enum", () => {
       "RESERVATION_CANCELLED",
       "WANT_MATCH_FOUND",
       "WANT_EXPIRING",
+      "CHAT_REPORTED",
     ];
-    expect(allKinds).toHaveLength(14);
-    expect(new Set(allKinds).size).toBe(14);
+    expect(allKinds).toHaveLength(15);
+    expect(new Set(allKinds).size).toBe(15);
   });
 });
 

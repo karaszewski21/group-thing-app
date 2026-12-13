@@ -7,11 +7,20 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
-from .models import ConversationKind
+from .models import ChatReportReason, ChatReportStatus, ConversationKind
 
-ReadOnlyReason = Literal["GROUP_DELETED", "GROUP_PUBLIC"]
+ReadOnlyReason = Literal[
+    "CHAT_BANNED",
+    "GROUP_DELETED",
+    "GROUP_PUBLIC",
+    "ORGANIZER_CHANGED",
+    "BLOCKED_BY_ME",
+    "BLOCKED",
+    "ARCHIVED",
+]
+InboxView = Literal["active", "archived"]
 
 
 class ConversationItemRef(BaseModel):
@@ -25,7 +34,9 @@ class ConversationItemRef(BaseModel):
 
 class ConversationSummary(BaseModel):
     """The fields shared by `GET /{id}` and the inbox rows. `title` is
-    built by the server; `term_occurs_on` is naive Warsaw wall-clock."""
+    built by the server; `term_occurs_on` is naive Warsaw wall-clock.
+    `term_id` is set for TERM and TERM_ORG; `counterpart_is_organizer` is
+    true for a TERM_ORG thread's asker."""
 
     id: uuid.UUID
     kind: ConversationKind
@@ -33,20 +44,36 @@ class ConversationSummary(BaseModel):
     item: ConversationItemRef | None
     counterpart_name: str | None
     group_name: str | None
+    term_id: uuid.UUID | None
     term_occurs_on: datetime | None
+    counterpart_is_organizer: bool
     unread_count: int
     read_only_reason: ReadOnlyReason | None
 
 
 class ConversationResponse(ConversationSummary):
     """`participant_count` counts account-backed parties (GROUP, TERM and
-    EVENT)."""
+    EVENT). `archive_after_days` is the current archive setting."""
 
     participant_count: int | None
+    archive_after_days: int
 
 
 class OpenItemConversationRequest(BaseModel):
+    """The owner names the other party by one of their open reservation or
+    pending swap proposal on the item, never by a party id."""
+
+    model_config = ConfigDict(extra="forbid")
+
     item_id: uuid.UUID
+    reservation_id: uuid.UUID | None = None
+    proposal_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def _one_counterpart_reference(self) -> OpenItemConversationRequest:
+        if self.reservation_id is not None and self.proposal_id is not None:
+            raise ValueError("Podaj tylko jedno: rezerwację albo propozycję.")
+        return self
 
 
 class OpenGroupConversationRequest(BaseModel):
@@ -55,6 +82,14 @@ class OpenGroupConversationRequest(BaseModel):
 
 class OpenTermConversationRequest(BaseModel):
     term_id: uuid.UUID
+
+
+class OpenTermOrgConversationRequest(BaseModel):
+    """Without `party_id` the caller asks the organizer; with it the current
+    organizer writes to that attendee."""
+
+    term_id: uuid.UUID
+    party_id: uuid.UUID | None = None
 
 
 class OpenEventConversationRequest(BaseModel):
@@ -92,6 +127,15 @@ class InboxRowResponse(ConversationSummary):
     last_message: LastMessage
 
 
+class InboxPage(BaseModel):
+    """Newest activity first; `next_cursor` is opaque, `null` on the last
+    page."""
+
+    items: list[InboxRowResponse]
+    next_cursor: str | None
+    archive_after_days: int
+
+
 class UnreadCountResponse(BaseModel):
     count: int
 
@@ -105,3 +149,83 @@ class SendMessageRequest(BaseModel):
 
 class MarkReadRequest(BaseModel):
     message_id: uuid.UUID
+
+
+REPORT_COMMENT_RAW_MAX_LENGTH = 2000
+
+
+class ReportRequest(BaseModel):
+    """`comment` is trimmed and checked (≤ 500 characters, moderation) in
+    `application/safety.py`, so it answers with Polish copy. The schema bound
+    is a generous cap on the raw string, so an oversized payload fails before
+    any lookup while every comment the form can send still gets the Polish
+    message."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: ChatReportReason
+    comment: str | None = Field(default=None, max_length=REPORT_COMMENT_RAW_MAX_LENGTH)
+    also_block: StrictBool
+
+
+class ChatReportCreatedResponse(BaseModel):
+    id: uuid.UUID
+
+
+class BlockedPartyResponse(BaseModel):
+    """`created_at` is naive UTC, when the block was made."""
+
+    party_id: uuid.UUID
+    name: str
+    created_at: datetime
+
+
+ChatReportTab = Literal["NEW", "RESOLVED"]
+
+
+class ChatReportSnapshotEntry(BaseModel):
+    body: str
+    created_at: datetime
+
+
+class ChatReportResponse(BaseModel):
+    """`reports_against_count` counts every report against the reported
+    person, whatever its status; times are naive UTC; `snapshot` is the
+    reported person's messages at report time, oldest first."""
+
+    id: uuid.UUID
+    reported_party_id: uuid.UUID
+    reported_name: str
+    reports_against_count: int
+    reason: ChatReportReason
+    reporter_name: str
+    comment: str | None
+    status: ChatReportStatus
+    created_at: datetime
+    resolved_at: datetime | None
+    snapshot: list[ChatReportSnapshotEntry]
+
+
+class ChatReportCounts(BaseModel):
+    new: int
+    resolved: int
+
+
+class ChatReportList(BaseModel):
+    items: list[ChatReportResponse]
+    counts: ChatReportCounts
+
+
+class ChatReportCountResponse(BaseModel):
+    count: int
+
+
+class ChatBanResponse(BaseModel):
+    """`reason` is the reason of the report that caused the ban (`null` once
+    that report is gone); `created_at` is naive UTC."""
+
+    party_id: uuid.UUID
+    name: str
+    created_at: datetime
+    reason: ChatReportReason | None
+    reports_against_count: int

@@ -3,7 +3,7 @@ import { renderWithRoute } from "./renderWithRoute";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import * as conversationsApi from "../api/conversations";
-import type { InboxRow } from "../api/conversations";
+import type { InboxPageResponse, InboxRow } from "../api/conversations";
 import { InboxPage } from "../features/messages/InboxPage";
 import { createQueryWrapper } from "./queryClient";
 
@@ -22,7 +22,9 @@ function row(over: Partial<InboxRow> = {}): InboxRow {
     item: { id: "i1", name: "Klocki Lego Duplo", deleted: false, owner_slug: "ania" },
     counterpart_name: "Anna K.",
     group_name: null,
+    term_id: null,
     term_occurs_on: null,
+    counterpart_is_organizer: false,
     unread_count: 0,
     read_only_reason: null,
     last_message: {
@@ -36,8 +38,16 @@ function row(over: Partial<InboxRow> = {}): InboxRow {
   };
 }
 
+function page(items: InboxRow[]): InboxPageResponse {
+  return { items, next_cursor: null, archive_after_days: 90 };
+}
+
 function renderInbox() {
   return renderWithRoute(<InboxPage />, { url: "/messages", wrapper: createQueryWrapper() });
+}
+
+function renderArchive() {
+  return renderWithRoute(<InboxPage view="archived" />, { url: "/messages/archive", wrapper: createQueryWrapper() });
 }
 
 beforeEach(() => {
@@ -52,7 +62,7 @@ afterEach(() => {
 
 describe("InboxPage", () => {
   it("rows: chip, title, sender prefix, unread bold with a count, link to the thread", async () => {
-    vi.mocked(conversationsApi.getConversations).mockResolvedValue([
+    vi.mocked(conversationsApi.getConversations).mockResolvedValue(page([
       row({ unread_count: 2 }),
       row({
         id: "c2",
@@ -73,7 +83,7 @@ describe("InboxPage", () => {
         group_name: "Joga w parku",
         last_message: { ...row().last_message, sender_name: "Ania", is_mine: true, body: "Przyniosę matę." },
       }),
-    ]);
+    ]));
     renderInbox();
 
     const links = await screen.findAllByRole("link", { name: /Rzecz|Grupa|Termin/ });
@@ -100,9 +110,9 @@ describe("InboxPage", () => {
   });
 
   it("event row: the Wydarzenie chip and the party icon", async () => {
-    vi.mocked(conversationsApi.getConversations).mockResolvedValue([
+    vi.mocked(conversationsApi.getConversations).mockResolvedValue(page([
       row({ id: "c4", kind: "EVENT", title: "Piknik sąsiedzki", item: null, counterpart_name: null }),
-    ]);
+    ]));
     renderInbox();
 
     const link = await screen.findByRole("link", { name: /Piknik sąsiedzki/ });
@@ -112,7 +122,7 @@ describe("InboxPage", () => {
   });
 
   it("no conversations: the dashed empty card", async () => {
-    vi.mocked(conversationsApi.getConversations).mockResolvedValue([]);
+    vi.mocked(conversationsApi.getConversations).mockResolvedValue(page([]));
     renderInbox();
 
     expect(
@@ -132,12 +142,77 @@ describe("InboxPage", () => {
   it("error: inline Polish message with a retry", async () => {
     vi.mocked(conversationsApi.getConversations)
       .mockRejectedValueOnce(new ApiError(500, "Internal Server Error", null))
-      .mockResolvedValueOnce([row()]);
+      .mockResolvedValueOnce(page([row()]));
     renderInbox();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się wczytać wiadomości");
     fireEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
 
     expect(await screen.findByRole("link", { name: /Klocki Lego Duplo/ })).toBeInTheDocument();
+  });
+
+  it("tabs: „Aktywne” is current on /messages, „Archiwum” links to /messages/archive", async () => {
+    vi.mocked(conversationsApi.getConversations).mockResolvedValue(page([row()]));
+    renderInbox();
+
+    const active = screen.getByRole("link", { name: "Aktywne" });
+    const archive = screen.getByRole("link", { name: "Archiwum" });
+    expect(active).toHaveAttribute("href", "/messages");
+    expect(active).toHaveAttribute("aria-current", "page");
+    expect(archive).toHaveAttribute("href", "/messages/archive");
+    expect(archive).not.toHaveAttribute("aria-current");
+    await screen.findByRole("link", { name: /Klocki Lego Duplo/ });
+    expect(conversationsApi.getConversations).toHaveBeenCalledWith("active", null);
+    expect(screen.queryByText(/Rozmowy bez nowych wiadomości/)).not.toBeInTheDocument();
+  });
+
+  it("organizer question row: the „PYTANIE” chip and the question icon", async () => {
+    vi.mocked(conversationsApi.getConversations).mockResolvedValue(page([
+      row({
+        id: "c5",
+        kind: "TERM_ORG",
+        title: "Wymianka sobotnia",
+        item: null,
+        group_name: "Wymianka sobotnia",
+        term_id: "t1",
+        term_occurs_on: "2026-11-08T10:00:00",
+        counterpart_name: "Kasia S.",
+        counterpart_is_organizer: true,
+      }),
+    ]));
+    renderInbox();
+
+    const link = await screen.findByRole("link", { name: /Wymianka sobotnia/ });
+    expect(link).toHaveAttribute("href", "/messages/c5");
+    expect(within(link).getByText("PYTANIE")).toBeInTheDocument();
+    expect(within(link).getByText("❓")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("„Pokaż więcej” loads the next page and disappears after the last one", async () => {
+    vi.mocked(conversationsApi.getConversations)
+      .mockResolvedValueOnce({ ...page([row()]), next_cursor: "cur-1" })
+      .mockResolvedValueOnce(page([row({ id: "c9", title: "Lampa biurkowa" })]));
+    renderInbox();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Pokaż więcej" }));
+
+    expect(await screen.findByRole("link", { name: /Lampa biurkowa/ })).toBeInTheDocument();
+    expect(conversationsApi.getConversations).toHaveBeenLastCalledWith("active", "cur-1");
+    expect(screen.getByRole("link", { name: /Klocki Lego Duplo/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pokaż więcej" })).not.toBeInTheDocument();
+  });
+
+  it("archive: the archived view, the current tab and the intro with the day count", async () => {
+    vi.mocked(conversationsApi.getConversations).mockResolvedValue({ ...page([row()]), archive_after_days: 45 });
+    renderArchive();
+
+    expect(
+      await screen.findByText(
+        "Rozmowy bez nowych wiadomości od 45 dni. Są tylko do odczytu — przycisk „Napisz” przywraca rozmowę.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Archiwum" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Aktywne" })).not.toHaveAttribute("aria-current");
+    expect(conversationsApi.getConversations).toHaveBeenCalledWith("archived", null);
   });
 });

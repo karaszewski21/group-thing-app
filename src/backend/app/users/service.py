@@ -192,6 +192,19 @@ async def list_chat_profiles_by_party_ids(
     }
 
 
+async def list_admin_party_ids(db: AsyncSession) -> list[uuid.UUID]:
+    """The parties of every account holding the `ADMIN` permission, in one
+    statement; an account without a profile has no party and is left out."""
+    result = await db.scalars(
+        select(UserProfile.party_id)
+        .join(user_permissions, user_permissions.c.user_id == UserProfile.account_user_id)
+        .where(user_permissions.c.permission == Permission.ADMIN.value)
+        .distinct()
+        .order_by(UserProfile.party_id)
+    )
+    return list(result)
+
+
 async def get_profile_by_account_user_id(
     db: AsyncSession, account_user_id: uuid.UUID
 ) -> UserProfile:

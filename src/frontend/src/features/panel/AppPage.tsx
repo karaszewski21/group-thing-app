@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { PhoneFrame } from "../../components/shared/PhoneFrame";
 import { useAppPathname } from "../../routing/navigation";
-import { threadPath } from "../../routing/messagesPaths";
+import { ARCHIVE_PATH, BLOCKED_PATH, threadPath } from "../../routing/messagesPaths";
 import { isFormScreenPath, matchPath, scenePath, viewPath } from "../../routing/paths";
 import { EventFormSkeleton, ItemFormSkeleton, TermFormSkeleton, WantFormSkeleton } from "../add/AddFormSkeletons";
 import { AddSkeleton } from "../add/AddSkeleton";
@@ -95,13 +95,15 @@ function AppPageView({ children }: { children: ReactNode }) {
   );
 }
 
-/** Every section in one padded scroller, but the chat thread, which scrolls
- * its own message list above the composer, the scene editor
+/** Every section in one padded scroller, but the chat thread (not the archive
+ * or blocked-people lists beside it), which scrolls its own message list
+ * above the composer, the scene editor
  * (`/scenes/new`, `/scenes/<id>`), whose plugin frame fills the height, and
  * the form screens, which pad themselves. */
 function PanelSection({ children }: { children: ReactNode }) {
   const pathname = useAppPathname();
-  if (matchPath(threadPath(":conversationId"), pathname)) return children;
+  const isMessagesList = pathname === ARCHIVE_PATH || pathname === BLOCKED_PATH;
+  if (!isMessagesList && matchPath(threadPath(":conversationId"), pathname)) return children;
   if (matchPath(scenePath(":id"), pathname)) return <div className="flex min-h-0 flex-1 flex-col">{children}</div>;
   if (isFormScreenPath(pathname)) return <div className="flex flex-1 flex-col">{children}</div>;
   return <div className="flex-1 overflow-y-auto px-[18px] pb-6 pt-[18px]">{children}</div>;

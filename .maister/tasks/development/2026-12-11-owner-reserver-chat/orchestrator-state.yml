@@ -1,0 +1,161 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases: [phase-1, phase-2, phase-4, phase-5, phase-6, phase-7, phase-8, phase-10, phase-11, phase-12]
+  failed_phases: []
+  auto_fix_attempts: {}
+  options:
+    sequential: null
+    html_output: true
+    mockup_format: html
+    spec_audit_enabled: true
+    skip_test_suite: false
+    e2e_enabled: true
+    user_docs_enabled: true
+    code_review_enabled: true
+    pragmatic_review_enabled: true
+    reality_check_enabled: true
+    production_check_enabled: true
+  created: "2026-12-11T09:26:44Z"
+  updated: "2026-12-11T20:47:14Z"
+  task_path: .maister/tasks/development/2026-12-11-owner-reserver-chat
+  task_ids: {}
+task:
+  title: "Chat improvements: owner-to-reserver chat, pre-RSVP term chat, blocking, archiving"
+  description: |
+    Uwagi do poprawienia:
+    1) Właściciel nie ma czatu do osoby, która zarezerwowała rzecz — właściciel dostał info, że user XXX zarezerwował rzecz, ale nie ma możliwości kontaktu z odbiorcą. Odbiorca -> Właściciel taka komunikacja występuje, bo jest czat na stronie rzeczy „Napisz do właściciela”.
+    2) Czat do właściciela terminu przed rezerwacją — muszę się najpierw zapisać, żeby się odezwać do właściciela. User czasami będzie chciał się dopytać o szczegóły.
+    3) Możliwość zablokowania konta — jak natarczywy user może pisać — blokować konto na czacie i wysyłać do admina, że jest jakiś natarczywy/bot itp.
+    4) Archiwizacja wiadomości — liczbę dni ustawiać w ustawieniach w adminie.
+  status: in_progress
+  tags: [messaging, chat, moderation, admin-settings]
+  priority: null
+task_context:
+  risk_level: medium-high
+  clarifications_resolved: true
+  scope_expanded: true
+  architecture_decision: "Archive computed on read (greatest(last_message_at, reopened_at, created_at) vs app_settings.message_archive_days); block/report/ban tables owned by app/messaging; new TERM_ORG kind; ITEM open by reservation_id/proposal_id"
+  task_characteristics:
+    has_reproducible_defect: false
+    modifies_existing_code: true
+    creates_new_entities: true
+    involves_data_operations: true
+    ui_heavy: true
+  research_reference:
+    path: null
+    research_question: null
+    research_type: null
+    confidence_level: null
+  design_reference:
+    source: phase-4-mockup-studio
+    product_design_path: null
+    mockup_count: 12
+    has_brief: false
+    index_path: analysis/design-context/INDEX.md
+  project_context:
+    project_doc_paths:
+      - .maister/docs/project/architecture.md
+      - .maister/docs/project/tech-stack.md
+  phase_summaries:
+    codebase_analysis:
+      summary: "Four independent changes. (1) Owner-side open of the existing ITEM thread, blocked today by OwnItemConversationException (conversations.py:323). (2) A new 1:1 kind for asking the organizer, because the TERM chat is shared and requires attendance (access.py:59-73). (3) Blocking/reporting and (4) archiving do not exist yet; templates are scene blocking, the moderation queue, the app_settings CHECK and the media sweep."
+      primary_language: python+typescript
+      key_files:
+        - src/backend/app/messaging/application/conversations.py
+        - src/backend/app/messaging/application/access.py
+        - src/backend/app/messaging/application/messages.py
+        - src/backend/app/settings/service.py
+        - src/frontend/src/features/messages/ThreadPage.tsx
+        - src/frontend/src/features/product/PartyReservationActions.tsx
+        - src/frontend/src/features/terms/blocks/TermChats.tsx
+      decisions: []
+      risks:
+        - "Admins have no notification channel for reports"
+        - "conversations.last_message_at has no index (archive sweep)"
+      artifacts:
+        - {path: analysis/codebase-analysis.md, label: "Codebase analysis", html: null}
+        - {path: analysis/clarifications.md, label: "Clarifications", html: null}
+    gap_analysis:
+      summary: "Four additive parts: owner open by reservation/proposal id reusing the ITEM thread; new TERM_ORG 1:1 kind; party_blocks/chat_reports/chat_bans with BLOCKED/BANNED read-only reasons; computed archive after app_settings N days with reopen-on-open and a paginated inbox. Risk medium-high, effort high."
+      decisions:
+        - {decision: "Report stores snapshot of ~20 last messages of reported person", rationale: "C1 user choice"}
+        - {decision: "All kinds archived after N days; chat button reopens any kind; paginated inbox/archive", rationale: "C2/C3 user choice"}
+        - {decision: "Block = chat only, neutral message; admin global ban list", rationale: "I1-I3 user choice"}
+        - {decision: "Organizer change makes TERM_ORG read-only; organizer can start private chat from attendee list", rationale: "I4 user choice"}
+        - {decision: "Admin alert: menu counter + bell + e-mail; block/report only in 1:1 chats; N default 90 (7-365)", rationale: "I5/I6 user choice"}
+      risks:
+        - "New kind and read-only reasons touch every kind switch on both stacks"
+        - "More stranger-to-stranger private chats without ensure_no_contact_info; per-process limiter"
+      artifacts:
+        - {path: analysis/gap-analysis.md, label: "Gap analysis", html: null}
+        - {path: analysis/scope-clarifications.md, label: "Scope clarifications", html: null}
+    ui_mockups:
+      summary: "12 HTML screens (format html, server on port 3848 because 3847 held another project's server): item owner chat buttons, term ask-organizer, attendee per-row chat, 1:1 thread menu and read-only states, report sheet, block confirm, paginated inbox with Archiwum, /account Wiadomosci section, admin reports queue, banned accounts, archive-days setting."
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: analysis/design-context/INDEX.md, label: "Mockup index", html: null}
+        - {path: analysis/design-context/design-resources.md, label: "Design resources", html: null}
+    specification:
+      summary: "23 requirements: ITEM open by reservation_id/proposal_id, TERM_ORG kind via /term-org, fixed read-only reason order, /reopen endpoint, chat_blocks/reports/bans tables, CHAT_REPORTED bell + ADMIN_ALERTS mail, migrations 0124-0125, matrix rows 93-94, keyset-paginated inbox with view=active|archived."
+      decisions:
+        - {decision: "Separate POST /api/conversations/{id}/reopen besides open calls", rationale: "owner's archived ITEM thread may have no live reservation to reopen with"}
+        - {decision: "Read-only order CHAT_BANNED > GROUP_DELETED > GROUP_PUBLIC > ORGANIZER_CHANGED > BLOCKED_BY_ME > BLOCKED > ARCHIVED", rationale: "reopen never unlocks block/ban"}
+        - {decision: "Migrations 0124 tables, 0125 columns/index; unguarded lossy downgrades", rationale: "conventions, demo data"}
+      risks:
+        - "Every kind/reason switch changes on both stacks"
+        - "Inbox +3 statements, unread +1; pinned count tests update"
+        - "Admin lists capped at 100 without pagination"
+      artifacts:
+        - {path: implementation/spec.md, label: "Specification", html: implementation/spec.html}
+        - {path: analysis/requirements.md, label: "Requirements", html: null}
+        - {path: analysis/technical-clarifications.md, label: "Technical clarifications", html: null}
+    spec_audit:
+      summary: "pass-with-concerns (0 critical, 1 high, 3 medium, 11 low); all findings resolved in spec Audit resolution section after user decisions: admin alert mail non-unsubscribable system mail, Napisz only for active attendees with account, /reopen accepted."
+      decisions:
+        - {decision: "Admin alerts are TRANSACTIONAL admin_alert template, no category/unsubscribe", rationale: "H1 user decision"}
+        - {decision: "Napisz on attendee list only for active attendees with an account", rationale: "M2 user decision"}
+        - {decision: "Keep POST /{id}/reopen", rationale: "M3 user sign-off"}
+      risks: []
+      artifacts:
+        - {path: verification/spec-audit.md, label: "Spec audit", html: null}
+    implementation_plan:
+      summary: "14 task groups, 94 steps, 8 dependency waves: DB layer; settings/email/messaging core in parallel; open paths; chat safety; admin API; frontend API+hooks and docs; 4 UI groups in parallel; test review. Visual coverage 12/12."
+      decisions:
+        - {decision: "Backend messaging groups 4-7 sequential", rationale: "shared router.py/schemas.py"}
+        - {decision: "Frontend API/hooks layer as its own group G8", rationale: "lets 4 UI groups run in parallel"}
+      risks:
+        - "mypy exhaustive-switch errors between G1 and G4"
+        - "Pinned inbox/unread statement counts must be updated"
+        - "Backend tests need Docker"
+      artifacts:
+        - {path: implementation/implementation-plan.md, label: "Implementation plan", html: implementation/implementation-plan.html}
+        - {path: implementation/visual-coverage.md, label: "Visual coverage", html: null}
+    implementation:
+      summary: "14 groups / 94 steps in 8 waves done. Backend full pytest 2488 passed, 1 known stale failure (migration 0053 round-trip); frontend 2870 passed; mypy 15, ruff 58, tsc 0, eslint 39 (all baseline)."
+      decisions:
+        - {decision: "ruff baseline is 58, not 28", rationale: "pre-existing errors in untouched files"}
+        - {decision: "Add standard: new src/app page updates routeManifest.test.ts and panelPages.ts", rationale: "user approved at Phase 8 gate; run /maister:standards-update at finalization"}
+      risks:
+        - "Visual deviations: existing item-page button labels kept; read-only banner actions as buttons; shared confirm dialog button order"
+        - "Admin alert mail footer reads 'Wiadomosc o Twoim koncie'"
+      artifacts:
+        - {path: implementation/work-log.md, label: "Work log", html: null}
+    design:
+      summary: "Phase 4 mockups bound to Tailwind tokens from globals.css; see INDEX.md."
+      screen_count: 11
+      component_count: 1
+      index_path: analysis/design-context/INDEX.md
+      decisions: []
+      risks: []
+      artifacts: []
+verification_context:
+  last_status: passed_with_issues
+  issues_found: [{severity: warning, count: 3}, {severity: info, count: 12}, {severity: critical, count: 0}]
+  fixes_applied: ["#1 ban lock order", "#2 tz-aware cursor 400", "#3 runbook 0124-0125", "#4 parseWholeNumber", "#5 conversationKey leaf module", "#6 NavCounter", "#10 admin_alert footer", "#11 report comment max_length", "#12 fit_notification_message", "#13 admin action logs", "#15 attendee profiles via repository", "#23 inbox polling one page", "W1 runbook restore into empty DB", "W2 runbook keep :previous"]
+  decisions_made:
+    - "Fix warnings 1-6 and fixable info items (user choice)"
+    - "Visual deviations from mockups accepted as is"
+    - "TERM_ORG organizer may keep writing to a withdrawn attendee (keep)"
+    - "Guest hint for Zapytaj organizatora deferred"
+  reverify_count: 2

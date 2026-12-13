@@ -1,16 +1,20 @@
-import { Box, Button, Heading, Text } from "@chakra-ui/react";
+import { Box, Button, Heading, Input, Text } from "@chakra-ui/react";
 import { useRef, useState, type ReactNode } from "react";
 import type { MeetingAvatarResponse } from "../../api/scenes";
 import type { AppSettingsResponse, AppSettingsUpdateRequest } from "../../api/settings";
 import { PrimaryButton } from "../../components/shared/PrimaryButton";
 import { useAppSettings } from "../../hooks/useAppSettings";
 import { useSceneTemplates } from "../../hooks/useSceneTemplates";
+import { parseWholeNumber } from "../../utils/appHelpers";
 import { FittedImage, SceneAvatar } from "../scenes/SceneAvatar";
 
 const SCENE_FIELD_ID = "settings-default-scene";
 const SCENE_LEGEND_ID = `${SCENE_FIELD_ID}-legend`;
 const SCENE_HELP_ID = `${SCENE_FIELD_ID}-help`;
 const SCENE_NOTE_ID = `${SCENE_FIELD_ID}-note`;
+const ARCHIVE_FIELD_ID = "settings-message-archive-days";
+const ARCHIVE_HELP_ID = `${ARCHIVE_FIELD_ID}-help`;
+const ARCHIVE_ERROR_ID = `${ARCHIVE_FIELD_ID}-error`;
 const AVATAR_HEADING_ID = "settings-meeting-avatar-heading";
 const AVATAR_HELP_ID = "settings-meeting-avatar-help";
 const AVATAR_ERROR_ID = "settings-meeting-avatar-error";
@@ -19,6 +23,11 @@ const AVATAR_ERROR_ID = "settings-meeting-avatar-error";
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const AVATAR_MAX_BYTES = 15 * 1024 * 1024;
 const AVATAR_FILE_ERROR = "Plik musi być obrazem JPG, PNG lub WebP do 15 MB.";
+
+// Mirrors `ck_app_settings_message_archive_days_range` (`app/settings`).
+const ARCHIVE_DAYS_MIN = 7;
+const ARCHIVE_DAYS_MAX = 365;
+const ARCHIVE_DAYS_ERROR = "Podaj liczbę od 7 do 365.";
 
 const fieldsetProps = {
   border: "1px solid",
@@ -91,10 +100,12 @@ export function SettingsPage() {
 
 interface SettingsDraft {
   sceneId: string | null;
+  /** The archive-days input exactly as typed. */
+  archiveDays: string;
 }
 
 function seedDraft(settings: AppSettingsResponse): SettingsDraft {
-  return { sceneId: settings.default_scene_template_id };
+  return { sceneId: settings.default_scene_template_id, archiveDays: String(settings.message_archive_days) };
 }
 
 function SettingsEditor({
@@ -142,13 +153,19 @@ function SettingsEditor({
     onEdit();
   }
 
+  // The setting is required, so a blank (`null`) blocks the save like `undefined`.
+  const archiveDays = parseWholeNumber(draft.archiveDays, ARCHIVE_DAYS_MIN, ARCHIVE_DAYS_MAX);
+  const archiveInvalid = typeof archiveDays !== "number";
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (typeof archiveDays !== "number") return;
     setSaving(true);
     setSaveError(null);
     try {
       await onSave({
         default_scene_template_id: draft.sceneId,
+        message_archive_days: archiveDays,
         updated_at: seededAt,
       });
       setDirty(false);
@@ -208,7 +225,35 @@ function SettingsEditor({
 
       {avatarBlock}
 
-      <PrimaryButton type="submit" loading={saving}>
+      <Box as="fieldset" {...fieldsetProps}>
+        <Box as="legend" fontWeight="700" fontSize="15px" color="#0F172A" px="6px">
+          Wiadomości
+        </Box>
+        <Text asChild display="block" fontSize="14px" fontWeight="600" color="#334155" mb="6px">
+          <label htmlFor={ARCHIVE_FIELD_ID}>Archiwizuj rozmowy po (dniach bez wiadomości)</label>
+        </Text>
+        <Input
+          id={ARCHIVE_FIELD_ID}
+          type="text"
+          inputMode="numeric"
+          pattern="[0-9]*"
+          maxW="110px"
+          value={draft.archiveDays}
+          aria-invalid={archiveInvalid ? true : undefined}
+          aria-describedby={archiveInvalid ? `${ARCHIVE_HELP_ID} ${ARCHIVE_ERROR_ID}` : ARCHIVE_HELP_ID}
+          onChange={(e) => edit({ archiveDays: e.target.value })}
+        />
+        <Text id={ARCHIVE_HELP_ID} fontSize="12.5px" color="#64748B" mt="6px">
+          Od 7 do 365. Rozmowa w archiwum jest tylko do odczytu; przycisk „Napisz” ją przywraca.
+        </Text>
+        {archiveInvalid && (
+          <Text id={ARCHIVE_ERROR_ID} role="alert" fontSize="13px" fontWeight="600" color="#B23B3B" mt="6px">
+            {ARCHIVE_DAYS_ERROR}
+          </Text>
+        )}
+      </Box>
+
+      <PrimaryButton type="submit" loading={saving} disabled={archiveInvalid}>
         Zapisz
       </PrimaryButton>
       {saveError && (

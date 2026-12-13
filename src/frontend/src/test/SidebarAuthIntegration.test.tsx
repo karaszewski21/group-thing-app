@@ -45,6 +45,10 @@ vi.mock("../plugins/host/PluginHost", async (importOriginal) => {
   };
 });
 
+vi.mock("../api/adminChat", () => ({
+  getChatReportCount: () => Promise.resolve({ count: 0 }),
+}));
+
 function setRealJwt(permissions: string[]): void {
   const payload = btoa(
     JSON.stringify({ sub: "integration-test", permissions, exp: Math.floor(Date.now() / 1000) + 3600 }),
@@ -55,13 +59,16 @@ function setRealJwt(permissions: string[]): void {
 async function renderSidebarWithRealAuth() {
   const { AuthProvider } = await import("../auth/AuthContext");
   const { Sidebar } = await import("../components/layout/Sidebar");
+  // Imported after `vi.resetModules()` too, so the wrapper's QueryClient
+  // context is the same React Query module instance the Sidebar reads.
+  const { createQueryWrapper } = await import("./queryClient");
   return renderWithRoute(
     <ChakraProvider value={system}>
       <AuthProvider initialSession={sessionFromToken(localStorage.getItem("auth_token"))}>
         <Sidebar />
       </AuthProvider>
     </ChakraProvider>,
-    { url: "/" },
+    { url: "/", wrapper: createQueryWrapper() },
   );
 }
 

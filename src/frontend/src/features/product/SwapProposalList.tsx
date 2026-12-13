@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { SwapProposalOfferResponse } from "../../api/termItemListings";
 import { ConfirmDeleteDialog } from "../../components/shared/ConfirmDeleteDialog";
 import { BTN_GHOST, BTN_LG, BTN_PRIMARY } from "../../components/shared/uiStyles";
+import { useOpenAndNavigate } from "../../hooks/useOpenAndNavigate";
 import { Link } from "../../routing/navigation";
 import dayjs from "../../utils/dayjs";
 
@@ -28,6 +29,8 @@ export function OfferedItemLink({ offer }: { offer: SwapProposalOfferResponse })
 }
 
 interface SwapProposalListProps {
+  /** The owner's item, whose ITEM chat „Napisz” opens with one proposer. */
+  itemId: string;
   proposals: SwapProposalOfferResponse[];
   busy: boolean;
   /** The last accept's failure; a failed reject stays inside its dialog. */
@@ -41,9 +44,10 @@ interface SwapProposalListProps {
  * linked, who offers it and where, with „Przyjmij” and „Odrzuć” (which asks
  * first). Accepting one rejects the rest, which the footnote says when there
  * are several. The settlement lives with the page, so its feedback outlives
- * this list. */
-export function SwapProposalList({ proposals, busy, error, onAccept, onReject }: SwapProposalListProps) {
+ * this list. „Napisz” opens the ITEM chat with that proposer. */
+export function SwapProposalList({ itemId, proposals, busy, error, onAccept, onReject }: SwapProposalListProps) {
   const [rejecting, setRejecting] = useState<SwapProposalOfferResponse | null>(null);
+  const chat = useOpenAndNavigate();
 
   async function confirmReject(offer: SwapProposalOfferResponse) {
     const failure = await onReject(offer);
@@ -63,7 +67,7 @@ export function SwapProposalList({ proposals, busy, error, onAccept, onReject }:
                 <ProposalContext offer={offer} />
               </p>
             </div>
-            <div className="flex flex-none gap-2">
+            <div className="flex flex-none flex-wrap gap-2">
               <button type="button" disabled={busy} onClick={() => onAccept(offer)} className={`${BTN_PRIMARY} ${BTN_LG} min-h-10`}>
                 Przyjmij
               </button>
@@ -74,6 +78,15 @@ export function SwapProposalList({ proposals, busy, error, onAccept, onReject }:
                 className={`${BTN_GHOST} ${BTN_LG} min-h-10 text-ink disabled:opacity-60`}
               >
                 Odrzuć
+              </button>
+              <button
+                type="button"
+                disabled={chat.busy}
+                aria-label={`Napisz do ${offer.proposer_display_name}`}
+                onClick={() => void chat.open({ kind: "ITEM", id: itemId, proposalId: offer.id })}
+                className={`${BTN_GHOST} ${BTN_LG} min-h-10 border-primary text-primary-fg disabled:opacity-60`}
+              >
+                <span aria-hidden="true">💬</span> Napisz
               </button>
             </div>
           </li>
@@ -87,6 +100,11 @@ export function SwapProposalList({ proposals, busy, error, onAccept, onReject }:
       {error && rejecting === null && (
         <p role="alert" className="mt-2 text-xs font-semibold text-danger">
           {error}
+        </p>
+      )}
+      {chat.error && (
+        <p role="alert" className="mt-2 text-xs font-semibold text-danger">
+          {chat.error}
         </p>
       )}
       {rejecting && (

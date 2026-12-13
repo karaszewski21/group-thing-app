@@ -33,8 +33,8 @@ def email_settings(monkeypatch: pytest.MonkeyPatch) -> None:
         (lambda: rules.is_quiet(datetime(2026, 11, 27, 22, 0)), True),
         (lambda: rules.is_quiet(datetime(2026, 11, 28, 6, 59)), True),
         (lambda: rules.is_quiet(datetime(2026, 11, 28, 7, 0)), False),
-        (lambda: rules.want_match_day(datetime(2026, 11, 27, 23, 0)), date(2026, 11, 28)),
-        (lambda: rules.want_match_day(datetime(2026, 11, 28, 8, 0)), date(2026, 11, 28)),
+        (lambda: rules.send_window_day(datetime(2026, 11, 27, 23, 0)), date(2026, 11, 28)),
+        (lambda: rules.send_window_day(datetime(2026, 11, 28, 8, 0)), date(2026, 11, 28)),
         (lambda: rules.next_send_after(_NOW, 1), _NOW + timedelta(minutes=1)),
         (lambda: rules.next_send_after(_NOW, 3), _NOW + timedelta(minutes=15)),
         (lambda: rules.next_send_after(_NOW, 5), _NOW + timedelta(minutes=240)),
@@ -164,3 +164,33 @@ def test_renderPasswordMails_polishCopyAndWarsawDate(email_settings: None) -> No
         "Logujesz się przez Google"
         not in render(EmailTemplate.PASSWORD_RESET, {"token": "r-1", "google_only": False}).text
     )
+
+
+def test_renderAdminAlert_subjectCtaAndMessage_adminFooterNoUnsubscribe(
+    email_settings: None,
+) -> None:
+    rendered = render(
+        EmailTemplate.ADMIN_ALERT,
+        {
+            "kind": "CHAT_REPORTED",
+            "message": "Nowe zgłoszenie na czacie: Ola — Spam.",
+            "link_path": "/admin/chat-reports",
+            "link_url": f"{_BASE}/admin/chat-reports",
+            "display_name": "Admin",
+        },
+    )
+
+    assert rendered.subject == "Nowe zgłoszenie na czacie"
+    for part in (
+        "Nowe zgłoszenie na czacie: Ola — Spam.",
+        "Ten mail dostają wszyscy administratorzy serwisu.",
+        "Zobacz zgłoszenia",
+        f"{_BASE}/admin/chat-reports",
+        "Powiadomienie dla administratorów Gooo, wysyłane niezależnie od ustawień powiadomień.",
+    ):
+        assert part in rendered.html
+        assert part in rendered.text
+    for body in (rendered.html, rendered.text):
+        assert "Wypisz się" not in body
+        assert "unsubscribe" not in body
+        assert "Wiadomość o Twoim koncie" not in body

@@ -12,12 +12,14 @@ from app.core.errors import EntityNotFoundException
 from app.users.service import (
     get_profile_by_account_user_id,
     get_profile_by_principal,
+    list_admin_party_ids,
     list_chat_profiles_by_party_ids,
 )
 
 __all__ = [
     "get_caller_party_id",
     "get_party_id_by_account_user_id",
+    "list_admin_party_ids",
     "list_chat_profiles_by_party_ids",
 ]
 

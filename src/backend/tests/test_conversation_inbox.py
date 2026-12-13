@@ -30,7 +30,9 @@ INBOX_ROW_KEYS = {
     "item",
     "counterpart_name",
     "group_name",
+    "term_id",
     "term_occurs_on",
+    "counterpart_is_organizer",
     "unread_count",
     "read_only_reason",
     "last_message",
@@ -163,7 +165,7 @@ async def test_unreadCount_markersAndOwnMessages_exactUncappedAndGreatest(
     sent = [await _send(client, owner_token, conversation_id, f"Nr {i}") for i in range(12)]
 
     assert await _unread(client, asker_token) == 12
-    inbox = (await client.get("/api/conversations", headers=_auth(asker_token))).json()
+    inbox = (await client.get("/api/conversations", headers=_auth(asker_token))).json()["items"]
     assert [row["unread_count"] for row in inbox] == [12]
     assert await _unread(client, owner_token) == 1  # the other asker's message only
 
@@ -229,9 +231,14 @@ async def test_inboxAndUnreadCount_threeVersusNineConversations_sameQueryCount(
         unread_count_nine = await _unread(client, me[0])
 
     assert three.status_code == 200, three.text
-    assert sorted(row["kind"] for row in three.json()) == ["GROUP", "ITEM", "TERM"]
-    assert len(nine.json()) == 9
+    assert sorted(row["kind"] for row in three.json()["items"]) == ["GROUP", "ITEM", "TERM"]
+    assert len(nine.json()["items"]) == 9
     assert unread_count_three == 3 and unread_count_nine == 9
+    # Profile (2), audience (3 + 1 events), archive setting, rows, ban, last
+    # messages, profiles, item/owner/group/term refs, organizers, blocks.
+    assert len(inbox_three) == 17
+    # Profile (2), audience (3 + 1 events), archive setting, the sum.
+    assert len(unread_three) == 8
     assert len(inbox_nine) == len(inbox_three)
     assert len(unread_nine) == len(unread_three)
 
@@ -246,13 +253,15 @@ async def test_inboxRow_termWithGuestAttendee_exactShapeAndParticipantCount(
     await _rsvp(client, group_id, term_id, attendee_token)
     await seed_legacy_guest(db_session, "Gość Ci", term_id=term_id)
     conversation_id = await _open(client, attendee_token, "term", term_id)
-    empty_inbox = (await client.get("/api/conversations", headers=_auth(attendee_token))).json()
+    empty_inbox = (await client.get("/api/conversations", headers=_auth(attendee_token))).json()[
+        "items"
+    ]
     await _send(client, org_token, conversation_id, "Do zobaczenia")
 
     conversation = await client.get(
         f"/api/conversations/{conversation_id}", headers=_auth(attendee_token)
     )
-    inbox = (await client.get("/api/conversations", headers=_auth(attendee_token))).json()
+    inbox = (await client.get("/api/conversations", headers=_auth(attendee_token))).json()["items"]
 
     assert empty_inbox == []
     assert conversation.json()["participant_count"] == 2
@@ -262,6 +271,7 @@ async def test_inboxRow_termWithGuestAttendee_exactShapeAndParticipantCount(
     assert set(row["last_message"]) == LAST_MESSAGE_KEYS
     assert row["id"] == conversation_id and row["kind"] == "TERM"
     assert row["title"] == conversation.json()["title"]
+    assert row["term_id"] == str(term_id) and row["counterpart_is_organizer"] is False
     assert row["group_name"] == "Ci kształt" and row["unread_count"] == 1
     assert row["last_message"]["body"] == "Do zobaczenia"
     assert row["last_message"]["is_mine"] is False
@@ -284,7 +294,7 @@ async def test_inboxRow_itemOwnerOwnsOrganization_counterpartIsOrganizationSende
     conversation_id = await _open(client, asker_token, "item", item_id)
     await _send(client, owner_token, conversation_id, "Jest dostępny")
 
-    inbox = (await client.get("/api/conversations", headers=_auth(asker_token))).json()
+    inbox = (await client.get("/api/conversations", headers=_auth(asker_token))).json()["items"]
 
     assert len(inbox) == 1
     row = inbox[0]

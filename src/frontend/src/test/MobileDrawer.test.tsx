@@ -14,12 +14,16 @@ vi.mock("../plugins/host/PluginHost", async (importOriginal) => {
   return { ...actual, usePluginContext: vi.fn() };
 });
 
+vi.mock("../hooks/useAdminChatReports", () => ({ useAdminChatReportCount: vi.fn() }));
+
 import { useAuth } from "../auth/AuthContext";
+import { useAdminChatReportCount } from "../hooks/useAdminChatReports";
 import { usePluginContext } from "../plugins/host/PluginHost";
 import { MobileDrawer } from "../components/layout/MobileDrawer";
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(useAdminChatReportCount).mockReturnValue(0);
   vi.mocked(usePluginContext).mockReturnValue({
     plugins: [],
     loading: false,
@@ -128,5 +132,24 @@ describe("MobileDrawer admin items", () => {
 
     await screen.findByRole("link", { name: "Products" });
     expect(screen.queryByRole("link", { name: "User scenes" })).not.toBeInTheDocument();
+  });
+
+  it("Zgłoszenia with the counter and Zablokowane konta for admins, no counter at 0", async () => {
+    mockPermissions(["ADMIN"]);
+    vi.mocked(useAdminChatReportCount).mockReturnValue(4);
+    const admin = renderDrawer(vi.fn());
+
+    const reports = await screen.findByRole("link", { name: /^Zgłoszenia/ });
+    expect(reports).toHaveAttribute("href", "/admin/chat-reports");
+    expect(reports).toHaveAccessibleName("Zgłoszenia 4 nowe zgłoszenia");
+    const bans = screen.getByRole("link", { name: "Zablokowane konta" });
+    expect(bans).toHaveAttribute("href", "/admin/chat-bans");
+    const links = screen.getAllByRole("link");
+    expect(links.indexOf(bans)).toBe(links.indexOf(reports) + 1);
+    admin.unmount();
+
+    vi.mocked(useAdminChatReportCount).mockReturnValue(0);
+    renderDrawer(vi.fn());
+    expect(await screen.findByRole("link", { name: "Zgłoszenia" })).toBeInTheDocument();
   });
 });

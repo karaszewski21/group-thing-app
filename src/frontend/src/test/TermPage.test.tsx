@@ -599,6 +599,41 @@ describe("TermPage — chat entry points", () => {
     expect(shown).toEqual(expected);
   });
 
+  const ASK = "Zapytaj organizatora";
+  const ASK_HINT = "Masz pytanie przed zapisem? Napisz prywatnie do organizatora.";
+
+  it.each([
+    ["a logged-in visitor before signing up gets the organizer card", "tok", {}, {}, true, true],
+    ["an attendee gets it next to the term chat, without the card", "tok", {}, { is_active_attendee: true }, true, false],
+    ["the organizer gets none", "tok", {}, { is_organizer: true }, false, false],
+    ["a group without an organizer gets none", "tok", { organizer_party_id: null }, {}, false, false],
+    ["an anonymous visitor gets none", null, {}, {}, false, false],
+  ] as const)("ask the organizer: %s", async (_label, token, group, flags, button, hint) => {
+    mockAuth = { token, displayName: token ? "Ala" : null };
+    vi.mocked(groupsApi.getGroupAccess).mockResolvedValue(access({ group, access: flags }));
+    renderPage();
+
+    await screen.findByText("Zajęcia w parku");
+    expect(screen.queryByRole("button", { name: ASK }) !== null).toBe(button);
+    expect(screen.queryByText(ASK_HINT) !== null).toBe(hint);
+    if (hint) expect(screen.getByText(`Organizator: ${circle.organizer_display_name}`)).toBeInTheDocument();
+    if (button && !hint) {
+      const row = screen.getByRole("button", { name: TERM_CHAT }).parentElement!;
+      expect(within(row).getByRole("button", { name: ASK })).toBeInTheDocument();
+    }
+  });
+
+  it("'Zapytaj organizatora' opens the TERM_ORG conversation and navigates to the thread", async () => {
+    mockAuth = { token: "tok", displayName: "Ala" };
+    conversationHook.openConversation.mockResolvedValue("conv-2");
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: ASK }));
+
+    expect(await screen.findByText("Wątek rozmowy")).toBeInTheDocument();
+    expect(conversationHook.openConversation).toHaveBeenCalledWith({ kind: "TERM_ORG", id: circle.term!.id });
+  });
+
   it("'Czat terminu' opens the term conversation and navigates to the thread", async () => {
     mockAuth = { token: "tok", displayName: "Ala" };
     conversationHook.openConversation.mockResolvedValue("conv-1");

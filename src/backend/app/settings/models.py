@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import ForeignKey, Index, String, text
+from sqlalchemy import ForeignKey, Index, Integer, String, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -32,3 +32,8 @@ class AppSettings(BaseEntity):
         nullable=True,
     )
     meeting_avatar_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Migration 0125: conversations without activity for this many days are
+    # archived (7–365 under `ck_app_settings_message_archive_days_range`).
+    message_archive_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("90")
+    )

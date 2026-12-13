@@ -8,9 +8,10 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.inventory.models import InventoryItem
+from app.inventory.models import InventoryItem, Reservation, ReservationStatus
 from app.inventory.service import (
     find_item_including_deleted,
+    get_reservation,
     list_item_refs,
     resolve_owning_inventory,
 )
@@ -19,8 +20,11 @@ from . import users_acl
 
 __all__ = [
     "InventoryItem",
+    "Reservation",
+    "ReservationStatus",
     "find_item_including_deleted",
     "get_owner_party_id",
+    "get_reservation",
     "list_item_refs",
 ]
 

@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { authPath } from "../auth/authPaths";
 import { resolveProxy } from "../proxy";
-import { INBOX_PATH, threadPath } from "../routing/messagesPaths";
+import { ARCHIVE_PATH, BLOCKED_PATH, INBOX_PATH, threadPath } from "../routing/messagesPaths";
 import {
   eventEditPath,
   eventPath,
@@ -57,6 +57,8 @@ const PANEL = [
   "/groups/:groupId",
   "/messages",
   "/messages/:conversationId",
+  "/messages/archive",
+  "/messages/blocked",
   "/organization",
   "/organization/stats",
   "/scenes",
@@ -80,6 +82,8 @@ const ADMIN = [
   "/admin/plans",
   "/admin/settings",
   "/admin/user-scenes",
+  "/admin/chat-reports",
+  "/admin/chat-bans",
   "/admin/plugins",
   "/admin/plugins/new",
   "/admin/plugins/:pluginId/detail",
@@ -174,6 +178,8 @@ describe("App Router route manifest", () => {
       "/zielony-krag/appearance",
       INBOX_PATH,
       threadPath("c-1"),
+      ARCHIVE_PATH,
+      BLOCKED_PATH,
       authPath("login").split("?")[0],
     ];
     for (const url of urls) expect(pageFor(url), url).not.toBeNull();

@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin — kolejka zgłoszeń — Product Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    #status { font-size: 0.8rem; color: #4a4; font-weight: 500; }
+    #status.disconnected { color: #a44; }
+
+    /* Screen navigation */
+    .screen-nav {
+      background: #fafafa;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 0.5rem 1.5rem;
+    }
+    .nav-screens {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.25rem;
+    }
+    .nav-screen {
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      text-decoration: none;
+      color: #555;
+      font-size: 0.8rem;
+      background: #eee;
+      transition: background 0.15s;
+    }
+    .nav-screen:hover { background: #ddd; }
+    .nav-screen.active { background: #333; color: #fff; }
+    .nav-prevnext {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+    .nav-arrow {
+      font-size: 0.8rem;
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .nav-arrow:hover { text-decoration: underline; }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      padding: 1rem 0;
+    }
+    .gallery-card {
+      display: block;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .gallery-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+    .gallery-card-title {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #eee;
+      background: #fafafa;
+    }
+    .gallery-card-preview {
+      height: 230px;
+      overflow: hidden;
+      position: relative;
+      background: #0e0f11;
+    }
+    /* The screen renders in a private iframe at desktop width, scaled down to a
+       thumbnail. pointer-events off so the whole card stays a single click target. */
+    .gallery-frame {
+      width: 1280px;
+      height: 820px;
+      border: 0;
+      transform: scale(0.27);
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    /* Mockup content */
+    main {
+      max-width: 1200px;
+      margin: 1.5rem auto;
+      padding: 1.5rem;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      min-height: 300px;
+      position: relative;
+    }
+    .placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      color: #999;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.8;
+    }
+    .annotation-tooltip {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      pointer-events: none;
+      max-width: 250px;
+      z-index: 1000;
+      line-height: 1.3;
+    }
+    .annotation-tooltip::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 10px;
+      width: 8px;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      transform: rotate(45deg);
+    }
+
+    /* Interactive screen-to-screen navigation */
+    [data-screen] { cursor: pointer; }
+    [data-screen]:hover { outline: 2px solid #0066cc; outline-offset: 2px; border-radius: 2px; }
+
+    /* Annotation toggle */
+    .annotations-hidden .annotation-tooltip { display: none; }
+    #annotation-toggle {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #f0f0f0;
+      cursor: pointer;
+      margin-left: 0.75rem;
+    }
+    #annotation-toggle:hover { background: #e0e0e0; }
+    #annotation-toggle.active { background: #333; color: #fff; border-color: #333; }
+    #gallery-link {
+      display: inline-block; margin-right: 0.5rem; padding: 0.35rem 0.75rem;
+      border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem;
+      color: #333; text-decoration: none; background: #f5f5f5;
+    }
+    #gallery-link:hover { background: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Admin — kolejka zgłoszeń</h1>
+    <div>
+      <a href="/" id="gallery-link" title="Back to the gallery of all screens">⊞ Gallery</a>
+      <button id="annotation-toggle" class="active" title="Toggle annotation tooltips">Annotations</button>
+      <span id="status">Connected</span>
+    </div>
+  </header>
+
+  <nav class="screen-nav"><div class="nav-screens"><a href="/screen/strona-rzeczy-widok-w-a-ciciela-rezerwacja-i-propozycje" class="nav-screen">Strona rzeczy — widok właściciela (rezerwacja i propozycje)</a><a href="/screen/strona-terminu-pytanie-do-organizatora-przed-zapisem" class="nav-screen">Strona terminu — pytanie do organizatora przed zapisem</a><a href="/screen/lista-zapisanych-organizator-pisze-prywatnie" class="nav-screen">Lista zapisanych — organizator pisze prywatnie</a><a href="/screen/rozmowa-1-1-nag-wek-i-menu" class="nav-screen">Rozmowa 1:1 — nagłówek i menu ⋯</a><a href="/screen/rozmowa-stany-tylko-do-odczytu" class="nav-screen">Rozmowa — stany tylko do odczytu</a><a href="/screen/zg-o-do-administratora-arkusz" class="nav-screen">Zgłoś do administratora — arkusz</a><a href="/screen/zablokuj-potwierdzenie" class="nav-screen">Zablokuj — potwierdzenie</a><a href="/screen/wiadomo-ci-lista-ze-stronicowaniem-i-archiwum" class="nav-screen">Wiadomości — lista ze stronicowaniem i Archiwum</a><a href="/screen/konto-nowa-sekcja-wiadomo-ci-i-zablokowane-osoby" class="nav-screen">Konto — nowa sekcja Wiadomości i Zablokowane osoby</a><a href="/screen/admin-kolejka-zg-osze" class="nav-screen active">Admin — kolejka zgłoszeń</a></div><div class="nav-prevnext"><a href="/screen/konto-nowa-sekcja-wiadomo-ci-i-zablokowane-osoby" class="nav-arrow">&larr; Konto — nowa sekcja Wiadomości i Zablokowane osoby</a><span></span></div></nav>
+
+  <main id="mockup-container">
+    <style>
+:root{--primary:#1b8168;--primary-soft:#dcf5ec;--cream:#f4f8f0;--stage:#edf1ea;--line:#e2eadf;--line-strong:#cbdac7;--paper:#fff;--ink:#1e2e27;--ink-soft:#5c7069;--danger:#b23b3b;--danger-soft:#f6e4e2;--accent-soft:#eaf2ce;--orange:#ff6a0d}
+body{font-family:Figtree,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--stage)}
+.row{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;padding:16px}
+.phone{width:375px;min-height:640px;background:var(--paper);border:1px solid var(--line-strong);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.cap{font-size:12px;color:var(--ink-soft);margin:0 0 6px 4px;font-weight:600}
+.top{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.av{width:36px;height:36px;border-radius:50%;background:var(--primary-soft);color:var(--primary);display:grid;place-items:center;font-weight:700;font-size:13px;flex:none}
+.h1{font-family:"Bricolage Grotesque",system-ui;font-weight:700;font-size:15px;margin:0}
+.sub{font-size:11.5px;color:var(--ink-soft);margin:0}
+.sub a{color:inherit}
+.kebab{margin-left:auto;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:18px}
+.msgs{flex:1;padding:12px;display:flex;flex-direction:column;gap:6px;background:var(--cream)}
+.b{max-width:75%;padding:8px 11px;border-radius:14px;font-size:13.5px;background:#fff;border:1px solid var(--line)}
+.b.me{align-self:flex-end;background:var(--primary);color:#fff;border:0}
+.comp{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line)}
+.comp input{flex:1;border:1px solid var(--line-strong);border-radius:12px;padding:9px}
+.btn{border:0;border-radius:12px;padding:10px 14px;font-weight:700;font-size:13.5px;background:var(--primary);color:#fff;cursor:pointer}
+.btn.sec{background:#fff;color:var(--primary);border:1.5px solid var(--primary)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line-strong)}
+.btn.danger{background:var(--danger)}
+.btn.sm{padding:6px 10px;font-size:12.5px;border-radius:10px}
+.banner{margin:10px;padding:11px 12px;border-radius:12px;background:var(--stage);font-size:13px;color:var(--ink-soft);text-align:center}
+.banner.warn{background:var(--danger-soft);color:var(--danger)}
+.banner b{color:var(--ink)}
+.menu{position:absolute;right:12px;top:56px;background:#fff;border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 8px 24px rgb(0 0 0/.12);width:210px;overflow:hidden;z-index:2}
+.menu button{display:block;width:100%;text-align:left;padding:12px 14px;border:0;background:#fff;font-size:14px}
+.menu button+button{border-top:1px solid var(--line)}
+.menu .red{color:var(--danger)}
+.card{margin:10px 12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.card h3{margin:0 0 6px;font-size:14px}
+.muted{color:var(--ink-soft);font-size:12.5px}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:var(--accent-soft)}
+.pill.red{background:var(--danger-soft);color:var(--danger)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.scrim{position:absolute;inset:0;background:rgb(20 28 24/.55);display:flex;align-items:flex-end;z-index:3}
+.sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:16px}
+.sheet h2{margin:0 0 4px;font-size:17px;font-family:"Bricolage Grotesque"}
+.radio{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px;margin-top:8px;font-size:13.5px}
+.radio.on{border-color:var(--primary);background:var(--primary-soft)}
+textarea{width:100%;box-sizing:border-box;border:1px solid var(--line-strong);border-radius:12px;padding:9px;min-height:70px;margin-top:10px;font:inherit}
+.dialog{background:#fff;margin:auto;width:86%;border-radius:16px;padding:16px}
+.scrim.center{align-items:center}
+.tabs{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.tab{padding:7px 12px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid var(--line)}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.irow{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
+.irow .t{font-weight:700;font-size:13.5px}
+.chip{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;background:var(--stage);color:var(--ink-soft);margin-right:4px}
+.badge{margin-left:auto;background:var(--primary);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px;font-weight:700}
+.more{display:block;margin:12px auto;}
+.list a{display:flex;justify-content:space-between;padding:14px 12px;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14.5px}
+.sect{padding:14px 12px 4px;font-size:11.5px;font-weight:800;letter-spacing:.04em;color:var(--ink-soft);text-transform:uppercase}
+.admin{width:1000px;background:#fff;border:1px solid var(--line-strong);border-radius:10px;display:flex;min-height:560px;overflow:hidden}
+.side{width:200px;background:#f7f9f6;border-right:1px solid var(--line);padding:12px}
+.side div{padding:8px 10px;border-radius:8px;font-size:14px}
+.side .on{background:var(--primary-soft);color:var(--primary);font-weight:700}
+.cnt{background:var(--danger);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px;margin-left:6px;font-weight:700}
+.main{flex:1;padding:20px}
+.main h1{margin:0 0 12px;font-size:22px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--ink-soft)}
+.snap{background:var(--cream);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12.5px;max-height:150px;overflow:auto}
+.snap p{margin:3px 0}
+.field{max-width:420px}
+.field label{font-weight:700;font-size:14px;display:block}
+.field input{border:1px solid var(--line-strong);border-radius:8px;padding:8px;width:120px;margin-top:6px}
+.hint{font-size:12.5px;color:var(--ink-soft);margin-top:4px}
+.err{font-size:12.5px;color:var(--danger);margin-top:4px}
+</style>
+<div id="mockup-content"><div class="admin"><div class="side"><div class="">Categories</div><div class="">Moderation</div><div class="on">Zgłoszenia<span class="cnt">3</span></div><div class="">Zablokowane konta</div><div class="">Points</div><div class="">Plans</div><div class="">Settings</div></div><div class="main"><h1>Zgłoszenia</h1>
+<div class="tabs" style="padding:0 0 10px;border:0"><span class="tab on">Nowe (3)</span><span class="tab">Rozpatrzone</span></div>
+<table><tr><th>Zgłoszony</th><th>Powód</th><th>Zgłaszający / komentarz</th><th>Ostatnie wiadomości (kopia)</th><th></th></tr>
+<tr><td><b>promo_bot_77</b><br><span class="muted">2 zgłoszenia</span></td><td><span class="pill red">Bot</span></td><td>Anna K.<br><span class="muted">„Wysyła ten sam link do wszystkich”</span><br><span class="muted">10 gru, 14:02</span></td>
+<td><div class="snap"><p>10.12 13:58 — Super okazja! wejdź na …</p><p>10.12 13:58 — Super okazja! wejdź na …</p><p>10.12 13:59 — Odpisz szybko!!</p></div></td>
+<td><button class="btn sm danger">Zablokuj na czacie</button><br><button class="btn sm ghost" style="margin-top:6px">Odrzuć</button></td></tr>
+<tr><td><b>Jan N.</b></td><td><span class="pill">Natarczywy</span></td><td>Marek W.<br><span class="muted">(bez komentarza)</span></td><td><div class="snap"><p>09.12 22:14 — Halo??</p><p>09.12 22:20 — czemu nie odpisujesz</p></div></td><td><button class="btn sm danger">Zablokuj na czacie</button><br><button class="btn sm ghost" style="margin-top:6px">Odrzuć</button></td></tr></table></div></div></div>
+  </main>
+
+  <script>
+    // SSE client for live refresh. It must NOT hijack the user's location — during a
+    // multi-screen batch that would repeatedly yank the browser to the newest screen and
+    // make it impossible to browse the gallery. On the gallery/latest we reload in place
+    // (so new cards appear live); on an individual screen we show a dismissible toast so a
+    // reader is never interrupted mid-review.
+    const statusEl = document.getElementById('status');
+    const evtSource = new EventSource('/events');
+    function showRefreshToast() {
+      if (document.getElementById('refresh-toast')) return;
+      const t = document.createElement('button');
+      t.id = 'refresh-toast';
+      t.textContent = '↻ Screens updated — click to refresh';
+      t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;'
+        + 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 13px Inter,sans-serif;'
+        + 'cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+      t.onclick = function(){ window.location.reload(); };
+      document.body.appendChild(t);
+    }
+    evtSource.onmessage = function(e) {
+      if (e.data !== 'refresh') return;
+      if (window.location.pathname === '/' || window.location.pathname === '/latest') {
+        window.location.reload();
+      } else {
+        showRefreshToast();
+      }
+    };
+    evtSource.onopen = function() {
+      statusEl.textContent = 'Connected';
+      statusEl.className = '';
+    };
+    evtSource.onerror = function() {
+      statusEl.textContent = 'Reconnecting...';
+      statusEl.className = 'disconnected';
+    };
+
+    // Annotation overlay rendering
+    const annotations = [{"selector":".cnt","note":"Nav counter of new reports; also a bell notification + e-mail to every admin"},{"selector":".snap","note":"Snapshot of ~20 last messages of the reported person stored with the report"}];
+    function renderAnnotations() {
+      const container = document.getElementById('mockup-container');
+      annotations.forEach(function(ann) {
+        if (!ann.selector) return;
+        const target = container.querySelector(ann.selector);
+        if (!target) return;
+        const text = ann.note || ann.text || '';
+        if (!text) return;
+        const rect = target.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const tooltip = document.createElement('div');
+        tooltip.className = 'annotation-tooltip';
+        tooltip.textContent = text;
+        tooltip.style.top = (rect.bottom - containerRect.top + 6) + 'px';
+        tooltip.style.left = (rect.left - containerRect.left) + 'px';
+        container.appendChild(tooltip);
+      });
+    }
+    if (annotations.length > 0) requestAnimationFrame(renderAnnotations);
+
+    // Annotation toggle with localStorage persistence
+    var toggleBtn = document.getElementById('annotation-toggle');
+    var container = document.getElementById('mockup-container');
+    var annotationsVisible = localStorage.getItem('annotations-visible') !== 'false'; // default: true
+    function updateToggle() {
+      if (annotationsVisible) {
+        container.classList.remove('annotations-hidden');
+        toggleBtn.classList.add('active');
+      } else {
+        container.classList.add('annotations-hidden');
+        toggleBtn.classList.remove('active');
+      }
+    }
+    updateToggle();
+    toggleBtn.addEventListener('click', function() {
+      annotationsVisible = !annotationsVisible;
+      localStorage.setItem('annotations-visible', annotationsVisible);
+      updateToggle();
+    });
+
+    // Screen-to-screen navigation: clicking elements with data-screen="slug" navigates to that screen
+    document.getElementById('mockup-container').addEventListener('click', function(e) {
+      var target = e.target.closest('[data-screen]');
+      if (target) {
+        e.preventDefault();
+        window.location.href = '/screen/' + target.getAttribute('data-screen');
+      }
+    });
+  </script>
+</body>
+</html>

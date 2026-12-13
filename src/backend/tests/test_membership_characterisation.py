@@ -415,7 +415,7 @@ async def _inbox(client: AsyncClient, token: str) -> set[str]:
     """Inbox rows exist only for conversations with a message."""
     response = await client.get("/api/conversations", headers=_auth(token))
     assert response.status_code == 200, response.text
-    return {row["id"] for row in response.json()}
+    return {row["id"] for row in response.json()["items"]}
 
 
 async def test_groupAndTermChats_accessAndInboxAudience_byMembershipAndLeadership(

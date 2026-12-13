@@ -755,6 +755,20 @@ async def list_profile_names_by_party_ids(
     )
 
 
+async def list_attendee_profiles_by_party_ids(
+    db: AsyncSession, party_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[str, bool]]:
+    """`party_id -> (display_name, has_account)` of each party's profile."""
+    rows = await db.execute(
+        select(
+            UserProfile.party_id,
+            UserProfile.display_name,
+            UserProfile.account_user_id.is_not(None),
+        ).where(UserProfile.party_id.in_(party_ids))
+    )
+    return {party_id: (name, has_account) for party_id, name, has_account in rows.tuples()}
+
+
 async def list_profile_names_by_account_user_ids(
     db: AsyncSession, account_user_ids: Collection[uuid.UUID]
 ) -> list[Row[tuple[uuid.UUID | None, uuid.UUID, str]]]:

@@ -20,7 +20,10 @@ vi.mock("../plugins/host/PluginHost", async (importOriginal) => {
   };
 });
 
+vi.mock("../hooks/useAdminChatReports", () => ({ useAdminChatReportCount: vi.fn() }));
+
 import { useAuth } from "../auth/AuthContext";
+import { useAdminChatReportCount } from "../hooks/useAdminChatReports";
 import { usePluginContext } from "../plugins/host/PluginHost";
 import { Sidebar } from "../components/layout/Sidebar";
 
@@ -74,6 +77,7 @@ const PLUGIN_MENU_ITEMS = [{ pluginId: "warehouse", pluginName: "Warehouse Manag
 beforeEach(() => {
   vi.resetAllMocks();
   mockPlugins([]);
+  vi.mocked(useAdminChatReportCount).mockReturnValue(0);
 });
 
 describe("Sidebar ADMIN gating", () => {
@@ -182,5 +186,32 @@ describe("Sidebar ADMIN gating", () => {
     expect(screen.queryByText("Categories")).not.toBeInTheDocument();
     expect(screen.queryByText("Plugins")).not.toBeInTheDocument();
     expect(screen.queryByText("Warehouse")).not.toBeInTheDocument();
+  });
+
+  it("shows Zgłoszenia with the NEW-report counter, then Zablokowane konta, before Points for admins", () => {
+    mockAuth(["ADMIN"]);
+    vi.mocked(useAdminChatReportCount).mockReturnValue(3);
+    const admin = renderSidebar();
+    const links = Array.from(admin.container.querySelectorAll("a"));
+    const reports = links.find((link) => link.getAttribute("href") === "/admin/chat-reports");
+    expect(reports).toHaveTextContent("Zgłoszenia");
+    expect(reports?.querySelector("[data-counter]")).toHaveTextContent("3");
+    const hrefs = links.map((link) => link.getAttribute("href"));
+    const at = hrefs.indexOf("/admin/chat-reports");
+    expect(hrefs.slice(at, at + 3)).toEqual(["/admin/chat-reports", "/admin/chat-bans", "/admin/points"]);
+    expect(links[at + 1]).toHaveTextContent("Zablokowane konta");
+    admin.unmount();
+
+    vi.mocked(useAdminChatReportCount).mockReturnValue(0);
+    const none = renderSidebar();
+    const quiet = none.container.querySelector('a[href="/admin/chat-reports"]');
+    expect(quiet).toHaveTextContent("Zgłoszenia");
+    expect(quiet?.querySelector("[data-counter]")).toBeNull();
+    none.unmount();
+
+    mockAuth(["PLUGIN_MANAGEMENT"]);
+    renderSidebar();
+    expect(screen.queryByText("Zgłoszenia")).not.toBeInTheDocument();
+    expect(screen.queryByText("Zablokowane konta")).not.toBeInTheDocument();
   });
 });

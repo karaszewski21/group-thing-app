@@ -1257,8 +1257,53 @@ describe("ItemDetailPage context actions", () => {
     expect(entries[1]).toHaveTextContent("Tomek W. · odbiór osobisty");
     expect(entries[2]).toHaveTextContent("Bartek L. · wydarzenie 14 grudnia, Jarmark sąsiedzki");
     const buttons = within(entries[0]).getAllByRole("button");
-    expect(buttons.map((button) => button.textContent)).toEqual(["Przyjmij", "Odrzuć"]);
+    expect(buttons.map((button) => button.textContent)).toEqual(["Przyjmij", "Odrzuć", "💬 Napisz"]);
     expect(section).toHaveTextContent(FOOTNOTE);
+  });
+
+  it("owner: „Napisz” on a proposal opens the ITEM chat with that proposal and goes to the thread", async () => {
+    ownWithProposals([ANNA_OFFER, TOMEK_OFFER]);
+    conversationHook.openConversation.mockResolvedValue("conv-7");
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    const section = await screen.findByRole("region", { name: "Propozycje zamiany (2)" });
+    fireEvent.click(within(section).getByRole("button", { name: "Napisz do Tomek W." }));
+
+    expect(await screen.findByText("Wątek rozmowy")).toBeInTheDocument();
+    expect(conversationHook.openConversation).toHaveBeenCalledWith({ kind: "ITEM", id: ITEM_ID, proposalId: "s2" });
+  });
+
+  it("owner as GIVER: „Napisz do odbiorcy” opens the ITEM chat with the reservation; a failure shows inline", async () => {
+    vi.mocked(itemsApi.getItemDetails).mockResolvedValue(details({ is_owner: true }));
+    vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
+      itemActions({
+        viewer: "OWN",
+        available: false,
+        party_reservation: party({ role: "GIVER", reservation_id: "r-7", can_cancel: true }),
+      }),
+    );
+    conversationHook.openConversation.mockRejectedValueOnce(new Error("Za dużo nowych rozmów — spróbuj później"));
+    conversationHook.openConversation.mockResolvedValueOnce("conv-8");
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    const write = await screen.findByRole("button", { name: "Napisz do odbiorcy" });
+    expect(screen.getByRole("button", { name: "Anuluj rezerwację" })).toBeInTheDocument();
+    fireEvent.click(write);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Za dużo nowych rozmów — spróbuj później");
+
+    fireEvent.click(write);
+    expect(await screen.findByText("Wątek rozmowy")).toBeInTheDocument();
+    expect(conversationHook.openConversation).toHaveBeenLastCalledWith({ kind: "ITEM", id: ITEM_ID, reservationId: "r-7" });
+  });
+
+  it("a reserved viewer gets no „Napisz do odbiorcy”, even as the giving party", async () => {
+    vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(
+      itemActions({ available: false, location: LOCATION, party_reservation: party({ role: "GIVER", can_cancel: true }) }),
+    );
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    expect(await screen.findByRole("button", { name: "Anuluj rezerwację" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Napisz do odbiorcy" })).not.toBeInTheDocument();
   });
 
   it("owner: accepting a term proposal opens the success sheet noting the rejected others", async () => {

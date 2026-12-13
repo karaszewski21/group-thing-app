@@ -37,6 +37,7 @@ class TextField(StrEnum):
     WANT_NOTE = "WANT_NOTE"
     SCENE_NAME = "SCENE_NAME"
     SCENE_ORGANIZER_ROLE = "SCENE_ORGANIZER_ROLE"
+    CHAT_REPORT_COMMENT = "CHAT_REPORT_COMMENT"
 
 
 MESSAGES: dict[TextField, str] = {
@@ -79,6 +80,9 @@ MESSAGES: dict[TextField, str] = {
     TextField.SCENE_NAME: "Nazwa sceny narusza zasady społeczności. Zmień ją i spróbuj ponownie.",
     TextField.SCENE_ORGANIZER_ROLE: (
         "Rola organizatora narusza zasady społeczności. Zmień ją i spróbuj ponownie."
+    ),
+    TextField.CHAT_REPORT_COMMENT: (
+        "Komentarz do zgłoszenia narusza zasady społeczności. Zmień go i spróbuj ponownie."
     ),
 }
 

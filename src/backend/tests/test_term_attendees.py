@@ -11,12 +11,15 @@ from datetime import date, datetime, timedelta
 
 from httpx import AsyncClient
 from sqlalchemy import update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.families.members import create_lightweight_family_member
 from app.families.models import Family, FamilyRoleType
 from app.families.service import bootstrap_family_for_party
-from tests.conftest import create_location, seed_legacy_guest
+from tests.conftest import count_queries, create_location, seed_legacy_guest
+
+# Statements of one attendee-list request, whatever the number of rows.
+ATTENDEES_STATEMENTS = 9
 
 
 def _auth(token: str) -> dict[str, str]:
@@ -117,7 +120,9 @@ async def test_listAttendees_familyWithChildren_returnsChildBirthYearsOnly(
         "payment_status",
         "withdrawn",
         "counted",
+        "has_account",
     }
+    assert attendee["has_account"] is True
     assert attendee["present"] is False
     assert attendee["is_organizer"] is False
     assert attendee["payment_status"] == "UNPAID"
@@ -254,3 +259,27 @@ async def test_listAttendees_patchedYearShownAndRemovedChildExcluded(client: Asy
 
     attendee = next(a for a in attendees if a["party_id"] == party_id)
     assert attendee["children"] == [{"birth_year": 2019}]
+
+
+async def test_listAttendees_guestProfileWithoutAccount_hasAccountFalseAndStatementsConstant(
+    client: AsyncClient, engine: AsyncEngine, db_session: AsyncSession
+) -> None:
+    org_token, _ = await _register(client, "ORGANIZER", "att.account.org@example.com")
+    group_id, term_id = await _create_circle_and_term(client, org_token, "att9")
+    member_token, member_party_id = await _register(
+        client, "GUEST", "att.account.member@example.com"
+    )
+    await _rsvp(client, member_token, group_id, term_id)
+    with count_queries(engine) as one_row:
+        await _get_attendees(client, org_token, group_id, term_id)
+    guest_party_id = await seed_legacy_guest(db_session, "Gość Bez Konta", term_id=term_id)
+    other_token, _ = await _register(client, "GUEST", "att.account.other@example.com")
+    await _rsvp(client, other_token, group_id, term_id)
+
+    with count_queries(engine) as three_rows:
+        attendees = await _get_attendees(client, org_token, group_id, term_id)
+
+    by_party = {a["party_id"]: a["has_account"] for a in attendees}
+    assert by_party[member_party_id] is True
+    assert by_party[str(guest_party_id)] is False
+    assert len(three_rows) == len(one_row) == ATTENDEES_STATEMENTS

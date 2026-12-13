@@ -99,6 +99,50 @@ def test_resolveRequirement_conversationRoutes_resolveToReadOrEditWithoutMcpScop
     assert resolve_requirement(method, path) == expected
 
 
+def test_matrix_row93_conversationPutDelete_editWithoutMcpRightAfterRows53And54() -> None:
+    """Row 93 (block/unblock) follows rows 53-54 and accepts no `mcp:*`
+    scope; GET and POST still resolve through rows 53-54."""
+    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
+    row_53 = patterns.index(r"^/api/conversations(/.*)?$")
+    rows = AUTHORIZATION_MATRIX[row_53 : row_53 + 3]
+
+    assert [entry.methods for entry in rows] == [
+        frozenset({"GET"}),
+        frozenset({"POST"}),
+        frozenset({"PUT", "DELETE"}),
+    ]
+    assert rows[2].pattern.pattern == r"^/api/conversations(/.*)?$"
+    assert rows[2].requirement == ("EDIT",)
+    assert resolve_requirement("PUT", "/api/conversations/42/block") == ("EDIT",)
+    assert resolve_requirement("DELETE", "/api/conversations/42/block") == ("EDIT",)
+    assert resolve_requirement("DELETE", "/api/conversations/blocks/7") == ("EDIT",)
+    assert resolve_requirement("GET", "/api/conversations/blocks") == ("READ",)
+    assert resolve_requirement("POST", "/api/conversations/42/report") == ("EDIT",)
+    assert resolve_requirement("PATCH", "/api/conversations/42") == "AUTHENTICATED"
+
+
+def test_matrix_row94_adminChatModeration_adminRightAfterRow93() -> None:
+    """Row 94 (admin chat reports and bans) follows row 93 and is ADMIN for
+    every method; neighbouring admin paths do not match it."""
+    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
+    row_93 = patterns.index(r"^/api/conversations(/.*)?$") + 2
+    row_94 = AUTHORIZATION_MATRIX[row_93 + 1]
+
+    assert row_94.methods is None
+    assert row_94.pattern.pattern == r"^/api/admin/chat-(reports|bans)(/.*)?$"
+    assert row_94.requirement == ("ADMIN",)
+    for method, path in (
+        ("GET", "/api/admin/chat-reports"),
+        ("GET", "/api/admin/chat-reports/count"),
+        ("POST", "/api/admin/chat-reports/42/ban"),
+        ("POST", "/api/admin/chat-reports/42/dismiss"),
+        ("GET", "/api/admin/chat-bans"),
+        ("DELETE", "/api/admin/chat-bans/7"),
+    ):
+        assert resolve_requirement(method, path) == ("ADMIN",)
+    assert resolve_requirement("GET", "/api/admin/chat-reportsx") == "AUTHENTICATED"
+
+
 def _oauth_token(username: str, scopes: list[str]) -> str:
     """An OAuth2-shaped token: `scopes` instead of `permissions` (no `aud`,
     which `decode_token` does not accept)."""

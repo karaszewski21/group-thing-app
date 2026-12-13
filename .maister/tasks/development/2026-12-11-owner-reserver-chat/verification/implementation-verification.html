@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Verification — Chat improvements</title>
+<style>
+:root{--bg:#f6f7f9;--surface:#fff;--border:#e2e5ea;--text:#1a1d23;--dim:#6b7280;--accent:#4f46e5;--accent-soft:#eef2ff;--ok:#16a34a;--ok-soft:#ecfdf3;--warn:#d97706;--warn-soft:#fffbeb;--crit:#dc2626;--crit-soft:#fef2f2;--info:#2563eb;--info-soft:#eff6ff;--radius:10px}
+@media (prefers-color-scheme:dark){:root{--bg:#111418;--surface:#1a1f26;--border:#2e3640;--text:#e6e9ee;--dim:#9aa4b2;--accent:#818cf8;--accent-soft:#26294a;--ok:#4ade80;--ok-soft:#11291a;--warn:#fbbf24;--warn-soft:#2e2410;--crit:#f87171;--crit-soft:#321616;--info:#60a5fa;--info-soft:#15233a}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1100px;padding:24px 20px 64px;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}h1{font-size:22px;letter-spacing:-.01em}h2{font-size:16px;margin-top:28px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin:14px 0}
+.badge{display:inline-block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent)}
+.sev{display:inline-block;font-size:10.5px;font-weight:700;text-transform:uppercase;padding:1.5px 7px;border-radius:99px;margin-right:6px}
+.sev.critical{background:var(--crit-soft);color:var(--crit)}.sev.warning{background:var(--warn-soft);color:var(--warn)}.sev.info{background:var(--info-soft);color:var(--info)}
+.pass{color:var(--ok);font-weight:600}.fail{color:var(--crit);font-weight:600}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top}th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:var(--accent-soft);padding:1px 5px;border-radius:4px}
+.crumbs{display:flex;gap:14px;font-size:13px;margin-bottom:18px;flex-wrap:wrap}.crumbs a.md{margin-left:auto;color:var(--dim)}.crumbs .here{font-weight:650;color:var(--text)}
+.tiles{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}.tile{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:10px 16px;text-align:center;min-width:90px}.tile b{display:block;font-size:20px;letter-spacing:-.01em}.tile span{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim)}
+.banner{background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);border-radius:var(--radius);padding:12px 16px;font-weight:650}
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a> <a href="../implementation/implementation-plan.html">Plan</a>
+  <span class="here">Verification</span>
+  <a href="implementation-verification.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+<header><h1>Implementation Verification — Chat improvements (re-verification #2)</h1><span class="badge">verification</span> <span style="color:var(--dim);font-size:12px">2026-12-11T15:14:53Z</span></header>
+<div class="banner">⚠️ Passed with Issues — no critical issues</div>
+<div class="tiles">
+  <div class="tile"><b>0</b><span>critical</span></div>
+  <div class="tile"><b>3</b><span>warning</span></div>
+  <div class="tile"><b>12</b><span>info</span></div>
+  <div class="tile"><b>14</b><span>fixes resolved</span></div>
+  <div class="tile"><b>5495/5496</b><span>tests</span></div>
+</div>
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <p>All 12 selected fixes resolved. Plan 108/108; only the stale migration-0053 test fails; static checks at baseline. Code review clean, pragmatic review Appropriate, all four asks solved. Production GO with mitigations. New: runbook step 7 restore would half-restore (doc fix).</p>
+  <h2>Open Questions / Risks</h2>
+  <ul>
+    
+    <li>Visual deviations from the mockups need the owner's sign-off.</li>
+    <li>Not yet exercised in a running app (Phase 12).</li>
+    <li>Product: no new-message notification; guest hint deferred; organizer→withdrawn attendee kept.</li>
+    <li>Archive applies immediately on deploy; commit the untracked new files.</li>
+  </ul>
+</section>
+<h2>Checks</h2>
+<div class="card"><table>
+<tr><th>Check</th><th>Status</th><th>Report</th></tr>
+<tr><td>Completeness</td><td class="pass">108/108, 19/19 standards</td><td><a href="completeness-report.md" target="_blank" rel="noopener">completeness-report.md</a></td></tr>
+<tr><td>Test suite</td><td class="pass">5495/5496 (1 pre-existing)</td><td><a href="test-suite-results.md" target="_blank" rel="noopener">test-suite-results.md</a></td></tr>
+<tr><td>Code review</td><td class="pass">Clean (0 warn, 6 info)</td><td><a href="code-review-report.md" target="_blank" rel="noopener">code-review-report.md</a></td></tr>
+<tr><td>Pragmatic review</td><td class="pass">Appropriate</td><td><a href="pragmatic-review.md" target="_blank" rel="noopener">pragmatic-review.md</a></td></tr>
+<tr><td>Production readiness</td><td class="pass">GO with mitigations (93%, round 2)</td><td><a href="production-readiness-report.md" target="_blank" rel="noopener">production-readiness-report.md</a></td></tr>
+<tr><td>Reality check</td><td class="pass">All 4 asks solved (~97%)</td><td><a href="reality-check.md" target="_blank" rel="noopener">reality-check.md</a></td></tr>
+</table></div>
+<h2>Fix &amp; Re-Verification History</h2>
+<div class="card"><table>
+<tr><th>#</th><th>Issue</th><th>Fix</th><th>Re-check</th></tr>
+<tr><td>1</td><td>Concurrent bans deadlock</td><td>Party lock before report</td><td class="pass">Resolved — test</td></tr><tr><td>2</td><td>tz-aware cursor → 500</td><td>reject tzinfo → 400</td><td class="pass">Resolved — test</td></tr><tr><td>3</td><td>Runbook vs prod deploy</td><td>rewritten to compose wrapper/retag</td><td class="pass">Resolved; W1/W2 new</td></tr><tr><td>4</td><td>parseArchiveDays duplicate</td><td>parseWholeNumber</td><td class="pass">Resolved</td></tr><tr><td>5</td><td>CONVERSATION_KEY twice</td><td>hooks/conversationKey.ts</td><td class="pass">Resolved</td></tr><tr><td>6</td><td>Nav badge duplicated</td><td>NavCounter.tsx</td><td class="pass">Resolved</td></tr><tr><td>10</td><td>Admin alert footer</td><td>footer block override</td><td class="pass">Resolved — test</td></tr><tr><td>11</td><td>Comment schema bound</td><td>max_length</td><td class="pass">Resolved</td></tr><tr><td>12</td><td>Bell text not fitted</td><td>fit_notification_message</td><td class="pass">Resolved</td></tr><tr><td>13</td><td>Admin actions not logged</td><td>log admin party</td><td class="pass">Resolved</td></tr><tr><td>14/16</td><td>Cursor key, duplications</td><td>pragmatic L1–L6</td><td class="pass">Resolved</td></tr><tr><td>15</td><td>Inline profile select</td><td>repository function</td><td class="pass">Resolved</td></tr><tr><td>23</td><td>Polling all pages</td><td>poll one page only</td><td class="pass">Resolved (trade-off)</td></tr>
+</table></div>
+<h2>Remaining findings</h2>
+<div class="card"><table>
+<tr><th>#</th><th>Severity</th><th>Issue</th><th>Location</th><th>Fixable</th></tr>
+<tr><td>W1 ✅</td><td><span class="sev info">resolved</span></td><td>Runbook step 7 pg_restore into 0125 DB half-restores</td><td><code>architecture.md:1251</code></td><td>yes (doc)</td></tr><tr><td>W2 ✅</td><td><span class="sev info">resolved</span></td><td>:previous overwritten by deploy re-run</td><td><code>architecture.md:1250</code></td><td>yes (doc)</td></tr><tr><td>W3</td><td><span class="sev warning">warning</span></td><td>Visual deviations not signed off</td><td><code>PartyReservationActions.tsx, ReadOnlyBanner.tsx</code></td><td>owner</td></tr><tr><td>W4</td><td><span class="sev warning">warning</span></td><td>Not exercised in a running app</td><td><code>—</code></td><td>Phase 12</td></tr><tr><td>W5</td><td><span class="sev warning">warning</span></td><td>Stale migration-0053 test (pre-existing)</td><td><code>test_terms_circle_occurs_on_index_migration.py:43</code></td><td>out of scope</td></tr><tr><td>I1</td><td><span class="sev info">info</span></td><td>Report filed during ban stays NEW</td><td><code>admin_moderation.py</code></td><td>optional</td></tr><tr><td>I2</td><td><span class="sev info">info</span></td><td>Spec {new} vs code {count}</td><td><code>spec</code></td><td>spec update</td></tr><tr><td>I3</td><td><span class="sev info">info</span></td><td>Admin chat query keys omit username</td><td><code>hooks</code></td><td>optional</td></tr><tr><td>I4</td><td><span class="sev info">info</span></td><td>No report snapshot retention</td><td><code>chat_reports</code></td><td>product</td></tr><tr><td>I5</td><td><span class="sev info">info</span></td><td>Non-member attendees cannot use TERM_ORG</td><td><code>—</code></td><td>product</td></tr><tr><td>I6</td><td><span class="sev info">info</span></td><td>Admin mail ignores suppressions/cap; per-process limiter; no nginx limit; lists cap 100</td><td><code>various</code></td><td>accepted</td></tr><tr><td>I7</td><td><span class="sev info">info</span></td><td>Archive immediate on deploy; backend+web together</td><td><code>deploy</code></td><td>accepted</td></tr><tr><td>I8</td><td><span class="sev info">info</span></td><td>No new-message notification</td><td><code>—</code></td><td>product</td></tr><tr><td>I9</td><td><span class="sev info">info</span></td><td>Guest hint deferred; organizer→withdrawn kept</td><td><code>—</code></td><td>decided</td></tr><tr><td>I10</td><td><span class="sev info">info</span></td><td>Untracked new files must be committed</td><td><code>git</code></td><td>commit</td></tr><tr><td>I11</td><td><span class="sev info">info</span></td><td>validation.md names only parseCapacity</td><td><code>standards</code></td><td>optional</td></tr><tr><td>I12</td><td><span class="sev info">info</span></td><td>ADMIN without profile gets no alert</td><td><code>safety.py</code></td><td>accepted</td></tr>
+</table></div>
+<h2>Recommendations</h2>
+<div class="card"><ol><li>Run Phase 12 E2E incl. one admin alert mail in Mailpit.</li><li>Owner sign-off on visual deviations; update spec for I2.</li></ol></div>
+</body>
+</html>

@@ -144,8 +144,7 @@ async def list_term_attendees(
         ]
         for party_id, (family_id, _name) in families.items()
     }
-    profile_rows = await repository.list_profile_names_by_party_ids(db, party_ids)
-    names = {row.party_id: row.display_name for row in profile_rows}
+    profiles = await repository.list_attendee_profiles_by_party_ids(db, party_ids)
     organizers = set(
         (
             await db.scalars(
@@ -157,10 +156,11 @@ async def list_term_attendees(
         ).all()
     )
 
+    no_profile = ("", False)
     return [
         TermAttendeeResponse(
             party_id=attendance.party_id,
-            display_name=names.get(attendance.party_id, ""),
+            display_name=profiles.get(attendance.party_id, no_profile)[0],
             child_count=attendance.child_count,
             family_id=families.get(attendance.party_id, (None, None))[0],
             family_name=families.get(attendance.party_id, (None, None))[1],
@@ -170,6 +170,7 @@ async def list_term_attendees(
             payment_status=attendance.payment_status,
             withdrawn=attendance.withdrawn_at is not None,
             counted=repository.is_counted(attendance, closed_at),
+            has_account=profiles.get(attendance.party_id, no_profile)[1],
         )
         for attendance in attendances
     ]

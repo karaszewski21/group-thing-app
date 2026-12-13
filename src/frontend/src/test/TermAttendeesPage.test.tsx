@@ -76,6 +76,7 @@ function attendee(overrides: Partial<TermAttendeeResponse>): TermAttendeeRespons
     payment_status: "UNPAID",
     withdrawn: false,
     counted: true,
+    has_account: true,
     ...overrides,
   };
 }
@@ -258,6 +259,37 @@ describe("TermAttendeesPage", () => {
     fireEvent.click(button);
     expect(await screen.findByText("Wątek rozmowy")).toBeInTheDocument();
     expect(conversationHook.openConversation).toHaveBeenCalledWith({ kind: "TERM", id: TERM_ID });
+  });
+
+  it("'Napisz' on an active row with an account opens TERM_ORG with that person; none on organizer, withdrawn or guest rows", async () => {
+    vi.mocked(groupsApi.getTermAttendees).mockResolvedValue([
+      attendees[0],
+      attendee({ party_id: "44444444-4444-4444-8444-444444444444", display_name: "Iza Organizatorka", is_organizer: true }),
+      attendee({
+        party_id: "55555555-5555-4555-8555-555555555555",
+        display_name: "Wiktor Wypisany",
+        withdrawn: true,
+        counted: false,
+        payment_status: "PAID",
+      }),
+      attendee({ party_id: "66666666-6666-4666-8666-666666666666", display_name: "Gość Bezkonta", has_account: false }),
+    ]);
+    conversationHook.openConversation.mockResolvedValue("conv-6");
+    renderPage();
+
+    await screen.findByText("Gość Bezkonta");
+    const write = screen.getAllByRole("button", { name: /^Napisz do (?!uczestników)/ });
+    expect(write).toHaveLength(1);
+    expect(write[0]).toHaveAccessibleName("Napisz do Anna Nowak");
+    expect(write[0]).toHaveTextContent("Napisz");
+
+    fireEvent.click(write[0]);
+    expect(await screen.findByText("Wątek rozmowy")).toBeInTheDocument();
+    expect(conversationHook.openConversation).toHaveBeenCalledWith({
+      kind: "TERM_ORG",
+      id: TERM_ID,
+      partyId: "11111111-1111-4111-8111-111111111111",
+    });
   });
 });
 

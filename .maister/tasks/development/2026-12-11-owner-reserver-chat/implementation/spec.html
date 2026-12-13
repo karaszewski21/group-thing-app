@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specification — Chat improvements (owner-reserver chat, TERM_ORG, block/report/ban, archive)</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.cols { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:760px){ .cols { grid-template-columns:1fr; } }
+.stories { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+.story { background:var(--surface); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:var(--radius); padding:10px 12px; }
+.chain code { margin:0 2px; }
+.tldr ul { margin:6px 0 0; padding-left:18px; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Spec</span>
+  <a href="implementation-plan.html">Plan</a>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Specification</span>
+  <h1>Chat improvements: owner→reserver chat, pre-RSVP organizer chat, block/report/ban, archive</h1>
+  <p style="color:var(--dim);margin:0">2026-12-11 · <a href="spec.md" target="_blank" rel="noopener">spec.md</a></p>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>23</b><span>requirements</span></div>
+  <div class="tile"><b>~20</b><span>reused components</span></div>
+  <div class="tile"><b>11</b><span>new components</span></div>
+  <div class="tile"><b>12</b><span>mockups</span></div>
+  <div class="tile"><b>2</b><span>migrations (0124–0125)</span></div>
+  <div class="tile"><b style="color:var(--warn)">med-high</b><span>risk</span></div>
+</div>
+
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <ul>
+    <li>The owner opens the existing ITEM thread with the reserver or a swap proposer. The server resolves the other person from <code>reservation_id</code> / <code>proposal_id</code>.</li>
+    <li>New 1:1 kind <code>TERM_ORG</code> for questions to the organizer before RSVP. The organizer can also start one from the attendee list.</li>
+    <li><code>party_blocks</code>, <code>chat_reports</code> (with a message snapshot) and <code>chat_bans</code> live in <code>app/messaging</code> and are enforced as read-only reasons.</li>
+    <li>Archiving is computed on read from <code>app_settings.message_archive_days</code>, with no job. Opening a chat or calling <code>/reopen</code> sets <code>reopened_at</code>. Cursor-paginated inbox sorted by <code>greatest(last_message_at, reopened_at)</code>; new „Wiadomości” section on /account.</li>
+    <li>Admin report mails are system mails that cannot be switched off: TRANSACTIONAL stream, a new <code>admin_alert</code> template, and no category, token, footer or preference row. During quiet hours they wait for 07:00.</li>
+  </ul>
+  <h2>Key Decisions</h2>
+  <ul>
+    <li>The ITEM thread is reused for owner → counterparty. The client never sends a party id.</li>
+    <li><code>TERM_ORG</code> is keyed (term, asker, organizer at open time) and carries <code>group_id</code>. When the organizer changes, the old thread becomes read-only (<code>ORGANIZER_CHANGED</code>).</li>
+    <li class="chain">Read-only reasons are checked in this order: <code>CHAT_BANNED</code> → <code>GROUP_DELETED</code> → <code>GROUP_PUBLIC</code> → <code>ORGANIZER_CHANGED</code> → <code>BLOCKED_BY_ME</code> → <code>BLOCKED</code> → <code>ARCHIVED</code>. Because ARCHIVED is last, a reopen never unlocks a blocked or banned chat.</li>
+    <li>Reopening is one function with two entry points: every open call, and a new kind-agnostic <code>POST /{id}/reopen</code> for „Wznów rozmowę”. The second entry point exists because the open call cannot reach an owner's ITEM thread with no live reservation, or an organizer's TERM_ORG thread with a withdrawn attendee. <b>The user signed off on this at the audit gate (M3).</b></li>
+    <li>An existing 1:1 thread opened across a block or ban comes back read-only (200). Creating a new one is a 409.</li>
+    <li>No new module: admin routes are in <code>messaging/admin_router.py</code>. The setting is read through a Core-table <code>settings_acl</code>, and bells go through <code>notifications_acl</code>.</li>
+    <li>Every report sends a <code>CHAT_REPORTED</code> bell to every ADMIN.
+      <ul>
+        <li>The mail cannot be unsubscribed from (user decision, H1). It is <code>stream = TRANSACTIONAL</code>, <code>category = NULL</code>, using the new code-only <code>EmailTemplate.ADMIN_ALERT</code>. There is no <code>EmailCategory</code>, unsubscribe token, footer or preference row.</li>
+        <li>The key is <code>chat_report:&lt;reported&gt;:&lt;admin&gt;:&lt;send-window day&gt;</code>. A quiet-hours report gets <code>send_after</code> = the next 07:00.</li>
+      </ul></li>
+    <li>A ban resolves every NEW report against that person. „Odrzuć” dismisses only one report.</li>
+    <li>Migration 0124 adds the tables and 0125 adds the columns and the TERM_ORG index. Both downgrades are lossy. Matrix rows 93 (PUT/DELETE conversations, EDIT) and 94 (ADMIN chat-reports/bans).</li>
+    <li>A <code>TERM_ORG</code> thread opened by the asker counts toward the existing 20/h new-thread limiter. Owner and organizer opens are exempt.</li>
+    <li>„Napisz” on the attendee list appears only for active attendees who have an account (user decision, M2). The server answers 409 for withdrawn and account-less parties.</li>
+    <li>A blocked person (<code>BLOCKED</code>) may still report the blocker. This is harmless, and the UI hides the menu anyway.</li>
+    <li>On a soft-deleted group, TERM_ORG open returns the existing thread read-only (200, <code>GROUP_DELETED</code>), the same as TERM. With no existing thread it answers 404.</li>
+  </ul>
+  <h2>Open Questions / Risks</h2>
+  <p><span class="sev warning">warning</span>Admin alert mail, being TRANSACTIONAL, ignores the daily cap, suppressions, the verified gate and <code>EMAIL_NOTIFICATIONS_ENABLED</code>. Only <code>EMAIL_ENABLED</code> stops it. This is accepted: the volume is bounded and the recipients are staff. A stuck mail turns FAILED rather than being retried.</p>
+  <p><span class="sev warning">warning</span>Every exhaustive kind and reason switch changes, on both stacks; mypy and <code>tsc</code> Records are the safety net.</p>
+  <p><span class="sev info">info</span>Statement counts: inbox +3, unread +1, still constant in the number of rows. The pinned <code>count_queries</code> tests are updated.</p>
+  <p><span class="sev info">info</span>Keyset on <code>(activity_at, id)</code>. Rows only move up or out, so while the user is paging a row can be <i>skipped</i>, but never duplicated. The 20 s poll, which refetches every loaded page, brings it back.</p>
+  <p><span class="sev warning">warning</span>The new FKs to <code>parties</code> have no ON DELETE action. Future account deletion must handle them.</p>
+  <p><span class="sev info">info</span>The send limiter is per process; there is no <code>ensure_no_contact_info</code> on messages; the admin lists are capped at 100 rows.</p>
+</section>
+
+<p>Contents: <a href="#scope">Scope</a> · <a href="#requirements">Requirements</a> · <a href="#stories">User Stories</a> · <a href="#visual">Visual Design</a> · <a href="#reuse">Reuse vs New</a> · <a href="#api">API</a> · <a href="#tech">Technical depth</a> · <a href="#tests">Testing</a> · <a href="#success">Success Criteria</a> · <a href="#audit">Audit resolution</a></p>
+
+<main>
+<h2 id="scope">Scope</h2>
+<div class="cols">
+  <div class="card"><b class="pass">In scope</b>
+    <ul>
+      <li>Owner → reserver and owner → proposer chat, on the item page</li>
+      <li>TERM_ORG pre-RSVP chat; organizer „Napisz” on the attendee list</li>
+      <li>Personal block, report with snapshot, admin ban, report queue and ban list</li>
+      <li>Admin alerts: nav counter, bell, e-mail</li>
+      <li>Computed archive (7–365, default 90), reopen, paginated inbox and archive</li>
+      <li>/account „Wiadomości” section, /messages/blocked</li>
+    </ul></div>
+  <div class="card"><b class="fail">Out of scope</b>
+    <ul>
+      <li>Blocking in group chats; per-message reports in group chats</li>
+      <li><code>ensure_no_contact_info</code> on messages; a distributed limiter</li>
+      <li>„Napisz” in „Moje rzeczy”; notification deep links to threads</li>
+      <li>Hiding a banned account's old messages; direct bans; bans that expire</li>
+      <li>An archive job or deletion; an "off" value; pagination of admin lists</li>
+      <li>An e-mail preference or unsubscribe for admin alerts</li>
+    </ul></div>
+</div>
+
+<h2 id="requirements">Requirements</h2>
+<div class="card">
+<table>
+<tr><th>#</th><th>Requirement</th><th>Part</th><th>Priority</th></tr>
+<tr><td>1</td><td><code>POST /conversations/item</code> + <code>reservation_id</code>|<code>proposal_id</code>, item owner only (a non-owner gets 404 for a hidden or deleted item before 403). The reservation must be open (PENDING/CONFIRMED) or the proposal PROPOSED, and on this item. Thread (item, asker = counterparty, owner = me).</td><td>1</td><td>must</td></tr>
+<tr><td>2</td><td>The owner open is exempt from the limiter. Without a counterparty the owner still gets 409 „Nie możesz zapytać o własną rzecz”.</td><td>1</td><td>must</td></tr>
+<tr><td>3</td><td>UI: „💬 Napisz do odbiorcy” (GIVER; the new <code>ownerItemId</code> prop is passed only from the <code>"own"</code> case of ItemPickupActions) and „💬 Napisz” on each proposal (<code>itemId</code> prop). ItemChatButton stays hidden for the owner.</td><td>1</td><td>must</td></tr>
+<tr><td>4</td><td>Kind <code>TERM_ORG</code>: term_id, group_id, asker, owner. Partial unique index.</td><td>2</td><td>must</td></tr>
+<tr><td>5</td><td><code>POST /conversations/term-org {term_id, party_id?}</code>. Unknown term → 404. Deleted group → the existing thread returned read-only (200), else 404. Asker form: 404 visibility, 409 no organizer / self. Organizer form: 403, 409 not an active attendee, 409 no account.</td><td>2</td><td>must</td></tr>
+<tr><td>6</td><td>Access: asker or owner only. Read-only with <code>ORGANIZER_CHANGED</code> / <code>GROUP_DELETED</code>.</td><td>2</td><td>must</td></tr>
+<tr><td>7</td><td>Inbox: visible to asker and owner, chip „PYTANIE”, title = group name.</td><td>2</td><td>must</td></tr>
+<tr><td>8</td><td>UI: „❓ Zapytaj organizatora” for logged-in non-organizers who can see the term, when there is an organizer. „Napisz” only on active rows of attendees with an account (<code>has_account</code>, new), never on the organizer's row.</td><td>2</td><td>must</td></tr>
+<tr><td>9</td><td><code>PUT/DELETE /conversations/{id}/block</code>, 1:1 only, idempotent 204.</td><td>3</td><td>must</td></tr>
+<tr><td>10</td><td><code>BLOCKED_BY_ME</code> / <code>BLOCKED</code> read-only in every 1:1 thread between the two. No new 1:1 thread between them.</td><td>3</td><td>must</td></tr>
+<tr><td>11</td><td><code>GET /conversations/blocks</code>, <code>DELETE /conversations/blocks/{party_id}</code>.</td><td>3</td><td>must</td></tr>
+<tr><td>12</td><td>Report: reason NATARCZYWY|BOT|SPAM, comment ≤ 500 (<code>check_text</code>), <code>also_block</code>, snapshot of ≤ 20 messages. 409 for banned / 24 h / not 1:1; 400 moderation, 503 moderation unavailable. A <code>BLOCKED</code> caller may report.</td><td>3</td><td>must</td></tr>
+<tr><td>13</td><td>Admin alert: <code>CHAT_REPORTED</code> bell to each ADMIN; ≤ 1 non-unsubscribable system mail per reported person per admin per send-window day (held until 07:00 in quiet hours); nav counter from <code>GET /admin/chat-reports/count</code>.</td><td>3</td><td>must</td></tr>
+<tr><td>14</td><td>Admin queue Nowe / Rozpatrzone; ban resolves all NEW reports; dismiss one; 409 when already resolved.</td><td>3</td><td>must</td></tr>
+<tr><td>15</td><td>Admin bans list + <code>DELETE /admin/chat-bans/{party_id}</code>.</td><td>3</td><td>must</td></tr>
+<tr><td>16</td><td>Banned (<code>CHAT_BANNED</code>): read only; no send or create in any kind; cannot report; old messages kept.</td><td>3</td><td>must</td></tr>
+<tr><td>17</td><td><code>app_settings.message_archive_days</code> 7–365, default 90; Polish 400 after the 409 compare.</td><td>4</td><td>must</td></tr>
+<tr><td>18</td><td>Archived = <code>greatest(last_message_at, reopened_at, created_at) &lt; now − N</code>: read-only, out of active and unread, in archive.</td><td>4</td><td>must</td></tr>
+<tr><td>19</td><td>Reopen (<code>reopened_at</code>) via every open call and <code>POST /{id}/reopen</code>, only when the reason is ARCHIVED; otherwise a 200 no-op. The user signed off on <code>/reopen</code> (M3).</td><td>4</td><td>must</td></tr>
+<tr><td>20</td><td><code>GET /conversations?view=&amp;cursor=</code> → <code>{items, next_cursor, archive_after_days}</code>, 20 per page, ordered and keyset on <code>(greatest(last_message_at, reopened_at), id)</code>; 400 for a bad cursor.</td><td>4</td><td>must</td></tr>
+<tr><td>21</td><td>Inbox tabs Aktywne / Archiwum, „Pokaż więcej”, archive banner + „Wznów rozmowę”.</td><td>4</td><td>must</td></tr>
+<tr><td>22</td><td>/account „Wiadomości” section: Wiadomości, Archiwum, Zablokowane osoby (/messages/blocked).</td><td>4</td><td>must</td></tr>
+<tr><td>23</td><td>/admin/settings „Wiadomości” fieldset with a numeric text input.</td><td>4</td><td>must</td></tr>
+</table>
+</div>
+
+<h2 id="stories">User Stories</h2>
+<div class="stories">
+  <div class="story">As an <b>item owner</b>, I want to message the reserver or a swap proposer to agree on the handover.</div>
+  <div class="story">As a <b>user</b>, I want to ask a term's organizer before I sign up.</div>
+  <div class="story">As an <b>organizer</b>, I want to message one attendee privately from the list.</div>
+  <div class="story">As a <b>user</b>, I want to block and optionally report a pushy person.</div>
+  <div class="story">As an <b>admin</b>, I want to be alerted, see the snapshot, ban an account and lift the ban later.</div>
+  <div class="story">As a <b>user</b>, I want quiet chats archived but readable and reopenable, and a paginated inbox.</div>
+  <div class="story">As an <b>admin</b>, I want to set after how many quiet days chats are archived.</div>
+</div>
+
+<h2 id="visual">Visual Design</h2>
+<p>The mockups in <code>analysis/design-context/</code> are binding inputs. The implementation-planner attaches <code>Visual References</code> to the UI task groups. The Polish copy is used verbatim.</p>
+<div class="card">
+<table>
+<tr><th>ID</th><th>Mockup</th><th>Component(s)</th></tr>
+<tr><td><code>screen:item-owner-chat</code></td><td><a href="../analysis/design-context/mockups/strona-rzeczy-widok-w-a-ciciela-rezerwacja-i-propozycje.html">item page, owner</a></td><td>PartyReservationActions, SwapProposalList</td></tr>
+<tr><td><code>screen:term-ask-organizer</code></td><td><a href="../analysis/design-context/mockups/strona-terminu-pytanie-do-organizatora-przed-zapisem.html">term page</a></td><td>TermChats</td></tr>
+<tr><td><code>screen:term-attendees-chat</code></td><td><a href="../analysis/design-context/mockups/lista-zapisanych-organizator-pisze-prywatnie.html">attendee list</a></td><td>TermAttendeesPage / TermAttendeeRow</td></tr>
+<tr><td><code>screen:thread-menu</code></td><td><a href="../analysis/design-context/mockups/rozmowa-1-1-nag-wek-i-menu.html">1:1 header + ⋯</a></td><td>ThreadHeader + ThreadActionsMenu (new)</td></tr>
+<tr><td><code>screen:thread-read-only</code></td><td><a href="../analysis/design-context/mockups/rozmowa-stany-tylko-do-odczytu.html">read-only states</a></td><td>ThreadPage READ_ONLY_BANNER + ReadOnlyBanner actions</td></tr>
+<tr><td><code>screen:report-sheet</code></td><td><a href="../analysis/design-context/mockups/zg-o-do-administratora-arkusz.html">report sheet</a></td><td>ReportSheet (new) on ModalSheet</td></tr>
+<tr><td><code>component:block-confirm</code></td><td><a href="../analysis/design-context/mockups/zablokuj-potwierdzenie.html">block confirm</a></td><td>ConfirmDeleteDialog tone=danger</td></tr>
+<tr><td><code>screen:inbox-archive</code></td><td><a href="../analysis/design-context/mockups/wiadomo-ci-lista-ze-stronicowaniem-i-archiwum.html">inbox + archive</a></td><td>InboxPage</td></tr>
+<tr><td><code>screen:account-messages</code></td><td><a href="../analysis/design-context/mockups/konto-nowa-sekcja-wiadomo-ci-i-zablokowane-osoby.html">/account section</a></td><td>AccountView, BlockedPeoplePage (new)</td></tr>
+<tr><td><code>screen:admin-reports</code></td><td><a href="../analysis/design-context/mockups/admin-kolejka-zg-osze.html">admin queue</a></td><td>ChatReportsPage (new), Sidebar, MobileDrawer</td></tr>
+<tr><td><code>screen:admin-banned</code></td><td><a href="../analysis/design-context/mockups/admin-zablokowane-konta.html">admin bans</a></td><td>ChatBansPage (new)</td></tr>
+<tr><td><code>screen:admin-settings-archive</code></td><td><a href="../analysis/design-context/mockups/admin-ustawienia-archiwizacja-rozm-w.html">admin settings</a></td><td>SettingsPage</td></tr>
+</table>
+</div>
+
+<h2 id="reuse">Reuse vs New</h2>
+<div class="cols">
+  <div class="card"><b>Reused</b>
+    <ul>
+      <li><code>conversations.py</code> open functions, <code>_insert_or_reselect</code>, <code>_to_response</code></li>
+      <li><code>access.py</code> read_only_reason / resolve_access; <code>messages.py</code> send checkpoints</li>
+      <li><code>repository.py</code> keyset and Core bump patterns, the audience filter</li>
+      <li><code>send_limiter</code>; <code>check_text</code>; <code>mapped_transaction_conflicts</code></li>
+      <li>scenes <code>settings_acl</code>, <code>party_acl.lock_party</code>, the admin block template</li>
+      <li><code>settings/service.update_settings</code>; <code>create_notifications</code> + <code>topic_id</code>; email <code>_idempotency_key</code></li>
+      <li>inventory <code>get_reservation</code>; groups <code>get_swap_proposal</code> (neither reachable from messaging today; new exports listed under New)</li>
+      <li>email <code>enqueue_notification_emails</code>, <code>want_match_day</code>, <code>is_quiet</code>, the TRANSACTIONAL <code>_bind</code> branch, <code>build_headers</code>, the base templates</li>
+      <li>users <code>list_chat_profiles_by_party_ids</code> (<code>has_account</code>)</li>
+      <li>FE: useOpenConversation / useOpenAndNavigate, ThreadPage maps, InboxPage, ConfirmDeleteDialog, ModalSheet, ListCard, UserScenesPage, SettingsPage, PlansPage numeric input</li>
+    </ul></div>
+  <div class="card"><b>New (justified)</b>
+    <ul>
+      <li>Tables <code>party_blocks</code>, <code>chat_reports</code>, <code>chat_bans</code>: no such concept exists</li>
+      <li>Columns <code>reopened_at</code>, <code>message_archive_days</code>, TERM_ORG index</li>
+      <li><code>application/safety.py</code>, <code>application/admin_moderation.py</code></li>
+      <li><code>admin_router.py</code> (ADMIN routes)</li>
+      <li>messaging <code>settings_acl</code>, <code>notifications_acl</code> (required by the boundaries)</li>
+      <li><code>users.service.list_admin_party_ids</code></li>
+      <li>exports: <code>get_swap_proposal</code> via <code>groups/service.py</code> + messaging <code>groups_acl</code>; <code>get_reservation</code> via messaging <code>inventory_acl</code> (L1)</li>
+      <li><code>EmailTemplate.ADMIN_ALERT</code> + <code>admin_alert.*.j2</code> + <code>ADMIN_ALERT_RULES</code>, <code>chat_report_key</code>, <code>quiet_send_after</code> (H1)</li>
+      <li><code>TermAttendeeResponse.has_account</code> (M2)</li>
+      <li><code>GET /admin/chat-reports/count</code> + <code>useAdminChatReportCount</code> (L10)</li>
+      <li>FE: ThreadActionsMenu, ReportSheet, BlockedPeoplePage, ChatReportsPage, ChatBansPage, hooks and <code>api/adminChat.ts</code></li>
+    </ul></div>
+</div>
+
+<h2 id="api">API</h2>
+<div class="card">
+<table>
+<tr><th>Method</th><th>Path</th><th>Auth (row)</th><th>Success</th><th>Errors</th></tr>
+<tr><td>GET</td><td><code>/api/conversations?view=&amp;cursor=</code></td><td>READ (53)</td><td>200 InboxPage</td><td>400 cursor</td></tr>
+<tr><td>POST</td><td><code>/api/conversations/item</code></td><td>EDIT (54)</td><td>201/200</td><td>400, 404 (before 403), 403, 409</td></tr>
+<tr><td>POST</td><td><code>/api/conversations/term-org</code></td><td>EDIT (54)</td><td>201/200 (200 read-only on a deleted group)</td><td>403, 404, 409, 429</td></tr>
+<tr><td>POST</td><td><code>/api/conversations/{id}/reopen</code></td><td>EDIT (54)</td><td>200</td><td>403, 404</td></tr>
+<tr><td>PUT/DELETE</td><td><code>/api/conversations/{id}/block</code></td><td>EDIT (93)</td><td>204</td><td>403, 404, 409</td></tr>
+<tr><td>POST</td><td><code>/api/conversations/{id}/report</code></td><td>EDIT (54)</td><td>201</td><td>400, 403, 404, 409, 503</td></tr>
+<tr><td>GET</td><td><code>/api/conversations/blocks</code></td><td>READ (53)</td><td>200</td><td>—</td></tr>
+<tr><td>DELETE</td><td><code>/api/conversations/blocks/{party_id}</code></td><td>EDIT (93)</td><td>204</td><td>—</td></tr>
+<tr><td>GET</td><td><code>/api/admin/chat-reports?status=</code></td><td>ADMIN (94)</td><td>200</td><td>400</td></tr>
+<tr><td>GET</td><td><code>/api/admin/chat-reports/count</code></td><td>ADMIN (94)</td><td>200 <code>{new}</code></td><td>—</td></tr>
+<tr><td>POST</td><td><code>/api/admin/chat-reports/{id}/ban|dismiss</code></td><td>ADMIN (94)</td><td>204</td><td>404, 409</td></tr>
+<tr><td>GET</td><td><code>/api/admin/chat-bans</code></td><td>ADMIN (94)</td><td>200</td><td>—</td></tr>
+<tr><td>DELETE</td><td><code>/api/admin/chat-bans/{party_id}</code></td><td>ADMIN (94)</td><td>204</td><td>—</td></tr>
+<tr><td>GET/PUT</td><td><code>/api/admin/settings</code> (+ message_archive_days)</td><td>ADMIN (83)</td><td>200</td><td>400, 409</td></tr>
+</table>
+</div>
+
+<h2 id="tech">Technical depth</h2>
+<details class="card"><summary>Migrations 0124 / 0125</summary>
+<p><b>0124_chat_safety_tables</b> (new tables only):</p>
+<ul>
+  <li><code>party_blocks</code>: uq on (blocker, blocked), a not-self CHECK, and an index on <code>blocked_party_id</code>.</li>
+  <li><code>chat_reports</code>:
+    <ul>
+      <li><code>reason</code>, <code>status</code> and <code>resolved</code> CHECKs</li>
+      <li>a JSONB snapshot</li>
+      <li>a conversation FK with ON DELETE SET NULL</li>
+      <li>three indexes</li>
+    </ul></li>
+  <li><code>chat_bans</code>: uq on <code>party_id</code>, and <code>report_id</code> with ON DELETE SET NULL.</li>
+  <li>Downgrade: delete every CHAT_REPORTED bell and <b>every</b> <code>admin_alert</code> mail row in any status (the old enums cannot load them), then drop the tables (L5).</li>
+</ul>
+<p><b>0125_conversation_archive_term_org</b> (<code>lock_timeout</code> 5s):</p>
+<ul>
+  <li><code>conversations.reopened_at</code></li>
+  <li><code>app_settings.message_archive_days</code> (default 90, CHECK 7–365)</li>
+  <li><code>uq_conversations_term_id_asker_party_id_owner_party_id</code> WHERE kind='TERM_ORG'</li>
+  <li>Downgrade: delete the TERM_ORG conversations, then drop the index, the CHECK and the columns.</li>
+</ul>
+<p>Runbook: <code>pg_dump</code> first, backend before web, no image-only rollback past 0124, lossy <code>downgrade 0123</code>. Admin alerts are stopped only by <code>EMAIL_ENABLED</code>.</p>
+</details>
+<details class="card"><summary>Read-only resolution and open paths</summary>
+<ul>
+  <li><b>Reason function.</b> One pure function decides the reason, in the order above. Its callers are <code>resolve_access</code> (GET, send at both checkpoints, read, reopen), the open paths, and the inbox with batched inputs (ban + block lookups).</li>
+  <li><b>Open paths.</b> Every open path checks access, then finds the row:
+    <ul>
+      <li>An existing row is reopened if ARCHIVED, and returned with 200.</li>
+      <li>A new row is refused with 409 for a banned caller, or for a block in either direction on 1:1 kinds. Otherwise the limiter applies where relevant, then <code>_insert_or_reselect</code> creates it (201).</li>
+    </ul></li>
+  <li><b>ITEM owner path.</b> In order: an unknown item → 404. A non-owner gets 404 when the item is deleted or <code>can_view_item</code> is false, else 403 (M1). For the owner, an unknown reservation or proposal → 404, and one that is inactive or on another item → 409.</li>
+  <li><b>TERM_ORG.</b> A new row copies the term's <code>circle_group_id</code> into <code>group_id</code>. On a deleted group, the existing thread is returned read-only; otherwise 404.</li>
+</ul>
+</details>
+<details class="card"><summary>Inbox, unread and cursor</summary>
+<ul>
+  <li><b>Audience:</b> <code>kind IN (ITEM, TERM_ORG) AND (asker = me OR owner = me)</code>.</li>
+  <li><b>Archive predicate:</b> <code>greatest(...) &lt; cutoff</code>, negated for the active view. The unread total uses the active predicate.</li>
+  <li><b>Sort and cursor:</b> <code>activity_at = greatest(last_message_at, reopened_at)</code> in both views. Keyset on <code>(activity_at, id)</code> as an opaque string, reading 20 + 1 rows per page. A reopened thread sorts first.</li>
+</ul>
+</details>
+<details class="card"><summary>Transactions and lock order</summary>
+<ul>
+  <li><b>Report:</b> read and commit → <code>check_text</code> with no transaction open → reporter Party <code>FOR NO KEY UPDATE</code> → re-check the ban and the 24 h window → snapshot → insert the report (+ optional block) → admin bells → commit.</li>
+  <li><b>Ban:</b> report row <code>FOR UPDATE</code> → 409 if not NEW → insert the ban ON CONFLICT DO NOTHING → resolve every NEW report against that person → commit. Dismiss locks the same report row and updates only that row.</li>
+  <li><b>Block, unblock, unban</b> are single idempotent statements. <b>Reopen</b> is one Core UPDATE.</li>
+</ul>
+</details>
+<details class="card"><summary>Notifications and e-mail</summary>
+<ul>
+  <li><code>NotificationKind.CHAT_REPORTED</code>: one bell per admin, <code>topic_id</code> = the reported person, link <code>/admin/chat-reports</code>.</li>
+  <li><b>No change to</b> <code>KIND_RULES</code>, <code>CATEGORY_LABELS</code>, <code>_TOKEN_CATEGORIES</code>, <code>EmailCategory</code>, <code>ck_email_preferences_category</code> or <code>unsubscribeToken.ts</code>.</li>
+  <li><code>rules.ADMIN_ALERT_RULES</code>: subject „Nowe zgłoszenie na czacie”, button „Zobacz zgłoszenia”. Also <code>chat_report_key</code> and <code>quiet_send_after</code> (the next 07:00 during quiet hours).</li>
+  <li><code>enqueue_notification_emails</code> writes the admin-alert row as follows:
+    <ul>
+      <li><code>TRANSACTIONAL</code>, <code>category NULL</code>, template <code>ADMIN_ALERT</code></li>
+      <li>the key <code>chat_report:&lt;reported&gt;:&lt;admin&gt;:&lt;want_match_day&gt;</code></li>
+      <li>gated on <code>EMAIL_ENABLED</code> only</li>
+    </ul></li>
+  <li><code>render</code> and <code>_context</code> get <code>ADMIN_ALERT</code> branches with no token, so there are no <code>List-Unsubscribe</code> headers. New <code>admin_alert.*.j2</code> templates never set <code>unsubscribe_url</code>, so no footer is rendered.</li>
+  <li>The frontend <code>NotificationKind</code> gains <code>CHAT_REPORTED</code> (L9).</li>
+</ul>
+</details>
+<details class="card"><summary>Frontend</summary>
+<ul>
+  <li>The <code>ChatTarget</code> discriminated union carries the counterparty fields; <code>GET_OR_CREATE</code> stays exhaustive.</li>
+  <li><code>useConversations(view)</code> moves to <code>useInfiniteQuery</code>.</li>
+  <li>New hooks: <code>useChatSafety</code>, <code>useAdminChatReports</code>, <code>useAdminChatBans</code>, <code>useAdminChatReportCount</code> (nav counter, 60 s refetch).</li>
+  <li><code>PartyReservationActions</code> gets the <code>ownerItemId</code> prop (from the <code>"own"</code> case only). <code>SwapProposalList</code> gets <code>itemId</code>. <code>TermAttendeeRow</code> „Napisz” requires <code>!withdrawn &amp;&amp; has_account</code>.</li>
+  <li>ThreadPage: <code>HEADER_LINE</code> and <code>READ_ONLY_BANNER</code> become exhaustive over the new reasons, plus the ⋯ menu rules and the banner actions. <code>showSender</code> excludes TERM_ORG.</li>
+  <li>New routes:
+    <ul>
+      <li><code>/messages/archive</code> and <code>/messages/blocked</code> (static segments, no new reserved slug)</li>
+      <li><code>/admin/chat-reports</code> and <code>/admin/chat-bans</code>, with nav items</li>
+    </ul></li>
+</ul>
+</details>
+
+<h2 id="tests">Testing</h2>
+<div class="card">
+<p>2–8 focused tests per step group. Verification runs only the new and changed tests.</p>
+<ul>
+  <li><b>Backend:</b>
+    <ul>
+      <li>updated: <code>test_item_conversations.py</code> (404 before 403), <code>test_conversation_inbox.py</code>, <code>test_messaging_repository.py</code>, <code>test_app_settings_api.py</code>, <code>test_authorization_matrix.py</code>, the attendee-list key set</li>
+      <li>email (H1): <code>test_email_rendering.py</code> (ADMIN_ALERT has no unsubscribe text), <code>test_email_sending.py</code> (sent during quiet hours after <code>send_after</code>, despite <code>ALL=false</code>, with no <code>List-Unsubscribe</code>), <code>test_email_enqueue.py</code> (quiet-hours day key, the 23:00 + 08:00 pair → one row)</li>
+      <li>new: <code>test_term_org_conversations.py</code>, <code>test_chat_blocks.py</code>, <code>test_chat_reports.py</code>, <code>test_chat_bans_admin.py</code>, <code>test_conversation_archive.py</code>, two migration tests</li>
+    </ul></li>
+  <li><b>Frontend:</b>
+    <ul>
+      <li>threadViewState, ThreadPage, InboxPage</li>
+      <li>useConversations / useOpenConversation</li>
+      <li>ItemDetailPage: the test at :1050 stays; new owner-button tests (L11). The TermPage chat table. TermAttendeesPage (no button on withdrawn or guest rows).</li>
+      <li>Sidebar / MobileDrawer counter</li>
+      <li>SettingsPage, AccountView</li>
+      <li>new BlockedPeoplePage, ChatReportsPage and ChatBansPage tests</li>
+    </ul></li>
+</ul>
+</div>
+
+<h2 id="success">Success Criteria</h2>
+<div class="card">
+<ul>
+  <li>The owner reaches the counterparty's thread in one click from the item page.</li>
+  <li>The pre-RSVP question works. The organizer can write to any attendee. A change of organizer makes the old thread read-only.</li>
+  <li>A block is reversible from the thread and from <code>/messages/blocked</code>. Reports alert every admin, with at most one mail per reported person per day. A ban stops all writing and can be lifted.</li>
+  <li>Quiet chats are archived immediately when N changes and reopen through any open button or „Wznów rozmowę”.</li>
+  <li>The inbox pages at 20 per page with a constant number of SQL statements.</li>
+  <li>All listed tests pass, with no new lint or type issues beyond the baselines.</li>
+  <li>An admin-alert mail renders and sends with no unsubscribe link or header, and never touches <code>email_preferences</code>.</li>
+</ul>
+</div>
+</main>
+</body>
+</html>

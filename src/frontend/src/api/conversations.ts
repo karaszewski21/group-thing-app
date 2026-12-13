@@ -1,9 +1,20 @@
 import { api } from "./client";
 import { hasStatus, serverMessageOr } from "./problem";
 
-export type ConversationKind = "ITEM" | "GROUP" | "TERM" | "EVENT";
+export type ConversationKind = "ITEM" | "GROUP" | "TERM" | "EVENT" | "TERM_ORG";
 
-export type ReadOnlyReason = "GROUP_DELETED" | "GROUP_PUBLIC" | null;
+/** Why a conversation is read-only, in the server's precedence order. */
+export type ReadOnlyReason =
+  | "CHAT_BANNED"
+  | "GROUP_DELETED"
+  | "GROUP_PUBLIC"
+  | "ORGANIZER_CHANGED"
+  | "BLOCKED_BY_ME"
+  | "BLOCKED"
+  | "ARCHIVED"
+  | null;
+
+export type InboxView = "active" | "archived";
 
 export interface ConversationItemRef {
   id: string;
@@ -20,12 +31,16 @@ interface ConversationBase {
   title: string;
   /** ITEM only. */
   item: ConversationItemRef | null;
-  /** ITEM only: the other side of the conversation. */
+  /** ITEM and TERM_ORG only: the other side of the conversation. */
   counterpart_name: string | null;
   /** GROUP and TERM only. */
   group_name: string | null;
-  /** TERM only: naive Warsaw wall-clock time, never converted. */
+  /** TERM and TERM_ORG only. */
+  term_id: string | null;
+  /** TERM and TERM_ORG only: naive Warsaw wall-clock time, never converted. */
   term_occurs_on: string | null;
+  /** TERM_ORG only: true for the asker, whose counterpart is the organizer. */
+  counterpart_is_organizer: boolean;
   unread_count: number;
   read_only_reason: ReadOnlyReason;
 }
@@ -46,6 +61,37 @@ export interface InboxRow extends ConversationBase {
 export interface ConversationResponse extends ConversationBase {
   /** GROUP, TERM and EVENT only. */
   participant_count: number | null;
+  /** The current archive setting: days without activity before a chat is archived. */
+  archive_after_days: number;
+}
+
+/** One inbox page, newest activity first; `next_cursor` is opaque, `null` on the last page. */
+export interface InboxPageResponse {
+  items: InboxRow[];
+  next_cursor: string | null;
+  archive_after_days: number;
+}
+
+/** The owner names the other side of an ITEM chat by their open reservation
+ * or pending swap proposal on the item (at most one of them). */
+export interface ItemCounterpart {
+  reservationId?: string;
+  proposalId?: string;
+}
+
+export type ChatReportReason = "NATARCZYWY" | "BOT" | "SPAM";
+
+export interface ReportConversationRequest {
+  reason: ChatReportReason;
+  comment?: string;
+  also_block: boolean;
+}
+
+/** A person the caller blocked; `created_at` (naive UTC) is when. */
+export interface BlockedPartyResponse {
+  party_id: string;
+  name: string;
+  created_at: string;
 }
 
 export interface MessageResponse {
@@ -67,16 +113,32 @@ export interface MessagePage {
 
 export type MessageCursor = { before: string } | { after: string };
 
-export function getConversations(): Promise<InboxRow[]> {
-  return api.get("/conversations");
+export function getConversations(view: InboxView, cursor: string | null): Promise<InboxPageResponse> {
+  const params = new URLSearchParams({ view });
+  if (cursor !== null) params.set("cursor", cursor);
+  return api.get(`/conversations?${params.toString()}`);
 }
 
 export function getUnreadMessageCount(): Promise<{ count: number }> {
   return api.get("/conversations/unread-count");
 }
 
-export function getOrCreateItemConversation(itemId: string): Promise<ConversationResponse> {
-  return api.post("/conversations/item", { item_id: itemId });
+export function getOrCreateItemConversation(
+  itemId: string,
+  counterpart: ItemCounterpart = {},
+): Promise<ConversationResponse> {
+  const body: Record<string, string> = { item_id: itemId };
+  if (counterpart.reservationId !== undefined) body.reservation_id = counterpart.reservationId;
+  if (counterpart.proposalId !== undefined) body.proposal_id = counterpart.proposalId;
+  return api.post("/conversations/item", body);
+}
+
+/** Without `partyId` the caller asks the term's organizer; with it the
+ * current organizer writes to that attendee. */
+export function getOrCreateTermOrgConversation(termId: string, partyId?: string): Promise<ConversationResponse> {
+  const body: Record<string, string> = { term_id: termId };
+  if (partyId !== undefined) body.party_id = partyId;
+  return api.post("/conversations/term-org", body);
 }
 
 export function getOrCreateGroupConversation(groupId: string): Promise<ConversationResponse> {
@@ -106,6 +168,34 @@ export function postMessage(id: string, body: string): Promise<MessageResponse> 
 
 export function markConversationRead(id: string, messageId: string): Promise<void> {
   return api.post(`/conversations/${id}/read`, { message_id: messageId });
+}
+
+/** Brings an archived chat back to the active list; a no-op otherwise. */
+export function reopenConversation(id: string): Promise<ConversationResponse> {
+  return api.post(`/conversations/${id}/reopen`, {});
+}
+
+/** Blocks the other side of a 1:1 chat (idempotent). */
+export function blockCounterpart(id: string): Promise<void> {
+  return api.put(`/conversations/${id}/block`, {});
+}
+
+/** Lifts the caller's block on the other side of a 1:1 chat (idempotent). */
+export function unblockCounterpart(id: string): Promise<void> {
+  return api.delete(`/conversations/${id}/block`);
+}
+
+export function reportConversation(id: string, request: ReportConversationRequest): Promise<{ id: string }> {
+  return api.post(`/conversations/${id}/report`, request);
+}
+
+/** The people the caller blocked, newest first. */
+export function getChatBlocks(): Promise<BlockedPartyResponse[]> {
+  return api.get("/conversations/blocks");
+}
+
+export function unblockParty(partyId: string): Promise<void> {
+  return api.delete(`/conversations/blocks/${partyId}`);
 }
 
 /** Polish copy for every messaging error: fixed text for 403/404, the

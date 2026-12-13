@@ -70,6 +70,7 @@ class EmailTemplate(enum.StrEnum):
     PASSWORD_RESET = "password_reset"
     PASSWORD_CHANGED = "password_changed"
     NOTIFICATION = "notification"
+    ADMIN_ALERT = "admin_alert"
 
 
 class EmailStatus(enum.StrEnum):

@@ -985,6 +985,34 @@ describe("AppPage — scene editor layout", () => {
   });
 });
 
+describe("AppPage — messages layout", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it.each([
+    ["/messages/archive", true],
+    ["/messages/blocked", true],
+    ["/messages/6a1f2e3d-4c5b-4a69-8877-665544332211", false],
+  ])("%s renders padded: %s", async (url, padded) => {
+    mockGuestDefaults();
+    renderWithRoute(
+      <AppPage>
+        <p>Sekcja</p>
+      </AppPage>,
+      { url, wrapper: createQueryWrapper() },
+    );
+
+    const section = await screen.findByText("Sekcja");
+    const parent = section.parentElement as HTMLElement;
+    if (padded) {
+      expect(parent).toHaveClass("overflow-y-auto", "px-[18px]");
+    } else {
+      expect(parent).not.toHaveClass("overflow-y-auto");
+    }
+  });
+});
+
 describe("AppPage — Mój dom (family list and its pages)", () => {
   const RETURN_PATH = "/x/group/1/term/2";
 
@@ -3165,6 +3193,9 @@ describe("AppPage — redesigned navigation and pages", () => {
       .flatMap((list) => within(list).queryAllByRole("link"))
       .map((link) => [link.textContent, link.getAttribute("href")]);
     expect(rows).toEqual([
+      ["💬 Wiadomości", "/messages"],
+      ["🗄️ Archiwum", "/messages/archive"],
+      [expect.stringMatching(/^🚫 Zablokowane osoby/), "/messages/blocked"],
       [expect.stringMatching(/^Mój plan/), "/plan"],
       ["Moje lokalizacje", "/places"],
       ["Mój dom", "/family"],

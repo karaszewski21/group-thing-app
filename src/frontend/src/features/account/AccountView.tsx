@@ -1,5 +1,6 @@
 import type { WantResponse } from "../../api/wants";
 import { Link } from "../../routing/navigation";
+import { useChatBlocks } from "../../hooks/useChatSafety";
 import { useMyPlan } from "../../hooks/useMyPlan";
 import { useMyPoints } from "../../hooks/useMyPoints";
 import { useMyReservations } from "../../hooks/useMyReservations";
@@ -7,6 +8,7 @@ import { useWants } from "../../hooks/useWants";
 import { pluralPl } from "../../utils/plural";
 import { ListCard } from "../../components/shared/appComponents";
 import { LogoutIcon } from "../../components/shared/appIcons";
+import { ARCHIVE_PATH, BLOCKED_PATH, INBOX_PATH } from "../../routing/messagesPaths";
 import { viewPath } from "../../routing/paths";
 import { useAppData } from "../panel/appDataStore";
 import { PointsTiles } from "../points/PointsTiles";
@@ -31,6 +33,7 @@ export function AccountView() {
   const { data: wants, loading: wantsLoading, error: wantsError } = useWants();
   const { data: points } = useMyPoints();
   const { data: plan } = useMyPlan();
+  const { data: blocks, loading: blocksLoading, error: blocksError } = useChatBlocks();
 
   return (
     <>
@@ -43,6 +46,23 @@ export function AccountView() {
       </Link>
 
       <AccountProfileSection />
+
+      <section aria-labelledby="konto-wiadomosci" className="mb-6">
+        <h2 id="konto-wiadomosci" className={SECTION_LABEL}>
+          Wiadomości
+        </h2>
+        <ListCard
+          rows={[
+            { label: "💬 Wiadomości", to: INBOX_PATH },
+            { label: "🗄️ Archiwum", to: ARCHIVE_PATH },
+            {
+              label: "🚫 Zablokowane osoby",
+              meta: blocksLoading || blocksError !== null ? undefined : blocks.length > 0 ? String(blocks.length) : "brak",
+              to: BLOCKED_PATH,
+            },
+          ]}
+        />
+      </section>
 
       <ListCard
         rows={[

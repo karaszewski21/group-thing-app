@@ -666,6 +666,9 @@ class TermAttendeeResponse(BaseModel):
     # Part of the attendance record (active while open, active at close once
     # closed); drives the counts.
     counted: bool
+    # The profile belongs to an account (not a legacy guest profile): only
+    # then can the organizer message the attendee.
+    has_account: bool
 
 
 class TermAttendanceState(enum.StrEnum):

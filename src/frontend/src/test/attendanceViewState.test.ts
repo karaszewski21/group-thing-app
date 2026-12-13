@@ -51,6 +51,7 @@ const ATTENDEES: TermAttendeeResponse[] = [
     payment_status: "UNPAID",
     withdrawn: false,
     counted: true,
+    has_account: true,
   },
 ];
 

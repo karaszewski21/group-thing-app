@@ -26,6 +26,7 @@ vi.mock("../api/scenes", () => ({
 const SETTINGS: AppSettingsResponse = {
   default_scene_template_id: null,
   meeting_avatar: null,
+  message_archive_days: 90,
   updated_at: "2026-11-27T10:00:00",
 };
 
@@ -72,6 +73,9 @@ beforeEach(() => {
 });
 
 const SCENE_LABEL = "Domyślna scena";
+const ARCHIVE_LABEL = "Archiwizuj rozmowy po (dniach bez wiadomości)";
+const ARCHIVE_FIELD_ID = "settings-message-archive-days";
+const ARCHIVE_ERROR = "Podaj liczbę od 7 do 365.";
 const AVATAR_INPUT = "Wgraj nowy awatar spotkania";
 const FILE_ERROR = "Plik musi być obrazem JPG, PNG lub WebP do 15 MB.";
 
@@ -93,7 +97,7 @@ describe("SettingsPage", () => {
     expect(screen.queryByLabelText("Limit scen na użytkownika")).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Wyróżnione rzeczy" })).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Sceny użytkowników" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("textbox").map((field) => field.getAttribute("id"))).toEqual([ARCHIVE_FIELD_ID]);
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: SAVE }));
@@ -102,6 +106,7 @@ describe("SettingsPage", () => {
     await waitFor(() => expect(settingsApi.updateAppSettings).toHaveBeenCalledTimes(1));
     expect(Object.keys(vi.mocked(settingsApi.updateAppSettings).mock.calls[0][0]).sort()).toEqual([
       "default_scene_template_id",
+      "message_archive_days",
       "updated_at",
     ]);
   });
@@ -123,6 +128,7 @@ describe("SettingsPage", () => {
     await waitFor(() =>
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
         default_scene_template_id: CAMPFIRE.id,
+        message_archive_days: 90,
         updated_at: SETTINGS.updated_at,
       }),
     );
@@ -158,6 +164,7 @@ describe("SettingsPage", () => {
     await waitFor(() =>
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
         default_scene_template_id: GYM.id,
+        message_archive_days: 90,
         updated_at: SETTINGS.updated_at,
       }),
     );
@@ -206,6 +213,7 @@ describe("SettingsPage", () => {
     await waitFor(() =>
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
         default_scene_template_id: CAMPFIRE.id,
+        message_archive_days: 90,
         updated_at: afterUpload.updated_at,
       }),
     );
@@ -241,6 +249,7 @@ describe("SettingsPage", () => {
     await waitFor(() =>
       expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
         default_scene_template_id: GYM.id,
+        message_archive_days: 90,
         updated_at: SETTINGS.updated_at,
       }),
     );
@@ -279,5 +288,52 @@ describe("SettingsPage", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await waitFor(() => expect(container.querySelector(`img[src="${AVATAR.url}"]`)).toBeNull());
     expect(screen.queryByRole("button", { name: "Usuń (wróć do koloru marki)" })).not.toBeInTheDocument();
+  });
+
+  it("shows the archive-days error and disables save for a value below 7", async () => {
+    renderPage();
+
+    const field = await screen.findByRole("textbox", { name: ARCHIVE_LABEL });
+    expect(field).toHaveValue("90");
+    expect(field).toHaveAttribute("inputmode", "numeric");
+    expect(field).toHaveAttribute("pattern", "[0-9]*");
+    expect(screen.getByRole("group", { name: "Wiadomości" })).toContainElement(field);
+    expect(
+      screen.getByText("Od 7 do 365. Rozmowa w archiwum jest tylko do odczytu; przycisk „Napisz” ją przywraca."),
+    ).toBeInTheDocument();
+    expect(field).not.toHaveAttribute("aria-invalid");
+
+    fireEvent.change(field, { target: { value: "6" } });
+
+    const error = screen.getByRole("alert");
+    expect(error).toHaveTextContent(ARCHIVE_ERROR);
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(error.id);
+    expect(screen.getByRole("button", { name: SAVE })).toBeDisabled();
+    expect(settingsApi.updateAppSettings).not.toHaveBeenCalled();
+  });
+
+  it("saves a typed archive-days value as a number", async () => {
+    vi.mocked(settingsApi.updateAppSettings).mockResolvedValue({
+      ...SETTINGS,
+      message_archive_days: 30,
+      updated_at: "2026-11-27T11:00:00",
+    });
+    renderPage();
+
+    const field = await screen.findByRole("textbox", { name: ARCHIVE_LABEL });
+    fireEvent.change(field, { target: { value: "30" } });
+    expect(screen.queryByText(ARCHIVE_ERROR)).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: SAVE }));
+    });
+
+    await waitFor(() =>
+      expect(settingsApi.updateAppSettings).toHaveBeenCalledWith({
+        default_scene_template_id: null,
+        message_archive_days: 30,
+        updated_at: SETTINGS.updated_at,
+      }),
+    );
   });
 });

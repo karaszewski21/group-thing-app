@@ -50,6 +50,20 @@ KIND_RULES: dict[str, KindRule] = {
     WANT_MATCH_KIND: KindRule(EmailCategory.WANTS, "Mamy coś, czego szukasz", "Zobacz"),
 }
 
+
+class AlertRule(NamedTuple):
+    subject: str
+    cta_label: str
+
+
+CHAT_REPORT_KIND = "CHAT_REPORTED"
+
+# System mail to staff: TRANSACTIONAL, no category, so it cannot be
+# unsubscribed from and skips the bell-mail checks.
+ADMIN_ALERT_RULES: dict[str, AlertRule] = {
+    CHAT_REPORT_KIND: AlertRule("Nowe zgłoszenie na czacie", "Zobacz zgłoszenia"),
+}
+
 WANTS_DEFAULT_ENABLED = True
 
 CATEGORY_DEFAULTS: dict[EmailCategory, bool] = {
@@ -95,12 +109,20 @@ def is_quiet(local_dt: datetime) -> bool:
     return moment >= QUIET_HOURS_START or moment < QUIET_HOURS_END
 
 
-def want_match_day(local_dt: datetime) -> date:
-    """The Warsaw date of the send window a match falls into: from 22:00 the
-    mail can go only the next morning, so it counts as the next day."""
+def send_window_day(local_dt: datetime) -> date:
+    """The Warsaw date of the send window `local_dt` falls into: from 22:00
+    a non-urgent mail can go only the next morning, so it counts as the next
+    day (the per-day want-match and chat-report idempotency keys)."""
     if local_dt.time() >= QUIET_HOURS_START:
         return local_dt.date() + timedelta(days=1)
     return local_dt.date()
+
+
+def quiet_send_after(local_dt: datetime) -> datetime:
+    """`local_dt` outside quiet hours, else the 07:00 Warsaw that ends them."""
+    if not is_quiet(local_dt):
+        return local_dt
+    return datetime.combine(send_window_day(local_dt), QUIET_HOURS_END)
 
 
 def next_send_after(now: datetime, attempts: int) -> datetime:
@@ -128,6 +150,10 @@ def want_match_key(want_id: uuid.UUID, day: date) -> str:
 def term_confirmation_key(source_id: uuid.UUID, party_id: uuid.UUID) -> str:
     """`source_id` is the proposal id when set, else the reservation id."""
     return f"term_confirmation:{source_id}:{party_id}"
+
+
+def chat_report_key(reported_party_id: uuid.UUID, admin_party_id: uuid.UUID, day: date) -> str:
+    return f"chat_report:{reported_party_id}:{admin_party_id}:{day.isoformat()}"
 
 
 def auth_key(token_id: uuid.UUID) -> str:

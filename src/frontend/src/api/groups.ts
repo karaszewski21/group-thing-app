@@ -353,6 +353,8 @@ export interface TermAttendeeResponse {
   /** Part of the attendance record (active while open, active at close once
    * closed) — drives the counts. A listed non-counted row is a withdrawn PAID one. */
   counted: boolean;
+  /** The party signs in (not a guest profile), so the organizer can message them. */
+  has_account: boolean;
 }
 
 export function getTermAttendees(

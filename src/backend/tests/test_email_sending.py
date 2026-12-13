@@ -536,3 +536,57 @@ async def test_runSendBatch_stopRequestedMidBatch_keepsSentAndRequeuesTheRest(
         assert (row.attempts, row.claimed_at, row.last_error) == (0, None, None)
         assert row.payload == {"token": _TOKEN}
     assert again.claimed == 0
+
+
+async def test_runSendBatch_adminAlertDuringQuietHours_sentDespiteAllOffWithoutUnsubscribe(
+    db_session: AsyncSession,
+    fake_email_sender: FakeEmailSender,
+    freeze_local_now: Callable[[datetime], None],
+) -> None:
+    freeze_local_now(datetime(2030, 3, 12, 23, 30))
+    now = _now()
+    party_id, address = await _person(db_session)
+    await db_session.execute(
+        insert(EmailPreference.__table__).values(
+            id=uuid.uuid4(),
+            party_id=party_id,
+            category="ALL",
+            enabled=False,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    message_id = uuid.uuid4()
+    await db_session.execute(
+        insert(_MESSAGES).values(
+            id=message_id,
+            idempotency_key=f"chat_report:{uuid.uuid4()}:{party_id}:2030-03-12",
+            party_id=party_id,
+            stream="TRANSACTIONAL",
+            category=None,
+            template="admin_alert",
+            notification_id=uuid.uuid4(),
+            notification_kind="CHAT_REPORTED",
+            payload={
+                "message": "Nowe zgłoszenie na czacie: Ola",
+                "link_path": "/admin/chat-reports",
+            },
+            status="PENDING",
+            attempts=0,
+            send_after=now - timedelta(minutes=1),
+            expires_at=now + timedelta(hours=24),
+            created_at=now,
+            updated_at=now,
+        )
+    )
+
+    result = await run_send_batch(db_session)
+
+    assert (await _row(db_session, message_id)).status == "SENT"
+    (sent,) = fake_email_sender.sent
+    assert sent.to == address
+    assert sent.subject == "Nowe zgłoszenie na czacie"
+    assert "Nowe zgłoszenie na czacie: Ola" in sent.text
+    assert "https://gooo.test/admin/chat-reports" in sent.text
+    assert not {"List-Unsubscribe", "List-Unsubscribe-Post", "List-Id"} & set(sent.headers)
+    assert (result.claimed, result.sent, result.skipped) == (1, 1, 0)

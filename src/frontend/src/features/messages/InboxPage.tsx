@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Link } from "../../routing/navigation";
-import type { ConversationKind, InboxRow } from "../../api/conversations";
+import type { ConversationKind, InboxRow, InboxView } from "../../api/conversations";
 import { Avatar } from "../../components/shared/Avatar";
 import { useConversations } from "../../hooks/useConversations";
-import { threadPath } from "../../routing/messagesPaths";
+import { ARCHIVE_PATH, INBOX_PATH, threadPath } from "../../routing/messagesPaths";
 import { formatInboxTime } from "./messageTime";
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
@@ -13,32 +13,81 @@ const KIND_CHIP: Record<ConversationKind, { label: string; className: string }> 
   GROUP: { label: "Grupa", className: "bg-mint-soft text-primary-fg" },
   TERM: { label: "Termin", className: "bg-teal-soft text-ink" },
   EVENT: { label: "Wydarzenie", className: "bg-accent-soft text-accent-fg" },
+  TERM_ORG: { label: "PYTANIE", className: "bg-teal-soft text-ink" },
 };
 
-/** The messages inbox (`/messages`, a panel view): every conversation with
- * a message, newest first, read-only chats included. */
-export function InboxPage() {
-  const { data, loading, error, refetch } = useConversations();
+const TABS: { view: InboxView; label: string; to: string }[] = [
+  { view: "active", label: "Aktywne", to: INBOX_PATH },
+  { view: "archived", label: "Archiwum", to: ARCHIVE_PATH },
+];
+
+/** The messages inbox, a panel view: „Aktywne” (`/messages`) or „Archiwum”
+ * (`/messages/archive`, chats with no message for `archive_after_days`).
+ * Conversations with a message, newest activity first, read-only chats
+ * included, 20 per page behind „Pokaż więcej”. */
+export function InboxPage({ view = "active" }: { view?: InboxView }) {
+  const { data, archiveAfterDays, hasMore, loadMore, loadingMore, loading, error, refetch } = useConversations(view);
 
   let body: ReactNode;
   if (loading) body = <InboxSkeleton />;
   else if (error) body = <InboxError message={error} onRetry={() => void refetch()} />;
-  else if (data.length === 0) body = <InboxEmpty />;
+  else if (data.length === 0) body = <InboxEmpty view={view} />;
   else
     body = (
-      <ul className="mt-2.5">
-        {data.map((row) => (
-          <li key={row.id}>
-            <InboxRowLink row={row} />
-          </li>
-        ))}
-      </ul>
+      <>
+        <ul className="mt-2.5">
+          {data.map((row) => (
+            <li key={row.id}>
+              <InboxRowLink row={row} />
+            </li>
+          ))}
+        </ul>
+        {hasMore && (
+          <button
+            type="button"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+            aria-busy={loadingMore || undefined}
+            className={`mx-auto mt-3.5 flex min-h-11 items-center rounded-full border-[1.5px] border-line bg-paper px-5 text-sm font-extrabold text-ink hover:bg-cream disabled:opacity-60 ${FOCUS_RING}`}
+          >
+            {loadingMore ? "Wczytywanie…" : "Pokaż więcej"}
+          </button>
+        )}
+      </>
     );
 
   return (
     <>
+      <InboxTabs current={view} />
+      {view === "archived" && archiveAfterDays !== null && (
+        <p className="mt-2.5 text-[12.5px] leading-snug text-ink-soft">
+          {`Rozmowy bez nowych wiadomości od ${archiveAfterDays} dni. Są tylko do odczytu — przycisk „Napisz” przywraca rozmowę.`}
+        </p>
+      )}
       {body}
     </>
+  );
+}
+
+function InboxTabs({ current }: { current: InboxView }) {
+  return (
+    <nav aria-label="Rozmowy" className="flex gap-2">
+      {TABS.map((tab) => {
+        const on = tab.view === current;
+        return (
+          <Link
+            key={tab.view}
+            to={tab.to}
+            aria-current={on ? "page" : undefined}
+            className={`flex min-h-10 items-center rounded-full px-4 text-sm font-extrabold ${
+              on ? "bg-ink text-paper" : "border-[1.5px] border-line bg-paper text-ink hover:bg-cream"
+            } ${FOCUS_RING}`}
+          >
+            {tab.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -52,6 +101,8 @@ function LeadingVisual({ row }: { row: InboxRow }) {
       return <RoundIcon className="bg-teal-soft">📅</RoundIcon>;
     case "EVENT":
       return <RoundIcon className="bg-accent-soft">🎉</RoundIcon>;
+    case "TERM_ORG":
+      return <RoundIcon className="bg-teal-soft">❓</RoundIcon>;
   }
 }
 
@@ -112,10 +163,12 @@ function InboxRowLink({ row }: { row: InboxRow }) {
   );
 }
 
-function InboxEmpty() {
+function InboxEmpty({ view }: { view: InboxView }) {
   return (
     <p className="mt-3.5 rounded-2xl border border-dashed border-line p-[15px] text-[12.5px] text-ink-soft">
-      Nie masz jeszcze rozmów. Zapytaj o rzecz na jej stronie albo napisz na czacie swojej grupy lub terminu.
+      {view === "archived"
+        ? "W archiwum nie ma rozmów."
+        : "Nie masz jeszcze rozmów. Zapytaj o rzecz na jej stronie albo napisz na czacie swojej grupy lub terminu."}
     </p>
   );
 }

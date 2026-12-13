@@ -2,10 +2,12 @@ import { useState } from "react";
 import type { ItemPartyReservationResponse } from "../../api/itemActions";
 import { ConfirmDeleteDialog } from "../../components/shared/ConfirmDeleteDialog";
 import { BTN_GHOST, BTN_LG, BTN_PRIMARY } from "../../components/shared/uiStyles";
+import { useOpenAndNavigate } from "../../hooks/useOpenAndNavigate";
 import { useReservationSettlement } from "../../hooks/useReservationSettlement";
 
 const PRIMARY_ACTION = `${BTN_PRIMARY} ${BTN_LG} mt-2.5 block w-full text-center`;
 const GHOST_ACTION = `${BTN_GHOST} ${BTN_LG} mt-2.5 block w-full text-center text-ink`;
+const CHAT_ACTION = `${BTN_GHOST} ${BTN_LG} mt-2.5 block w-full border-primary text-center text-primary-fg disabled:opacity-60`;
 const HINT = "mt-2 text-[13px] text-ink-soft";
 
 /** The hint for a party who has no button to press yet. */
@@ -25,6 +27,9 @@ interface PartyReservationActionsProps {
   /** The other party's label from the item status, when the server sends one. */
   counterpartyName: string | null;
   refetch: () => Promise<void>;
+  /** The owner's item: set only on the owner's view, where the giving
+   * party gets „Napisz do odbiorcy” (the ITEM chat with this reservation). */
+  ownerItemId?: string;
 }
 
 /** Settling the caller's reservation on the item page: confirm/cancel the
@@ -34,9 +39,11 @@ interface PartyReservationActionsProps {
  * shows the same error once the dialog is closed). The seller of a POINTS
  * item sees who holds how many points and can only cancel; the buyer
  * confirms the pickup. The settlement hook reloads the caller's
- * points after a confirm or cancel. */
-export function PartyReservationActions({ party, counterpartyName, refetch }: PartyReservationActionsProps) {
+ * points after a confirm or cancel. The owner giving the item can write to
+ * the receiver; a failed open shows inline. */
+export function PartyReservationActions({ party, counterpartyName, refetch, ownerItemId }: PartyReservationActionsProps) {
   const settlement = useReservationSettlement(refetch);
+  const chat = useOpenAndNavigate();
   const [confirming, setConfirming] = useState(false);
   const { busy, error, success } = settlement;
 
@@ -63,6 +70,16 @@ export function PartyReservationActions({ party, counterpartyName, refetch }: Pa
           </span>
         </p>
       )}
+      {ownerItemId !== undefined && party.role === "GIVER" && (
+        <button
+          type="button"
+          disabled={chat.busy}
+          onClick={() => void chat.open({ kind: "ITEM", id: ownerItemId, reservationId })}
+          className={CHAT_ACTION}
+        >
+          <span aria-hidden="true">💬</span> Napisz do odbiorcy
+        </button>
+      )}
       {party.can_confirm && (
         <button
           type="button"
@@ -87,6 +104,11 @@ export function PartyReservationActions({ party, counterpartyName, refetch }: Pa
       {error && !confirming && (
         <p role="alert" className="mt-2 text-xs font-semibold text-danger">
           {error}
+        </p>
+      )}
+      {chat.error && (
+        <p role="alert" className="mt-2 text-xs font-semibold text-danger">
+          {chat.error}
         </p>
       )}
       {confirming && (

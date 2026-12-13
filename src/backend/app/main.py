@@ -46,6 +46,7 @@ from app.groups.router import router as groups_router
 from app.inventory.router import router as inventory_router
 from app.locations.router import router as locations_router
 from app.media.service import sweep_superseded_media
+from app.messaging.admin_router import router as messaging_admin_router
 from app.messaging.router import router as messaging_router
 from app.moderation import text_guard
 from app.moderation.router import router as moderation_router
@@ -389,6 +390,7 @@ app.include_router(families_router)
 app.include_router(inventory_router)
 app.include_router(notifications_router)
 app.include_router(messaging_router)
+app.include_router(messaging_admin_router)
 app.include_router(moderation_router)
 app.include_router(search_router)
 app.include_router(wants_router)

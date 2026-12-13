@@ -30,6 +30,12 @@ from app.storage.service import ObjectStorage
 logger = logging.getLogger(__name__)
 
 DEFAULT_SCENE_UNPUBLISHED_MESSAGE = "Domyślna scena musi być opublikowanym szablonem."
+MESSAGE_ARCHIVE_DAYS_MIN = 7
+MESSAGE_ARCHIVE_DAYS_MAX = 365
+MESSAGE_ARCHIVE_DAYS_MESSAGE = (
+    f"Liczba dni do archiwizacji musi być od {MESSAGE_ARCHIVE_DAYS_MIN} "
+    f"do {MESSAGE_ARCHIVE_DAYS_MAX}."
+)
 UPLOAD_DISABLED_MESSAGE = "Dodawanie zdjęć jest chwilowo niedostępne"
 MEETING_AVATAR_PREFIX = "settings/meeting-avatar"
 
@@ -62,6 +68,7 @@ def settings_response(settings: AppSettings, storage: ObjectStorage | None) -> A
     return AppSettingsResponse(
         default_scene_template_id=settings.default_scene_template_id,
         meeting_avatar=_meeting_avatar(storage, settings.meeting_avatar_key),
+        message_archive_days=settings.message_archive_days,
         updated_at=settings.updated_at,
     )
 
@@ -81,18 +88,22 @@ def _naive_utc(value: datetime) -> datetime:
 async def update_settings(db: AsyncSession, body: AppSettingsUpdateRequest) -> AppSettings:
     """A full replace guarded by the `updated_at` the admin read: a change
     saved in between is a 409, never overwritten. The compare comes before
-    the published check, so a stale form asks for a refresh rather than
-    rejecting a template unpublished meanwhile."""
+    the range and published checks, so a stale form asks for a refresh
+    rather than rejecting a template unpublished meanwhile."""
     async with mapped_transaction_conflicts(db):
         settings = await _lock_settings(db)
         if settings.updated_at != _naive_utc(body.updated_at):
             await db.rollback()
             raise AppSettingsChangedException()
+        if not MESSAGE_ARCHIVE_DAYS_MIN <= body.message_archive_days <= MESSAGE_ARCHIVE_DAYS_MAX:
+            await db.rollback()
+            raise ValueError(MESSAGE_ARCHIVE_DAYS_MESSAGE)
         template_id = body.default_scene_template_id
         if template_id is not None and not await scenes_acl.lock_published(db, template_id):
             await db.rollback()
             raise ValueError(DEFAULT_SCENE_UNPUBLISHED_MESSAGE)
         settings.default_scene_template_id = template_id
+        settings.message_archive_days = body.message_archive_days
         await db.commit()
     await db.refresh(settings)
     return settings

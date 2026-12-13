@@ -241,6 +241,12 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
     # unlike rows 51-52 the OAuth `mcp:read`/`mcp:edit` scopes are not accepted.
     (_methods("GET"), r"^/api/conversations(/.*)?$", ("READ",)),  # 53
     (_methods("POST"), r"^/api/conversations(/.*)?$", ("EDIT",)),  # 54
+    # 93: personal chat blocks (`PUT`/`DELETE /{id}/block`, `DELETE
+    # /blocks/{party_id}`); as rows 53-54, no OAuth `mcp:*` scope.
+    (_methods("PUT", "DELETE"), r"^/api/conversations(/.*)?$", ("EDIT",)),  # 93
+    # 94: the admin chat moderation queue (reports, ban, dismiss) and the
+    # list and lifting of chat bans (`app/messaging/admin_router.py`).
+    (None, r"^/api/admin/chat-(reports|bans)(/.*)?$", ("ADMIN",)),  # 94
     # 55-56: app.category — reintroduced standalone Category reference
     # table (implementation/spec.md). The tree is static, non-personalised
     # reference data, so its GETs are PUBLIC: guests use it in the search

@@ -14,7 +14,8 @@ export type NotificationKind =
   | "ITEM_RESERVED_FOR_PICKUP"
   | "RESERVATION_CANCELLED"
   | "WANT_MATCH_FOUND"
-  | "WANT_EXPIRING";
+  | "WANT_EXPIRING"
+  | "CHAT_REPORTED";
 
 export interface NotificationResponse {
   id: string;

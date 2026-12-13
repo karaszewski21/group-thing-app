@@ -124,6 +124,7 @@ function AttendanceContent({
   const [confirming, setConfirming] = useState(false);
   const [presenceError, setPresenceError] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const chat = useOpenAndNavigate();
   // Withdrawn PAID rows stay listed for the refund but count toward nothing.
   const counted = attendees.filter((a) => a.counted);
   const childTotal = counted.reduce((sum, a) => sum + a.child_count, 0);
@@ -175,6 +176,8 @@ function AttendanceContent({
                 priced={priced}
                 onToggle={(present) => togglePresence(a.party_id, present)}
                 onPayment={(paid) => togglePayment(a.party_id, paid)}
+                messageBusy={chat.busy}
+                onMessage={() => void chat.open({ kind: "TERM_ORG", id: term.id, partyId: a.party_id })}
               />
             ))}
           </ul>
@@ -183,6 +186,11 @@ function AttendanceContent({
       {presenceError && (
         <p role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">
           {presenceError}
+        </p>
+      )}
+      {chat.error && (
+        <p role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">
+          {chat.error}
         </p>
       )}
       {paymentError && (
@@ -333,9 +341,24 @@ interface TermAttendeeRowProps {
   priced: boolean;
   onToggle: (present: boolean) => Promise<void>;
   onPayment: (paid: boolean) => Promise<void>;
+  /** True while a „Napisz” chat is opening. */
+  messageBusy: boolean;
+  /** Opens the private organizer chat with this attendee. */
+  onMessage: () => void;
 }
 
-function TermAttendeeRow({ attendee, editable, priced, onToggle, onPayment }: TermAttendeeRowProps) {
+/** One attendee: presence box, family and children, payment switch, and
+ * „Napisz” for an active attendee with an account (not the organizer, not a
+ * withdrawn or guest row). */
+function TermAttendeeRow({
+  attendee,
+  editable,
+  priced,
+  onToggle,
+  onPayment,
+  messageBusy,
+  onMessage,
+}: TermAttendeeRowProps) {
   const ages = formatChildAges(attendee.children.map((c) => c.birth_year));
   const isPaid = attendee.payment_status === "PAID";
   const refundDue = attendee.withdrawn && isPaid;
@@ -348,6 +371,7 @@ function TermAttendeeRow({ attendee, editable, priced, onToggle, onPayment }: Te
   const [pending, setPending] = useState<boolean | null>(null);
   const [pendingPaid, setPendingPaid] = useState<boolean | null>(null);
   const checked = pending ?? attendee.present;
+  const canMessage = !attendee.is_organizer && !attendee.withdrawn && attendee.has_account;
   const paid = pendingPaid ?? isPaid;
 
   async function toggle(present: boolean) {
@@ -402,7 +426,7 @@ function TermAttendeeRow({ attendee, editable, priced, onToggle, onPayment }: Te
           {ages ? `dzieci w rodzinie: ${ages}` : "brak dzieci w profilu rodziny"}
         </p>
       </div>
-      {(checked || priced || isPaid) && (
+      {(checked || priced || isPaid || canMessage) && (
         <div className="flex flex-none flex-col items-end gap-2">
           {checked && <span className="text-[12px] font-bold text-mint">obecny</span>}
           {(priced || isPaid) && (
@@ -415,6 +439,17 @@ function TermAttendeeRow({ attendee, editable, priced, onToggle, onPayment }: Te
               />
               <span aria-hidden="true">opłacone</span>
             </span>
+          )}
+          {canMessage && (
+            <button
+              type="button"
+              disabled={messageBusy}
+              aria-label={`Napisz do ${attendee.display_name}`}
+              onClick={onMessage}
+              className="min-h-9 rounded-full border-[1.5px] border-line bg-paper px-3 text-[12.5px] font-extrabold text-ink hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:opacity-60"
+            >
+              Napisz
+            </button>
           )}
         </div>
       )}

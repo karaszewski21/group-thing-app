@@ -413,6 +413,14 @@ def _context(row: _Claimed, display_name: str | None) -> dict[str, Any]:
             "link_url": organizations_acl.public_link_url(link_path),
             "unsubscribe_token": sign_unsubscribe(row.party_id, row.category),
         }
+    elif row.template is EmailTemplate.ADMIN_ALERT:
+        link_path = _app_path(payload.get("link_path"))
+        context |= {
+            "kind": row.notification_kind,
+            "message": payload["message"],
+            "link_path": link_path,
+            "link_url": organizations_acl.public_link_url(link_path),
+        }
     elif row.template is EmailTemplate.PASSWORD_RESET:
         context |= {"token": payload["token"], "google_only": bool(payload.get("google_only"))}
     elif row.template is EmailTemplate.PASSWORD_CHANGED:

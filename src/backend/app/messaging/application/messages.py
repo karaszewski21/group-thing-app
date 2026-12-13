@@ -34,8 +34,13 @@ MAX_BODY_LENGTH = 1000
 UNKNOWN_SENDER_NAME = "Użytkownik"
 
 _READ_ONLY_MESSAGES: dict[ReadOnlyReason, str] = {
+    "CHAT_BANNED": "Twoje konto ma zablokowaną możliwość pisania na czacie.",
     "GROUP_DELETED": "Grupa usunięta — czat jest tylko do odczytu",
     "GROUP_PUBLIC": "Grupa jest publiczna — czat jest tylko do odczytu",
+    "ORGANIZER_CHANGED": "Organizator się zmienił — rozmowa jest tylko do odczytu.",
+    "BLOCKED_BY_ME": "Ta osoba jest zablokowana — odblokuj ją, aby napisać.",
+    "BLOCKED": "Nie możesz już pisać w tej rozmowie.",
+    "ARCHIVED": "Rozmowa jest w archiwum — wznów ją, aby napisać.",
 }
 
 

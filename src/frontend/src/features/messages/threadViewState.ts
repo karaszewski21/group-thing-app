@@ -11,7 +11,8 @@ export type ThreadState = Pick<ReturnType<typeof useThread>, "items" | "loading"
  * - `denied`: the caller is not a participant (403).
  * - `error`: anything else, while nothing can be shown. A failed poll with
  *   messages already held keeps the thread on screen; the next poll retries.
- * - `readOnly`: the group was deleted or switched to PUBLIC.
+ * - `readOnly`: the server gave a read-only reason (a ban, a deleted or
+ *   PUBLIC group, a changed organizer, a block either way, the archive).
  * - `ready`: a writable thread. */
 export type ThreadViewState =
   | { kind: "loading" }

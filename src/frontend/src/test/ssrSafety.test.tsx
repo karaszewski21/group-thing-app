@@ -24,6 +24,8 @@ import { PublicLayout } from "../components/layout/PublicLayout";
 import { LoginPage } from "../features/auth/LoginPage";
 import { EmailSettingsView } from "../features/email/EmailSettingsView";
 import { AppDataProvider } from "../features/panel/AppDataContext";
+import { BlockedPeoplePage } from "../features/messages/BlockedPeoplePage";
+import { InboxPage } from "../features/messages/InboxPage";
 import { SceneAvatar } from "../features/scenes/SceneAvatar";
 import { SceneEditorPage } from "../features/scenes/SceneEditorPage";
 import { SceneLibraryView } from "../features/scenes/SceneLibraryView";
@@ -35,6 +37,8 @@ import { LandingPage } from "../features/landing/LandingPage";
 import { PanelGate } from "../features/panel/PanelGate";
 import { PublicHostContext } from "../routing/publicHostContext";
 import { parsePublicHost } from "../routing/subdomains";
+import { CHAT_BLOCKS_KEY } from "../hooks/useChatSafety";
+import { CONVERSATIONS_KEY } from "../hooks/useConversations";
 import { EVENT_KEY } from "../hooks/useEvent";
 import { ITEM_ACTIONS_KEY } from "../hooks/useItemActions";
 import { ITEM_DETAILS_KEY } from "../hooks/useItemDetail";
@@ -346,6 +350,26 @@ describe("SSR safety", () => {
     const view = renderOnServer("/settings", "/settings", <EmailSettingsView />, client, SESSION);
     expect(view).toContain("Powiadomienia e-mail");
     expect(view).toContain('href="/account"');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("renders the message archive and the blocked people on their own for a cookie session without a request", () => {
+    const client = createTestQueryClient();
+    client.setQueryData([...CONVERSATIONS_KEY, "ania@example.com", "archived"], {
+      pages: [{ items: [], next_cursor: null, archive_after_days: 90 }],
+      pageParams: [null],
+    });
+    client.setQueryData([CHAT_BLOCKS_KEY, "ania@example.com"], [
+      { party_id: PARTY_ID, name: "Jan Nowak", created_at: "2026-12-09T10:00:00" },
+    ]);
+
+    const archive = renderOnServer("/messages/archive", "/messages/archive", <InboxPage view="archived" />, client, SESSION);
+    expect(archive).toContain("Rozmowy bez nowych wiadomości od 90 dni.");
+    expect(archive).toContain('href="/messages"');
+
+    const blocked = renderOnServer("/messages/blocked", "/messages/blocked", <BlockedPeoplePage />, client, SESSION);
+    expect(blocked).toContain("Zablokowane osoby");
+    expect(blocked).toContain("Jan Nowak");
     expect(fetch).not.toHaveBeenCalled();
   });
 

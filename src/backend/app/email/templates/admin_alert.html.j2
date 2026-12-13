@@ -1,0 +1,6 @@
+{% extends "base.html.j2" %}
+{% set paragraphs = [message, "Ten mail dostają wszyscy administratorzy serwisu."] %}
+{% set cta_url = link_url or (base_url ~ "/") %}
+{% block footer %}
+Powiadomienie dla administratorów {{ brand }}, wysyłane niezależnie od ustawień powiadomień.
+{% endblock %}

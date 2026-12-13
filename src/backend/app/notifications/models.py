@@ -50,7 +50,8 @@ class NotificationKind(enum.StrEnum):
     `RESERVATION_CANCELLED` goes to both parties of a reservation or
     swap cancelled because its event was deleted, and `WANT_MATCH_FOUND`
     (new items matching a want) and `WANT_EXPIRING` (a want close to its
-    expiry) go to the want's seeker."""
+    expiry) go to the want's seeker, and `CHAT_REPORTED` (a new chat
+    report) goes to every admin."""
 
     PLEDGE_CREATED = "PLEDGE_CREATED"
     PLEDGE_WITHDRAWN = "PLEDGE_WITHDRAWN"
@@ -66,6 +67,7 @@ class NotificationKind(enum.StrEnum):
     RESERVATION_CANCELLED = "RESERVATION_CANCELLED"
     WANT_MATCH_FOUND = "WANT_MATCH_FOUND"
     WANT_EXPIRING = "WANT_EXPIRING"
+    CHAT_REPORTED = "CHAT_REPORTED"
 
 
 class Notification(BaseEntity):
