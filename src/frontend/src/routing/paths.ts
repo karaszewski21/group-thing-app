@@ -38,6 +38,9 @@ export function viewPath(view: View): string {
 /** The public page that explains points and reputation. */
 export const ABOUT_POINTS_PATH = "/about/points";
 
+/** The public privacy policy, linked from the footer and the register form. */
+export const PRIVACY_PATH = "/privacy";
+
 /** The query parameter that opens the owner's "Zmień design" sheet on their page. */
 export const DESIGN_SHEET_PARAM = "design";
 
@@ -54,6 +57,11 @@ export function isAppearancePath(pathname: string): boolean {
 
 export function groupDetailsPath(groupId: string): string {
   return `/groups/${groupId}`;
+}
+
+/** The organizer's stats of a group; `#term-{id}` highlights one meeting. */
+export function groupStatsPath(groupId: string): string {
+  return `/groups/${groupId}/stats`;
 }
 
 export function termAttendeesPath(termId: string): string {

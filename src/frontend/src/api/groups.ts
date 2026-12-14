@@ -166,6 +166,65 @@ export function endMembership(membershipId: string, validTo?: string): Promise<M
 }
 
 /* ------------------------------------------------------------------ */
+/*  Organizer group stats (`/groups/:groupId/stats`)                    */
+/* ------------------------------------------------------------------ */
+
+/** One past meeting. `views`/`visits` are null for meetings dated before
+ * page views were collected; `attended` is the live present count while the
+ * attendance list is open and the frozen count once it is closed. */
+export interface GroupStatsTerm {
+  term_id: string;
+  occurs_on: string;
+  views: number | null;
+  visits: number | null;
+  rsvps: number;
+  attended: number;
+  attendance_closed: boolean;
+  reserved: number;
+  handovers: number;
+}
+
+export interface GroupStatsLast90Days {
+  views: number | null;
+  visits: number | null;
+  rsvps: number;
+  attended: number;
+  returning_attendees: number;
+  handovers: number;
+}
+
+export interface GroupStatsAllTime {
+  views: number | null;
+  rsvps: number;
+  attended: number;
+  handovers: number;
+}
+
+/** A source of visits; `bezposrednio` = no referrer, `inne` = the small ones. */
+export interface GroupStatsSource {
+  source: string;
+  visits: number;
+}
+
+/** Everything but `enabled` is null while analytics is switched off;
+ * `computed_at` is null until the first daily computation. */
+export interface GroupStatsResponse {
+  enabled: boolean;
+  group: { id: string; name: string } | null;
+  computed_at: string | null;
+  /** The last 10 past meetings, newest first. */
+  terms: GroupStatsTerm[] | null;
+  last_90_days: GroupStatsLast90Days | null;
+  all_time: GroupStatsAllTime | null;
+  sources_90d: GroupStatsSource[] | null;
+}
+
+/** The group's stats for one of its active organizers (403 otherwise). */
+export function getGroupStats(groupId: string): Promise<GroupStatsResponse> {
+  return api.get(`/groups/${encodeURIComponent(groupId)}/stats`);
+}
+
+/* ------------------------------------------------------------------ */
 /*  Public circle/term view + RSVP (unauthenticated, `/:slug/group/:id/term/:id`) */
 /* ------------------------------------------------------------------ */
 

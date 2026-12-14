@@ -120,6 +120,11 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
         r"^/api/groups/[^/]+/terms/[^/]+/attendees/[^/]+/payment$",
         ("EDIT", "mcp:edit"),
     ),  # 71
+    # 97: app.analytics - the organizer's group statistics, declared before
+    # row 26's blanket READ row; for logged-in users only, so the OAuth
+    # `mcp:read` scope is not accepted. The organizer check lives in the
+    # service.
+    (_methods("GET"), r"^/api/groups/[^/]+/stats$", ("READ",)),  # 97
     # 26-47: app.party / app.inventory — added beyond spec.md's original 25
     # rows for the Organizer/Circle/Family + Wypożyczalnia domain. Ownership
     # checks the matrix itself can't express (active organizer, own-family
@@ -333,6 +338,11 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
     # row 49's `/api/organizations` READ.
     (_methods("GET"), r"^/api/plans/me$", ("READ",)),  # 90
     (_methods("GET"), r"^/api/admin/organizations/[^/]+/stats$", ("ADMIN",)),  # 91
+    # 95-96: app.analytics. The page-view beacon is PUBLIC because the
+    # measurement must work for guests; a visitor's identity comes only from
+    # a Bearer token, never from the cookie. The dashboard read is ADMIN.
+    (_methods("POST"), r"^/api/visits$", "PUBLIC"),  # 95
+    (_methods("GET"), r"^/api/admin/analytics$", ("ADMIN",)),  # 96
     (None, r"^.*$", "AUTHENTICATED"),  # 25 - catch-all
 )
 

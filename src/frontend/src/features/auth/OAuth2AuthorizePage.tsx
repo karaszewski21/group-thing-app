@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useAppNavigate, useAppSearchParams } from "../../routing/navigation";
 import { Box, Button, Flex, Heading, Spinner, Text } from "@chakra-ui/react";
 import { useClientValue } from "../../lib/useClientValue";
+import { useAuth } from "../../auth/AuthContext";
+import { adminHomePath } from "../../auth/homePath";
 
 const scopeDescriptions: Record<string, { title: string; description: string }> = {
   "mcp:read": {
@@ -19,6 +21,7 @@ const ALWAYS_SELECTED_SCOPES = new Set(["mcp:read"]);
 export function OAuth2AuthorizePage() {
   const [searchParams] = useAppSearchParams();
   const navigate = useAppNavigate();
+  const { permissions } = useAuth();
   const [clientName, setClientName] = useState("Application");
   const [availableScopes, setAvailableScopes] = useState<string[]>([]);
   const [selectedScopes, setSelectedScopes] = useState<Record<string, boolean>>({});
@@ -81,7 +84,7 @@ export function OAuth2AuthorizePage() {
       if (state) url.searchParams.set("state", state);
       window.location.href = url.toString();
     } else {
-      navigate("/admin/products");
+      navigate(adminHomePath(permissions));
     }
   }
 

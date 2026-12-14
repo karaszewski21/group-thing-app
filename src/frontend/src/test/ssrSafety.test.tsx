@@ -13,14 +13,17 @@ import type { PartyProfileResponse } from "../api/ownerItems";
 import type { MyOrganizationResponse, PublicOrganizationResponse } from "../api/organizations";
 import type { MyProfileResponse } from "../api/people";
 import PanelLayout from "../app/(public)/(panel)/layout";
+import AdminHomeRoutePage from "../app/admin/page";
 import SettingsPage from "../app/(public)/(panel)/settings/page";
 import PublicRouteLayout from "../app/(public)/layout";
+import PrivacyRoutePage from "../app/(public)/privacy/page";
 import ResetPasswordRoutePage from "../app/(public)/reset-password/page";
 import UnsubscribeRoutePage from "../app/(public)/unsubscribe/page";
 import VerifyEmailRoutePage from "../app/(public)/verify-email/page";
 import SearchPage from "../app/(public)/search/page";
 import { AuthProvider } from "../auth/AuthContext";
 import { PublicLayout } from "../components/layout/PublicLayout";
+import { PageViewTracker } from "../features/analytics/PageViewTracker";
 import { LoginPage } from "../features/auth/LoginPage";
 import { EmailSettingsView } from "../features/email/EmailSettingsView";
 import { AppDataProvider } from "../features/panel/AppDataContext";
@@ -195,7 +198,7 @@ const MY_PROFILE: MyProfileResponse = {
 /** An unsigned JWT-shaped token: the server render only decodes its claims. */
 const SESSION = `eyJhbGciOiJIUzI1NiJ9.${btoa(JSON.stringify({ sub: "ania@example.com", permissions: [], exp: 4_102_444_800 }))}.signature`;
 
-/** The app's provider stack around one routed page, rendered as on the server. */
+/** The app's provider stack (with `Providers`' trackers) around one routed page, rendered as on the server. */
 function renderOnServer(
   url: string,
   pattern: string,
@@ -207,6 +210,7 @@ function renderOnServer(
     <QueryClientProvider client={client}>
       <ChakraProvider value={system}>
         <AuthProvider initialSession={sessionFromToken(token)}>
+          <PageViewTracker />
           {routeElement(page, { url, pattern })}
         </AuthProvider>
       </ChakraProvider>
@@ -243,6 +247,12 @@ describe("SSR safety", () => {
 
     const login = renderOnServer("/login", "/login", <LoginPage />);
     expect(login.length).toBeGreaterThan(0);
+  });
+
+  it("renders the page view tracker on the server without a beacon", () => {
+    const html = renderOnServer("/search", "/search", <p>Szukaj</p>, createTestQueryClient(), SESSION);
+    expect(html).toContain("Szukaj");
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("renders the Google slot skeleton on /login with a client ID, without a script or a request", () => {
@@ -322,6 +332,20 @@ describe("SSR safety", () => {
       const html = renderOnServer(url, pattern, <PublicRouteLayout>{page}</PublicRouteLayout>, createTestQueryClient(), token);
       expect(html, url).toContain(text);
     }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("keeps the /admin home redirect browser-only for a cookie session, without a request", () => {
+    const html = renderOnServer("/admin", "/admin", <AdminHomeRoutePage />, createTestQueryClient(), SESSION);
+    // Only the providers' global styles: nothing of the page renders on the server.
+    expect(html.replace(/<style[^>]*>[^<]*<\/style>/g, "")).toBe("");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("renders /privacy with its footer link for an anonymous visitor without a request", () => {
+    const html = renderOnServer("/privacy", "/privacy", <PublicRouteLayout><PrivacyRoutePage /></PublicRouteLayout>);
+    expect(html).toContain("Polityka prywatności");
+    expect(html).toContain('href="/privacy"');
     expect(fetch).not.toHaveBeenCalled();
   });
 

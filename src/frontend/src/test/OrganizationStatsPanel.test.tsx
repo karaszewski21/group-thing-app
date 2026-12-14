@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { OrganizationOwnerStats } from "../api/organizations";
+import type { OrganizationOwnerStats, OrganizationTraffic } from "../api/organizations";
 import { OrganizationStatsPanel } from "../features/organization-public/OrganizationStatsPanel";
 import { renderWithRoute } from "./renderWithRoute";
 
@@ -14,6 +14,7 @@ function stats(overrides: Partial<OrganizationOwnerStats> = {}): OrganizationOwn
     returning: { all_time: 52, last_30_days: 21 },
     items_given: { all_time: 310, last_30_days: 64 },
     items_swapped: { all_time: 88, last_30_days: 12 },
+    traffic: null,
     ...overrides,
   };
 }
@@ -26,7 +27,42 @@ const EMPTY = stats({
   items_swapped: { all_time: 0, last_30_days: 0 },
 });
 
+const TRAFFIC: OrganizationTraffic = {
+  page_views_90d: 1300,
+  visits_90d: 1,
+  sources_90d: [
+    { source: "bezposrednio", visits: 1 },
+    { source: "google.com", visits: 0 },
+  ],
+};
+
 describe("OrganizationStatsPanel", () => {
+  it("shows an admin the page traffic after the table", () => {
+    renderWithRoute(<OrganizationStatsPanel stats={stats({ traffic: TRAFFIC })} loading={false} error={null} />, {
+      url: "/wymianka",
+    });
+
+    const section = screen.getByRole("region", { name: "Twoja strona (90 dni)" });
+    expect(section.compareDocumentPosition(screen.getByRole("table"))).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    const tiles = within(section).getByRole("list", { name: "Ruch na stronie" });
+    expect(within(tiles).getAllByRole("listitem").map((tile) => tile.textContent)).toEqual([
+      "1300wyświetleń strony",
+      "1wizyta",
+    ]);
+    const sources = within(section).getByRole("list", { name: "Skąd przychodzą odwiedzający" });
+    expect(within(sources).getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      "bezpośrednio1",
+      "google.com0",
+    ]);
+  });
+
+  it("hides the page traffic section when traffic is null", () => {
+    renderWithRoute(<OrganizationStatsPanel stats={stats()} loading={false} error={null} />, { url: "/wymianka" });
+
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Twoja strona (90 dni)" })).not.toBeInTheDocument();
+  });
+
   it("shows an admin a table with both periods, every row, the lock line and the footnote", () => {
     renderWithRoute(<OrganizationStatsPanel stats={stats()} loading={false} error={null} />, { url: "/wymianka" });
 

@@ -124,7 +124,7 @@ def test_reservedSlugs_organizerSubPaths_areReserved(slug: str) -> None:
     [
         "meetings", "items", "podarki", "profile", "settings", "places",
         "family", "account", "search", "wanted", "add", "messages", "groups",
-        "scenes",
+        "scenes", "privacy",
     ],
 )
 def test_reservedSlugs_topLevelPanelRoutes_areReserved(slug: str) -> None:
@@ -178,7 +178,9 @@ async def test_getPublicOrganization_byExistingSlug_returnsNameAndColors(
 ) -> None:
     token = await _register_organizer(client, "org.owner.slug3@example.com")
     created = await client.post(
-        "/api/organizations/mine", json={"name": "Publiczna Organizacja"}, headers=_auth_headers(token)
+        "/api/organizations/mine",
+        json={"name": "Publiczna Organizacja"},
+        headers=_auth_headers(token),
     )
     slug = created.json()["slug"]
 

@@ -1,0 +1,287 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases:
+  - phase-1
+  - phase-2
+  - phase-4
+  - phase-5
+  - phase-6
+  - phase-7
+  - phase-8
+  - phase-10
+  - phase-11
+  - phase-12
+  - phase-13
+  - phase-14
+  failed_phases: []
+  auto_fix_attempts: {}
+  options:
+    sequential: false
+    html_output: true
+    mockup_format: html
+    spec_audit_enabled: true
+    skip_test_suite: true
+    e2e_enabled: true
+    user_docs_enabled: true
+    code_review_enabled: true
+    pragmatic_review_enabled: true
+    reality_check_enabled: true
+    production_check_enabled: true
+  created: '2026-12-14T10:46:27Z'
+  updated: '2026-12-14T19:11:32Z'
+  task_path: .maister/tasks/development/2026-12-14-analityka-zachowan-uzytkownikow
+  task_ids: {}
+  task_context:
+    phase_summaries:
+      implementation:
+        summary: '17 groups / 121 steps in 9 waves: app/analytics module (0126–0127, rollup job, beacon
+          POST /api/visits, server events, admin/group/Organization reads), frontend tracker, /admin/analytics,
+          /groups/[id]/stats, Organization traffic section, /privacy + footer, nginx zone, docs + runbook
+          + CHANGELOG. Full suites green except the known stale migration test.'
+        decisions:
+        - Docs follow built log text ANALYTICS_ENABLED=
+        - Organizers excluded from live attended and returning counts
+        - Rollup INFO log only on days/purged
+        risks:
+        - /privacy placeholders must be filled before enabling
+        - 4-digit numbers not grouped (pl-PL)
+        - RollupResult.did_work unused
+        artifacts:
+        - path: implementation/work-log.md
+          label: Work log
+          html: null
+  verification_context:
+    fixes_applied:
+    - 1 purge runs regardless of rollup failure and with flag off (job always scheduled, roll_up flag)
+    - 2 scope rows only for existing terms/groups/events
+    - 3 top-50 breakdowns per day
+    - 4 visit limiter MAX_TRACKED_VISITS=50000
+    - 5 funnel growth shown as up +N%
+    - 6 search phrase dropped at write time when not storable
+    - 7 active_users_7d delta null when basis differs
+    - 8 group/org sources top 5 + inne
+    - 11 already covered by routeTemplate.test
+    - 14 runbook reorder, matcher build, OKRES retention note
+    - 17 did_work removed, day_bounds_utc, group 503 test, clock-guard list
+    declined:
+    - 9 keep collecting party/utm_medium/login method (user)
+    - 10 keep unread fields/metrics (user)
+    reverify_count: 1
+task:
+  title: Analityka zachowań użytkowników (gooo.pl)
+  description: 'Implement the user-behaviour analytics designed in product-design task 2026-12-13-analityka-zachowan-uzytkownikow:
+    in-app app/analytics module on the existing Postgres; E1 domain KPIs + /admin/analytics + /privacy,
+    E2 traffic/search/ active users via page-view beacon and server events, E3 per-group organizer stats
+    and Organization page traffic. Binding spec: analysis/product-design/feature-spec.md.'
+  status: completed
+  tags:
+  - analytics
+  - admin
+  - organizer
+  - privacy
+  priority: null
+task_context:
+  risk_level: medium
+  clarifications_resolved: true
+  scope_expanded: false
+  architecture_decision: In-app app/analytics module per product-design decisions 1A/2A/3A/4A/5B (no alternatives
+    re-opened).
+  task_characteristics:
+    has_reproducible_defect: false
+    modifies_existing_code: true
+    creates_new_entities: true
+    involves_data_operations: true
+    ui_heavy: true
+  research_reference:
+    path: null
+    research_question: null
+    research_type: null
+    confidence_level: null
+  design_reference:
+    source: product-design
+    product_design_path: .maister/tasks/product-design/2026-12-13-analityka-zachowan-uzytkownikow
+    mockup_count: 5
+    has_brief: true
+    index_path: analysis/design-context/INDEX.md
+  project_context:
+    project_doc_paths:
+    - .maister/docs/project/tech-stack.md
+    - .maister/docs/project/architecture.md
+  phase_summaries:
+    design:
+      summary: Product-design brief plus 5 binding HTML mockups (admin analytics E1/E2, group stats on
+        phone, Statystyki link placement, Organization „Twoja strona” section); binding feature spec copied
+        to analysis/product-design/feature-spec.md.
+      screen_count: 3
+      component_count: 2
+      index_path: analysis/design-context/INDEX.md
+      decisions: []
+      risks: []
+      artifacts:
+      - path: analysis/design-context/INDEX.md
+        label: Design context index
+        html: null
+      - path: analysis/design-context/brief.md
+        label: Product brief
+        html: null
+      - path: analysis/product-design/feature-spec.md
+        label: Binding feature spec
+        html: null
+    codebase_analysis:
+      summary: app/analytics is new and fits existing patterns (migrations 0126/0127, _run_email_send
+        job template, account_reads stats pattern, AdminGroupsPage/OrganizationStatsView UI templates);
+        BackgroundTasks, an advisory lock and hand-drawn SVG are new to the codebase. 13 spec conflicts
+        (C1-C13) against HEAD 35aa8ae1 listed for gap analysis.
+      key_files:
+      - src/backend/app/main.py
+      - src/backend/app/config.py
+      - src/backend/app/core/authorization_matrix.py
+      - src/backend/tests/test_module_boundaries.py
+      - src/backend/app/auth/router.py
+      - src/backend/app/users/router.py
+      - src/backend/app/search/router/search.py
+      - src/backend/app/pages/application/account_reads.py
+      - src/frontend/src/components/layout/AdminNav.tsx
+      - src/frontend/src/app/providers.tsx
+      - src/frontend/nginx/locations.conf
+      primary_language: Python + TypeScript
+      decisions: []
+      risks:
+      - items_listed undercounts when a past day is recomputed, because listing-preference rows are deleted.
+      - Timestamp columns have no indexes, so the backfill does full table scans.
+      - Server events must be hooked in the routers, not in bootstrap_person_account, whose retry loop
+        would count twice.
+      - Tests write to the dev database unless app.db.async_session_factory is looked up as a module attribute
+        and monkeypatched.
+      artifacts:
+      - path: analysis/codebase-analysis.md
+        label: Codebase analysis
+        html: null
+    clarifications:
+    - 'Scope: E1 + E2 + E3 in this task (migrations 0126, 0127).'
+    - '/privacy: feature-spec text with explicit placeholders for the data administrator.'
+    - 'nginx: access_log off for the beacon location (resolves C8).'
+    - New small footer in PublicLayout with the Prywatność link (resolves C4).
+    gap_analysis:
+      summary: Additive change, medium risk, high effort; 13 spec conflicts are corrections (C4/C8 resolved
+        by user) plus corrections K1-K9; three important decisions D1-D3 (flag split, listing undercount,
+        privacy objection wording).
+      integration_points:
+      - main.py lifespan + routers
+      - config.py flag
+      - authorization_matrix rows 95-97
+      - auth/router.py login+google
+      - users/router.py register
+      - search/router/search.py
+      - pages account_reads + schemas (traffic)
+      - AdminNav.tsx + adminSections.ts
+      - admin/page.tsx + homePath.ts + PublicLayout + OAuth2AuthorizePage
+      - providers.tsx
+      - api/client.ts + AuthContext.tsx (X-Visit-Id)
+      - GroupDetailsPage/GroupsView/TermAttendeesPage links
+      - OrganizationStatsView/Panel
+      - reservedSlugs x3
+      - nginx.conf + locations.conf
+      decisions:
+      - decision: 'D1: one ANALYTICS_ENABLED switch'
+        rationale: user fills /privacy in this task
+      - decision: 'D2: count givers as listers + note'
+        rationale: user choice
+      - decision: 'D3: honest objection wording + manual SQL'
+        rationale: user choice
+      risks: []
+      artifacts:
+      - path: analysis/gap-analysis.md
+        label: Gap analysis
+        html: null
+    scope_clarifications:
+      scope_expanded: false
+      summary: One ANALYTICS_ENABLED switch (owner fills /privacy in this task; admin data at Phase 5
+        review); D2 count givers as listers + note; D3 honest objection wording + SQL in runbook.
+      decisions:
+      - decision: 'D1: one ANALYTICS_ENABLED switch'
+        rationale: owner fills in /privacy in this task, so the page is ready at deployment
+      - decision: 'D2: first-listing step also counts givers; ''Wystawione'' tile notes approximate history'
+        rationale: removes the visible funnel contradiction cheaply
+      - decision: 'D3: honest objection wording + manual SQL removal in runbook'
+        rationale: the page must be true; no opt-out mechanism in v1
+      risks:
+      - Data administrator name/contact for /privacy still to be provided by the user at the Phase 5 spec
+        review.
+      artifacts:
+      - path: analysis/scope-clarifications.md
+        label: Scope clarifications
+        html: null
+    ui_mockups:
+      summary: 'Skipped: 5 binding mockups already ingested from product-design.'
+      components_designed: []
+      decisions: []
+      risks: []
+      artifacts: []
+    specification:
+      summary: 'spec.md built from feature-spec.md with C1-C13/K1-K9/D1-D3 and all 26 audit findings applied
+        (H2 count at list close, H3/M5 honest privacy + delete whole visits, M9 POST /api/visits): 19
+        requirements, 43 deltas vs product spec, 5 mockups mapped.'
+      decisions:
+      - decision: One ANALYTICS_ENABLED switch (D1)
+        rationale: demo data; fewer code paths; production stays false until /privacy is filled in
+      - decision: Own _ANALYTICS_IMPORTERS boundary pair (C1)
+        rationale: MODULES forbids app.config and non-main importers
+      - decision: Advisory xact lock inside every day/cohort/purge transaction (C2)
+        rationale: per-day commits would release a single lock
+      - decision: record_event via BackgroundTasks in its own session; beacon writes synchronously, always
+          204
+        rationale: zero pre-response statements on hot paths; testable
+      - decision: 'adminHomePath: ADMIN -> /admin/analytics, others -> /admin/products (C11)'
+        rationale: PLUGIN_MANAGEMENT staff would get 403
+      risks:
+      - /privacy ships with placeholders ([NAZWA ADMINISTRATORA], [ADRES], [E-MAIL], [DATA OSTATNIEJ ZMIANY],
+        [OKRES]). This is a runbook gate before enabling in production.
+      - Beacon numbers are indicative (spoofable within the nginx limits; reloads and new tabs inflate
+        visits).
+      - The backfill seq-scans unindexed timestamps (~6.5 h for a year).
+      - nginx 429/413 and access_log off are production-only and covered by the smoke test only.
+      artifacts:
+      - path: implementation/spec.md
+        label: Specification
+        html: implementation/spec.html
+      - path: analysis/requirements.md
+        label: Requirements
+        html: null
+    spec_audit:
+      summary: 'pass-with-concerns: 0 critical, 5 high, 9 medium, 12 low; all applied to spec with user
+        decisions H2 (count at list close), H3/M5 (honest text + delete whole visits), M9 (/api/visits).'
+      decisions:
+      - decision: 'H2: attendance counted on the list-close day from the frozen count'
+        rationale: nothing lost, cheap
+      - decision: 'H3/M5: ''3 różne wizyty'' wording; objection deletes all visits with the account'
+        rationale: privacy text must be true
+      - decision: 'M9: beacon path /api/visits'
+        rationale: ad blockers cut 'analytics' paths
+      risks: []
+      artifacts:
+      - path: verification/spec-audit.md
+        label: Spec audit
+        html: null
+    planning:
+      summary: 17 task groups, 121 steps, ~95-115 tests; backend 1-9, frontend 10-14, nginx/config 15,
+        docs 16, test review 17; visual coverage 5/5.
+      decisions:
+      - decision: Matrix rows in their own dependency-free group
+        rationale: route groups never touch authorization_matrix.py
+      - decision: _ANALYTICS_IMPORTERS written once in group 3 with every importer path
+        rationale: producer groups never edit the boundary test
+      - decision: Frontend groups work from the spec §5 API contract
+        rationale: no wait on backend; exact-key tests keep sides in step
+      risks:
+      - Shared files across groups (main.py, reads.py, ssrSafety/paths/routeManifest) force serialization.
+      - The rollup SQL in groups 3-4 is the most complex part.
+      - nginx rate limits only checked statically and by the runbook smoke test.
+      artifacts:
+      - path: implementation/implementation-plan.md
+        label: Implementation plan
+        html: implementation/implementation-plan.html
+      - path: implementation/visual-coverage.md
+        label: Visual coverage
+        html: null
+  tech_clarified: true

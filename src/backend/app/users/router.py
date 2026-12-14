@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Header, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.service import load_permissions
@@ -22,6 +22,7 @@ from app.storage.images import MAX_UPLOAD_BYTES
 from app.storage.service import ObjectStorage, get_storage
 
 from . import service
+from .infrastructure.analytics_acl import parse_visit_id, record_event
 from .models import UserProfile
 from .schemas import (
     MyProfileResponse,
@@ -43,13 +44,25 @@ Storage = Annotated[ObjectStorage | None, Depends(get_storage)]
 @router.post(
     "/api/auth/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED
 )
-async def register(body: RegisterRequest, db: DbSession) -> RegisterResponse:
+async def register(
+    body: RegisterRequest,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+    x_visit_id: Annotated[str | None, Header(alias="X-Visit-Id")] = None,
+) -> RegisterResponse:
     """Public — no `principal` dependency. The token carries the account's
     permissions as stored, like a login token."""
     user, party_id = await service.register(db, body)
     permissions = await load_permissions(db, cast(uuid.UUID, user.id))
     token = encode_login_token(
         user.username, permissions, settings.jwt_secret, settings.jwt_expiration_ms
+    )
+    record_event(
+        background_tasks,
+        "signup",
+        party_id=party_id,
+        visit_id=parse_visit_id(x_visit_id),
+        props={"method": "EMAIL"},
     )
     return RegisterResponse(token=token, party_id=party_id, role=body.role)
 

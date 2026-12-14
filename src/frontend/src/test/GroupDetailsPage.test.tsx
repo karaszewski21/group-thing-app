@@ -11,6 +11,8 @@ import { termPublicPath } from "../utils/appHelpers";
 import { makeLocality, makeLocationRef } from "./fixtures/locations";
 import { createQueryWrapper } from "./queryClient";
 import { renderWithRoute } from "./renderWithRoute";
+import type { AppDataContextValue } from "../features/panel/AppDataContext";
+import { AppDataContext } from "../features/panel/appDataStore";
 
 vi.mock("../api/groups", () => ({
   getGroup: vi.fn(),
@@ -162,6 +164,31 @@ describe("GroupDetailsPage", () => {
     await waitFor(() => expect(groupsApi.getGroupMembers).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("Anna Nowak")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Spróbuj ponownie" })).not.toBeInTheDocument();
+  });
+
+  describe("stats link", () => {
+    // Only the fields GroupDetailsPage reads from the panel state.
+    const leaderPanel = { myGroups: [group], selectTermGroup: vi.fn() } as unknown as AppDataContextValue;
+
+    it("follows „Edytuj” for a leader of the group and opens the group's stats", async () => {
+      renderWithRoute(
+        <AppDataContext.Provider value={leaderPanel}>
+          <GroupDetailsPage />
+        </AppDataContext.Provider>,
+        { url: `/groups/${GROUP_ID}`, pattern: "/groups/:groupId", wrapper: createQueryWrapper() },
+      );
+
+      const edit = await screen.findByRole("link", { name: `Edytuj grupę ${group.name}` });
+      const stats = screen.getByRole("link", { name: "Statystyki" });
+      expect(stats).toHaveAttribute("href", `/groups/${GROUP_ID}/stats`);
+      expect(edit.nextElementSibling).toBe(stats);
+    });
+
+    it("is absent for a member", async () => {
+      renderPage();
+      await screen.findByText("Anna Nowak");
+      expect(screen.queryByRole("link", { name: /Statystyki/ })).not.toBeInTheDocument();
+    });
   });
 
   describe("group chat card", () => {

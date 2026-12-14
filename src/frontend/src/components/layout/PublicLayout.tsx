@@ -10,7 +10,8 @@ import { isPhoneFullScreenPath, viewPath } from "../../routing/paths";
 import { INBOX_PATH } from "../../routing/messagesPaths";
 import { authPath } from "../../auth/authPaths";
 import { BottomNav } from "./BottomNav";
-import { homePath } from "../../auth/homePath";
+import { SiteFooter } from "./SiteFooter";
+import { adminHomePath, homePath } from "../../auth/homePath";
 import { ShieldCheck } from "lucide-react";
 import { usePublicHost } from "../../routing/publicHostContext";
 import { usePublicUrl } from "../../lib/usePublicUrl";
@@ -57,7 +58,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
           <div className="ml-auto flex flex-none items-center gap-2">
             {isBackOffice && (
               <Link
-                to="/admin/products"
+                to={adminHomePath(permissions)}
                 aria-label="Panel admina"
                 className={`${HEADER_BUTTON} md:w-auto md:gap-2 md:px-4 md:text-[15px] md:font-extrabold`}
               >
@@ -80,6 +81,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       </header>
       <main tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
         {children}
+        <SiteFooter />
       </main>
       <div className={`contents${hiddenOnPhone}`}>
         <BottomNav />

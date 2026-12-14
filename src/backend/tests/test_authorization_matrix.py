@@ -373,7 +373,7 @@ async def test_apiScenes_mcpToken_403_guest_401_login_reaches(client: AsyncClien
 def test_matrix_emailRows_orderedAfterRows73And69() -> None:
     """Rows 74, 75, 76, 82, 77 follow row 73 in exactly this order (77's
     `/email-verification` never shadows 76's `/confirm`, both being anchored);
-    rows 78-81 follow row 69, then rows 89-91 and the catch-all."""
+    rows 78-81 follow row 69, then rows 89-91, 95-96 and the catch-all."""
     patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
     row_73 = patterns.index(r"^/api/auth/google$")
     assert patterns[row_73 + 1 : row_73 + 6] == [
@@ -395,12 +395,14 @@ def test_matrix_emailRows_orderedAfterRows73And69() -> None:
         r"^/api/plans/me$",
         r"^/api/admin/organizations/[^/]+/stats$",
     ]
-    assert patterns[row_69 + 8] == r"^.*$"
+    assert patterns[row_69 + 8] == r"^/api/visits$"
+    assert patterns[row_69 + 9] == r"^/api/admin/analytics$"
+    assert patterns[row_69 + 10] == r"^.*$"
 
 
-def test_matrix_rows89to91_followRow81BeforeCatchAll() -> None:
+def test_matrix_rows89to91_followRow81BeforeRows95And96() -> None:
     """89 (admin plans), 90 (own plan read, no `mcp:*`) and 91 (admin
-    Organization stats) follow row 81 in this order, right before the
+    Organization stats) follow row 81 in this order, then rows 95-96 and the
     catch-all."""
     patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
     methods = [entry.methods for entry in AUTHORIZATION_MATRIX]
@@ -417,7 +419,62 @@ def test_matrix_rows89to91_followRow81BeforeCatchAll() -> None:
         frozenset({"GET"}),
     ]
     assert [entry.requirement for entry in rows] == [("ADMIN",), ("READ",), ("ADMIN",)]
-    assert patterns[row_81 + 4] == r"^.*$"
+    assert patterns[row_81 + 4] == r"^/api/visits$"
+    assert patterns[row_81 + 5] == r"^/api/admin/analytics$"
+    assert patterns[row_81 + 6] == r"^.*$"
+
+
+def test_matrix_rows95and96_followRow91BeforeCatchAll() -> None:
+    """95 (the PUBLIC visit beacon) and 96 (the admin analytics read) follow
+    row 91 in this order, right before the catch-all."""
+    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
+    row_91 = patterns.index(r"^/api/admin/organizations/[^/]+/stats$")
+    rows = AUTHORIZATION_MATRIX[row_91 + 1 : row_91 + 3]
+
+    assert [entry.pattern.pattern for entry in rows] == [
+        r"^/api/visits$",
+        r"^/api/admin/analytics$",
+    ]
+    assert [entry.methods for entry in rows] == [frozenset({"POST"}), frozenset({"GET"})]
+    assert [entry.requirement for entry in rows] == ["PUBLIC", ("ADMIN",)]
+    assert patterns[row_91 + 3] == r"^.*$"
+
+
+_GROUP_STATS_PATTERN = r"^/api/groups/[^/]+/stats$"
+
+
+def test_matrix_row97_groupStats_readRightAfterRow71BeforeRow26() -> None:
+    """Row 97: the organizer's group statistics are for logged-in users only
+    (no `mcp:read`), declared right after row 71 and ahead of row 26's
+    blanket READ/`mcp:read` row."""
+    patterns = [entry.pattern.pattern for entry in AUTHORIZATION_MATRIX]
+    row_71 = patterns.index(_PAYMENT_PATTERN)
+    row_97 = patterns.index(_GROUP_STATS_PATTERN)
+
+    assert row_97 == row_71 + 1
+    assert row_97 < patterns.index(r"^/api/groups(/.*)?$")
+    assert AUTHORIZATION_MATRIX[row_97].methods == frozenset({"GET"})
+    assert AUTHORIZATION_MATRIX[row_97].requirement == ("READ",)
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "expected"),
+    [
+        ("POST", "/api/visits", "PUBLIC"),
+        ("GET", "/api/visits", "AUTHENTICATED"),
+        ("POST", "/api/visits/x", "AUTHENTICATED"),
+        ("GET", "/api/admin/analytics", ("ADMIN",)),
+        ("POST", "/api/admin/analytics", "AUTHENTICATED"),
+        ("GET", "/api/groups/g1/stats", ("READ",)),
+        ("POST", "/api/groups/g1/stats", EDIT),
+        ("GET", "/api/groups/g1/stats/x", READ),
+        ("GET", "/api/groups/g1", READ),
+    ],
+)
+def test_resolveRequirement_analyticsRoutes_rows95to97(
+    method: str, path: str, expected: tuple[str, ...] | str
+) -> None:
+    assert resolve_requirement(method, path) == expected
 
 
 @pytest.mark.parametrize(

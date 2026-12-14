@@ -6,6 +6,7 @@ import * as conversationsApi from "../api/conversations";
 import * as notificationsApi from "../api/notifications";
 import SearchPage from "../app/(public)/search/page";
 import { PublicLayout } from "../components/layout/PublicLayout";
+import { RegisterForm } from "../features/auth/RegisterForm";
 import { createQueryWrapper } from "./queryClient";
 import { getTestLocation, renderWithRoute } from "./renderWithRoute";
 import { resetSnoozeStoreForTests } from "../components/layout/pending/snoozeStore";
@@ -125,7 +126,7 @@ describe("PublicLayout", () => {
     const { unmount } = renderPublicPage("/");
 
     const bar = screen.getByRole("navigation", { name: "Menu konta" });
-    expect(within(bar).getByRole("link", { name: "Panel admina" })).toHaveAttribute("href", "/admin/products");
+    expect(within(bar).getByRole("link", { name: "Panel admina" })).toHaveAttribute("href", "/admin/analytics");
     unmount();
 
     mockAuth = { token: "tok", permissions: ["READ", "EDIT"] };
@@ -234,5 +235,22 @@ describe("PublicLayout", () => {
 
     expect(await screen.findAllByRole("dialog", { name: "Potwierdź przekazanie" })).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "Strona publiczna" })).toBeInTheDocument();
+  });
+
+  it("the footer inside the main area links to the privacy page", () => {
+    renderPublicPage();
+
+    const footer = screen.getByRole("contentinfo");
+    expect(screen.getByRole("main")).toContainElement(footer);
+    const link = within(footer).getByRole("link", { name: "Prywatność" });
+    expect(link).toHaveAttribute("href", "/privacy");
+    expect(link).toHaveClass("inline-flex", "min-h-11");
+  });
+
+  it("the register form links to the privacy policy under its submit button", () => {
+    renderWithRoute(<RegisterForm onSwitchToLogin={() => undefined} />, { url: "/login" });
+
+    expect(screen.getByText(/Zakładając konto, potwierdzasz, że znasz naszą/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Politykę prywatności" })).toHaveAttribute("href", "/privacy");
   });
 });

@@ -1,7 +1,9 @@
 import { useId, useState, type FormEvent } from "react";
 import { useAuth } from "../../auth/AuthContext";
+import { Link } from "../../routing/navigation";
+import { PRIVACY_PATH } from "../../routing/paths";
 import { EmailInput, PasswordInput } from "./AuthInputs";
-import { LOGIN_LABEL, LOGIN_SUBMIT } from "./authStyles";
+import { AUTH_LINK, LOGIN_LABEL, LOGIN_SUBMIT } from "./authStyles";
 
 const DUPLICATE_EMAIL_MESSAGE = "Ten email jest już zarejestrowany, zaloguj się";
 
@@ -80,6 +82,13 @@ export function RegisterForm({ onSwitchToLogin }: { onSwitchToLogin: () => void 
       <button type="submit" disabled={!canSubmit} className={`mt-1 ${LOGIN_SUBMIT}`}>
         {loading ? "Zakładanie konta…" : "Załóż konto"}
       </button>
+      <p className="m-0 text-center text-[13px] text-ink-soft">
+        Zakładając konto, potwierdzasz, że znasz naszą{" "}
+        <Link to={PRIVACY_PATH} className={AUTH_LINK}>
+          Politykę prywatności
+        </Link>
+        .
+      </p>
     </form>
   );
 }

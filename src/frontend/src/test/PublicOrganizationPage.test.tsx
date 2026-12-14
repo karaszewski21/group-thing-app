@@ -79,6 +79,7 @@ const STATS: organizationsApi.OrganizationOwnerStats = {
   returning: { all_time: 52, last_30_days: 21 },
   items_given: { all_time: 310, last_30_days: 64 },
   items_swapped: { all_time: 88, last_30_days: 12 },
+  traffic: null,
 };
 
 beforeEach(() => {

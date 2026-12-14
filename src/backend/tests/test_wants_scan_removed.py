@@ -97,6 +97,7 @@ async def test_lifespan_schedulesNoWantScanJob_andRegistersTheHandlers(
         main._run_media_sweep,
         main._run_attendance_close,
         main._run_embedding_reconcile,
+        main._run_analytics_rollup,
     ]
     assert not hasattr(main, "_run_want_scan")
 

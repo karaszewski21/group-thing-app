@@ -50,11 +50,13 @@ BACKEND_ROOT = Path(__file__).resolve().parent.parent
 # Env vars beat `.env`, so a developer's local `MODERATION_TEXT_ENABLED=true`
 # cannot leak into the suite. Set before any test module imports `app.config`;
 # moderation tests opt in by monkeypatching `settings.moderation_text_enabled`,
-# e-mail tests by monkeypatching `settings.email_enabled`/`email_notifications_enabled`.
+# e-mail tests by monkeypatching `settings.email_enabled`/`email_notifications_enabled`,
+# analytics tests by monkeypatching `settings.analytics_enabled`.
 os.environ["MODERATION_TEXT_ENABLED"] = "false"
 os.environ["EMBEDDINGS_ENABLED"] = "false"
 os.environ["EMAIL_ENABLED"] = "false"
 os.environ["EMAIL_NOTIFICATIONS_ENABLED"] = "false"
+os.environ["ANALYTICS_ENABLED"] = "false"
 
 
 def _to_asyncpg_url(sync_url: str) -> str:
@@ -174,6 +176,16 @@ def reset_join_code_limiter() -> Iterator[None]:
 def reset_message_limiter() -> Iterator[None]:
     """The messaging limiter is a module-level singleton; isolate each test."""
     from app.messaging.application.send_limiter import limiter
+
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
+@pytest.fixture(autouse=True)
+def reset_visit_limiter() -> Iterator[None]:
+    """The page-view limiter is a module-level singleton; isolate each test."""
+    from app.analytics.application.visit_limiter import limiter
 
     limiter.reset()
     yield

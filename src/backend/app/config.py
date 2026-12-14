@@ -89,6 +89,9 @@ class Settings(BaseSettings):
     # Origin used in mail links, without a trailing slash.
     app_public_base_url: str | None = None
 
+    # Analytics (`app/analytics`): the beacon, the server events and the rollup.
+    analytics_enabled: bool = False
+
     @field_validator("auth_cookie_secure", mode="before")
     @classmethod
     def _empty_cookie_secure_is_default(cls, value: Any) -> Any:
@@ -117,6 +120,7 @@ class Settings(BaseSettings):
         "email_smtp_host",
         "email_smtp_port",
         "app_public_base_url",
+        "analytics_enabled",
         mode="before",
     )
     @classmethod

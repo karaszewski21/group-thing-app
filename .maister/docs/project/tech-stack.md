@@ -33,6 +33,7 @@ This document describes the technology choices and rationale for **aj** — a pl
 
 #### Pydantic (2.13.5) / pydantic-settings (2.15.0)
 - **Purpose**: Request/response schemas (`app/*/schemas.py`) and environment-based settings (`app.config.Settings`)
+- **Analytics env** (name only): `ANALYTICS_ENABLED` (default `false`, compose `${ANALYTICS_ENABLED:-false}`; an empty value keeps the default) switches on the `app/analytics` beacon, server events, rollup job and reads. Analytics adds no dependency (charts are hand-rolled SVG)
 
 #### PyJWT (2.13.0) + bcrypt (5.0.0)
 - **Purpose**: JWT encode/decode (HS256) and password hashing — hand-rolled, not a Spring-Security-style framework; see `standards/backend/security.md`

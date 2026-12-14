@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import functools
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 __all__ = [
     "check_timezone",
+    "day_bounds_utc",
     "fit_notification_message",
     "format_term_day",
     "format_term_when",
@@ -43,6 +44,13 @@ def utc_to_local(naive_utc: datetime) -> datetime:
 def local_to_utc(naive_local: datetime) -> datetime:
     """Converts a naive Warsaw wall clock to a naive UTC timestamp."""
     return naive_local.replace(tzinfo=warsaw_zone()).astimezone(UTC).replace(tzinfo=None)
+
+
+def day_bounds_utc(day: date) -> tuple[datetime, datetime]:
+    """The Warsaw calendar day as a half-open naive UTC range, from its
+    midnight to the next one: 23 hours on the spring DST day, 25 in autumn."""
+    start = datetime.combine(day, time())
+    return local_to_utc(start), local_to_utc(start + timedelta(days=1))
 
 
 def local_now() -> datetime:

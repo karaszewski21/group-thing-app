@@ -52,6 +52,8 @@ RESERVED_SLUGS: frozenset[str] = frozenset(
         "scenes",
         # The public `/about/...` pages (`/about/points`).
         "about",
+        # The privacy policy (`/privacy`).
+        "privacy",
         # The e-mail link pages (`/verify-email`, `/reset-password`, `/unsubscribe`).
         "verify-email",
         "reset-password",

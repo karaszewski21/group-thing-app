@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Design Decisions — Analityka zachowań użytkowników</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+
+header .meta { color:var(--dim); font-size:12.5px; }
+.tldr h3 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:16px 0 6px; }
+.tldr h3:first-child { margin-top:0; }
+.tldr ul { margin:0; padding-left:18px; }
+.tldr li { margin:4px 0; }
+.risks li::marker { color:var(--warn); }
+.selected { border:2px solid var(--accent); }
+.grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:12px; }
+.grid .card { margin:0; }
+.dcard h3 { margin:0 0 6px; font-size:14.5px; }
+.dcard .choice { font-weight:600; }
+.dcard .why { color:var(--dim); margin:6px 0 8px; }
+.dcard ul { margin:6px 0 0; padding-left:18px; font-size:13px; }
+.stages { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:12px; }
+.stage { margin:0; position:relative; }
+.stage .num { display:inline-flex; width:24px; height:24px; border-radius:50%; background:var(--accent);
+  color:#fff; align-items:center; justify-content:center; font-weight:700; font-size:12.5px; margin-right:8px; }
+.stage h3 { margin:0 0 8px; font-size:14px; display:flex; align-items:center; }
+.stage ul { margin:0; padding-left:18px; font-size:13px; }
+.tradeoffs li { margin:5px 0; }
+</style>
+</head>
+<body>
+
+<nav class="crumbs">
+  <a href="alternatives.html">Design alternatives</a>
+  <span class="here">Design decisions</span>
+  <a href="design-decisions.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Design Decisions</span>
+  <h1>Design Decisions: Analityka zachowań użytkowników</h1>
+  <div class="meta">Product design · 2026-12-13 · source: <a href="design-decisions.md" target="_blank" rel="noopener">design-decisions.md</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>5</b><span>decision areas</span></div>
+  <div class="tile"><b>15</b><span>alternatives rejected</span></div>
+  <div class="tile"><b>3</b><span>delivery stages</span></div>
+  <div class="tile"><b>5</b><span>trade-offs accepted</span></div>
+  <div class="tile"><b>6</b><span>open questions / risks</span></div>
+</div>
+
+<section class="tldr card">
+  <h3>TL;DR</h3>
+  <p style="margin:0">Build an in-app <code>app/analytics</code> module on the existing Postgres. Page views come from a client beacon with an in-memory visit id; login, signup and search are captured on the server, fail-open, after the response. Raw events are kept 60 days and rolled up into one generic <code>analytics_daily</code> table by a 15-minute catch-up job; domain KPIs are frozen in the same rollup. There is one hand-rolled-SVG <code>/admin/analytics</code> page and a <code>/groups/{id}/stats</code> page for any active group leader. Delivery is in three stages: domain KPIs + privacy policy, then traffic and search, then organizer stats.</p>
+
+  <h3>Key Decisions</h3>
+  <ul>
+    <li><b>Area 1 — 1A in-app module</b> (stage 1 = 1D domain-only) — organizer views need page views joined to terms and groups; zero extra RAM; one system.</li>
+    <li><b>Area 2 — 2A hybrid capture + I1 in-memory visit id</b> — exact signups and searches from the server, real referrers from the client, nothing written to the device.</li>
+    <li><b>Area 3 — 3A raw events (60 days) + generic daily-facts table + catch-up rollup</b>, two funnels (per visit, per weekly signup cohort over 30 days) — satisfies "aggregates forever, raw short" with no migration per metric.</li>
+    <li><b>Area 4 — 4A single <code>/admin/analytics</code> page</b>, hand-rolled SVG/CSS — one-minute morning check, no new dependency.</li>
+    <li><b>Area 5 — 5B <code>/groups/{id}/stats</code> for any active leader</b> + Organization page views in <code>/organization/stats</code>, sources under 3 visits folded into "inne" — serves private group leaders, the primary organizer persona.</li>
+  </ul>
+
+  <h3>Open Questions / Risks</h3>
+  <ul class="risks">
+    <li>Privacy policy wording (in-memory id, 60-day raw <code>party_id</code>, aggregated search phrases) needs the owner's sign-off before stage 2 collects anything.</li>
+    <li>An anonymous visit on another day is never linked to a later signup; visit → signup is a same-visit number only.</li>
+    <li>The public beacon can be spammed; numbers are indicative, protected by nginx <code>limit_req</code>, a body limit, a bot UA filter, a per-visit cap and JS-only capture.</li>
+    <li>Organizer reads must scope by led group ids in SQL (leak risk).</li>
+    <li>Search phrases can contain personal data; minimum 3 distinct people, and phrases with digit runs or <code>@</code> are dropped.</li>
+    <li>This is the first retention (purge) job in the project.</li>
+  </ul>
+</section>
+
+<main>
+
+<h2 id="selected">Selected approach</h2>
+<div class="card selected">
+  <span class="badge">Selected</span>
+  <p>In-app <code>app/analytics</code> (1A) + hybrid capture with an in-memory visit id (2A + I1) + raw events with a generic daily-facts rollup (3A) + a single hand-rolled admin dashboard (4A) + per-group organizer stats (5B), delivered in three stages.</p>
+  <p style="margin-bottom:0;color:var(--dim)">Full alternatives and the trade-off matrix are in <a href="alternatives.html">Design alternatives</a> (<a href="alternatives.md" target="_blank" rel="noopener">alternatives.md ↗</a>).</p>
+</div>
+
+<h2 id="areas">Decisions per area</h2>
+<div class="grid">
+  <div class="card dcard selected">
+    <h3>1. Architecture</h3>
+    <div class="choice"><span class="badge">Chosen</span> 1A in-app module, 1D as stage 1</div>
+    <div class="why">Native joins to terms, groups and events for organizer stats; no extra container.</div>
+    <details><summary>Rejected (3)</summary>
+      <ul>
+        <li><b>1B GoatCounter</b> — path-only data, two UIs</li>
+        <li><b>1C Umami</b> — heavy, visitor hash spans more than one visit</li>
+        <li><b>1D as end state</b> — misses traffic, search</li>
+      </ul>
+    </details>
+  </div>
+  <div class="card dcard selected">
+    <h3>2. Capture</h3>
+    <div class="choice"><span class="badge">Chosen</span> 2A hybrid + I1 in-memory id</div>
+    <div class="why">Authoritative signup and search counts; referrers only visible in the browser; no device storage.</div>
+    <details><summary>Rejected (3)</summary>
+      <ul>
+        <li><b>2B client-only</b> — spoofable, lost when blocked</li>
+        <li><b>2C server-only</b> — no referrers, writes on hot GETs</li>
+        <li><b>2D last_seen only</b> — superseded</li>
+      </ul>
+    </details>
+  </div>
+  <div class="card dcard selected">
+    <h3>3. Storage &amp; funnels</h3>
+    <div class="choice"><span class="badge">Chosen</span> 3A generic <code>analytics_daily</code>, raw events 60 days, catch-up job, visit + cohort funnels</div>
+    <div class="why">Aggregates forever with no migration per metric; idempotent catch-up after downtime.</div>
+    <details><summary>Rejected (3)</summary>
+      <ul>
+        <li><b>3B typed tables</b> — heavier</li>
+        <li><b>3C compute on read</b> — breaks retention</li>
+        <li><b>3D materialized views</b> — lose purged history</li>
+      </ul>
+    </details>
+  </div>
+  <div class="card dcard selected">
+    <h3>4. Dashboard</h3>
+    <div class="choice"><span class="badge">Chosen</span> 4A single page, SVG/CSS</div>
+    <div class="why">One-minute check; no dependency.</div>
+    <details><summary>Rejected (3)</summary>
+      <ul>
+        <li><b>4B chart library</b> — dependency for 3 shapes</li>
+        <li><b>4C tables only</b> — trends unreadable</li>
+        <li><b>4D multi-page</b> — fragments the check</li>
+      </ul>
+    </details>
+  </div>
+  <div class="card dcard selected">
+    <h3>5. Organizer stats</h3>
+    <div class="choice"><span class="badge">Chosen</span> 5B per-group page + Organization views</div>
+    <div class="why">Private group leaders included; discovery from the group screen.</div>
+    <details><summary>Rejected (3)</summary>
+      <ul>
+        <li><b>5A org-only</b> — excludes leaders</li>
+        <li><b>5C all-groups page</b> — extra level</li>
+        <li><b>5D inline strip</b> — no room for sources</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<details class="card">
+  <summary>Decision table (as in the md)</summary>
+  <table style="margin-top:10px">
+    <thead><tr><th>Area</th><th>Chosen</th><th>Main reason</th><th>Rejected (short)</th></tr></thead>
+    <tbody>
+      <tr><td>1. Architecture</td><td>1A in-app module, 1D as stage 1</td><td>Native joins to terms, groups and events for organizer stats; no extra container</td><td>1B GoatCounter (path-only data, two UIs), 1C Umami (heavy, visitor hash spans more than one visit), 1D as end state (misses traffic, search)</td></tr>
+      <tr><td>2. Capture</td><td>2A hybrid + I1 in-memory id</td><td>Authoritative signup and search counts; referrers only visible in the browser; no device storage</td><td>2B client-only (spoofable, lost when blocked), 2C server-only (no referrers, writes on hot GETs), 2D last_seen only (superseded)</td></tr>
+      <tr><td>3. Storage &amp; funnels</td><td>3A generic <code>analytics_daily</code>, raw events 60 days, catch-up job, visit + cohort funnels</td><td>Aggregates forever with no migration per metric; idempotent catch-up after downtime</td><td>3B typed tables (heavier), 3C compute on read (breaks retention), 3D materialized views (lose purged history)</td></tr>
+      <tr><td>4. Dashboard</td><td>4A single page, SVG/CSS</td><td>One-minute check; no dependency</td><td>4B chart library (dependency for 3 shapes), 4C tables only (trends unreadable), 4D multi-page (fragments the check)</td></tr>
+      <tr><td>5. Organizer stats</td><td>5B per-group page + Organization views</td><td>Private group leaders included; discovery from the group screen</td><td>5A org-only (excludes leaders), 5C all-groups page (extra level), 5D inline strip (no room for sources)</td></tr>
+    </tbody>
+  </table>
+</details>
+
+<h2 id="staging">Staging</h2>
+<div class="stages">
+  <div class="card stage">
+    <h3><span class="num">1</span>Domain KPIs + privacy policy</h3>
+    <ul>
+      <li>module skeleton</li>
+      <li><code>analytics_daily</code> + rollup over domain tables</li>
+      <li><code>/admin/analytics</code> (tiles, deltas, sparklines, activation cohort funnel, market)</li>
+      <li><code>/privacy</code> page</li>
+      <li><code>ANALYTICS_ENABLED</code> flag</li>
+    </ul>
+  </div>
+  <div class="card stage">
+    <h3><span class="num">2</span>Traffic, search, active users</h3>
+    <ul>
+      <li><code>analytics_events</code></li>
+      <li><code>POST /api/analytics/events</code> (PUBLIC row, nginx zone, bot filter)</li>
+      <li><code>PageViewTracker</code></li>
+      <li>server-side login/signup/search</li>
+      <li>60-day purge</li>
+      <li>traffic/sources/search/visit-funnel sections, DAU/WAU</li>
+    </ul>
+  </div>
+  <div class="card stage">
+    <h3><span class="num">3</span>Organizer stats</h3>
+    <ul>
+      <li><code>/groups/{id}/stats</code> + API</li>
+      <li>"Statystyki" links</li>
+      <li>Organization views and sources</li>
+      <li>"&lt;3 → inne"</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="tradeoffs">Trade-offs accepted</h2>
+<div class="card">
+  <table>
+    <thead><tr><th style="width:40px">#</th><th>Trade-off</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>More custom code than a sidecar, for one system and correct organizer scoping.</td></tr>
+      <tr><td>2</td><td>A hard reload or new tab starts a new visit (visits slightly inflated, same-visit conversion slightly understated).</td></tr>
+      <tr><td>3</td><td>No tooltips or zoom in the first version.</td></tr>
+      <tr><td>4</td><td>Metric names are strings in one table, guarded by a constant registry and tests.</td></tr>
+      <tr><td>5</td><td>Data up to yesterday.</td></tr>
+    </tbody>
+  </table>
+</div>
+
+</main>
+</body>
+</html>

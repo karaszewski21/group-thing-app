@@ -1,5 +1,6 @@
 import { authPath } from "../auth/authPaths";
 import { clearSession, readStoredToken } from "../auth/session";
+import { visitHeaders } from "../features/analytics/visit";
 import { browserPublicHost } from "../routing/publicHostStore";
 
 export class ApiError extends Error {
@@ -29,6 +30,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   // FormData bodies set their own multipart Content-Type (with the boundary).
   const headers: Record<string, string> = {
     ...(options?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+    ...visitHeaders(),
     ...(options?.headers as Record<string, string>),
   };
   if (token) {

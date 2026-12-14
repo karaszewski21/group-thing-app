@@ -160,6 +160,18 @@ describe("TermAttendeesPage", () => {
     );
   });
 
+  it("links the organizer to this meeting's row in the group stats; nothing on 403", async () => {
+    const { unmount } = renderPage();
+    const link = await screen.findByRole("link", { name: "Statystyki tego spotkania" });
+    expect(link).toHaveAttribute("href", `/groups/${GROUP_ID}/stats#term-${TERM_ID}`);
+    unmount();
+
+    vi.mocked(groupsApi.getTermAttendees).mockRejectedValue(new ApiError(403, "Forbidden", null));
+    renderPage();
+    expect(await screen.findByText("Nie masz dostępu do tego terminu.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Statystyki/ })).not.toBeInTheDocument();
+  });
+
   it("summary and empty state", async () => {
     const { unmount } = renderPage();
     expect(await screen.findByText("3 zapisy · 3 dzieci")).toBeInTheDocument();

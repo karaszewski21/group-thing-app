@@ -9,7 +9,7 @@ import { useGroupDetails } from "../../hooks/useGroupDetails";
 import { useNearestGroupTerm } from "../../hooks/useNearestGroupTerm";
 import { useJoinCode } from "../../hooks/useJoinCode";
 import { useOpenAndNavigate } from "../../hooks/useOpenAndNavigate";
-import { groupEditPath, viewPath } from "../../routing/paths";
+import { groupEditPath, groupStatsPath, viewPath } from "../../routing/paths";
 import { formatPrice, initials, termTime } from "../../utils/appHelpers";
 import dayjs from "../../utils/dayjs";
 import { pluralPl } from "../../utils/plural";
@@ -68,6 +68,13 @@ export function GroupDetailsPage() {
             >
               Edytuj
             </Link>
+            <Link
+              to={groupStatsPath(group.id)}
+              className={`${BUTTON} gap-1.5 border-[1.5px] border-line bg-paper text-ink hover:border-line-strong`}
+            >
+              <span aria-hidden="true">📊</span>
+              Statystyki
+            </Link>
           </>
         )
       }
@@ -99,7 +106,7 @@ interface GroupDetailsBodyProps {
   onRetry: () => void;
   /** `undefined` when the caller is not known as the organizer: no stat then. */
   nearestTerm: TermResponse | null | undefined;
-  /** „+ Termin” and „Edytuj”, for the group's organizer. */
+  /** „+ Termin”, „Edytuj” and „📊 Statystyki”, for the group's organizer. */
   organizerActions: ReactNode;
   /** Shown above the join-code card (PRIVATE groups, organizer only). */
   messageGroupCard: ReactNode;

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product Brief — Analityka zachowań użytkowników (gooo.pl)</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+
+header .meta { color:var(--dim); font-size:12.5px; }
+.tldr { border-left:4px solid var(--accent); }
+.tldr h3 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:16px 0 6px; }
+.tldr h3:first-child { margin-top:0; }
+.tldr ul { margin:0; padding-left:20px; }
+.tldr li { margin:4px 0; }
+.toc { font-size:13px; color:var(--dim); margin:10px 0 4px; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:14px; }
+.grid2 > .card { margin:0; }
+.card h3 { margin:0 0 8px; font-size:15px; }
+.stage { display:inline-block; font-weight:700; font-size:12px; padding:2px 9px; border-radius:6px;
+  background:var(--accent); color:#fff; }
+.crit-list { counter-reset:sc; list-style:none; padding:0; margin:0; }
+.crit-list li { counter-increment:sc; padding:6px 0 6px 34px; position:relative; border-bottom:1px solid var(--border); }
+.crit-list li:last-child { border-bottom:none; }
+.crit-list li::before { content:counter(sc); position:absolute; left:0; top:6px; width:22px; height:22px;
+  border-radius:99px; background:var(--ok-soft); color:var(--ok); font-weight:700; font-size:12px;
+  display:flex; align-items:center; justify-content:center; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chip { font-size:12px; padding:3px 9px; border-radius:99px; border:1px solid var(--border); background:var(--bg); }
+.persona .role { color:var(--dim); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+.rej { color:var(--dim); }
+.mock { display:flex; gap:10px; align-items:baseline; padding:6px 0; border-bottom:1px solid var(--border); }
+.mock:last-child { border-bottom:none; }
+</style>
+</head>
+<body>
+
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="../analysis/design-decisions.html">Design decisions</a>
+  <a href="../analysis/feature-spec.html">Feature specification</a>
+  <a href="../analysis/alternatives.html">Design alternatives</a>
+  <span class="here">Product Brief</span>
+  <a href="product-brief.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Product Brief</span>
+  <h1>Analityka zachowań użytkowników (gooo.pl)</h1>
+  <div class="meta">Product-design task 2026-12-13 · binding implementation spec: <a href="../analysis/feature-spec.md" target="_blank" rel="noopener">analysis/feature-spec.md ↗</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>3</b><span>stages (E1–E3)</span></div>
+  <div class="tile"><b>2</b><span>personas</span></div>
+  <div class="tile"><b>5</b><span>key decisions</span></div>
+  <div class="tile"><b>5</b><span>open risks</span></div>
+  <div class="tile"><b>23</b><span>acceptance criteria</span></div>
+  <div class="tile"><b>5</b><span>mockups</span></div>
+</div>
+
+<section class="card tldr">
+  <h3>TL;DR</h3>
+  <p style="margin:0">An in-app <code>app/analytics</code> module on the existing Postgres gives the admin a one-minute daily health check at <code>/admin/analytics</code> and gives any group leader per-group stats at <code>/groups/{id}/stats</code>. Data is aggregate-only, cookieless and refreshed up to yesterday. It ships in three independent stages: E1 domain KPIs + <code>/privacy</code>, E2 traffic/search/active users, E3 organizer stats. Implementation detail lives in <code>analysis/feature-spec.md</code>, which is the binding spec.</p>
+
+  <h3>Key Decisions</h3>
+  <ul>
+    <li>In-app module on the existing Postgres, no external analytics stack (fits the shared VPS, native joins to groups/terms/events).</li>
+    <li>Hybrid capture: client page-view beacon with an in-memory visit id; <code>login</code>/<code>signup</code>/<code>search</code> recorded server-side after the response, fail-open.</li>
+    <li>Raw <code>analytics_events</code> kept 60 days; one generic <code>analytics_daily</code> facts table kept forever; 15-minute catch-up rollup per Warsaw day.</li>
+    <li>One hand-rolled SVG/CSS admin page; per-group organizer page for any active leader plus Organization page traffic.</li>
+    <li>No cookies, no consent banner, no per-person views; search phrases shown only from ≥ 3 visits, without digit runs or <code>@</code>.</li>
+  </ul>
+
+  <h3>Open Questions / Risks</h3>
+  <table>
+    <tr><td><span class="sev warning">warning</span></td><td><code>/privacy</code> wording (administrator details, legal bases, retention) needs the owner's sign-off. E2 collects nothing before it is published.</td></tr>
+    <tr><td><span class="sev info">info</span></td><td>Objections to statistics are handled manually in v1 (no in-app opt-out).</td></tr>
+    <tr><td><span class="sev info">info</span></td><td>Beacon numbers are indicative (spoofable within nginx limits); reloads and new tabs slightly inflate visits; an anonymous visit is never linked to a signup on another day.</td></tr>
+    <tr><td><span class="sev warning">warning</span></td><td>First retention (purge) job in the project; the first-enable backfill runs ~6.5 h in the background.</td></tr>
+    <tr><td><span class="sev critical">critical</span></td><td>Organizer reads must scope by led group ids in SQL (leak risk), pinned by tests.</td></tr>
+  </table>
+</section>
+
+<nav class="toc">Contents:
+  <a href="#problem">Problem</a> ·
+  <a href="#users">Target users</a> ·
+  <a href="#stages">Feature overview</a> ·
+  <a href="#constraints">Constraints</a> ·
+  <a href="#success">Success criteria</a> ·
+  <a href="#acceptance">Acceptance criteria</a> ·
+  <a href="#personas">Personas</a> ·
+  <a href="#decisions">Design decisions</a> ·
+  <a href="#mockups">Mockups</a> ·
+  <a href="#refs">References</a>
+</nav>
+
+<main>
+
+<h2 id="problem">Layer 0 · Problem</h2>
+<div class="card">
+  The owner of gooo.pl cannot see whether the service grows, where people drop off, whether exchanges happen, or which pages and features are used. Organizers only see an attendee count and don't know whether their announcements work. Decisions are made by gut feeling.
+  <div class="meta" style="color:var(--dim);font-size:12.5px;margin-top:6px">Full: <a href="../analysis/problem-statement.md" target="_blank" rel="noopener">analysis/problem-statement.md ↗</a></div>
+</div>
+
+<h2 id="users">Target users</h2>
+<div class="grid2">
+  <div class="card"><h3>Admin (service owner)</h3>Daily or several-times-a-week check of growth, funnel, market, search and sources; before/after comparisons.</div>
+  <div class="card"><h3>Neighbourhood group organizer</h3>A private person, not an analyst; a few numbers per group and meeting (views vs sign-ups, where guests came from, attendance, items handed over).</div>
+</div>
+
+<h2 id="stages">Feature overview</h2>
+<div class="card" style="padding:4px 8px">
+<table>
+  <tr><th style="width:70px">Stage</th><th>What ships</th><th style="width:170px">Starts when</th></tr>
+  <tr><td><span class="stage">E1</span></td>
+    <td><code>app/analytics</code>, <code>analytics_daily</code> + <code>analytics_rollup_days</code>, rollup over domain tables, <code>GET /api/admin/analytics</code>, <code>/admin/analytics</code> (8 KPI tiles with deltas and sparklines, weekly activation cohort funnel, market), <code>/privacy</code> page (reserved slug), <code>ANALYTICS_ENABLED</code> flag, <code>/admin</code> → <code>/admin/analytics</code></td>
+    <td>now</td></tr>
+  <tr><td><span class="stage">E2</span></td>
+    <td><code>analytics_events</code> (60 days, no IP/UA), PUBLIC <code>POST /api/analytics/events</code> (always 204, nginx zone 2 r/s burst 20, 4 KB, bot filter, 200 per visit), <code>PageViewTracker</code> (route template, landing, source/UTM), server events <code>login</code>/<code>signup</code>/<code>search</code>, purge job, sections: traffic, sources, search phrases (incl. zero-result), visit funnel, DAU/WAU/MAU</td>
+    <td><code>/privacy</code> published</td></tr>
+  <tr><td><span class="stage">E3</span></td>
+    <td><code>GET /api/groups/{id}/stats</code> + <code>/groups/[id]/stats</code> (last meeting, 90-day sums, sources with "&lt;3 → inne", 10 meetings), „📊 Statystyki” links, „Twoja strona (90 dni)” on <code>/organization/stats</code> (also for ADMIN on the Organization page)</td>
+    <td>E2 page views tied to objects</td></tr>
+</table>
+</div>
+
+<h2 id="constraints">Constraints</h2>
+<div class="card chips">
+  <span class="chip">No analytics cookies or banner</span>
+  <span class="chip">Aggregates only</span>
+  <span class="chip">Data up to yesterday</span>
+  <span class="chip">Aggregates forever, raw 60 days</span>
+  <span class="chip">Up to 1,000 people/day on the shared VPS</span>
+  <span class="chip">Fail-open (analytics never slows or breaks a user action)</span>
+  <span class="chip">Project standards: module boundaries + ACLs, authorization matrix, Alembic, lifespan jobs, Warsaw clock, pinned statement budgets</span>
+</div>
+
+<h2 id="success">Success criteria</h2>
+<div class="card">
+  <ol class="crit-list">
+    <li>Admin sees within a minute whether things are better or worse than the previous period.</li>
+    <li>Admin sees the weakest funnel step and can compare before and after a change.</li>
+    <li>Organizers open their stats, including views of their meetings and page.</li>
+    <li>No noticeable page-speed impact; an analytics failure breaks no user action.</li>
+  </ol>
+</div>
+
+<h2 id="acceptance">Acceptance criteria <span class="badge">condensed</span></h2>
+<p style="color:var(--dim);font-size:12.5px;margin:0">Full list of 23 in <a href="../analysis/feature-spec.md" target="_blank" rel="noopener">feature-spec.md ↗</a> § 8.1.</p>
+<div class="card">
+  <details open><summary><span class="stage">E1</span> Domain KPIs + /privacy</summary>
+    <p>Backfill covers every day since the first signup with <code>analytics rollup: days=…</code> log lines; 8 tiles for 7/30/90 days with direction-aware colours; domain numbers equal manual SQL (SWAP counted once); 8 weekly cohorts with the weakest step highlighted; "aktywni (wg działań)" until E2; <code>/privacy</code> linked from footer and signup; flag off → "Analityka wyłączona"; rollup idempotent.</p>
+  </details>
+  <details><summary><span class="stage">E2</span> Traffic, search, active users</summary>
+    <p>One <code>page_view</code> per path change (not per filter change, never <code>/admin*</code>); UTM and referrer sources appear next day; no new cookies or storage; login/signup/search recorded and still succeed when analytics fails; phrase threshold 3 and digit/<code>@</code> filter; same-visit signup counted in the visit funnel; 60-day purge keeps sums; bots and &gt;200 per visit dropped, &gt;2 r/s → 429.</p>
+  </details>
+  <details><summary><span class="stage">E3</span> Organizer stats</summary>
+    <p>Any leader (with or without an Organization) sees the stats page; non-leader 403, missing/deleted group 404, no other groups' or people's data; term views count for the term and its group; Organization traffic section.</p>
+  </details>
+  <details><summary><span class="badge">Non-functional</span></summary>
+    <p>Statement budgets pinned (admin 4, group 5, Organization 7/6, rollup constant per day); existing search/login/signup query budgets unchanged; no new mypy/ruff/eslint/tsc errors.</p>
+  </details>
+</div>
+
+<h2 id="personas">Layer 1 · Persona cards</h2>
+<div class="grid2">
+  <div class="card persona">
+    <div class="role">Persona</div><h3>Admin</h3>
+    <table>
+      <tr><th>Goal</th><td>Morning one-minute health check</td></tr>
+      <tr><th>Journey</th><td>KPI tiles → funnel → when a number drops, zero-result searches and sources</td></tr>
+      <tr><th>Entry</th><td><code>/admin</code> → <code>/admin/analytics</code></td></tr>
+    </table>
+  </div>
+  <div class="card persona">
+    <div class="role">Persona</div><h3>Group organizer</h3>
+    <table>
+      <tr><th>Goal</th><td>Does my announcement work?</td></tr>
+      <tr><th>Journey</th><td>Before/after a meeting: views vs sign-ups, sources, attendance, items handed over</td></tr>
+      <tr><th>Entry</th><td>„📊 Statystyki” on the group screen → <code>/groups/{id}/stats</code></td></tr>
+    </table>
+  </div>
+</div>
+<p style="color:var(--dim);font-size:12.5px">Full cards: <a href="../analysis/personas.md" target="_blank" rel="noopener">analysis/personas.md ↗</a></p>
+
+<h2 id="decisions">Layer 2 · Design decisions</h2>
+<div class="card" style="padding:4px 8px">
+<table>
+  <tr><th>Area</th><th>Chosen</th><th>Rejected (short)</th></tr>
+  <tr><td>1. Architecture</td><td><span class="pass">1A</span> in-app module (1D domain-only as stage 1)</td><td class="rej">GoatCounter, Umami, domain-only as end state</td></tr>
+  <tr><td>2. Capture</td><td><span class="pass">2A</span> hybrid + I1 in-memory visit id</td><td class="rej">client-only, server-only, <code>last_seen</code> only</td></tr>
+  <tr><td>3. Storage &amp; funnels</td><td><span class="pass">3A</span> raw 60 days + generic <code>analytics_daily</code> + catch-up rollup; cohort and visit funnels</td><td class="rej">typed tables, compute on read, materialized views</td></tr>
+  <tr><td>4. Dashboard</td><td><span class="pass">4A</span> single page, hand-rolled SVG/CSS</td><td class="rej">chart library, tables only, multi-page</td></tr>
+  <tr><td>5. Organizer stats</td><td><span class="pass">5B</span> per-group page + Organization views</td><td class="rej">org-only, all-groups page, inline strip</td></tr>
+</table>
+</div>
+<p style="color:var(--dim);font-size:12.5px">Full rationale: <a href="../analysis/design-decisions.html">design-decisions.html</a>; alternatives and trade-off matrix: <a href="../analysis/alternatives.html">alternatives.html</a>.</p>
+
+<h2 id="mockups">Layer 3 · Mockup references</h2>
+<div class="card">
+  <p style="margin-top:0;color:var(--dim)">Binding visual inputs for implementation (<code>analysis/mockups/</code>):</p>
+  <div class="mock"><span class="stage">E1</span><a href="../analysis/mockups/admin-analityka-etap-1-liczenie-historii.html">admin-analityka-etap-1-liczenie-historii.html</a> — admin page while the history backfill runs</div>
+  <div class="mock"><span class="stage">E2</span><a href="../analysis/mockups/admin-analityka-pe-ny-widok-etap-2.html">admin-analityka-pe-ny-widok-etap-2.html</a> — full admin page with traffic, sources and search</div>
+  <div class="mock"><span class="stage">E3</span><a href="../analysis/mockups/organizator-statystyki-grupy-telefon.html">organizator-statystyki-grupy-telefon.html</a> — group stats on a phone</div>
+  <div class="mock"><span class="stage">E3</span><a href="../analysis/mockups/organizator-gdzie-jest-link-statystyki.html">organizator-gdzie-jest-link-statystyki.html</a> — placement of the „Statystyki” link</div>
+  <div class="mock"><span class="stage">E3</span><a href="../analysis/mockups/organizacja-nowa-sekcja-twoja-strona.html">organizacja-nowa-sekcja-twoja-strona.html</a> — the „Twoja strona” section on Organization stats</div>
+</div>
+
+<h2 id="refs">References</h2>
+<div class="card" style="padding:4px 8px">
+<table>
+  <tr><td><a href="../analysis/design-context.md" target="_blank" rel="noopener">analysis/design-context.md ↗</a></td><td>context synthesis</td></tr>
+  <tr><td><a href="../analysis/codebase-analysis.md" target="_blank" rel="noopener">analysis/codebase-analysis.md ↗</a></td><td>codebase analysis</td></tr>
+  <tr><td><a href="../analysis/problem-statement.md" target="_blank" rel="noopener">analysis/problem-statement.md ↗</a></td><td>problem, constraints, success criteria</td></tr>
+  <tr><td><a href="../analysis/personas.md" target="_blank" rel="noopener">analysis/personas.md ↗</a></td><td>persona cards and journeys</td></tr>
+  <tr><td><a href="../analysis/alternatives.md" target="_blank" rel="noopener">alternatives.md ↗</a> · <a href="../analysis/alternatives.html">.html</a></td><td>20 alternatives in 5 areas</td></tr>
+  <tr><td><a href="../analysis/design-decisions.md" target="_blank" rel="noopener">design-decisions.md ↗</a> · <a href="../analysis/design-decisions.html">.html</a></td><td>chosen direction</td></tr>
+  <tr><td><a href="../analysis/feature-spec.md" target="_blank" rel="noopener">feature-spec.md ↗</a> · <a href="../analysis/feature-spec.html">.html</a></td><td><b>binding implementation spec</b> (data model, capture, rollup, APIs, screens, privacy, deployment runbook, tests)</td></tr>
+  <tr><td><code>analysis/mockups/</code></td><td>5 HTML mockups</td></tr>
+</table>
+</div>
+
+</main>
+</body>
+</html>

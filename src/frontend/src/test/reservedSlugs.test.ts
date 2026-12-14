@@ -36,6 +36,12 @@ describe("reserved slugs", () => {
     expect(backendReservedSlugs()).toContain("scenes");
   });
 
+  it("reserves the privacy page in all three lists", () => {
+    expect(RESERVED_SLUGS).toContain("privacy");
+    expect(backendReservedSlugs()).toContain("privacy");
+    expect(SUBDOMAIN_RESERVED_LABELS.has("privacy")).toBe(true);
+  });
+
   it("is reserved by the backend too", () => {
     const backend = backendReservedSlugs();
     expect(backend).toContain("home");

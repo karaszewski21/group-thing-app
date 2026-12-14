@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { ApiError } from "../api/client";
 import { getMyProfile } from "../api/people";
 import { getQueryClient } from "../api/queryClient";
+import { visitHeaders } from "../features/analytics/visit";
 import { CATEGORIES_KEY } from "../hooks/useCategories";
 import { useRouterRefresh } from "../routing/navigation";
 import { usePublicHost } from "../routing/publicHostContext";
@@ -116,7 +117,7 @@ export function AuthProvider({ children, initialSession }: { children: ReactNode
     async (email: string, password: string) => {
       const response = await fetch("/api/auth/login", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...visitHeaders() },
         body: JSON.stringify({ email, password }),
       });
 
@@ -135,7 +136,7 @@ export function AuthProvider({ children, initialSession }: { children: ReactNode
     async (payload: RegisterPayload): Promise<void> => {
       const response = await fetch("/api/auth/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...visitHeaders() },
         body: JSON.stringify({
           role: "GUEST",
           email: payload.email,
@@ -158,7 +159,7 @@ export function AuthProvider({ children, initialSession }: { children: ReactNode
     async (credential: string): Promise<{ created: boolean }> => {
       const response = await fetch("/api/auth/google", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...visitHeaders() },
         body: JSON.stringify({ credential }),
       });
 

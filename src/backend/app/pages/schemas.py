@@ -14,6 +14,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from .infrastructure.analytics_acl import OrganizationTrafficResponse
 from .infrastructure.groups_acl import (
     ExchangeMode,
     OwnerItemCountsResponse,
@@ -262,10 +263,13 @@ class StatPairResponse(BaseModel):
 
 
 class OrganizationOwnerStatsResponse(BaseModel):
-    """The owner's past meetings: false `has_past_meetings` = nothing yet."""
+    """The owner's past meetings: false `has_past_meetings` = nothing yet.
+    `traffic` is the Organization page's last 90 days to yesterday, null
+    while analytics is off or tracking has not begun."""
 
     has_past_meetings: bool
     attendees: StatPairResponse
     returning: StatPairResponse
     items_given: StatPairResponse
     items_swapped: StatPairResponse
+    traffic: OrganizationTrafficResponse | None

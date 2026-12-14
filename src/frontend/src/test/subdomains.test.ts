@@ -89,6 +89,12 @@ describe("subdomain case table parity", () => {
   });
 });
 
+describe("hasSubdomain", () => {
+  it("never gives the privacy page's segment a subdomain", () => {
+    expect(hasSubdomain("privacy")).toBe(false);
+  });
+});
+
 describe("hostnameOf", () => {
   it.each<[string | null, string]>([
     ["ACME.gooo.pl:443", "acme.gooo.pl"],

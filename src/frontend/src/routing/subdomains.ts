@@ -30,6 +30,7 @@ export const SUBDOMAIN_RESERVED_LABELS: ReadonlySet<string> = new Set([
   "plan",
   "scenes",
   "about",
+  "privacy",
   "verify-email",
   "reset-password",
   "unsubscribe",

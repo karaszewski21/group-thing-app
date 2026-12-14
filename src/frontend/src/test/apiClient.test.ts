@@ -93,3 +93,37 @@ describe("api client empty success replies", () => {
     await expect(api.get("/x")).resolves.toEqual({ ok: true });
   });
 });
+
+describe("api client visit header", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("request_inBrowser_sendsVisitIdHeader", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await api.post("/x", {}, { headers: { "X-Extra": "1" } });
+
+    const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
+    expect(headers["X-Visit-Id"]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(headers["X-Extra"]).toBe("1");
+  });
+
+  it("request_visitIdCannotBeBuilt_stillRunsWithoutHeader", async () => {
+    vi.stubGlobal("crypto", {
+      randomUUID: () => {
+        throw new Error("boom");
+      },
+    });
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.resetModules();
+    const { api: freshApi } = await import("../api/client");
+
+    await expect(freshApi.get("/x")).resolves.toEqual({ ok: true });
+
+    const headers = (fetchMock.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
+    expect(headers).not.toHaveProperty("X-Visit-Id");
+  });
+});

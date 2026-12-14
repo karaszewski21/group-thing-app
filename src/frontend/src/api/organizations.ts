@@ -77,6 +77,22 @@ export interface OrganizationOwnerStats {
   returning: StatPair;
   items_given: StatPair;
   items_swapped: StatPair;
+  /** The Organization page's last 90 days (to yesterday); null while
+   * tracking is off or has not begun. */
+  traffic: OrganizationTraffic | null;
+}
+
+/** One traffic source of the Organization page; `bezposrednio` = no referrer,
+ * `inne` = the sources with fewer than 3 visits. */
+export interface OrganizationTrafficSource {
+  source: string;
+  visits: number;
+}
+
+export interface OrganizationTraffic {
+  page_views_90d: number;
+  visits_90d: number;
+  sources_90d: OrganizationTrafficSource[];
 }
 
 /** The caller's own Organization's stats; 404 without one. */

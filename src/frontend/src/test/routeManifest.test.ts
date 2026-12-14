@@ -10,8 +10,10 @@ import {
   familyMemberEditPath,
   groupDetailsPath,
   groupEditPath,
+  groupStatsPath,
   ownerPagePath,
   placeEditPath,
+  PRIVACY_PATH,
   termAttendeesPath,
   termEditPath,
   viewPath,
@@ -55,6 +57,7 @@ const PANEL = [
   "/terms/:termId/edit",
   "/terms/:termId/attendees",
   "/groups/:groupId",
+  "/groups/:groupId/stats",
   "/messages",
   "/messages/:conversationId",
   "/messages/archive",
@@ -68,6 +71,7 @@ const PANEL = [
 
 const ADMIN = [
   "/admin",
+  "/admin/analytics",
   "/admin/products",
   "/admin/products/new",
   "/admin/products/:id",
@@ -98,6 +102,7 @@ const INVENTORY = [
   "/verify-email",
   "/unsubscribe",
   "/about/points",
+  "/privacy",
   "/search",
   ...PANEL,
   "/:slug",
@@ -169,6 +174,7 @@ describe("App Router route manifest", () => {
       eventEditPath("ev-1"),
       termEditPath("t-1"),
       groupDetailsPath("g-1"),
+      groupStatsPath("g-1"),
       termAttendeesPath("t-1"),
       wantPath("w-1"),
       wantEditPath("w-1"),
@@ -181,6 +187,7 @@ describe("App Router route manifest", () => {
       ARCHIVE_PATH,
       BLOCKED_PATH,
       authPath("login").split("?")[0],
+      PRIVACY_PATH,
     ];
     for (const url of urls) expect(pageFor(url), url).not.toBeNull();
   });
@@ -192,6 +199,14 @@ describe("App Router route manifest", () => {
     expect(pageFor("/add/wanted")?.dir).toBe("(public)/(panel)/add/wanted");
     expect(appPages().map((page) => page.pattern)).not.toContain("/add/hunting");
     expect(existsSync(resolve(APP_DIR, "(public)/(panel)/add/hunting"))).toBe(false);
+  });
+
+  it("serves the group stats as a panel page behind the login gate", () => {
+    expect(pageFor(groupStatsPath("g-1"))?.dir).toBe("(public)/(panel)/groups/[groupId]/stats");
+    expect(
+      resolveProxy({ method: "GET", pathname: groupStatsPath("g-1"), search: "", hasSession: false }, "http://backend")
+        .kind,
+    ).not.toBe("next");
   });
 
   it("opens only /add of the panel to guests, with its own PanelGate branch", () => {
@@ -236,7 +251,7 @@ describe("App Router route manifest", () => {
       readFileSync(resolve(APP_DIR, page.dir, "page.tsx"), "utf8").includes("redirect("),
     );
     expect(redirectPages.map((page) => page.pattern).sort()).toEqual(
-      ["/:slug/appearance", "/:slug/product", "/admin"].sort(),
+      ["/:slug/appearance", "/:slug/product"].sort(),
     );
     for (const page of redirectPages) {
       const source = readFileSync(resolve(APP_DIR, page.dir, "page.tsx"), "utf8");

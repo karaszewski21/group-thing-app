@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin – Analityka (etap 1, liczenie historii) — Product Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    #status { font-size: 0.8rem; color: #4a4; font-weight: 500; }
+    #status.disconnected { color: #a44; }
+
+    /* Screen navigation */
+    .screen-nav {
+      background: #fafafa;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 0.5rem 1.5rem;
+    }
+    .nav-screens {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.25rem;
+    }
+    .nav-screen {
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      text-decoration: none;
+      color: #555;
+      font-size: 0.8rem;
+      background: #eee;
+      transition: background 0.15s;
+    }
+    .nav-screen:hover { background: #ddd; }
+    .nav-screen.active { background: #333; color: #fff; }
+    .nav-prevnext {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+    .nav-arrow {
+      font-size: 0.8rem;
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .nav-arrow:hover { text-decoration: underline; }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      padding: 1rem 0;
+    }
+    .gallery-card {
+      display: block;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .gallery-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+    .gallery-card-title {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #eee;
+      background: #fafafa;
+    }
+    .gallery-card-preview {
+      height: 230px;
+      overflow: hidden;
+      position: relative;
+      background: #0e0f11;
+    }
+    /* The screen renders in a private iframe at desktop width, scaled down to a
+       thumbnail. pointer-events off so the whole card stays a single click target. */
+    .gallery-frame {
+      width: 1280px;
+      height: 820px;
+      border: 0;
+      transform: scale(0.27);
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    /* Mockup content */
+    main {
+      max-width: 1200px;
+      margin: 1.5rem auto;
+      padding: 1.5rem;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      min-height: 300px;
+      position: relative;
+    }
+    .placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      color: #999;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.8;
+    }
+    .annotation-tooltip {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      pointer-events: none;
+      max-width: 250px;
+      z-index: 1000;
+      line-height: 1.3;
+    }
+    .annotation-tooltip::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 10px;
+      width: 8px;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      transform: rotate(45deg);
+    }
+
+    /* Interactive screen-to-screen navigation */
+    [data-screen] { cursor: pointer; }
+    [data-screen]:hover { outline: 2px solid #0066cc; outline-offset: 2px; border-radius: 2px; }
+
+    /* Annotation toggle */
+    .annotations-hidden .annotation-tooltip { display: none; }
+    #annotation-toggle {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #f0f0f0;
+      cursor: pointer;
+      margin-left: 0.75rem;
+    }
+    #annotation-toggle:hover { background: #e0e0e0; }
+    #annotation-toggle.active { background: #333; color: #fff; border-color: #333; }
+    #gallery-link {
+      display: inline-block; margin-right: 0.5rem; padding: 0.35rem 0.75rem;
+      border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem;
+      color: #333; text-decoration: none; background: #f5f5f5;
+    }
+    #gallery-link:hover { background: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Admin – Analityka (etap 1, liczenie historii)</h1>
+    <div>
+      <a href="/" id="gallery-link" title="Back to the gallery of all screens">⊞ Gallery</a>
+      <button id="annotation-toggle" class="active" title="Toggle annotation tooltips">Annotations</button>
+      <span id="status">Connected</span>
+    </div>
+  </header>
+
+  <nav class="screen-nav"><div class="nav-screens"><a href="/screen/admin-analityka-pe-ny-widok-etap-2" class="nav-screen">Admin – Analityka (pełny widok, etap 2)</a><a href="/screen/admin-analityka-etap-1-liczenie-historii" class="nav-screen active">Admin – Analityka (etap 1, liczenie historii)</a></div><div class="nav-prevnext"><a href="/screen/admin-analityka-pe-ny-widok-etap-2" class="nav-arrow">&larr; Admin – Analityka (pełny widok, etap 2)</a><span></span></div></nav>
+
+  <main id="mockup-container">
+    <style>
+:root{--color-primary:#1b8168;--color-primary-soft:#dcf5ec;--color-ink:#1e2e27;--color-ink-soft:#5c7069;
+--color-line:#e2eadf;--color-line-strong:#cbdac7;--color-paper:#fff;--color-stage:#edf1ea;--color-danger:#b23b3b;
+--color-danger-soft:#f6e4e2;--color-orange:#ff6a0d;--color-accent-soft:#eaf2ce;--color-teal:#6fb6b8;--color-lime:#a9c24f}
+*{box-sizing:border-box}body{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--color-ink);margin:0}
+
+.shell{display:flex;min-height:100vh;background:#f7f8fa}
+.side{width:220px;background:#fff;border-right:1px solid #e4e7ec;padding:16px 10px;font-size:14px}
+.side .brand{font-weight:800;font-size:18px;padding:4px 10px 14px}
+.side .sec{font-size:11px;text-transform:uppercase;color:#8a94a6;padding:12px 10px 4px;letter-spacing:.04em}
+.nav{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:8px;color:#344054}
+.nav.on{background:var(--color-primary-soft);color:var(--color-primary);font-weight:700}
+.main{flex:1;padding:24px 28px;max-width:1180px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+h1{font-size:24px;margin:0}
+.sub{color:#667085;font-size:13px;margin:2px 0 18px}
+.seg{display:inline-flex;border:1px solid #d0d5dd;border-radius:8px;overflow:hidden;background:#fff}
+.seg span{padding:7px 14px;font-size:13px;border-right:1px solid #d0d5dd}.seg span:last-child{border:0}
+.seg .on{background:var(--color-primary);color:#fff;font-weight:600}
+.banner{background:#fff7e6;border:1px solid #f5d9a8;border-radius:10px;padding:10px 14px;font-size:13px;margin-bottom:16px;display:flex;gap:12px;align-items:center}
+.prog{flex:1;height:6px;background:#f1e3c6;border-radius:3px;overflow:hidden}.prog i{display:block;height:100%;background:#e0a33a}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+.kpi{background:#fff;border:1px solid #e4e7ec;border-radius:12px;padding:14px}
+.kpi .l{font-size:12.5px;color:#667085}.kpi .v{font-size:26px;font-weight:800;margin:4px 0 2px}
+.kpi .d{font-size:12.5px;font-weight:600}.up{color:#1b7f3b}.down{color:var(--color-danger)}
+.kpi .cmp{font-size:11.5px;color:#98a2b3}.kpi .note{font-size:11px;color:#98a2b3;margin-left:4px}
+.kpi svg{display:block;margin-top:8px}
+.card{background:#fff;border:1px solid #e4e7ec;border-radius:12px;padding:16px 18px;margin-bottom:18px}
+.card h2{font-size:16px;margin:0 0 2px}.card .h2s{font-size:12.5px;color:#667085;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.fstep{display:grid;grid-template-columns:190px 1fr 80px;align-items:center;gap:10px;margin:7px 0;font-size:13px}
+.fbar{height:22px;background:#f2f4f7;border-radius:6px;overflow:hidden}.fbar i{display:block;height:100%;background:var(--color-primary);border-radius:6px}
+.fstep.weak .fbar i{background:var(--color-orange)}.fstep .pct{text-align:right;color:#475467;font-variant-numeric:tabular-nums}
+.drop{font-size:11.5px;color:#475467;padding-left:200px;margin:-3px 0 0}.drop.weak{color:#b54708;font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:#667085;font-weight:600;font-size:12px;border-bottom:1px solid #e4e7ec;padding:6px 6px}
+td{padding:7px 6px;border-bottom:1px solid #f2f4f7;font-variant-numeric:tabular-nums}td.n,th.n{text-align:right}
+.pill{font-size:11px;background:#fff7e6;color:#b54708;border-radius:6px;padding:1px 6px;margin-left:6px}
+.inbar{display:inline-block;height:8px;background:var(--color-primary-soft);border-radius:4px;vertical-align:middle;margin-right:6px}
+.legend{display:flex;gap:14px;font-size:12px;color:#475467;margin-bottom:6px}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.vs h3{font-size:12.5px;color:#667085;margin:0 0 4px;font-weight:600}
+.fine{font-size:11.5px;color:#98a2b3;margin-top:8px}
+.big{font-size:22px;font-weight:800}.mini{display:flex;gap:28px;margin-bottom:12px}.mini .l{font-size:12px;color:#667085}
+.empty{border:1px dashed #d0d5dd;border-radius:12px;padding:18px;color:#667085;font-size:13px;text-align:center;margin-bottom:18px}
+</style>
+<div id="mockup-content"><div class="shell"><aside class="side"><div class="brand">gooo admin</div><div class="sec">Admin</div><div class="nav on">📊 Analytics</div><div class="nav">▫️ Products</div><div class="nav">▫️ Categories</div><div class="nav">▫️ Groups</div><div class="nav">▫️ Terms</div><div class="nav">▫️ Photos</div><div class="nav">▫️ Chat reports</div><div class="nav">▫️ Points</div><div class="nav">▫️ Plans</div><div class="nav">▫️ Settings</div><div class="nav">▫️ Plugins</div></aside><main class="main"><div class="head"><div><h1>Analityka</h1></div>
+<div class="seg" role="radiogroup" aria-label="Okres"><span>7 dni</span><span class="on">30 dni</span><span>90 dni</span></div></div>
+<div class="sub">Dane do 12 grudnia 2026 · przeliczone dziś o 02:15</div><div class="banner">⏳ <span>Liczymy historię: <b>120 z 412 dni</b>. Starsze okresy uzupełnią się w ciągu kilku godzin.</span><div class="prog"><i style="width:29%"></i></div></div><div class="kpis"><div class="kpi"><div class="l">Rejestracje</div><div class="v">214</div><span class="d up">▲ 8,1%</span> <span class="cmp">vs poprzednie 30 dni</span><svg width="150" height="30" aria-hidden="true"><polyline fill="none" stroke="#1b7f3b" stroke-width="1.6" points="0.0,28.0 13.6,17.6 27.3,22.8 40.9,12.4 54.5,17.6 68.2,7.2 81.8,22.8 95.5,12.4 109.1,17.6 122.7,7.2 136.4,12.4 150.0,2.0"/></svg></div><div class="kpi"><div class="l">Aktywni (7 dni, wg działań)</div><div class="v">1 042</div><span class="d up">▲ 4,2%</span> <span class="cmp">vs poprzednie 30 dni</span><svg width="150" height="30" aria-hidden="true"><polyline fill="none" stroke="#1b7f3b" stroke-width="1.6" points="0.0,28.0 13.6,24.3 27.3,18.8 40.9,17.0 54.5,13.4 68.2,11.5 81.8,9.7 95.5,7.9 109.1,6.0 122.7,4.2 136.4,3.3 150.0,2.0"/></svg></div><div class="kpi"><div class="l">Wystawione rzeczy</div><div class="v">1 380</div><span class="d down">▼ 3,4%</span> <span class="cmp">vs poprzednie 30 dni</span><svg width="150" height="30" aria-hidden="true"><polyline fill="none" stroke="#b23b3b" stroke-width="1.6" points="0.0,2.0 13.6,7.8 27.3,10.7 40.9,16.4 54.5,13.6 68.2,19.3 81.8,16.4 95.5,22.2 109.1,19.3 122.7,25.1 136.4,22.2 150.0,28.0"/></svg></div><div class="kpi"><div class="l">Rezerwacje</div><div class="v">612</div><span class="d up">▲ 11,0%</span> <span class="cmp">vs poprzednie 30 dni</span><svg width="150" height="30" aria-hidden="true"><polyline fill="none" stroke="#1b7f3b" stroke-width="1.6" points="0.0,28.0 13.6,24.8 27.3,21.5 40.9,18.2 54.5,21.5 68.2,15.0 81.8,11.8 95.5,15.0 109.1,8.5 122.7,11.8 136.4,5.2 150.0,2.0"/></svg></div><div class="kpi"><div class="l">Przekazania</div><div class="v">455</div><span class="d up">▲ 6,5%</span> <span class="cmp">vs poprzednie 30 dni</span><svg width="150" height="30" aria-hidden="true"><polyline fill="none" stroke="#1b7f3b" stroke-width="1.6" points="0.0,28.0 13.6,21.5 27.3,21.5 40.9,15.0 54.5,15.0 68.2,21.5 81.8,8.5 95.5,15.0 109.1,8.5 122.7,2.0 136.4,8.5 150.0,2.0"/></svg></div><div class="kpi"><div class="l">Mediana czasu przekazania<span class="note">(mniej = lepiej)</span></div><div class="v">31 h</div><span class="d up">▼ 12,0%</span> <span class="cmp">vs poprzednie 30 dni</span><svg width="150" height="30" aria-hidden="true"><polyline fill="none" stroke="#1b7f3b" stroke-width="1.6" points="0.0,2.0 13.6,7.8 27.3,10.7 40.9,13.6 54.5,16.4 68.2,19.3 81.8,19.3 95.5,22.2 109.1,25.1 122.7,25.1 136.4,28.0 150.0,28.0"/></svg></div><div class="kpi"><div class="l">Anulowane rezerwacje<span class="note">(mniej = lepiej)</span></div><div class="v">74</div><span class="d down">▲ 9,0%</span> <span class="cmp">vs poprzednie 30 dni</span><svg width="150" height="30" aria-hidden="true"><polyline fill="none" stroke="#b23b3b" stroke-width="1.6" points="0.0,28.0 13.6,28.0 27.3,15.0 40.9,28.0 54.5,15.0 68.2,15.0 81.8,28.0 95.5,15.0 109.1,15.0 122.7,15.0 136.4,15.0 150.0,2.0"/></svg></div></div><section class="card" id="funnel"><h2>Lejek aktywacji</h2>
+<div class="h2s">Z osób zarejestrowanych w ostatnich 4 pełnych tygodniach: ile w ciągu 30 dni od rejestracji doszło do kolejnego kroku.</div>
+<div class="fstep"><span>Rejestracja</span><div class="fbar"><i style="width:100%"></i></div><span class="pct">164 · 100%</span></div><div class="drop weak">↓ −52% · Najwięcej osób odpada tutaj</div><div class="fstep weak"><span>Pierwsza dodana rzecz</span><div class="fbar"><i style="width:47.6%"></i></div><span class="pct">78 · 48%</span></div><div class="drop">↓ −15% </div><div class="fstep"><span>Pierwsza wystawiona</span><div class="fbar"><i style="width:40.2%"></i></div><span class="pct">66 · 40%</span></div><div class="drop">↓ −53% </div><div class="fstep"><span>Pierwsza rezerwacja</span><div class="fbar"><i style="width:18.9%"></i></div><span class="pct">31 · 19%</span></div><div class="drop">↓ −29% </div><div class="fstep"><span>Pierwsze przekazanie</span><div class="fbar"><i style="width:13.4%"></i></div><span class="pct">22 · 13%</span></div>
+<table style="margin-top:14px"><thead><tr><th>Tydzień rejestracji</th><th class="n">Rejestracje</th><th class="n">Rzecz</th><th class="n">Wystawiona</th><th class="n">Rezerwacja</th><th class="n">Przekazanie</th></tr></thead><tbody><tr><td>3–9 lis</td><td class="n">41</td><td class="n">46%</td><td class="n">39%</td><td class="n">22%</td><td class="n">15%</td></tr><tr><td>10–16 lis</td><td class="n">38</td><td class="n">50%</td><td class="n">42%</td><td class="n">18%</td><td class="n">13%</td></tr><tr><td>17–23 lis</td><td class="n">44</td><td class="n">48%</td><td class="n">41%</td><td class="n">20%</td><td class="n">14%</td></tr><tr><td>24–30 lis</td><td class="n">41</td><td class="n">47%</td><td class="n">39%</td><td class="n">17%</td><td class="n">12%</td></tr><tr><td>1–7 gru<span class=pill>w toku</span></td><td class="n">45</td><td class="n">44%</td><td class="n">36%</td><td class="n">13%</td><td class="n">8%</td></tr><tr><td>8–14 gru<span class=pill>w toku</span></td><td class="n">12</td><td class="n">25%</td><td class="n">17%</td><td class="n">8%</td><td class="n">0%</td></tr></tbody></table>
+<div class="fine">„w toku” – 30 dni od rejestracji jeszcze nie minęło, liczby mogą wzrosnąć.</div></section><section class="card"><h2>Rynek wymian</h2><div class="h2s">Dziennie, ostatnie 15 z 30 dni.</div>
+<div class="grid2" style="grid-template-columns:600px 1fr"><div><div class="legend"><span><i style="background:#1b8168"></i>Wystawione</span><span><i style="background:#6fb6b8"></i>Zarezerwowane</span><span><i style="background:#a9c24f"></i>Przekazane</span></div><svg width="560" height="140" aria-hidden="true"><line x1="0" y1="130" x2="560" y2="130" stroke="#e4e7ec"/><rect x="10" y="58.0" width="9" height="72.0" rx="2" fill="#1b8168"/><rect x="20" y="101.2" width="9" height="28.8" rx="2" fill="#6fb6b8"/><rect x="30" y="108.4" width="9" height="21.6" rx="2" fill="#a9c24f"/><rect x="46" y="62.8" width="9" height="67.2" rx="2" fill="#1b8168"/><rect x="56" y="96.4" width="9" height="33.6" rx="2" fill="#6fb6b8"/><rect x="66" y="106.0" width="9" height="24.0" rx="2" fill="#a9c24f"/><rect x="82" y="46.0" width="9" height="84.0" rx="2" fill="#1b8168"/><rect x="92" y="91.6" width="9" height="38.4" rx="2" fill="#6fb6b8"/><rect x="102" y="103.6" width="9" height="26.4" rx="2" fill="#a9c24f"/><rect x="118" y="77.2" width="9" height="52.8" rx="2" fill="#1b8168"/><rect x="128" y="106.0" width="9" height="24.0" rx="2" fill="#6fb6b8"/><rect x="138" y="110.8" width="9" height="19.2" rx="2" fill="#a9c24f"/><rect x="154" y="34.0" width="9" height="96.0" rx="2" fill="#1b8168"/><rect x="164" y="86.8" width="9" height="43.2" rx="2" fill="#6fb6b8"/><rect x="174" y="101.2" width="9" height="28.8" rx="2" fill="#a9c24f"/><rect x="190" y="24.4" width="9" height="105.6" rx="2" fill="#1b8168"/><rect x="200" y="82.0" width="9" height="48.0" rx="2" fill="#6fb6b8"/><rect x="210" y="94.0" width="9" height="36.0" rx="2" fill="#a9c24f"/><rect x="226" y="55.6" width="9" height="74.4" rx="2" fill="#1b8168"/><rect x="236" y="98.8" width="9" height="31.2" rx="2" fill="#6fb6b8"/><rect x="246" y="108.4" width="9" height="21.6" rx="2" fill="#a9c24f"/><rect x="262" y="60.4" width="9" height="69.6" rx="2" fill="#1b8168"/><rect x="272" y="94.0" width="9" height="36.0" rx="2" fill="#6fb6b8"/><rect x="282" y="101.2" width="9" height="28.8" rx="2" fill="#a9c24f"/><rect x="298" y="50.8" width="9" height="79.2" rx="2" fill="#1b8168"/><rect x="308" y="89.2" width="9" height="40.8" rx="2" fill="#6fb6b8"/><rect x="318" y="98.8" width="9" height="31.2" rx="2" fill="#a9c24f"/><rect x="334" y="38.8" width="9" height="91.2" rx="2" fill="#1b8168"/><rect x="344" y="84.4" width="9" height="45.6" rx="2" fill="#6fb6b8"/><rect x="354" y="96.4" width="9" height="33.6" rx="2" fill="#a9c24f"/><rect x="370" y="65.2" width="9" height="64.8" rx="2" fill="#1b8168"/><rect x="380" y="101.2" width="9" height="28.8" rx="2" fill="#6fb6b8"/><rect x="390" y="106.0" width="9" height="24.0" rx="2" fill="#a9c24f"/><rect x="406" y="22.0" width="9" height="108.0" rx="2" fill="#1b8168"/><rect x="416" y="77.2" width="9" height="52.8" rx="2" fill="#6fb6b8"/><rect x="426" y="91.6" width="9" height="38.4" rx="2" fill="#a9c24f"/><rect x="442" y="10.0" width="9" height="120.0" rx="2" fill="#1b8168"/><rect x="452" y="72.4" width="9" height="57.6" rx="2" fill="#6fb6b8"/><rect x="462" y="86.8" width="9" height="43.2" rx="2" fill="#a9c24f"/><rect x="478" y="43.6" width="9" height="86.4" rx="2" fill="#1b8168"/><rect x="488" y="91.6" width="9" height="38.4" rx="2" fill="#6fb6b8"/><rect x="498" y="101.2" width="9" height="28.8" rx="2" fill="#a9c24f"/><rect x="514" y="58.0" width="9" height="72.0" rx="2" fill="#1b8168"/><rect x="524" y="96.4" width="9" height="33.6" rx="2" fill="#6fb6b8"/><rect x="534" y="103.6" width="9" height="26.4" rx="2" fill="#a9c24f"/></svg></div>
+<table><thead><tr><th>Tryb</th><th class="n">Wystawione</th><th class="n">Przekazane</th></tr></thead><tbody>
+<tr><td>Oddam</td><td class="n">820</td><td class="n">301</td></tr><tr><td>Wymienię</td><td class="n">410</td><td class="n">96 wymian</td></tr><tr><td>Za punkty</td><td class="n">150</td><td class="n">58</td></tr></tbody></table></div></section><div class="empty">Ruch, źródła wejść i wyszukiwanie pojawią się po włączeniu etapu 2 (zbieranie wyświetleń stron).</div></main></div></div>
+  </main>
+
+  <script>
+    // SSE client for live refresh. It must NOT hijack the user's location — during a
+    // multi-screen batch that would repeatedly yank the browser to the newest screen and
+    // make it impossible to browse the gallery. On the gallery/latest we reload in place
+    // (so new cards appear live); on an individual screen we show a dismissible toast so a
+    // reader is never interrupted mid-review.
+    const statusEl = document.getElementById('status');
+    const evtSource = new EventSource('/events');
+    function showRefreshToast() {
+      if (document.getElementById('refresh-toast')) return;
+      const t = document.createElement('button');
+      t.id = 'refresh-toast';
+      t.textContent = '↻ Screens updated — click to refresh';
+      t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;'
+        + 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 13px Inter,sans-serif;'
+        + 'cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+      t.onclick = function(){ window.location.reload(); };
+      document.body.appendChild(t);
+    }
+    evtSource.onmessage = function(e) {
+      if (e.data !== 'refresh') return;
+      if (window.location.pathname === '/' || window.location.pathname === '/latest') {
+        window.location.reload();
+      } else {
+        showRefreshToast();
+      }
+    };
+    evtSource.onopen = function() {
+      statusEl.textContent = 'Connected';
+      statusEl.className = '';
+    };
+    evtSource.onerror = function() {
+      statusEl.textContent = 'Reconnecting...';
+      statusEl.className = 'disconnected';
+    };
+
+    // Annotation overlay rendering
+    const annotations = [{"selector":".banner","text":"backfill: done_days / total_days z analytics_rollup_days"},{"selector":".empty","text":"sekcje traffic/search/funnel_visit = null przed E2"}];
+    function renderAnnotations() {
+      const container = document.getElementById('mockup-container');
+      annotations.forEach(function(ann) {
+        if (!ann.selector) return;
+        const target = container.querySelector(ann.selector);
+        if (!target) return;
+        const text = ann.note || ann.text || '';
+        if (!text) return;
+        const rect = target.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const tooltip = document.createElement('div');
+        tooltip.className = 'annotation-tooltip';
+        tooltip.textContent = text;
+        tooltip.style.top = (rect.bottom - containerRect.top + 6) + 'px';
+        tooltip.style.left = (rect.left - containerRect.left) + 'px';
+        container.appendChild(tooltip);
+      });
+    }
+    if (annotations.length > 0) requestAnimationFrame(renderAnnotations);
+
+    // Annotation toggle with localStorage persistence
+    var toggleBtn = document.getElementById('annotation-toggle');
+    var container = document.getElementById('mockup-container');
+    var annotationsVisible = localStorage.getItem('annotations-visible') !== 'false'; // default: true
+    function updateToggle() {
+      if (annotationsVisible) {
+        container.classList.remove('annotations-hidden');
+        toggleBtn.classList.add('active');
+      } else {
+        container.classList.add('annotations-hidden');
+        toggleBtn.classList.remove('active');
+      }
+    }
+    updateToggle();
+    toggleBtn.addEventListener('click', function() {
+      annotationsVisible = !annotationsVisible;
+      localStorage.setItem('annotations-visible', annotationsVisible);
+      updateToggle();
+    });
+
+    // Screen-to-screen navigation: clicking elements with data-screen="slug" navigates to that screen
+    document.getElementById('mockup-container').addEventListener('click', function(e) {
+      var target = e.target.closest('[data-screen]');
+      if (target) {
+        e.preventDefault();
+        window.location.href = '/screen/' + target.getAttribute('data-screen');
+      }
+    });
+  </script>
+</body>
+</html>

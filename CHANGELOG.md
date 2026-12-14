@@ -30,3 +30,9 @@
 - data rezerwacji przedmiotu w wynikach wyszukiwania jest ukryta przed gośćmi
 - wyszukiwarka zwraca najwyżej 50 stron wyników (`page` > 50 → 400); zbyt długie zapytanie kończy się po 3 s komunikatem 503
 - nginx ogranicza `/api/public/search` i `/api/categories` do 5 zapytań/s na adres IP (z zapasem 20); po przekroczeniu zwraca 429 z polskim komunikatem
+- analityka bez ciasteczek, włączana jednym przełącznikiem `ANALYTICS_ENABLED` (domyślnie wyłączona): przeglądarka wysyła odsłony stron na własny serwer (`POST /api/visits`, bez adresu IP i informacji o przeglądarce, z losowym identyfikatorem wizyty żyjącym tylko w otwartej karcie), a logowania, rejestracje i wyszukiwania są zapisywane po stronie serwera; pojedyncze zapisy są usuwane po 60 dniach, zostają tylko dzienne sumy
+- admin ma stronę „Analityka” (`/admin/analytics`, w menu „Przegląd”): wskaźniki za 7, 30 albo 90 dni z porównaniem do poprzedniego okresu, aktywni użytkownicy, lejki aktywacji i wizyty, rynek (wystawione, zarezerwowane, przekazane), źródła ruchu, kampanie i najczęstsze frazy wyszukiwania (fraza pojawia się dopiero, gdy wystąpi w co najmniej 3 różnych wizytach)
+- admin po wejściu na `/admin` (i po zalogowaniu) trafia na „Analitykę”; osoby z samym zarządzaniem pluginami nadal na „Produkty”
+- prowadzący grupę widzi jej statystyki (`/groups/<id>/stats`, link „📊 Statystyki” na stronie grupy, „Statystyki” w „Moich grupach” i „Statystyki tego spotkania” na liście uczestników): odsłony, wizyty, zapisy, obecni, powracający uczestnicy, przekazane rzeczy i źródła ruchu, bez imion i nazwisk
+- statystyki organizacji mają sekcję „Twoja strona (90 dni)” z odsłonami, wizytami i źródłami ruchu
+- nowa strona „Polityka prywatności” (`/privacy`), link „Prywatność” w stopce i informacja pod przyciskiem rejestracji; adres `privacy` jest zarezerwowany dla organizacji

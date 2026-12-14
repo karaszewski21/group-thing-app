@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Organizator – gdzie jest link „Statystyki” — Product Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    #status { font-size: 0.8rem; color: #4a4; font-weight: 500; }
+    #status.disconnected { color: #a44; }
+
+    /* Screen navigation */
+    .screen-nav {
+      background: #fafafa;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 0.5rem 1.5rem;
+    }
+    .nav-screens {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.25rem;
+    }
+    .nav-screen {
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      text-decoration: none;
+      color: #555;
+      font-size: 0.8rem;
+      background: #eee;
+      transition: background 0.15s;
+    }
+    .nav-screen:hover { background: #ddd; }
+    .nav-screen.active { background: #333; color: #fff; }
+    .nav-prevnext {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+    .nav-arrow {
+      font-size: 0.8rem;
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .nav-arrow:hover { text-decoration: underline; }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      padding: 1rem 0;
+    }
+    .gallery-card {
+      display: block;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .gallery-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+    .gallery-card-title {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #eee;
+      background: #fafafa;
+    }
+    .gallery-card-preview {
+      height: 230px;
+      overflow: hidden;
+      position: relative;
+      background: #0e0f11;
+    }
+    /* The screen renders in a private iframe at desktop width, scaled down to a
+       thumbnail. pointer-events off so the whole card stays a single click target. */
+    .gallery-frame {
+      width: 1280px;
+      height: 820px;
+      border: 0;
+      transform: scale(0.27);
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    /* Mockup content */
+    main {
+      max-width: 1200px;
+      margin: 1.5rem auto;
+      padding: 1.5rem;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      min-height: 300px;
+      position: relative;
+    }
+    .placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      color: #999;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.8;
+    }
+    .annotation-tooltip {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      pointer-events: none;
+      max-width: 250px;
+      z-index: 1000;
+      line-height: 1.3;
+    }
+    .annotation-tooltip::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 10px;
+      width: 8px;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      transform: rotate(45deg);
+    }
+
+    /* Interactive screen-to-screen navigation */
+    [data-screen] { cursor: pointer; }
+    [data-screen]:hover { outline: 2px solid #0066cc; outline-offset: 2px; border-radius: 2px; }
+
+    /* Annotation toggle */
+    .annotations-hidden .annotation-tooltip { display: none; }
+    #annotation-toggle {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #f0f0f0;
+      cursor: pointer;
+      margin-left: 0.75rem;
+    }
+    #annotation-toggle:hover { background: #e0e0e0; }
+    #annotation-toggle.active { background: #333; color: #fff; border-color: #333; }
+    #gallery-link {
+      display: inline-block; margin-right: 0.5rem; padding: 0.35rem 0.75rem;
+      border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem;
+      color: #333; text-decoration: none; background: #f5f5f5;
+    }
+    #gallery-link:hover { background: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Organizator – gdzie jest link „Statystyki”</h1>
+    <div>
+      <a href="/" id="gallery-link" title="Back to the gallery of all screens">⊞ Gallery</a>
+      <button id="annotation-toggle" class="active" title="Toggle annotation tooltips">Annotations</button>
+      <span id="status">Connected</span>
+    </div>
+  </header>
+
+  <nav class="screen-nav"><div class="nav-screens"><a href="/screen/admin-analityka-pe-ny-widok-etap-2" class="nav-screen">Admin – Analityka (pełny widok, etap 2)</a><a href="/screen/admin-analityka-etap-1-liczenie-historii" class="nav-screen">Admin – Analityka (etap 1, liczenie historii)</a><a href="/screen/organizator-statystyki-grupy-telefon" class="nav-screen">Organizator – Statystyki grupy (telefon)</a><a href="/screen/organizator-gdzie-jest-link-statystyki" class="nav-screen active">Organizator – gdzie jest link „Statystyki”</a><a href="/screen/organizacja-nowa-sekcja-twoja-strona" class="nav-screen">Organizacja – nowa sekcja „Twoja strona”</a></div><div class="nav-prevnext"><a href="/screen/organizator-statystyki-grupy-telefon" class="nav-arrow">&larr; Organizator – Statystyki grupy (telefon)</a><a href="/screen/organizacja-nowa-sekcja-twoja-strona" class="nav-arrow">Organizacja – nowa sekcja „Twoja strona” &rarr;</a></div></nav>
+
+  <main id="mockup-container">
+    <style>
+:root{--color-primary:#1b8168;--color-primary-soft:#dcf5ec;--color-ink:#1e2e27;--color-ink-soft:#5c7069;
+--color-line:#e2eadf;--color-line-strong:#cbdac7;--color-paper:#fff;--color-stage:#edf1ea;--color-danger:#b23b3b;
+--color-danger-soft:#f6e4e2;--color-orange:#ff6a0d;--color-accent-soft:#eaf2ce;--color-teal:#6fb6b8;--color-lime:#a9c24f}
+*{box-sizing:border-box}body{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--color-ink);margin:0}
+
+body{background:var(--color-stage)}
+.phone{max-width:430px;margin:0 auto;background:var(--color-stage);min-height:100vh;padding:14px 14px 40px}
+.top{display:flex;align-items:center;gap:10px;color:var(--color-ink-soft);font-size:14px;margin-bottom:10px}
+h1{font-family:Georgia,'Times New Roman',serif;font-size:26px;line-height:1.15;font-weight:800;margin:4px 0 2px;letter-spacing:-.01em}
+.meta{font-size:13.5px;color:var(--color-ink-soft);margin-bottom:14px}
+.card{background:var(--color-paper);border:1px solid var(--color-line);border-radius:22px;padding:16px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px}.card .cap{font-size:12.5px;color:var(--color-ink-soft)}
+.funnel{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;margin:8px 0 10px}
+.funnel div{background:var(--color-primary-soft);border-radius:14px;padding:10px 4px}
+.funnel b{display:block;font-size:22px;font-weight:800}.funnel span{font-size:11.5px;color:var(--color-ink-soft)}
+.arrow{font-size:11px;color:var(--color-ink-soft);text-align:center;display:grid;grid-template-columns:repeat(3,1fr);margin:-4px 12% 8px}
+.tip{background:var(--color-accent-soft);border-radius:14px;padding:10px 12px;font-size:13.5px;line-height:1.4}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:var(--color-paper);border:1px solid var(--color-line);border-radius:18px;padding:12px}
+.tile b{display:block;font-size:22px;font-weight:800}.tile span{font-size:12.5px;color:var(--color-ink-soft)}
+.src{display:grid;grid-template-columns:110px 1fr 40px;gap:8px;align-items:center;font-size:13.5px;margin:7px 0}
+.src .bar{height:10px;background:var(--color-line);border-radius:5px;overflow:hidden}.src .bar i{display:block;height:100%;background:var(--color-primary)}
+.src .n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:12.5px}th{text-align:left;color:var(--color-ink-soft);font-weight:600;padding:5px 3px;border-bottom:1px solid var(--color-line)}
+td{padding:7px 3px;border-bottom:1px solid var(--color-line);font-variant-numeric:tabular-nums}td.n,th.n{text-align:right}
+tr.hl td{background:var(--color-primary-soft)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--color-line-strong);background:var(--color-paper);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:600;color:var(--color-ink)}
+.btn.primary{background:var(--color-primary);color:#fff;border-color:var(--color-primary)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.list{display:flex;flex-direction:column;gap:6px}.li{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:10px 12px;background:var(--color-paper);border:1px solid var(--color-line);border-radius:14px}
+.badge{font-size:11.5px;background:var(--color-primary-soft);color:var(--color-primary);border-radius:8px;padding:2px 7px;font-weight:700}
+</style>
+<div id="mockup-content"><div class="phone"><div class="top">← Moje grupy</div>
+<h1>Wymiana na Żoliborzu</h1><div class="meta">Prowadzisz tę grupę · 3 prowadzących · 46 członków</div>
+<div class="row" style="margin-bottom:12px"><span class="btn primary">＋ Nowe spotkanie</span><span class="btn" data-screen="organizator-statystyki-grupy-telefon" style="outline:2px solid #ff6a0d;outline-offset:2px">📊 Statystyki</span><span class="btn">✏️ Edytuj grupę</span><span class="btn">🔗 Kod dołączenia</span></div>
+<section class="card"><h2>Nadchodzące spotkania</h2><div class="list">
+<div class="li"><span>sob. 10 stycznia · Styczniowa wymiana</span><span class="badge">12 zapisanych</span></div></div></section>
+<section class="card"><h2>Lista obecności · 6 grudnia</h2><div class="cap" style="margin-bottom:8px">22 z 31 obecnych · lista zamknięta</div>
+<span class="btn" data-screen="organizator-statystyki-grupy-telefon">📊 Statystyki tego spotkania →</span></section></div></div>
+  </main>
+
+  <script>
+    // SSE client for live refresh. It must NOT hijack the user's location — during a
+    // multi-screen batch that would repeatedly yank the browser to the newest screen and
+    // make it impossible to browse the gallery. On the gallery/latest we reload in place
+    // (so new cards appear live); on an individual screen we show a dismissible toast so a
+    // reader is never interrupted mid-review.
+    const statusEl = document.getElementById('status');
+    const evtSource = new EventSource('/events');
+    function showRefreshToast() {
+      if (document.getElementById('refresh-toast')) return;
+      const t = document.createElement('button');
+      t.id = 'refresh-toast';
+      t.textContent = '↻ Screens updated — click to refresh';
+      t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;'
+        + 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 13px Inter,sans-serif;'
+        + 'cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+      t.onclick = function(){ window.location.reload(); };
+      document.body.appendChild(t);
+    }
+    evtSource.onmessage = function(e) {
+      if (e.data !== 'refresh') return;
+      if (window.location.pathname === '/' || window.location.pathname === '/latest') {
+        window.location.reload();
+      } else {
+        showRefreshToast();
+      }
+    };
+    evtSource.onopen = function() {
+      statusEl.textContent = 'Connected';
+      statusEl.className = '';
+    };
+    evtSource.onerror = function() {
+      statusEl.textContent = 'Reconnecting...';
+      statusEl.className = 'disconnected';
+    };
+
+    // Annotation overlay rendering
+    const annotations = [{"selector":".btn[data-screen]","text":"kliknij – przejście do ekranu statystyk"}];
+    function renderAnnotations() {
+      const container = document.getElementById('mockup-container');
+      annotations.forEach(function(ann) {
+        if (!ann.selector) return;
+        const target = container.querySelector(ann.selector);
+        if (!target) return;
+        const text = ann.note || ann.text || '';
+        if (!text) return;
+        const rect = target.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const tooltip = document.createElement('div');
+        tooltip.className = 'annotation-tooltip';
+        tooltip.textContent = text;
+        tooltip.style.top = (rect.bottom - containerRect.top + 6) + 'px';
+        tooltip.style.left = (rect.left - containerRect.left) + 'px';
+        container.appendChild(tooltip);
+      });
+    }
+    if (annotations.length > 0) requestAnimationFrame(renderAnnotations);
+
+    // Annotation toggle with localStorage persistence
+    var toggleBtn = document.getElementById('annotation-toggle');
+    var container = document.getElementById('mockup-container');
+    var annotationsVisible = localStorage.getItem('annotations-visible') !== 'false'; // default: true
+    function updateToggle() {
+      if (annotationsVisible) {
+        container.classList.remove('annotations-hidden');
+        toggleBtn.classList.add('active');
+      } else {
+        container.classList.add('annotations-hidden');
+        toggleBtn.classList.remove('active');
+      }
+    }
+    updateToggle();
+    toggleBtn.addEventListener('click', function() {
+      annotationsVisible = !annotationsVisible;
+      localStorage.setItem('annotations-visible', annotationsVisible);
+      updateToggle();
+    });
+
+    // Screen-to-screen navigation: clicking elements with data-screen="slug" navigates to that screen
+    document.getElementById('mockup-container').addEventListener('click', function(e) {
+      var target = e.target.closest('[data-screen]');
+      if (target) {
+        e.preventDefault();
+        window.location.href = '/screen/' + target.getAttribute('data-screen');
+      }
+    });
+  </script>
+</body>
+</html>

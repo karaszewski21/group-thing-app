@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from zoneinfo import ZoneInfoNotFoundError
 
 import pytest
@@ -98,6 +98,24 @@ def test_checkTimezone_zoneMissing_raisesErrorMentioningTzdata(
             clock.check_timezone()
     finally:
         clock.warsaw_zone.cache_clear()
+
+
+@pytest.mark.parametrize(
+    ("day", "start", "end", "hours"),
+    [
+        (date(2026, 3, 29), datetime(2026, 3, 28, 23, 0), datetime(2026, 3, 29, 22, 0), 23),
+        (date(2026, 10, 25), datetime(2026, 10, 24, 22, 0), datetime(2026, 10, 25, 23, 0), 25),
+        (date(2026, 7, 1), datetime(2026, 6, 30, 22, 0), datetime(2026, 7, 1, 22, 0), 24),
+    ],
+)
+def test_dayBoundsUtc_springAutumnAndNormalDay_warsawMidnightsAsNaiveUtc(
+    day: date, start: datetime, end: datetime, hours: int
+) -> None:
+    lower, upper = clock.day_bounds_utc(day)
+
+    assert (lower, upper) == (start, end)
+    assert upper - lower == timedelta(hours=hours)
+    assert lower.tzinfo is None and upper.tzinfo is None
 
 
 def test_fitNotificationMessage_atOrUnderLimit_unchanged() -> None:

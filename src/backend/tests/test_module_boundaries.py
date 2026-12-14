@@ -15,7 +15,12 @@ is imported only by `app/main.py` and the consumer `plans_acl.py` files
 (groups, scenes, pages), which are the only way those modules reach a plan
 limit; outside `infrastructure/` it reaches only `app.core`, `app.db` and
 itself, its `infrastructure/` also `app.organizations`, and it never imports
-`app.groups`, `app.scenes`, `app.pages` or `app.settings`.
+`app.groups`, `app.scenes`, `app.pages` or `app.settings`. `app.analytics` is
+imported only by `app/main.py` and the producer `analytics_acl.py` files
+(auth, users, search, pages); outside `infrastructure/` it reaches only
+`app.core`, `app.db`, `app.config` and itself, and its `infrastructure/`
+reads other contexts through Core table refs, importing no other module
+but the leadership rule `app.groups.infrastructure.membership`.
 Imports are read from the AST, so docstrings and comments that mention a
 module do not count."""
 
@@ -344,6 +349,48 @@ def test_plansCode_importsOnlyAllowedPackages() -> None:
             for module in sorted(_app_imports(path))
             if not any(_matches(module, package) for package in allowed)
             or any(_matches(module, package) for package in _PLANS_FORBIDDEN)
+        )
+
+    assert offenders == []
+
+
+# The full allowlist, written once: the producer ACLs land with their groups.
+_ANALYTICS_IMPORTERS = {
+    "main.py",
+    "auth/infrastructure/analytics_acl.py",
+    "users/infrastructure/analytics_acl.py",
+    "search/infrastructure/analytics_acl.py",
+    "pages/infrastructure/analytics_acl.py",
+}
+_ANALYTICS_ALLOWED = ("app.core", "app.db", "app.config", "app.analytics")
+
+
+def test_analyticsModule_importingModule_mainAndProducerAclsOnly() -> None:
+    root = _APP_ROOT / "analytics"
+    importers = {
+        str(path.relative_to(_APP_ROOT).as_posix())
+        for path in _APP_ROOT.rglob("*.py")
+        if not path.is_relative_to(root)
+        and any(_matches(module, "app.analytics") for module in _app_imports(path))
+    }
+
+    assert "main.py" in importers
+    assert importers <= _ANALYTICS_IMPORTERS
+
+
+def test_analyticsCode_importsOnlyAllowedPackages() -> None:
+    root = _APP_ROOT / "analytics"
+    offenders = []
+    for path in sorted(root.rglob("*.py")):
+        allowed = (
+            (*_ANALYTICS_ALLOWED, "app.groups.infrastructure.membership")
+            if path.is_relative_to(root / "infrastructure")
+            else _ANALYTICS_ALLOWED
+        )
+        offenders.extend(
+            f"{path.relative_to(_APP_ROOT).as_posix()}: {module}"
+            for module in sorted(_app_imports(path))
+            if not any(_matches(module, package) for package in allowed)
         )
 
     assert offenders == []

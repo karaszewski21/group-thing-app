@@ -8,7 +8,7 @@ import { CopyIcon, FamilyIcon, PencilIcon, TrashIcon } from "../../components/sh
 import { useJoinCode } from "../../hooks/useJoinCode";
 import { MY_PLAN_KEY } from "../../hooks/myPlanKey";
 import { useMyPlan } from "../../hooks/useMyPlan";
-import { groupDetailsPath, groupEditPath, groupTermsPath, viewPath } from "../../routing/paths";
+import { groupDetailsPath, groupEditPath, groupStatsPath, groupTermsPath, viewPath } from "../../routing/paths";
 import { usePublicUrl } from "../../lib/usePublicUrl";
 import { formatPrice } from "../../utils/appHelpers";
 import { useAppData } from "../panel/appDataStore";
@@ -22,7 +22,7 @@ const ACTION_ROW = `flex min-h-13 w-full items-center gap-3 rounded-2xl px-3 tex
 const ACTION_ICON = "flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-cream text-ink-soft";
 
 /** The „⋯” sheet of a led group: the join code of a private one, then
- * Edytuj, Uczestnicy i czat, the group's terms, the copy link and Usuń. */
+ * Edytuj, Uczestnicy i czat, Statystyki, the group's terms, the copy link and Usuń. */
 function GroupActionsSheet({
   group,
   onClose,
@@ -66,6 +66,13 @@ function GroupActionsSheet({
             <FamilyIcon />
           </span>
           <span className="flex-1">Uczestnicy i czat grupy</span>
+          <span aria-hidden="true">›</span>
+        </Link>
+        <Link to={groupStatsPath(group.id)} className={ACTION_ROW}>
+          <span aria-hidden="true" className={ACTION_ICON}>
+            📊
+          </span>
+          <span className="flex-1">Statystyki</span>
           <span aria-hidden="true">›</span>
         </Link>
         {termsHref && (

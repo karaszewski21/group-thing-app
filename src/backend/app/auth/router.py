@@ -17,7 +17,7 @@ import secrets
 import uuid
 from typing import Annotated, Any, cast
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -54,6 +54,7 @@ from .google import (
     read_nonce_cookie,
     set_nonce_cookie,
 )
+from .infrastructure.analytics_acl import parse_visit_id, record_event
 from .models import AccountTokenPurpose, User
 from .service import (
     GoogleEmailTaken,
@@ -68,6 +69,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+VisitIdHeader = Annotated[str | None, Header(alias="X-Visit-Id")]
 
 _DUMMY_PASSWORD_HASH = hash_password(secrets.token_urlsafe(16))
 
@@ -95,7 +97,12 @@ class LoginResponse(BaseModel):
 
 
 @router.post("/login", response_model=None)
-async def login(body: LoginRequest, db: DbSession) -> LoginResponse | JSONResponse:
+async def login(
+    body: LoginRequest,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+    x_visit_id: VisitIdHeader = None,
+) -> LoginResponse | JSONResponse:
     profile = (
         await db.execute(select(UserProfile).where(UserProfile.email == body.email))
     ).scalar_one_or_none()
@@ -128,6 +135,13 @@ async def login(body: LoginRequest, db: DbSession) -> LoginResponse | JSONRespon
     permissions = await load_permissions(db, cast(uuid.UUID, user.id))
     token = encode_login_token(
         user.username, permissions, settings.jwt_secret, settings.jwt_expiration_ms
+    )
+    record_event(
+        background_tasks,
+        "login",
+        party_id=cast(UserProfile, profile).party_id,
+        visit_id=parse_visit_id(x_visit_id),
+        props={"method": "EMAIL"},
     )
     return LoginResponse(token=token)
 
@@ -199,6 +213,8 @@ async def google_sign_in(
     request: Request,
     db: DbSession,
     verifier: Annotated[GoogleTokenVerifier, Depends(get_google_verifier)],
+    background_tasks: BackgroundTasks,
+    x_visit_id: VisitIdHeader = None,
 ) -> JSONResponse:
     if not settings.google_login_configured:
         return _google_error(503)
@@ -230,6 +246,13 @@ async def google_sign_in(
     )
     result = GoogleSignInResponse(
         token=token, created=signed_in.created, party_id=signed_in.party_id
+    )
+    record_event(
+        background_tasks,
+        "signup" if signed_in.created else "login",
+        party_id=signed_in.party_id,
+        visit_id=parse_visit_id(x_visit_id),
+        props={"method": "GOOGLE"},
     )
     return _google_json(201 if signed_in.created else 200, result.model_dump(), clear_cookie=True)
 

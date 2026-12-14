@@ -26,6 +26,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
+from app.analytics.application import rollup as analytics_rollup
+from app.analytics.router import admin_router as analytics_admin_router
+from app.analytics.router import ingest_router as analytics_ingest_router
+from app.analytics.router import organizer_router as analytics_organizer_router
 from app.auth.router import router as auth_router
 from app.category.router import router as category_router
 from app.config import settings
@@ -97,6 +101,7 @@ _ATTENDANCE_CLOSE_INTERVAL_MINUTES = 15
 _EMBEDDING_RECONCILE_INTERVAL_MINUTES = 1
 _EMBEDDING_RECONCILE_LIMIT = 300
 _EMAIL_SEND_INTERVAL_SECONDS = 60
+_ANALYTICS_ROLLUP_INTERVAL_MINUTES = 15
 # How long shutdown waits for an in-flight send run, which stops before its
 # next send; below Docker's 10 s default stop timeout (compose sets 25 s).
 _EMAIL_SEND_SHUTDOWN_WAIT_SECONDS = 8.0
@@ -193,6 +198,40 @@ async def _run_email_send() -> None:
         _email_send_in_flight = None
 
 
+async def _run_analytics_rollup() -> None:
+    """One rollup and purge run in its own session (only the purge of raw
+    events past their 60 days while `ANALYTICS_ENABLED` is false); the run
+    commits each day and purge batch itself. One INFO summary line when days were rolled up or
+    events purged (the cohorts alone, recomputed every run, log at DEBUG). A lost
+    race (deadlock or serialization failure) is one WARNING and the next run
+    repeats the work; any other failure is logged once with its traceback
+    and never re-raised, so the job keeps running."""
+    started = time.monotonic()
+    try:
+        async with async_session_factory() as db:
+            result = await analytics_rollup.run_rollup(
+                db, today=clock.local_now().date(), roll_up=settings.analytics_enabled
+            )
+    except DBAPIError as exc:
+        sqlstate = getattr(exc.orig, "sqlstate", None)
+        if sqlstate in TRANSACTION_CONFLICTS:
+            logger.warning("analytics rollup lost a race (%s); retrying next run", sqlstate)
+        else:
+            logger.exception("analytics rollup run failed")
+        return
+    except Exception:
+        logger.exception("analytics rollup run failed")
+        return
+    logger.log(
+        logging.INFO if result.days or result.purged else logging.DEBUG,
+        "analytics rollup: days=%d cohorts=%d purged=%d ms=%d",
+        result.days,
+        result.cohorts,
+        result.purged,
+        (time.monotonic() - started) * 1000,
+    )
+
+
 async def _finish_email_send(timeout: float) -> None:
     """Waits up to `timeout` for a running send batch, never cancelling it;
     the scheduler's shutdown then cancels whatever is still running."""
@@ -270,7 +309,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Starts the 60 s outbox poller as a background task alongside the app
     process, after wiring every vertical's outbox event handlers. Also
     starts the term-end scan, superseded-media sweep and embedding reconcile jobs, and the
-    e-mail send job while `EMAIL_ENABLED=true`, on an
+    e-mail send job while `EMAIL_ENABLED=true` and the analytics job (the
+    rollup while `ANALYTICS_ENABLED=true`, the 60-day purge always), on an
     `AsyncIOScheduler` (APScheduler, interval-based) — the same "started on
     startup, cancelled/shut down on shutdown" lifecycle shape as the outbox
     poller, using APScheduler's own `start`/`shutdown(wait=False)` API
@@ -284,10 +324,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     await _check_wants_contract()
     await _check_similar_schema()
     logger.info(
-        "MODERATION_TEXT_ENABLED=%s MODERATION_IMAGE_ENABLED=%s EMBEDDINGS_ENABLED=%s",
+        "MODERATION_TEXT_ENABLED=%s MODERATION_IMAGE_ENABLED=%s EMBEDDINGS_ENABLED=%s "
+        "ANALYTICS_ENABLED=%s",
         settings.moderation_text_enabled,
         settings.moderation_image_enabled,
         settings.embeddings_enabled,
+        settings.analytics_enabled,
     )
     if settings.legacy_moderation_enabled is not None:
         logger.warning(
@@ -338,6 +380,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             seconds=_EMAIL_SEND_INTERVAL_SECONDS,
             max_instances=1,
         )
+    _term_end_scheduler.add_job(
+        _run_analytics_rollup,
+        "interval",
+        minutes=_ANALYTICS_ROLLUP_INTERVAL_MINUTES,
+        max_instances=1,
+    )
     _term_end_scheduler.start()
 
     yield
@@ -393,6 +441,9 @@ app.include_router(messaging_router)
 app.include_router(messaging_admin_router)
 app.include_router(moderation_router)
 app.include_router(search_router)
+app.include_router(analytics_ingest_router)
+app.include_router(analytics_admin_router)
+app.include_router(analytics_organizer_router)
 app.include_router(wants_router)
 app.include_router(points_router)
 app.include_router(email_router)

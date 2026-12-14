@@ -7,14 +7,17 @@ met at least twice (in the window: met in the last 30 days and at another
 meeting). Items are the FULFILLED GIFT and SWAP reservations (a swap counts
 both legs) of those terms and events, the window by the ledger's
 `occurred_at`. Both reads are `private, no-store` at a statement count
-constant in rows (owner 6, admin 5, each including its `SET LOCAL
-statement_timeout`), a cancelled statement answering 503."""
+constant in rows (owner 7, admin 6 with analytics on, one less each with it
+off, each including its `SET LOCAL statement_timeout`), a cancelled statement
+answering 503. `traffic` is the Organization page's last 90 days to
+yesterday, null while analytics is off or tracking has not begun."""
 
 from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -22,6 +25,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.analytics.models import AnalyticsDaily
+from app.config import settings
 from app.core import clock
 from app.events.models import Event, EventAttendance
 from app.groups import service
@@ -38,6 +43,7 @@ from app.inventory.models import (
     ReservationStatus,
     ReservationType,
 )
+from app.organizations.models import Organization
 from app.pages.infrastructure import groups_acl as pages_groups_acl
 from app.party.models import Party, PartyType
 from app.users.models import UserProfile
@@ -56,10 +62,22 @@ from tests.test_term_item_listings import (
 from tests.test_term_item_listings import _rsvp as _api_rsvp
 
 MINE_URL = "/api/organizations/mine/stats"
-OWNER_STATEMENTS = 6
-ADMIN_STATEMENTS = 5
-STATS_KEYS = {"has_past_meetings", "attendees", "returning", "items_given", "items_swapped"}
+STATEMENTS = {True: (7, 6), False: (6, 5)}
+STATS_KEYS = {
+    "has_past_meetings",
+    "attendees",
+    "returning",
+    "items_given",
+    "items_swapped",
+    "traffic",
+}
 PAIR_KEYS = {"all_time", "last_30_days"}
+TRAFFIC_KEYS = {"page_views_90d", "visits_90d", "sources_90d"}
+
+
+@pytest.fixture
+def analytics_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "analytics_enabled", True)
 
 
 def _admin_url(slug: str) -> str:
@@ -159,13 +177,14 @@ async def test_getMyOrganizationStats_noOrganization404_emptyOrganizationZeroPay
 
     assert missing.status_code == 404
     assert set(body) == STATS_KEYS
-    assert all(set(body[key]) == PAIR_KEYS for key in STATS_KEYS - {"has_past_meetings"})
+    assert all(set(body[key]) == PAIR_KEYS for key in STATS_KEYS - {"has_past_meetings", "traffic"})
     assert body == {
         "has_past_meetings": False,
         "attendees": _pair(0, 0),
         "returning": _pair(0, 0),
         "items_given": _pair(0, 0),
         "items_swapped": _pair(0, 0),
+        "traffic": None,
     }
 
 
@@ -351,14 +370,30 @@ async def _populated_owner(
     return token, slug
 
 
+@pytest.mark.parametrize("enabled", [True, False])
 async def test_organizationStats_adminRouteAndConstantStatementCounts(
-    client: AsyncClient, engine: AsyncEngine, db_session: AsyncSession
+    client: AsyncClient,
+    engine: AsyncEngine,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    enabled: bool,
 ) -> None:
+    monkeypatch.setattr(settings, "analytics_enabled", enabled)
     admin = await _admin(client, db_session, "orgstats.admin@example.com")
     person_token, _ = await _register(client, "GUEST", "orgstats.person@example.com")
     owners = [
         await _populated_owner(client, db_session, f"orgstats-q{count}", count) for count in (1, 3)
     ]
+    if enabled:
+        db_session.add(_tracking_since(100))
+        for index, (_, slug) in enumerate(owners):
+            organization_id = await _organization_id(db_session, slug)
+            for days_ago in range(1, 3 + 4 * index):
+                db_session.add(_traffic_row(organization_id, days_ago, "page_views", 2))
+                db_session.add(
+                    _traffic_row(organization_id, days_ago, "landings", 1, f"zrodlo{days_ago}")
+                )
+        await db_session.commit()
 
     owner_counts: list[int] = []
     admin_counts: list[int] = []
@@ -377,11 +412,128 @@ async def test_organizationStats_adminRouteAndConstantStatementCounts(
     unknown = await client.get(_admin_url("nie-ma-takiej-organizacji"), headers=admin)
 
     assert seen_by_admin.json()["attendees"] == _pair(3, 3)
+    assert (seen_by_admin.json()["traffic"] is not None) is enabled
     assert forbidden.status_code == 403
     assert unknown.status_code == 404
     assert owner_counts[0] == owner_counts[1], owner_counts
     assert admin_counts[0] == admin_counts[1], admin_counts
-    assert (owner_counts[0], admin_counts[0]) == (OWNER_STATEMENTS, ADMIN_STATEMENTS)
+    assert (owner_counts[0], admin_counts[0]) == STATEMENTS[enabled]
+
+
+def _day(days_ago: int) -> date:
+    return clock.local_now().date() - timedelta(days=days_ago)
+
+
+def _tracking_since(days_ago: int) -> AnalyticsDaily:
+    return AnalyticsDaily(
+        day=_day(days_ago),
+        metric="active_users",
+        scope_type="site",
+        scope_id=None,
+        dimension="basis",
+        dim_value="events",
+        value=Decimal(1),
+        created_at=datetime(2026, 1, 1),
+    )
+
+
+def _traffic_row(
+    organization_id: uuid.UUID, days_ago: int, metric: str, value: int, source: str = ""
+) -> AnalyticsDaily:
+    return AnalyticsDaily(
+        day=_day(days_ago),
+        metric=metric,
+        scope_type="organization",
+        scope_id=organization_id,
+        dimension="source" if source else "",
+        dim_value=source,
+        value=Decimal(value),
+        created_at=datetime(2026, 1, 1),
+    )
+
+
+async def _organization_id(db: AsyncSession, slug: str) -> uuid.UUID:
+    organization_id = (
+        await db.execute(select(Organization.id).where(Organization.slug == slug))
+    ).scalar_one()
+    return uuid.UUID(str(organization_id))
+
+
+async def test_organizationStats_traffic_ninetyDaysToYesterdaySourcesFolded(
+    client: AsyncClient, db_session: AsyncSession, analytics_on: None
+) -> None:
+    admin = await _admin(client, db_session, "orgstats.traffic.admin@example.com")
+    token, _, slug = await _owner(client, "orgstats-traffic")
+    _, _, other_slug = await _owner(client, "orgstats-traffic-other")
+    organization_id = await _organization_id(db_session, slug)
+    other_id = await _organization_id(db_session, other_slug)
+    db_session.add(_tracking_since(120))
+    for days_ago, views in ((1, 5), (90, 7), (91, 100), (0, 100)):
+        db_session.add(_traffic_row(organization_id, days_ago, "page_views", views))
+    for days_ago, visits in ((1, 3), (30, 4), (91, 50)):
+        db_session.add(_traffic_row(organization_id, days_ago, "visits", visits))
+    for days_ago, source, visits in (
+        (1, "google.com", 2),
+        (2, "google.com", 2),
+        (1, "bezposrednio", 3),
+        (1, "facebook.com", 2),
+        (1, "rzadkie.pl", 1),
+        (91, "stare.pl", 9),
+    ):
+        db_session.add(_traffic_row(organization_id, days_ago, "landings", visits, source))
+    db_session.add(_traffic_row(other_id, 1, "page_views", 1000))
+    await db_session.commit()
+
+    body = await _stats(client, token)
+    seen_by_admin = await client.get(_admin_url(slug), headers=admin)
+
+    assert set(body["traffic"]) == TRAFFIC_KEYS
+    assert body["traffic"] == {
+        "page_views_90d": 12,
+        "visits_90d": 7,
+        "sources_90d": [
+            {"source": "google.com", "visits": 4},
+            {"source": "bezposrednio", "visits": 3},
+            {"source": "inne", "visits": 3},
+        ],
+    }
+    assert isinstance(body["traffic"]["page_views_90d"], int)
+    assert isinstance(body["traffic"]["visits_90d"], int)
+    assert all(isinstance(row["visits"], int) for row in body["traffic"]["sources_90d"])
+    assert seen_by_admin.status_code == 200, seen_by_admin.text
+    assert seen_by_admin.json() == body
+
+
+@pytest.mark.parametrize("tracked_since", [None, 0])
+async def test_organizationStats_trackingNotBegun_trafficNull(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    analytics_on: None,
+    tracked_since: int | None,
+) -> None:
+    token, _, slug = await _owner(client, f"orgstats-untracked-{tracked_since}")
+    organization_id = await _organization_id(db_session, slug)
+    if tracked_since is not None:
+        db_session.add(_tracking_since(tracked_since))
+    db_session.add(_traffic_row(organization_id, 1, "page_views", 5))
+    await db_session.commit()
+
+    body = await _stats(client, token)
+
+    assert set(body) == STATS_KEYS
+    assert body["traffic"] is None
+
+
+async def test_organizationStats_trackedWithoutRows_zeroTraffic(
+    client: AsyncClient, db_session: AsyncSession, analytics_on: None
+) -> None:
+    token, _, _ = await _owner(client, "orgstats-quiet")
+    db_session.add(_tracking_since(10))
+    await db_session.commit()
+
+    body = await _stats(client, token)
+
+    assert body["traffic"] == {"page_views_90d": 0, "visits_90d": 0, "sources_90d": []}
 
 
 async def test_getMyOrganizationStats_windowAcrossDst_boundsOnWarsawClock(

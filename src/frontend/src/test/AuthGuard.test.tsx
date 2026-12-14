@@ -1,7 +1,6 @@
 import { screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthGuard } from "../auth/AuthGuard";
-import { homePath } from "../auth/homePath";
 import { replaceDocument } from "../routing/documentNavigation";
 import { PublicHostContext } from "../routing/publicHostContext";
 import { parsePublicHost } from "../routing/subdomains";
@@ -83,16 +82,5 @@ describe("AuthGuard requireAuth={false} with Organization subdomains", () => {
   ])("ignores returnTo=%s and goes to the role's home", (returnTo) => {
     renderOnApex(`/login?returnTo=${encodeURIComponent(returnTo)}`);
     expect(replaceDocument).toHaveBeenCalledExactlyOnceWith("/");
-  });
-});
-
-describe("homePath", () => {
-  it.each([
-    [["ADMIN"], "/admin/products"],
-    [["EDIT", "PLUGIN_MANAGEMENT"], "/admin/products"],
-    [["EDIT"], "/"],
-    [[], "/"],
-  ])("permissions %j land on %s", (permissions, expected) => {
-    expect(homePath(permissions)).toBe(expected);
   });
 });

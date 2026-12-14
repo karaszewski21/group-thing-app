@@ -6,6 +6,7 @@ export function isCurrentAdminPath(pathname: string, to: string): boolean {
 /** The page's name in the phone top bar: the deepest nav entry the path is under. */
 export function adminSectionTitle(pathname: string): string {
   const titles: [string, string][] = [
+    ["/admin/analytics", "Analityka"],
     ["/admin/products", "Rzeczy"],
     ["/admin/categories", "Kategorie"],
     ["/admin/photos", "Zdjęcia"],

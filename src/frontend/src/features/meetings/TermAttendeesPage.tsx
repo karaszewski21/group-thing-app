@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useAppParams } from "../../routing/navigation";
+import { groupStatsPath } from "../../routing/paths";
 import type { GroupResponse, TermAttendanceResponse, TermAttendeeResponse } from "../../api/groups";
 import type { TermResponse } from "../../api/terms";
 import { Switch } from "../../components/shared/appComponents";
@@ -183,6 +184,14 @@ function AttendanceContent({
           </ul>
         </div>
       )}
+      <Link
+        to={`${groupStatsPath(group.id)}#term-${term.id}`}
+        className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line-strong bg-paper px-3 text-[14px] font-semibold text-ink hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+      >
+        <span aria-hidden="true">📊</span>
+        Statystyki tego spotkania
+        <span aria-hidden="true">→</span>
+      </Link>
       {presenceError && (
         <p role="alert" className="mt-2 text-[12.5px] font-semibold text-danger">
           {presenceError}

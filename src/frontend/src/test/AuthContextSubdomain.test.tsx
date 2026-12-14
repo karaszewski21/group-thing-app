@@ -1,4 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getMyProfile } from "../api/people";
 import { AuthProvider, useAuth } from "../auth/AuthContext";
@@ -17,6 +18,18 @@ function LogoutButton() {
       Wyloguj
     </button>
   );
+}
+
+type Auth = ReturnType<typeof useAuth>;
+
+let auth: Auth | null = null;
+
+function AuthProbe() {
+  const value = useAuth();
+  useLayoutEffect(() => {
+    auth = value;
+  });
+  return null;
 }
 
 function logoutOn(publicHost: PublicHost): string {
@@ -53,5 +66,28 @@ describe("AuthProvider logout", () => {
     ["the feature off", { config: DISABLED_PUBLIC_HOST, currentLabel: null }],
   ])("stays on the same host on %s", (_label, publicHost: PublicHost) => {
     expect(logoutOn(publicHost)).toBe("/login");
+  });
+});
+
+describe("AuthProvider raw auth fetches", () => {
+  it.each<[string, (value: Auth) => Promise<unknown>, string]>([
+    ["login", (value) => value.login("ania@example.pl", "secret"), "/api/auth/login"],
+    ["register", (value) => value.register({ email: "ania@example.pl", password: "secret" }), "/api/auth/register"],
+    ["Google", (value) => value.loginWithGoogle("credential"), "/api/auth/google"],
+  ])("sends the visit id with the %s request", async (_label, call, url) => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ message: "nie" }), { status: 400 }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithRoute(
+      <AuthProvider initialSession={null}>
+        <AuthProbe />
+      </AuthProvider>,
+      { url: "/login", pattern: "/login" },
+    );
+
+    await expect(call(auth as Auth)).rejects.toBeDefined();
+
+    const [calledUrl, init] = fetchMock.mock.calls.at(-1) as [string, RequestInit];
+    expect(calledUrl).toBe(url);
+    expect((init.headers as Record<string, string>)["X-Visit-Id"]).toMatch(/^[0-9a-f-]{36}$/);
   });
 });

@@ -6,7 +6,7 @@ import uuid
 from datetime import date
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth_deps import OptionalPrincipal
@@ -16,6 +16,7 @@ from app.db import get_db
 from app.storage.service import ObjectStorage, get_storage
 
 from ..application import search as search_service
+from ..infrastructure.analytics_acl import parse_visit_id, phrase_storable, record_event
 from ..infrastructure.groups_acl import ExchangeMode, VisibilityScope
 from ..infrastructure.inventory_acl import ItemCondition
 from ..schemas import SearchPage
@@ -47,6 +48,7 @@ async def search(
     storage: Storage,
     pagination: SearchPagination,
     response: Response,
+    background_tasks: BackgroundTasks,
     q: Annotated[str, Query(max_length=100)] = "",
     mode: search_service.SearchMode = "items",
     scope: Literal["mine", "all"] = "all",
@@ -58,6 +60,7 @@ async def search(
     locality: Annotated[str | None, Query(pattern=r"^\d{7}$")] = None,
     radius: Annotated[int | None, Query(ge=0, le=MAX_RADIUS_KM)] = None,
     principal: OptionalPrincipal = None,
+    x_visit_id: Annotated[str | None, Header(alias="X-Visit-Id")] = None,
 ) -> SearchPage:
     """Unauthenticated — matched by the `GET ^/api/public/.*$` PUBLIC row in
     `AUTHORIZATION_MATRIX`; a valid token personalises the results. 400 for
@@ -66,7 +69,9 @@ async def search(
     `MAX_SEARCH_PAGE`, a filter of the other mode, `date_to` before
     `date_from`, an unknown category or locality, or a `radius` (km around
     `locality`, in both modes) without a locality. A guest
-    always searches everywhere."""
+    always searches everywhere. A first page with a phrase is recorded as an
+    anonymous `search` analytics event, the phrase kept only when
+    `phrase_storable` allows it."""
     page = await search_service.search(
         db,
         principal,
@@ -85,5 +90,17 @@ async def search(
         pagination,
         storage,
     )
+    phrase = q.strip()
+    if pagination.page == 1 and len(phrase) >= 2:
+        props: dict[str, object] = {"mode": mode, "total": page.total}
+        if phrase_storable(phrase):
+            props["phrase"] = phrase
+        record_event(
+            background_tasks,
+            "search",
+            party_id=None,
+            visit_id=parse_visit_id(x_visit_id),
+            props=props,
+        )
     set_personalised_cache_headers(response, principal)
     return page

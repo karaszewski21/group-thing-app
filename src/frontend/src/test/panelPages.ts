@@ -15,6 +15,7 @@ import FamilyNewPage from "../app/(public)/(panel)/family/new/page";
 import GroupsPage from "../app/(public)/(panel)/groups/page";
 import GroupsGroupIdPage from "../app/(public)/(panel)/groups/[groupId]/page";
 import GroupsGroupIdEditPage from "../app/(public)/(panel)/groups/[groupId]/edit/page";
+import GroupsGroupIdStatsPage from "../app/(public)/(panel)/groups/[groupId]/stats/page";
 import GroupsNewPage from "../app/(public)/(panel)/groups/new/page";
 import HomePage from "../app/(public)/(panel)/home/page";
 import ItemsPage from "../app/(public)/(panel)/items/page";
@@ -64,6 +65,7 @@ export const PANEL_PAGES: Record<string, ComponentType> = {
   "/groups": GroupsPage,
   "/groups/:groupId": GroupsGroupIdPage,
   "/groups/:groupId/edit": GroupsGroupIdEditPage,
+  "/groups/:groupId/stats": GroupsGroupIdStatsPage,
   "/groups/new": GroupsNewPage,
   "/home": HomePage,
   "/items": ItemsPage,

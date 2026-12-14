@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feature Specification — Analityka zachowań użytkowników (gooo.pl)</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+/* extensions */
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+header .meta { color:var(--dim); font-size:12.5px; }
+.tldr { border-left:4px solid var(--accent); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+@media (max-width:760px){ .grid2,.grid3 { grid-template-columns:1fr; } }
+.grid2 > .card, .grid3 > .card { margin:0; }
+.stage h3 { margin:0 0 6px; font-size:15px; }
+.stage .cond { font-size:12.5px; color:var(--dim); margin-top:8px; }
+.toc { font-size:13px; margin:8px 0 4px; }
+pre { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:12px 14px; overflow-x:auto; font-size:12.5px; line-height:1.45; }
+.scope-in { border-top:3px solid var(--ok); } .scope-out { border-top:3px solid var(--crit); }
+.small { font-size:12.5px; color:var(--dim); }
+h3 { font-size:14.5px; margin:18px 0 6px; }
+ul.tight { margin:6px 0; padding-left:20px; } ul.tight li { margin:2px 0; }
+.e1 { background:var(--ok-soft); color:var(--ok); } .e2 { background:var(--info-soft); color:var(--info); }
+.e3 { background:var(--warn-soft); color:var(--warn); }
+.budget { display:flex; gap:10px; flex-wrap:wrap; }
+.budget div { flex:1; min-width:140px; background:var(--accent-soft); border-radius:8px; padding:8px 12px; }
+.budget b { font-size:18px; display:block; }
+ol.flow { padding-left:20px; } ol.flow li { margin:4px 0; }
+</style>
+</head>
+<body>
+
+<nav class="crumbs">
+  <a href="alternatives.html">Design alternatives</a>
+  <a href="design-decisions.html">Design decisions</a>
+  <span class="here">Feature specification</span>
+  <a href="feature-spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Feature Specification</span>
+  <h1>Analityka zachowań użytkowników (gooo.pl)</h1>
+  <div class="meta">Product design · 2026-12-13 · źródło: <a href="feature-spec.md" target="_blank" rel="noopener">feature-spec.md</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>3</b><span>etapy (E1–E3)</span></div>
+  <div class="tile"><b>3</b><span>nowe tabele</span></div>
+  <div class="tile"><b>3</b><span>nowe wiersze macierzy</span></div>
+  <div class="tile"><b>23</b><span>kryteria akceptacji</span></div>
+  <div class="tile"><b>10</b><span>obszarów poza zakresem</span></div>
+</div>
+
+<section class="card tldr">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <p>In-app <code>app/analytics</code> module on the existing Postgres, delivered in 3 stages. E1: KPI dashboard <code>/admin/analytics</code> built only from existing domain tables, plus a <code>/privacy</code> page and the <code>ANALYTICS_ENABLED</code> flag. E2: cookieless page-view beacon (in-memory visit id) plus server-side login/signup/search, raw events kept 60 days. E3: <code>/groups/{id}/stats</code> for any group leader, and Organization page traffic. A 15-minute catch-up job rolls everything into one <code>analytics_daily</code> table, kept forever, Warsaw days, aggregates only.</p>
+  <div class="grid2">
+    <div>
+      <h3>Key Decisions</h3>
+      <ul class="tight">
+        <li>Three tables: <code>analytics_daily</code> (generic daily facts, plain <code>Base</code>, no FK on scope), <code>analytics_rollup_days</code> (done-day marker + <code>ROLLUP_VERSION</code>), <code>analytics_events</code> (raw, 60 days, no IP/UA, <code>party_id</code> without FK) — no migration per new metric; account deletion unaffected.</li>
+        <li>Ingest <code>POST /api/analytics/events</code> is PUBLIC, always 204, fail-open, with an nginx zone (2 r/s, burst 20, 4 KB), a bot UA filter and a 200-per-visit cap; login/signup/search recorded after the response in a separate session.</li>
+        <li>Funnels: activation per weekly signup cohort (30-day window, from existing data) and visit (same visit only, via <code>X-Visit-Id</code>); search phrases min 3 visits, no digit runs or <code>@</code>; sources under 3 folded into "inne".</li>
+        <li>Pinned statement budgets: admin read 4, group stats 5, Organization stats 7/6 (+1), rollup constant per day; <code>/admin</code> redirects to <code>/admin/analytics</code>.</li>
+        <li>Per-term organizer numbers count reservations and hand-overs (<code>reservations.term_id</code>); listings are not tied to meetings.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Open Questions / Risks</h3>
+      <ul class="tight" style="list-style:none;padding-left:0">
+        <li><span class="sev warning">warning</span>The privacy policy wording (administrator details, legal bases) needs the owner's sign-off; E2 does not start before it.</li>
+        <li><span class="sev info">info</span>An objection to statistics is handled manually in v1 (no in-app opt-out switch).</li>
+        <li><span class="sev info">info</span>Beacon counts are indicative (spoofable within rate limits).</li>
+        <li><span class="sev info">info</span>Visit-based numbers are slightly inflated by reloads and new tabs; cross-day anonymous attribution is impossible by design.</li>
+        <li><span class="sev warning">warning</span>First retention job in the project; the backfill runs about 6.5 h in the background on first enable.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<nav class="toc">Spis treści:
+  <a href="#s1">1. Zakres i wskaźniki</a> ·
+  <a href="#s2">2. Model danych</a> ·
+  <a href="#s3">3. Zbieranie zdarzeń</a> ·
+  <a href="#s4">4. Przeliczanie</a> ·
+  <a href="#s5">5. Panel admina</a> ·
+  <a href="#s6">6. Statystyki organizatora</a> ·
+  <a href="#s7">7. Prywatność i wdrożenie</a> ·
+  <a href="#s8">8. Kryteria i testy</a>
+</nav>
+
+<main>
+
+<!-- ================= 1 ================= -->
+<h2 id="s1">1. Zakres, etapy i katalog wskaźników</h2>
+
+<h3>1.1 Etapy</h3>
+<div class="grid3">
+  <div class="card stage">
+    <span class="badge e1">E1</span>
+    <h3>Wskaźniki z istniejących danych</h3>
+    <ul class="tight">
+      <li>moduł <code>app/analytics</code>, tabela <code>analytics_daily</code> i znacznik przeliczonych dni</li>
+      <li>zadanie przeliczające (tylko dane domenowe)</li>
+      <li><code>GET /api/admin/analytics</code>, strona <code>/admin/analytics</code> (kafelki, lejek aktywacji, rynek)</li>
+      <li>strona <code>/privacy</code>, flaga <code>ANALYTICS_ENABLED</code></li>
+    </ul>
+    <div class="cond">Warunek startu: brak</div>
+  </div>
+  <div class="card stage">
+    <span class="badge e2">E2</span>
+    <h3>Ruch, wyszukiwanie, aktywni</h3>
+    <ul class="tight">
+      <li>tabela <code>analytics_events</code>, <code>POST /api/analytics/events</code>, <code>PageViewTracker</code></li>
+      <li>zapis po stronie serwera (<code>login</code>, <code>signup</code>, <code>search</code>)</li>
+      <li>kasowanie surowych danych po 60 dniach</li>
+      <li>sekcje panelu: ruch, źródła, wyszukiwanie, lejek wizyty, aktywni</li>
+    </ul>
+    <div class="cond">Warunek startu: polityka prywatności opublikowana (E1)</div>
+  </div>
+  <div class="card stage">
+    <span class="badge e3">E3</span>
+    <h3>Statystyki organizatora</h3>
+    <ul class="tight">
+      <li><code>GET /api/groups/{id}/stats</code>, strona <code>/groups/[id]/stats</code></li>
+      <li>linki „Statystyki”</li>
+      <li>wyświetlenia i źródła na <code>/organization/stats</code></li>
+    </ul>
+    <div class="cond">Warunek startu: wyświetlenia z przypisanym obiektem (E2)</div>
+  </div>
+</div>
+<p class="small">Każdy etap da się wdrożyć osobno. Gdy <code>ANALYTICS_ENABLED=false</code>, nic nie jest zbierane ani przeliczane, a panel pokazuje komunikat „Analityka wyłączona”.</p>
+
+<h3>1.2 Słowniczek</h3>
+<div class="card">
+<table>
+  <tr><th style="width:170px">Pojęcie</th><th>Definicja</th></tr>
+  <tr><td><b>Dzień</b></td><td>Doba kalendarzowa w strefie Europe/Warsaw (<code>app.core.clock</code>). Wszystkie sumy dzienne są w czasie warszawskim, a surowe znaczniki czasu w naiwnym UTC, jak w całym projekcie.</td></tr>
+  <tr><td><b>Wizyta</b></td><td>Losowy identyfikator UUID generowany w pamięci strony przy pierwszym załadowaniu dokumentu. Kończy się przy pełnym przeładowaniu, zamknięciu karty albo w nowej karcie. Nic nie trafia do cookies ani storage.</td></tr>
+  <tr><td><b>Wejście</b></td><td>Pierwsze wyświetlenie strony w wizycie (<code>landing=true</code>).</td></tr>
+  <tr><td><b>Źródło</b></td><td>Domena strony odsyłającej (<code>document.referrer</code>, tylko host, bez <code>www.</code>), albo <code>utm_source</code>, jeśli jest w adresie wejścia. Bez obu wartości źródło to <code>bezposrednio</code>. Odesłania z własnej domeny i subdomen gooo nie są źródłem.</td></tr>
+  <tr><td><b>Aktywny użytkownik (dzień)</b></td><td>Osoba zalogowana (<code>party_id</code>), która danego dnia miała co najmniej jedno wyświetlenie strony albo zdarzenie <code>login</code>. W E1, zanim są wyświetlenia, wskaźnik zastępczy to osoby z dowolnym zapisem domenowym tego dnia (rzecz, rezerwacja, zapis na spotkanie, wiadomość). Panel podpisuje go wtedy „aktywni (wg działań)”.</td></tr>
+  <tr><td><b>Przekazanie</b></td><td>Rezerwacja w statusie <code>FULFILLED</code>. Czas przekazania to <code>reservations.reserved_at</code> → <code>occurred_at</code> transakcji magazynowej powiązanej przez <code>inventory_entries.reservation_id</code>.</td></tr>
+</table>
+</div>
+
+<h3>1.3 Katalog wskaźników</h3>
+<p class="small">Kody wskaźników są stałymi w <code>app/analytics/domain/metrics.py</code> (rejestr i test, że każdy kod jest obsłużony przez przeliczenie i odczyt).</p>
+
+<details class="card" open>
+<summary>Wzrost</summary>
+<table>
+  <tr><th>Kod</th><th>Etykieta (PL)</th><th>Definicja</th><th>Źródło</th><th>Etap</th></tr>
+  <tr><td><code>signups</code></td><td>Rejestracje</td><td>nowe <code>user_profiles</code> z <code>account_user_id IS NOT NULL</code> (konta z loginem)</td><td>domena</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>signups</code> × wymiar <code>method</code></td><td>…e-mail / Google</td><td><code>GOOGLE</code>, jeśli konto ma <code>user_identities</code> utworzone w ciągu 1 min od rejestracji, w przeciwnym razie <code>EMAIL</code></td><td>domena</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>email_verified</code></td><td>Potwierdzone e-maile</td><td><code>email_verified_at</code> w danym dniu</td><td>domena</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>active_users</code></td><td>Aktywni (dzień)</td><td>definicja z 1.2</td><td>domena (E1) / zdarzenia (E2)</td><td><span class="badge e1">E1</span>/<span class="badge e2">E2</span></td></tr>
+  <tr><td><code>active_users_7d</code></td><td>Aktywni (7 dni)</td><td>liczba różnych osób aktywnych w oknie 7 dni kończącym się danym dniem</td><td>j.w.</td><td><span class="badge e1">E1</span>/<span class="badge e2">E2</span></td></tr>
+  <tr><td><code>active_users_30d</code></td><td>Aktywni (30 dni)</td><td>j.w., okno 30 dni</td><td>j.w.</td><td><span class="badge e1">E1</span>/<span class="badge e2">E2</span></td></tr>
+  <tr><td><code>visits</code></td><td>Wizyty</td><td>liczba różnych <code>visit_id</code> z wejściem danego dnia</td><td>zdarzenia</td><td><span class="badge e2">E2</span></td></tr>
+  <tr><td><code>page_views</code></td><td>Wyświetlenia</td><td>liczba zdarzeń <code>page_view</code></td><td>zdarzenia</td><td><span class="badge e2">E2</span></td></tr>
+  <tr><td><code>returning_users_30d</code></td><td>Powracający</td><td>aktywni danego dnia, którzy byli też aktywni w poprzednich 30 dniach (bez dnia bieżącego)</td><td>j.w.</td><td><span class="badge e2">E2</span></td></tr>
+</table>
+</details>
+
+<details class="card" open>
+<summary>Rynek wymian</summary>
+<table>
+  <tr><th>Kod</th><th>Etykieta</th><th>Definicja</th><th>Etap</th></tr>
+  <tr><td><code>items_added</code></td><td>Dodane rzeczy</td><td><code>inventory_items.added_at</code> w danym dniu</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>items_listed</code> × <code>mode</code></td><td>Wystawione</td><td>nowe wiersze <code>item_listing_preferences</code> (GIFT/SWAP/POINTS/LEND)</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>reservations_created</code> × <code>type</code></td><td>Rezerwacje</td><td><code>reservations.reserved_at</code> w danym dniu (dla SWAP liczymy jedną wymianę, czyli pomijamy drugą nogę z <code>paired_reservation_id</code> wskazującym na wcześniejszą rezerwację)</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>swap_proposals</code></td><td>Propozycje wymiany</td><td>nowe <code>swap_proposals</code></td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>handovers</code> × <code>type</code></td><td>Przekazania</td><td>rezerwacje, które w danym dniu przeszły do <code>FULFILLED</code> (data transakcji magazynowej)</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>reservations_cancelled</code></td><td>Anulowane</td><td>rezerwacje <code>CANCELLED</code> (data <code>updated_at</code>, przybliżenie)</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>handover_hours_p50</code></td><td>Mediana czasu przekazania (h)</td><td>mediana godzin od rezerwacji do przekazania dla przekazań z danego dnia</td><td><span class="badge e1">E1</span></td></tr>
+</table>
+</details>
+
+<details class="card" open>
+<summary>Społeczność</summary>
+<table>
+  <tr><th>Kod</th><th>Etykieta</th><th>Definicja</th><th>Etap</th></tr>
+  <tr><td><code>rsvps</code></td><td>Zapisy na spotkania</td><td>nowe <code>term_attendances</code> (bez wycofanych tego samego dnia)</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>attended</code></td><td>Obecni</td><td><code>present_marked_at</code> w dniu spotkania</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>event_signups</code></td><td>Zapisy na wydarzenia</td><td>nowe <code>event_attendances</code></td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>wants_created</code></td><td>Nowe „Szukam”</td><td>nowe <code>wants</code></td><td><span class="badge e1">E1</span></td></tr>
+</table>
+</details>
+
+<details class="card" open>
+<summary>Lejki</summary>
+<table>
+  <tr><th>Kod</th><th>Kroki</th><th>Jednostka</th><th>Etap</th></tr>
+  <tr><td><code>funnel_activation</code></td><td>rejestracja → pierwsza dodana rzecz → pierwsza wystawiona → pierwsza rezerwacja jako biorący → pierwsze przekazanie (dowolna strona)</td><td>kohorta tygodnia rejestracji, każdy krok w ciągu 30 dni od rejestracji</td><td><span class="badge e1">E1</span></td></tr>
+  <tr><td><code>funnel_visit</code></td><td>wejście → wyświetlenie strony rzeczy, spotkania lub wydarzenia → otwarcie rejestracji/logowania (<code>/login</code>) → rejestracja</td><td>wizyta (ta sama)</td><td><span class="badge e2">E2</span></td></tr>
+</table>
+</details>
+
+<details class="card" open>
+<summary>Ruch i wyszukiwanie (E2)</summary>
+<table>
+  <tr><th>Kod</th><th>Wymiar</th><th>Uwagi</th></tr>
+  <tr><td><code>landings</code></td><td><code>source</code></td><td>źródła wejść, poniżej 3 wizyt dziennie trafiają do <code>inne</code> dopiero przy odczycie (sumy trzymamy pełne)</td></tr>
+  <tr><td><code>landings</code></td><td><code>utm_campaign</code></td><td>tylko gdy podane</td></tr>
+  <tr><td><code>page_views</code></td><td><code>route</code></td><td>wzorzec trasy, np. <code>/[slug]/product/[id]</code>, nigdy konkretny adres</td></tr>
+  <tr><td><code>searches</code></td><td>—</td><td>liczba wyszukiwań z frazą (≥ 2 znaki)</td></tr>
+  <tr><td><code>searches_zero</code></td><td>—</td><td>wyszukiwania z wynikiem 0</td></tr>
+  <tr><td><code>search_phrase</code></td><td><code>phrase</code></td><td>fraza po <code>fold_pl</code>. Zapisywana do sum tylko, gdy wpisało ją ≥ 3 różne wizyty w danym dniu, nie zawiera ciągu ≥ 3 cyfr ani <code>@</code> i ma ≤ 60 znaków</td></tr>
+  <tr><td><code>search_phrase_zero</code></td><td><code>phrase</code></td><td>j.w., tylko wyszukiwania bez wyników</td></tr>
+</table>
+</details>
+
+<div class="card">
+  <b>Zakres organizatora (E3).</b> Te same tabele, z <code>scope_type</code> = <code>group</code> / <code>term</code> / <code>event</code> / <code>organization</code>:
+  <code>page_views</code>, <code>visits</code>, <code>landings × source</code> (dla wyświetleń stron danego obiektu), <code>rsvps</code>, <code>attended</code>, <code>reservations_created</code>, <code>handovers</code> (rezerwacje z <code>term_id</code> danego spotkania; wystawienia nie są powiązane ze spotkaniem).
+</div>
+
+<h3>1.4 W zakresie vs poza zakresem (świadomie)</h3>
+<div class="grid2">
+  <div class="card scope-in">
+    <b>W zakresie</b>
+    <ul class="tight">
+      <li>E1: panel KPI z danych domenowych, lejek aktywacji, rynek, <code>/privacy</code>, flaga</li>
+      <li>E2: wyświetlenia stron (bez cookies), <code>login</code>/<code>signup</code>/<code>search</code>, ruch, źródła, wyszukiwanie, lejek wizyty, aktywni</li>
+      <li>E3: statystyki grupy dla prowadzącego, ruch strony Organizacji</li>
+    </ul>
+  </div>
+  <div class="card scope-out">
+    <b>Poza zakresem</b>
+    <ul class="tight">
+      <li>Kliknięcia w interfejsie (otwarcie okna, porzucenie formularza)</li>
+      <li>Panel „Szukam” (dopasowania)</li>
+      <li>Punkty</li>
+      <li>Wiadomości</li>
+      <li>Skuteczność e-maili</li>
+      <li>Eksport CSV</li>
+      <li>Zgoda i trwały identyfikator</li>
+      <li>Nagrania sesji</li>
+      <li>Oś czasu konkretnej osoby</li>
+      <li>Dane na żywo</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ================= 2 ================= -->
+<h2 id="s2">2. Model danych</h2>
+
+<h3>2.1 Moduł <code>src/backend/app/analytics/</code></h3>
+<pre>analytics/
+  models.py            # 3 tabele poniżej
+  schemas.py           # odpowiedzi API (Pydantic)
+  domain/metrics.py    # rejestr kodów wskaźników, wymiarów, zakresów
+  domain/privacy.py    # reguły fraz (min. 3, cyfry, @, długość), progi "inne"
+  application/ingest.py     # przyjęcie zdarzeń z przeglądarki (E2)
+  application/record.py     # record_event() dla zapisów serwerowych (E2)
+  application/rollup.py     # przeliczanie dnia + kasowanie (E1/E2)
+  application/reads.py      # odczyty admina i organizatora
+  infrastructure/*_acl.py   # odczyt tabel innych modułów (Core table refs)
+  router/admin.py, router/ingest.py, router/organizer.py</pre>
+<p class="small">Moduł dopisujemy do <code>MODULES</code> w <code>tests/test_module_boundaries.py</code>. Moduły-producenci (<code>auth</code>, <code>users</code>, <code>search</code>) wołają <code>record_event</code> wyłącznie przez własny <code>infrastructure/analytics_acl.py</code>, z wpisem na liście dozwolonych importerów (wzorzec <code>_POINTS_IMPORTERS</code>).</p>
+
+<div class="grid3">
+  <div class="card"><span class="badge e1">E1</span> <b><code>analytics_daily</code></b><br><span class="small">sumy dzienne, trzymane na zawsze</span></div>
+  <div class="card"><span class="badge e1">E1</span> <b><code>analytics_rollup_days</code></b><br><span class="small">które dni są przeliczone</span></div>
+  <div class="card"><span class="badge e2">E2</span> <b><code>analytics_events</code></b><br><span class="small">surowe zdarzenia, trzymane 60 dni</span></div>
+</div>
+
+<details class="card" open>
+<summary>2.2 Tabela <code>analytics_daily</code> (E1)</summary>
+<table>
+  <tr><th>Kolumna</th><th>Typ</th><th>Uwagi</th></tr>
+  <tr><td><code>id</code></td><td>UUID PK</td><td><code>gen_random_uuid()</code>, <code>pk_analytics_daily</code></td></tr>
+  <tr><td><code>day</code></td><td><code>DATE</code> NOT NULL</td><td>dzień warszawski</td></tr>
+  <tr><td><code>metric</code></td><td><code>VARCHAR(48)</code> NOT NULL</td><td>kod z rejestru</td></tr>
+  <tr><td><code>scope_type</code></td><td><code>VARCHAR(16)</code> NOT NULL</td><td><code>site</code> / <code>organization</code> / <code>group</code> / <code>term</code> / <code>event</code></td></tr>
+  <tr><td><code>scope_id</code></td><td>UUID NULL</td><td>NULL tylko dla <code>site</code></td></tr>
+  <tr><td><code>dimension</code></td><td><code>VARCHAR(24)</code> NOT NULL DEFAULT <code>''</code></td><td>np. <code>source</code>, <code>route</code>, <code>phrase</code>, <code>mode</code>, <code>type</code>, <code>method</code>, <code>step</code>, <code>cohort</code></td></tr>
+  <tr><td><code>dim_value</code></td><td><code>VARCHAR(120)</code> NOT NULL DEFAULT <code>''</code></td><td>wartość wymiaru, np. <code>facebook.com</code>, <code>GIFT</code></td></tr>
+  <tr><td><code>value</code></td><td><code>NUMERIC(14,2)</code> NOT NULL</td><td>liczba albo mediana (godziny)</td></tr>
+  <tr><td><code>created_at</code></td><td><code>TIMESTAMP</code> NOT NULL</td><td>naiwne UTC</td></tr>
+</table>
+<h3>Ograniczenia</h3>
+<ul class="tight">
+  <li><code>uq_analytics_daily_key</code> UNIQUE (<code>day</code>, <code>metric</code>, <code>scope_type</code>, <code>scope_id</code>, <code>dimension</code>, <code>dim_value</code>) <b>NULLS NOT DISTINCT</b> (PG 15+, mamy 18).</li>
+  <li><code>ck_analytics_daily_scope</code>: <code>(scope_type = 'site') = (scope_id IS NULL)</code>.</li>
+  <li><code>ck_analytics_daily_scope_type</code>: <code>scope_type IN (...)</code>.</li>
+  <li>Indeks <code>ix_analytics_daily_scope_metric_day</code> (<code>scope_type</code>, <code>scope_id</code>, <code>metric</code>, <code>day</code>) do odczytów zakresu organizatora.</li>
+</ul>
+<p>Brak <code>updated_at</code> i wersjonowania: wiersze dnia są kasowane i wstawiane od nowa w jednej transakcji, nigdy edytowane. To świadomy wyjątek od <code>BaseEntity</code>, model na zwykłym <code>Base</code>, opisany w docstringu jak inne wyjątki w <code>models.md</code>. Brak FK do <code>scope_id</code>: wiersze historyczne mają przetrwać skasowanie grupy, spotkania czy wydarzenia, więc to luźny wskaźnik.</p>
+<p><b>Kohorty lejka aktywacji:</b> <code>metric='funnel_activation'</code>, <code>day</code> = poniedziałek tygodnia rejestracji, <code>dimension='step'</code>, <code>dim_value</code> ∈ <code>signup</code>, <code>first_item</code>, <code>first_listing</code>, <code>first_reservation</code>, <code>first_handover</code>, a <code>value</code> = liczba osób z kohorty, które doszły do kroku w 30 dni.</p>
+<p><b>Lejek wizyty (E2):</b> <code>metric='funnel_visit'</code>, <code>day</code> = dzień, <code>dimension='step'</code>, <code>dim_value</code> ∈ <code>landing</code>, <code>content_view</code>, <code>auth_view</code>, <code>signup</code>.</p>
+<p><b>Szacunek rozmiaru:</b> około 40 wskaźników × (1 + wymiary) × 365 dni to mniej niż 100 tys. wierszy rocznie dla <code>site</code>. Zakresy organizatora dokładają około 10 wierszy na aktywną grupę lub spotkanie dziennie, i tylko w dni z ruchem.</p>
+</details>
+
+<details class="card">
+<summary>2.3 Tabela <code>analytics_rollup_days</code> (E1)</summary>
+<table>
+  <tr><th>Kolumna</th><th>Typ</th><th>Uwagi</th></tr>
+  <tr><td><code>day</code></td><td><code>DATE</code> PK</td><td><code>pk_analytics_rollup_days</code></td></tr>
+  <tr><td><code>computed_at</code></td><td><code>TIMESTAMP</code> NOT NULL</td><td>kiedy ostatnio przeliczono</td></tr>
+  <tr><td><code>version</code></td><td><code>SMALLINT</code> NOT NULL</td><td>wersja logiki przeliczania (<code>ROLLUP_VERSION</code> w kodzie). Podbicie wersji przelicza od nowa dni, dla których surowe dane jeszcze istnieją</td></tr>
+</table>
+</details>
+
+<details class="card">
+<summary>2.4 Tabela <code>analytics_events</code> (E2)</summary>
+<table>
+  <tr><th>Kolumna</th><th>Typ</th><th>Uwagi</th></tr>
+  <tr><td><code>id</code></td><td>UUID PK</td><td><code>pk_analytics_events</code></td></tr>
+  <tr><td><code>occurred_at</code></td><td><code>TIMESTAMP</code> NOT NULL</td><td>naiwne UTC, czas serwera przy przyjęciu</td></tr>
+  <tr><td><code>name</code></td><td><code>VARCHAR(16)</code> NOT NULL</td><td><code>page_view</code> / <code>login</code> / <code>signup</code> / <code>search</code>. Ograniczenie <code>ck_analytics_events_name</code></td></tr>
+  <tr><td><code>visit_id</code></td><td>UUID NULL</td><td>z przeglądarki (<code>X-Visit-Id</code>), NULL gdy brak</td></tr>
+  <tr><td><code>party_id</code></td><td>UUID NULL</td><td>zalogowany. <b>Bez FK</b>: usunięcie konta nie może być blokowane przez analitykę, a wiersze i tak znikają po 60 dniach</td></tr>
+  <tr><td><code>route</code></td><td><code>VARCHAR(120)</code> NULL</td><td>wzorzec trasy (tylko <code>page_view</code>)</td></tr>
+  <tr><td><code>entity_type</code></td><td><code>VARCHAR(16)</code> NULL</td><td><code>item</code> / <code>term</code> / <code>group</code> / <code>event</code> / <code>organization</code> / <code>party</code></td></tr>
+  <tr><td><code>entity_id</code></td><td>UUID NULL</td><td>razem z <code>entity_type</code> (<code>ck_analytics_events_entity</code>: oba albo żaden)</td></tr>
+  <tr><td><code>landing</code></td><td><code>BOOLEAN</code> NOT NULL DEFAULT false</td><td>wejście</td></tr>
+  <tr><td><code>source</code></td><td><code>VARCHAR(120)</code> NULL</td><td>tylko przy <code>landing</code></td></tr>
+  <tr><td><code>utm_source</code>, <code>utm_medium</code>, <code>utm_campaign</code></td><td><code>VARCHAR(80)</code> NULL</td><td>tylko przy <code>landing</code></td></tr>
+  <tr><td><code>props</code></td><td><code>JSONB</code> NULL</td><td>z listy dozwolonych pól: <code>search</code> → <code>{"phrase": str (≤ 60 znaków, surowa), "mode": "items"/"events", "total": int}</code>; <code>signup</code> i <code>login</code> → <code>{"method": "EMAIL"/"GOOGLE"}</code></td></tr>
+</table>
+<p>Indeksy: <code>ix_analytics_events_occurred_at</code> (przeliczanie po dniu i kasowanie). Innych nie dajemy, bo przeliczanie czyta całe dni sekwencyjnie.</p>
+<p><span class="sev info">info</span><b>Czego tabela nigdy nie zawiera:</b> adresu IP, user-agenta, pełnego adresu z parametrami, nazwy użytkownika, e-maila, tokenu. User-agent sprawdzamy tylko w pamięci przy przyjęciu zdarzenia, żeby odsiać boty, i nie zapisujemy go.</p>
+<p><b>Szacunek rozmiaru:</b> 1 000 osób × około 15 zdarzeń daje około 15 tys. wierszy dziennie i około 900 tys. przy 60 dniach. To około 200–300 MB z indeksem, czyli akceptowalnie dla limitu 512 MB RAM Postgresa, bo tabela jest czytana sekwencyjnie raz na dobę.</p>
+</details>
+
+<details class="card">
+<summary>2.5 Migracje</summary>
+<ul class="tight">
+  <li><b>E1:</b> jedna rewizja z <code>analytics_daily</code> i <code>analytics_rollup_days</code> (pierwszy wolny numer, dziś 0126). Brak blokad na istniejących tabelach. Downgrade usuwa obie tabele.</li>
+  <li><b>E2:</b> osobna rewizja z <code>analytics_events</code>. Downgrade usuwa ją bez strażnika, bo dane są tymczasowe.</li>
+  <li>Obie mają test downgrade → upgrade head, zgodnie ze standardem migracji.</li>
+  <li>Usunięcie konta (gdy powstanie) nie musi niczego robić z analityką: brak FK, <code>party_id</code> znika po 60 dniach, a sumy nie zawierają osób.</li>
+</ul>
+</details>
+
+<!-- ================= 3 ================= -->
+<h2 id="s3">3. Zbieranie zdarzeń <span class="badge e2">E2</span></h2>
+
+<div class="grid2">
+<div class="card">
+<h3 style="margin-top:0">3.1 Przeglądarka: <code>PageViewTracker</code></h3>
+<b>Pliki</b>
+<ul class="tight">
+  <li><code>src/frontend/src/features/analytics/visit.ts</code>: <code>getVisitId()</code> zwraca UUID z modułowej zmiennej, generowany leniwie przez <code>crypto.randomUUID()</code>. Nie korzysta ze storage ani cookies.</li>
+  <li><code>src/frontend/src/features/analytics/routeTemplate.ts</code>: czysta funkcja <code>classifyRoute(internalPath) → {route, entityType, entityId} | null</code>, testowana tabelą (<code>it.each</code>).</li>
+  <li><code>src/frontend/src/features/analytics/PageViewTracker.tsx</code>: komponent bez widoku (<code>return null</code>), montowany w <code>app/providers.tsx</code> obok <code>&lt;NavigationTracker /&gt;</code>, wewnątrz <code>AuthProvider</code>.</li>
+  <li><code>src/frontend/src/api/analytics.ts</code>: <code>sendPageView(payload)</code>, wywołanie imperatywne. To ten sam udokumentowany wyjątek co Google nonce: nie jest zapytaniem TanStack, nie może być cache'owane ani ponawiane.</li>
+</ul>
+<b>Kiedy wysyłamy</b>
+<ul class="tight">
+  <li>W <code>useEffect</code> zależnym od <code>usePathname()</code>. Zmiana samych parametrów adresu, np. filtrów wyszukiwarki, nie jest nowym wyświetleniem.</li>
+  <li>Ścieżkę normalizujemy przez <code>internalPathname()</code> z <code>routing/subdomains.ts</code>, żeby <code>&lt;slug&gt;.gooo.pl/items</code> liczyło się jak <code>/&lt;slug&gt;/items</code>.</li>
+  <li>Pomijamy ścieżki <code>/admin*</code> i <code>/plugins*</code>.</li>
+  <li>Pomijamy, gdy <code>navigator.webdriver === true</code>.</li>
+  <li>Pierwsze wysłane wyświetlenie w życiu modułu ma <code>landing=true</code>.</li>
+</ul>
+</div>
+<div class="card">
+<h3 style="margin-top:0">Treść żądania</h3>
+<p class="small"><code>POST /api/analytics/events</code> (<code>fetch</code> z <code>keepalive: true</code>, nagłówek <code>Authorization: Bearer</code>, jeśli jest sesja, oraz <code>X-Visit-Id</code>):</p>
+<pre>{
+  "name": "page_view",
+  "visit_id": "uuid",
+  "route": "/[slug]/group/[id]/term/[id]",
+  "entity_type": "term",          // albo null
+  "entity_id": "uuid",            // albo null
+  "entity_slug": null,            // tylko dla organization
+  "landing": true,
+  "referrer": "https://m.facebook.com/...",   // tylko przy landing; serwer zostawia sam host
+  "utm_source": "fb", "utm_medium": "post", "utm_campaign": "grudzien"  // tylko przy landing, gdy są w adresie
+}</pre>
+<p class="small">Błędy wysyłki są cicho ignorowane: bez ponowień, bez komunikatu i bez wpływu na stronę.</p>
+</div>
+</div>
+
+<details class="card">
+<summary><code>classifyRoute</code> — mapowanie tras z <code>src/app</code></summary>
+<table>
+  <tr><th>Ścieżka wewnętrzna</th><th><code>route</code></th><th><code>entity</code></th></tr>
+  <tr><td><code>/</code>, <code>/home</code></td><td><code>/</code></td><td>–</td></tr>
+  <tr><td><code>/search</code></td><td><code>/search</code></td><td>–</td></tr>
+  <tr><td><code>/login</code></td><td><code>/login</code></td><td>–</td></tr>
+  <tr><td><code>/{slug}/product/{id}</code></td><td><code>/[slug]/product/[id]</code></td><td><code>item</code>, id</td></tr>
+  <tr><td><code>/{slug}/group/{gid}/term/{tid}</code></td><td><code>/[slug]/group/[id]/term/[id]</code></td><td><code>term</code>, tid</td></tr>
+  <tr><td><code>/{slug}/group/{gid}</code> (+ <code>/terms</code>)</td><td><code>/[slug]/group/[id]</code></td><td><code>group</code>, gid</td></tr>
+  <tr><td><code>/{slug}/event/{id}</code></td><td><code>/[slug]/event/[id]</code></td><td><code>event</code>, id</td></tr>
+  <tr><td><code>/{slug}</code> (+ <code>/items</code>, <code>/meetings</code>, <code>/groups</code>)</td><td><code>/[slug]</code>, <code>/[slug]/items</code>…</td><td><code>organization</code> (gdy slug nie jest UUID) albo <code>party</code> (gdy jest UUID). <code>entity_id</code> dla organizacji uzupełnia serwer na podstawie slugu</td></tr>
+  <tr><td>pozostałe</td><td colspan="2">segmenty z <code>RESERVED_SLUGS</code> zostają dosłownie, UUID-y zamieniane na <code>[id]</code>, pierwszy niezarezerwowany segment na <code>[slug]</code></td></tr>
+</table>
+<p class="small">Dla organizacji przeglądarka wysyła <code>entity_type: "organization"</code> i <code>entity_slug</code>, a serwer zamienia slug na id przez ACL organizacji. Nieznany slug oznacza <code>entity</code> = null.</p>
+</details>
+
+<details class="card" open>
+<summary>3.2 Serwer: przyjęcie zdarzeń <code>POST /api/analytics/events</code></summary>
+<table>
+  <tr><th style="width:150px">Aspekt</th><th>Zasada</th></tr>
+  <tr><td><b>Router</b></td><td><code>app/analytics/router/ingest.py</code>. Trasa <b>PUBLIC</b> z nowym wierszem macierzy (<code>(_methods("POST"), r"^/api/analytics/events$", "PUBLIC")</code>, z komentarzem uzasadniającym, że pomiar musi działać dla gości), umieszczonym przed wierszem <code>AUTHENTICATED</code>. Do testu macierzy dochodzi wpis na liście publicznych POST-ów.</td></tr>
+  <tr><td><b>Tożsamość</b></td><td>Opcjonalny principal z nagłówka Bearer (jak <code>OptionalPrincipal</code> na trasach publicznych). Nieważny lub wygasły token oznacza anonima, nigdy 401. <code>party_id</code> ustalamy przez <code>analytics/infrastructure/users_acl.py</code> (1 zapytanie).</td></tr>
+  <tr><td><b>Walidacja (Pydantic)</b></td><td><code>name == "page_view"</code>. Poprawne UUID-y. <code>route</code> ≤ 120 znaków i pasuje do <code>^/[a-z0-9\[\]/_-]*$</code>. <code>entity_type</code> z listy; <code>entity_slug</code> ≤ 64 znaki i tylko przy <code>entity_type="organization"</code> (wtedy <code>entity_id</code> jest null i serwer ustala je po slugu). Pola UTM ≤ 80 znaków, bez znaków sterujących. <code>referrer</code> ≤ 500 znaków, z którego zostaje host bez <code>www.</code>, a host własnej domeny (<code>APP_PUBLIC_BASE_URL</code> i subdomeny) daje <code>source=null</code>. Źródło to <code>utm_source</code>, jeśli jest, w przeciwnym razie host. Błąd walidacji zwraca 400, jak w całym projekcie.</td></tr>
+  <tr><td><b>Odrzucanie botów</b> (bez zapisu, 204)</td><td>User-agent pasujący do <code>BOT_UA_PATTERN</code> (<code>bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|python-requests|curl|wget</code>, bez rozróżniania wielkości liter) albo pusty. Limit 200 zdarzeń na <code>visit_id</code> w ciągu procesu: słownik w pamięci z czyszczeniem co godzinę, wzorzec <code>send_limiter</code>.</td></tr>
+  <tr><td><b>Zapis</b></td><td>Jeden <code>INSERT</code> w transakcji żądania. Każdy błąd bazy jest łapany: jeden <code>logger.warning("analytics ingest failed: %s", typ)</code> i 204. Odpowiedź jest zawsze <b>204 No Content</b> z <code>Cache-Control: no-store</code>. Gdy <code>ANALYTICS_ENABLED=false</code>, też 204 bez zapisu, żeby w konsoli przeglądarki nie było błędów.</td></tr>
+  <tr><td><b>nginx</b></td><td>Nowa strefa <code>analytics_events</code> w <code>src/frontend/nginx.conf</code> (<code>limit_req_zone $binary_remote_addr zone=analytics_events:10m rate=2r/s;</code>) i blok w <code>nginx/locations.conf</code> przed <code>location /api/</code> (poniżej). Przeglądarka ignoruje 429.</td></tr>
+</table>
+<pre>location = /api/analytics/events {
+    limit_req zone=analytics_events burst=20 nodelay;
+    limit_req_status 429;
+    limit_req_log_level info;
+    error_page 429 @too_many_requests;
+    client_max_body_size 4k;
+    proxy_pass http://backend:8080;
+}</pre>
+</details>
+
+<details class="card" open>
+<summary>3.3 Serwer: zdarzenia <code>login</code>, <code>signup</code>, <code>search</code></summary>
+<p><b><code>record_event(name, *, party_id, visit_id, props)</code></b> w <code>app/analytics/application/record.py</code>:</p>
+<ul class="tight">
+  <li>Wołane przez producentów przez ich <code>infrastructure/analytics_acl.py</code>.</li>
+  <li>Planuje zapis <b>po wysłaniu odpowiedzi</b> (<code>fastapi.BackgroundTasks</code>) we <b>własnej sesji</b> (<code>async_session_factory()</code>), z limitem 2 s (<code>SET LOCAL statement_timeout = '2s'</code>).</li>
+  <li>Każdy wyjątek daje jeden <code>logger.warning</code> i nic więcej. Transakcja użytkownika jest już zatwierdzona i nie ma żadnego związku z zapisem analityki.</li>
+  <li>Gdy flaga jest wyłączona, nic nie robi.</li>
+  <li><code>visit_id</code> producent bierze z nagłówka <code>X-Visit-Id</code>. Nieprawidłowy UUID daje <code>None</code>.</li>
+</ul>
+<table>
+  <tr><th>Producent</th><th>Miejsce</th><th>Zdarzenie</th><th><code>props</code></th></tr>
+  <tr><td><code>POST /api/auth/login</code> (<code>auth/router.py</code>)</td><td>po udanym zalogowaniu</td><td><code>login</code></td><td><code>{"method": "EMAIL"}</code></td></tr>
+  <tr><td><code>POST /api/auth/google</code></td><td>200 (istniejące konto)</td><td><code>login</code></td><td><code>{"method": "GOOGLE"}</code></td></tr>
+  <tr><td><code>POST /api/auth/google</code></td><td>201 (<code>created=true</code>)</td><td><code>signup</code></td><td><code>{"method": "GOOGLE"}</code></td></tr>
+  <tr><td><code>POST /api/auth/register</code> (<code>users/router.py</code>)</td><td>po rejestracji</td><td><code>signup</code></td><td><code>{"method": "EMAIL"}</code></td></tr>
+  <tr><td><code>GET /api/public/search</code> (<code>search/router/search.py</code>)</td><td>po udanym wyszukiwaniu, tylko gdy <code>q</code> po złożeniu ma ≥ 2 znaki i <code>page == 1</code> (bez dublowania przy przewijaniu stron wyników)</td><td><code>search</code></td><td><code>{"phrase": q.strip()[:60], "mode": …, "total": wynik.total}</code></td></tr>
+</table>
+<p class="small">Frazy składamy (<code>fold_pl</code>) dopiero w SQL przy przeliczaniu (sekcja 4), tą samą funkcją bazy co wyszukiwarka i <code>categories.path_text</code>, więc nie potrzeba kopii w Pythonie ani testu parytetu.</p>
+<p><b>Frontend dokłada <code>X-Visit-Id</code>:</b> w <code>api/client.ts</code> do każdego żądania oraz w trzech bezpośrednich <code>fetch</code> w <code>auth/AuthContext.tsx</code> (login, rejestracja, Google). Dzięki temu rejestracja trafia do tej samej wizyty co wcześniejsze wyświetlenia, a lejek wizyty działa, mimo że po rejestracji strona przeładowuje się w całości.</p>
+</details>
+
+<div class="card">
+<h3 style="margin-top:0">3.4 Gwarancje</h3>
+<ul class="tight">
+  <li><span class="pass">✓</span> Zapis analityki nigdy nie zmienia kodu odpowiedzi ani treści akcji użytkownika.</li>
+  <li><span class="pass">✓</span> Narzut na żądanie przyjęcia zdarzenia to 1–2 zapytania. Na login, rejestrację i wyszukiwanie dochodzi zero zapytań przed odpowiedzią.</li>
+  <li><span class="pass">✓</span> Wyszukiwarka nadal ma swój stały budżet zapytań (testy liczące zapytania się nie zmieniają, bo zapis jest po odpowiedzi i w osobnej sesji).</li>
+</ul>
+</div>
+
+<!-- ================= 4 ================= -->
+<h2 id="s4">4. Przeliczanie, lejki i kasowanie starych danych</h2>
+<div class="card"><span class="sev info">info</span>Korekty po weryfikacji kodu: wystawienie rzeczy (<code>item_listing_preferences</code>) nie jest powiązane ze spotkaniem, więc dla spotkania liczymy rzeczy zarezerwowane i przekazane (<code>reservations.term_id</code>), a nie „wystawione na spotkaniu”. Frazy wyszukiwania składamy <code>fold_pl()</code> w SQL.</div>
+
+<div class="card">
+<h3 style="margin-top:0">4.1 Zadanie <code>_run_analytics_rollup</code></h3>
+<ul class="tight">
+  <li>Rejestrowane w lifespan <code>main.py</code> obok innych: <code>add_job(_run_analytics_rollup, "interval", minutes=_ANALYTICS_ROLLUP_INTERVAL_MINUTES, max_instances=1)</code>, gdzie stała wynosi 15. Uruchamiane tylko przy <code>settings.analytics_enabled</code>.</li>
+  <li>Opakowanie w standardowym wzorcu: własna sesja <code>async_session_factory()</code>, <code>DBAPIError</code> z <code>TRANSACTION_CONFLICTS</code> daje WARNING, inne błędy dają <code>logger.exception</code>, nigdy <code>raise</code>.</li>
+  <li>Logika w <code>app/analytics/application/rollup.py::run_rollup(db, *, today)</code>. <code>today = clock.local_now().date()</code>. Funkcja jest testowana bezpośrednio, bez schedulera.</li>
+</ul>
+<b>Przebieg jednego uruchomienia</b>
+<ol class="flow">
+  <li><code>SELECT pg_try_advisory_xact_lock(ANALYTICS_ROLLUP_LOCK)</code>. Gdy zwróci <code>false</code>, koniec, bo inna instancja już przelicza.</li>
+  <li><b>Dni do zrobienia:</b> od <code>start_day</code> do <code>today - 1</code>, dla których brak wiersza w <code>analytics_rollup_days</code> albo <code>version &lt; ROLLUP_VERSION</code>. <code>start_day</code> to data warszawska najstarszego <code>user_profiles.created_at</code>, co przy pierwszym uruchomieniu E1 daje backfill całej historii. Najstarsze najpierw, najwyżej <b><code>MAX_DAYS_PER_RUN = 14</code></b> dni na uruchomienie, więc backfill rozkłada się na kolejne kwadranse i nie blokuje bazy.</li>
+  <li><b>Każdy dzień w osobnej transakcji</b> z <code>SET LOCAL statement_timeout = '30s'</code>:
+    <ul class="tight">
+      <li><code>DELETE FROM analytics_daily WHERE day = :d AND metric = ANY(:computed)</code> dla wszystkich zakresów.</li>
+      <li>Seria <code>INSERT … SELECT</code> (jedna instrukcja na grupę wskaźników, liczba instrukcji stała i niezależna od liczby wierszy).</li>
+      <li>Upsert w <code>analytics_rollup_days(day, computed_at, version)</code>.</li>
+      <li>Commit.</li>
+      <li><code>:computed</code> to wskaźniki domenowe zawsze, a wskaźniki ze zdarzeń <b>tylko gdy dzień jest w zasięgu surowych danych</b> (<code>d &gt;= today - RAW_RETENTION_DAYS</code>). Dzięki temu przeliczenie starego dnia po zmianie wersji nie kasuje jego historycznych liczb ruchu.</li>
+    </ul></li>
+  <li><b>Lejek aktywacji:</b> po dniach, raz na uruchomienie, w osobnej transakcji przeliczamy kohorty z <b>ostatnich 6 tygodni</b> (<code>day</code> = poniedziałek, okno 30 dni jeszcze może się zmieniać). Starsze kohorty są zamrożone.</li>
+  <li><b>Kasowanie surowych danych</b> (E2), w osobnych krótkich transakcjach (pętla do 20 partii na uruchomienie; <code>:cutoff</code> = początek warszawskiego dnia <code>today - 60</code> w UTC; wzorzec <code>media/service.py::sweep_superseded_media</code>):
+<pre>DELETE FROM analytics_events
+WHERE id IN (SELECT id FROM analytics_events
+             WHERE occurred_at &lt; :cutoff
+             ORDER BY occurred_at LIMIT 5000
+             FOR UPDATE SKIP LOCKED)</pre></li>
+  <li>Jedna linia logu, tylko gdy coś zrobiono: <code>analytics rollup: days=N cohorts=M purged=K ms=T</code>.</li>
+</ol>
+<p class="small"><b>Granice dnia:</b> dzień <code>d</code> to przedział UTC <code>[start, end)</code> obliczony z północy warszawskiej przez <code>app.core.clock</code>, z uwzględnieniem zmiany czasu. Wszystkie zapytania filtrują <code>occurred_at</code>, <code>created_at</code>, <code>reserved_at</code> itd. w tym przedziale.</p>
+</div>
+
+<details class="card">
+<summary>4.2 Źródła wskaźników domenowych (ACL, Core table refs)</summary>
+<table>
+  <tr><th>ACL w <code>app/analytics/infrastructure/</code></th><th>Tabele</th><th>Wskaźniki</th></tr>
+  <tr><td><code>users_acl.py</code></td><td><code>user_profiles</code>, <code>user_identities</code></td><td><code>signups</code> (+<code>method</code>), <code>email_verified</code>, mapowanie username → party</td></tr>
+  <tr><td><code>inventory_acl.py</code></td><td><code>inventory_items</code>, <code>reservations</code>, <code>inventory_transactions</code>, <code>inventory_entries</code>, <code>users</code> (user→party)</td><td><code>items_added</code>, <code>reservations_created</code>, <code>reservations_cancelled</code>, <code>handovers</code>, <code>handover_hours_p50</code>, kroki lejka</td></tr>
+  <tr><td><code>groups_acl.py</code></td><td><code>item_listing_preferences</code>, <code>swap_proposals</code>, <code>term_attendances</code>, <code>terms</code>, <code>groups</code></td><td><code>items_listed</code>, <code>swap_proposals</code>, <code>rsvps</code>, <code>attended</code>, mapowanie term → group</td></tr>
+  <tr><td><code>events_acl.py</code></td><td><code>event_attendances</code></td><td><code>event_signups</code></td></tr>
+  <tr><td><code>wants_acl.py</code></td><td><code>wants</code></td><td><code>wants_created</code></td></tr>
+  <tr><td><code>messaging_acl.py</code></td><td><code>messages</code></td><td>tylko do zastępczego „aktywni (wg działań)”</td></tr>
+  <tr><td><code>organizations_acl.py</code></td><td><code>organizations</code></td><td>slug → id, właściciel</td></tr>
+</table>
+<h3>Ważne szczegóły</h3>
+<ul class="tight">
+  <li><code>reservations.reserved_by_user_id</code> i <code>giver_user_id</code> wskazują na <code>users.id</code>, a nie na party. Mapowanie na <code>party_id</code> idzie przez <code>user_profiles.account_user_id</code>.</li>
+  <li><code>handovers</code>: rezerwacja jest <code>FULFILLED</code>, a dzień to <code>inventory_transactions.occurred_at</code> transakcji połączonej przez <code>inventory_entries.reservation_id</code> (indeks z migracji 0123). Jedna wymiana SWAP to dwie nogi, więc liczymy wymianę raz: nogę bez <code>paired_reservation_id</code> albo tę z mniejszym <code>id</code>.</li>
+  <li><code>handover_hours_p50</code>: <code>percentile_cont(0.5)</code> z <code>(occurred_at - reserved_at)</code> w godzinach.</li>
+</ul>
+</details>
+
+<details class="card">
+<summary>4.3 Wskaźniki ze zdarzeń (E2)</summary>
+<p>Wszystko w SQL nad <code>analytics_events</code> z danego dnia:</p>
+<ul class="tight">
+  <li><code>page_views</code> (site, oraz <code>× route</code>), <code>visits</code> (<code>COUNT(DISTINCT visit_id)</code> dla wierszy z <code>landing</code>).</li>
+  <li><code>landings × source</code> i <code>landings × utm_campaign</code>.</li>
+  <li><code>active_users</code>: <code>COUNT(DISTINCT party_id)</code> z <code>page_view</code> i <code>login</code>.</li>
+  <li><code>active_users_7d</code> i <code>_30d</code>: <code>COUNT(DISTINCT party_id)</code> w oknie kończącym się dniem <code>d</code>. Okno 30 dni mieści się w 60 dniach surowych danych.</li>
+  <li><code>returning_users_30d</code>: aktywni w <code>d</code>, którzy byli też aktywni w <code>[d-30, d-1]</code>.</li>
+  <li><code>searches</code>, <code>searches_zero</code>.</li>
+  <li><code>search_phrase</code> i <code>search_phrase_zero</code>: <code>fold_pl(props-&gt;&gt;'phrase')</code>, grupowanie po frazie, <code>HAVING COUNT(DISTINCT visit_id) &gt;= 3</code>, z odrzuceniem fraz z <code>~ '[0-9]{3}'</code> albo <code>@</code> albo dłuższych niż 60 znaków. Do sum trafia tylko 50 najczęstszych fraz dziennie w każdym z dwóch wskaźników.</li>
+  <li><code>funnel_visit</code>: dla wizyt z wejściem danego dnia liczymy wizyty, które miały: <code>landing</code> (wszystkie) → wyświetlenie z <code>entity_type IN ('item','term','event','group')</code> → wyświetlenie <code>route='/login'</code> → zdarzenie <code>signup</code> z tym samym <code>visit_id</code>. Kroki są „co najmniej raz w wizycie”, bez wymogu kolejności, co jest prostsze i wystarcza przy pojedynczych wizytach.</li>
+</ul>
+<p>W E1, zanim istnieje tabela zdarzeń, <code>active_users*</code> liczymy zastępczo z zapisów domenowych: dodane rzeczy; rezerwacje (biorący i dający); zapisy na spotkania i wydarzenia; wiadomości (<code>messages</code>, autor); nowe „Szukam”.</p>
+<p>Rodzaj źródła zapisujemy w wymiarze <code>dimension='basis'</code> z wartością <code>actions</code> albo <code>events</code>, a panel pokazuje właściwy podpis.</p>
+</details>
+
+<details class="card">
+<summary>4.4 Lejek aktywacji (kohorty)</summary>
+<p>Kohorta to osoby z <code>signups</code> w tygodniu od poniedziałku do niedzieli (warszawskim). Dla każdej osoby sprawdzamy, czy w ciągu <b>30 dni od własnej rejestracji</b> doszła do kolejnego kroku:</p>
+<table>
+  <tr><th>Krok</th><th>Warunek</th></tr>
+  <tr><td><code>signup</code></td><td>wszyscy z kohorty</td></tr>
+  <tr><td><code>first_item</code></td><td>ma <code>inventory_items</code> z <code>added_at</code> w oknie (właściciel = jej inwentarz osobisty)</td></tr>
+  <tr><td><code>first_listing</code></td><td>ma <code>item_listing_preferences</code> utworzone w oknie</td></tr>
+  <tr><td><code>first_reservation</code></td><td>ma <code>reservations</code> jako <code>reserved_by</code> w oknie (jako biorący)</td></tr>
+  <tr><td><code>first_handover</code></td><td>ma przekazanie (jako biorący albo dający) w oknie</td></tr>
+</table>
+<p class="small">Kroki są niezależne: liczymy osoby, które spełniły dany warunek, a nie ścieżkę ściśle po kolei. Panel pokazuje procent względem <code>signup</code>. Kohorty tygodnia bieżącego i niepełnego okna mają w panelu dopisek „w toku”.</p>
+</details>
+
+<details class="card">
+<summary>4.5 Zakresy organizatora (E3, to samo zadanie)</summary>
+<ul class="tight">
+  <li>Wyświetlenia z <code>entity_type</code> <code>term</code>, <code>group</code>, <code>event</code>, <code>organization</code> dają <code>page_views</code>, <code>visits</code> i <code>landings × source</code> dla <code>scope_type</code> równego temu typowi i <code>scope_id = entity_id</code>.</li>
+  <li>Dodatkowo <b>wyświetlenia spotkania liczą się też do jego grupy</b> (<code>terms.circle_group_id</code>), żeby grupa widziała łączny ruch.</li>
+  <li>Domenowe wskaźniki dla <code>scope_type='term'</code>: <code>rsvps</code>, <code>attended</code>, <code>reservations_created</code> i <code>handovers</code> z <code>reservations.term_id</code>.</li>
+  <li>Domenowe wskaźniki dla <code>scope_type='group'</code> to suma po spotkaniach grupy z danego dnia oraz <code>returning_attendees</code>: obecni, którzy byli obecni na wcześniejszym spotkaniu tej grupy.</li>
+  <li>Dla <code>scope_type='event'</code>: <code>event_signups</code> i <code>handovers</code> z <code>reservations.event_id</code>.</li>
+  <li>Zapisujemy tylko niezerowe wiersze.</li>
+</ul>
+</details>
+
+<details class="card">
+<summary>4.6 Wydajność i odporność</summary>
+<ul class="tight">
+  <li>Stała liczba instrukcji na dzień, około 25 w E1 i około 40 w E2, przypięta testem z <code>count_queries</code>, niezależna od liczby wierszy.</li>
+  <li>Przy 15 tys. zdarzeń dziennie dzień przelicza się w ułamku sekundy. Backfill roku historii domenowej to około 26 uruchomień po 14 dni, czyli około 6,5 godziny w tle.</li>
+  <li>Restart w połowie jest bezpieczny: niedokończony dzień nie ma wiersza w <code>analytics_rollup_days</code>, więc zostanie przeliczony ponownie.</li>
+  <li>Zmiana logiki wymaga podbicia <code>ROLLUP_VERSION</code>. Dni w zasięgu surowych danych przeliczają się w całości, starsze tylko w części domenowej.</li>
+</ul>
+</details>
+
+<!-- ================= 5 ================= -->
+<h2 id="s5">5. Panel admina <span class="badge e1">E1</span> <span class="badge e2">rozbudowa w E2</span></h2>
+
+<div class="card">
+<h3 style="margin-top:0">5.1 API <code>GET /api/admin/analytics?period=30</code></h3>
+<table>
+  <tr><th style="width:150px">Aspekt</th><th>Zasada</th></tr>
+  <tr><td><b>Router</b></td><td><code>app/analytics/router/admin.py</code>, <code>prefix="/api/admin/analytics"</code>, <code>AdminPrincipal = Depends(require_any("ADMIN"))</code>. Nowy wiersz macierzy <code>(_methods("GET"), r"^/api/admin/analytics$", ("ADMIN",))</code> z kolejnym numerem, wśród innych wierszy <code>/api/admin</code>. Router dołączamy w <code>main.py</code> przed <code>system_router</code>.</td></tr>
+  <tr><td><b>Parametr</b></td><td><code>period</code> ∈ {7, 30, 90}, domyślnie 30. Inna wartość daje 400 „Okres musi wynosić 7, 30 albo 90 dni.”</td></tr>
+  <tr><td><b>Okres</b></td><td><code>to = wczoraj</code>, <code>from = to - period + 1</code>, a poprzedni okres to tyle samo dni bezpośrednio wcześniej.</td></tr>
+  <tr><td><b>Nagłówki</b></td><td><code>Cache-Control: private, no-store</code>.</td></tr>
+  <tr><td><b>Odczyt</b></td><td>W <code>application/reads.py::admin_overview</code>, ze wzorcem <code>account_reads._stats_time_limit</code>: <code>SET LOCAL statement_timeout = '5s'</code>, a <code>57014</code> daje 503 „Statystyki chwilowo niedostępne, spróbuj za chwilę.”</td></tr>
+  <tr><td><b>Budżet instrukcji: 4</b></td><td>Przypięty testem <code>count_queries</code> dla 1 i dla 3 dni danych:
+    <ol class="flow" style="margin:4px 0">
+      <li><code>SET LOCAL</code>,</li>
+      <li>wiersze <code>analytics_daily</code> dla <code>scope_type='site'</code> z <code>day ∈ [prev_from, to]</code>,</li>
+      <li>kohorty <code>funnel_activation</code> z ostatnich 8 tygodni,</li>
+      <li><code>max(computed_at)</code> i liczba dni w <code>analytics_rollup_days</code> (stan backfillu).</li>
+    </ol>Złożenie w odpowiedź robimy w Pythonie.</td></tr>
+</table>
+
+<details>
+<summary>Odpowiedź (<code>schemas.py</code>, dokładny zestaw kluczy sprawdzany testem)</summary>
+<pre>{
+  "enabled": true,
+  "period": {"days": 30, "from": "2026-11-13", "to": "2026-12-12",
+             "previous_from": "2026-10-14", "previous_to": "2026-11-12"},
+  "computed_at": "2026-12-13T02:15:00",
+  "backfill": {"done_days": 412, "total_days": 412},
+  "active_basis": "events",
+  "kpis": [
+    {"code": "visits", "value": 8123, "previous": 7010, "delta_pct": 15.9,
+     "better": "up", "series": [{"day": "2026-11-13", "value": 240}]}
+  ],
+  "funnel_activation": [
+    {"week_start": "2026-11-02", "in_progress": false,
+     "steps": {"signup": 41, "first_item": 19, "first_listing": 15,
+               "first_reservation": 9, "first_handover": 6}}
+  ],
+  "funnel_visit": {"current": {"landing": 6120, "content_view": 3900, "auth_view": 410, "signup": 52},
+                   "previous": {"landing": 5300, "content_view": 3300, "auth_view": 360, "signup": 41}},
+  "market": {
+    "series": [{"day": "2026-11-13", "listed": 30, "reserved": 12, "handovers": 9}],
+    "by_mode": {"GIFT": {"listed": 410, "handovers": 150}, "SWAP": {"listed": 0, "handovers": 0}, "POINTS": {"listed": 0, "handovers": 0}}
+  },
+  "traffic": {
+    "top_routes": [{"route": "/[slug]/product/[id]", "views": 3100, "previous": 2800}],
+    "top_sources": [{"source": "facebook.com", "visits": 1900, "previous": 1500}],
+    "campaigns": [{"campaign": "grudzien", "visits": 120}]
+  },
+  "search": {"total": 2210, "zero": 340,
+             "top": [{"phrase": "wozek", "count": 41}],
+             "top_zero": [{"phrase": "rower dzieciecy 20", "count": 9}]}
+}</pre>
+</details>
+
+<h3>Zasady składania odpowiedzi</h3>
+<ul class="tight">
+  <li><b>KPI</b> (kolejność i etykiety w rejestrze <code>domain/metrics.py</code>): <code>visits</code>, <code>signups</code>, <code>active_users_7d</code>, <code>items_listed</code>, <code>reservations_created</code>, <code>handovers</code>, <code>handover_hours_p50</code>, <code>reservations_cancelled</code>.</li>
+  <li><b>Wartości:</b> wskaźniki-liczniki są sumą z okresu. <code>active_users_7d</code> i <code>_30d</code> to wartość z ostatniego dnia okresu. <code>handover_hours_p50</code> to średnia z dziennych median ważona liczbą przekazań.</li>
+  <li><b>Zmiana procentowa:</b> <code>delta_pct</code> = <code>null</code>, gdy <code>previous == 0</code>.</li>
+  <li><b>Kierunek „lepiej”:</b> <code>better</code> = <code>down</code> dla <code>handover_hours_p50</code> i <code>reservations_cancelled</code>.</li>
+  <li><b>Krótkie listy:</b> w <code>top_routes</code> i <code>campaigns</code> jest 10 pozycji, w <code>search.top</code> i <code>top_zero</code> 20 (sumy fraz z okresu). W <code>top_sources</code> jest 10 pozycji, a źródła z mniej niż 3 wizytami w okresie łączymy w <code>inne</code>.</li>
+  <li><b>Sekcje E2 przed wdrożeniem:</b> <code>funnel_visit</code>, <code>traffic</code> i <code>search</code> mają wartość <code>null</code>, dopóki nie ma tabeli zdarzeń. Panel wtedy ukrywa te sekcje.</li>
+  <li><b>Wyłączona analityka:</b> przy <code>ANALYTICS_ENABLED=false</code> odpowiedź to <code>{"enabled": false}</code> i reszta pól ma wartość <code>null</code>.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">5.2 Ekran <code>/admin/analytics</code></h3>
+<div class="grid2">
+<div>
+<b>Pliki</b>
+<ul class="tight">
+  <li><code>src/frontend/src/app/admin/(shell)/analytics/page.tsx</code>: jednolinijkowy <code>"use client"</code> z <code>&lt;AnalyticsPage /&gt;</code>.</li>
+  <li><code>src/frontend/src/features/admin/AnalyticsPage.tsx</code>: strona w Chakrze, polskie teksty, stany: ładowanie, błąd, wyłączona, liczymy historię, dane.</li>
+  <li><code>src/frontend/src/api/analytics.ts</code>: <code>getAdminAnalytics(period)</code>.</li>
+  <li><code>src/frontend/src/hooks/useAdminAnalytics.ts</code>: klucz <code>ADMIN_ANALYTICS_KEY = ["admin-analytics"]</code> + <code>period</code>, zwraca <code>{data, loading, error, refetch}</code>.</li>
+  <li><code>src/frontend/src/features/analytics/charts/</code>: <code>Sparkline.tsx</code>, <code>ColumnChart.tsx</code>, <code>FunnelBars.tsx</code> (SVG/CSS, bez biblioteki).</li>
+  <li>Nawigacja: <code>NavItem to="/admin/analytics" label="Analytics"</code> z ikoną <code>BarChart3</code> w <code>Sidebar.tsx</code> i <code>MobileDrawer.tsx</code>, jako pierwsza pozycja admina.</li>
+  <li><b><code>/admin</code> przekierowuje na <code>/admin/analytics</code></b> zamiast <code>/admin/products</code>, żeby poranny przegląd był pierwszą rzeczą po wejściu.</li>
+</ul>
+</div>
+<div>
+<b>Układ od góry</b>
+<ol class="flow">
+  <li><b>Nagłówek:</b> „Analityka” plus przełącznik okresu <code>7 dni | 30 dni | 90 dni</code> (radiogroup) i dopisek „Dane do {to}, przeliczone {computed_at}”. Podczas backfillu widać baner „Liczymy historię: {done} z {total} dni”.</li>
+  <li><b>Kafelki KPI</b> (siatka 2 kolumny na telefonie, 4 na komputerze). Każdy ma etykietę, wartość, strzałkę ▲/▼ z procentem i zielony lub czerwony kolor zależny od <code>better</code>, małą linię trendu (<code>Sparkline</code>) i podpis „vs poprzednie {N} dni”. Pod „Aktywni” jest dopisek „wg działań”, gdy <code>active_basis = actions</code>.</li>
+  <li><b>Lejek aktywacji:</b> paski poziome (<code>FunnelBars</code>) dla sumy 4 ostatnich pełnych kohort, z procentem przejścia między krokami. Krok z największym spadkiem jest wyróżniony („Najwięcej osób odpada tutaj”). Pod spodem jest tabela 8 kohort tygodniowych z procentami, a kohorty „w toku” są oznaczone.</li>
+  <li><span class="badge e2">E2</span> <b>Lejek wizyty:</b> paski: wejścia → treść → logowanie lub rejestracja → rejestracja, bieżący okres obok poprzedniego, z podpisem „liczone w ramach jednej wizyty”.</li>
+  <li><b>Rynek:</b> słupki dzienne (<code>ColumnChart</code>: wystawione, zarezerwowane, przekazane) oraz mała tabela według trybu (oddam, wymienię, za punkty): wystawione i przekazane.</li>
+  <li><span class="badge e2">E2</span> <b>Ruch:</b> dwie tabele obok siebie: „Najczęstsze wejścia” (trasa w ludzkiej nazwie, np. „Strona rzeczy”, z mapy w <code>metrics.ts</code>, plus wyświetlenia i zmiana) i „Skąd przychodzą” (źródło, wizyty, zmiana, z poziomym paskiem w komórce). Pod nimi kampanie UTM, jeśli są.</li>
+  <li><span class="badge e2">E2</span> <b>Wyszukiwanie:</b> liczba wyszukiwań, procent bez wyników, oraz dwie listy: „Najczęściej szukane” i „Szukane bez wyników”. Pod listami jest uwaga „pokazujemy frazy wpisane przez co najmniej 3 osoby”.</li>
+</ol>
+</div>
+</div>
+<p><b>Dostępność:</b> każdy wykres to <code>&lt;figure&gt;</code> z <code>&lt;figcaption&gt;</code>. Dane wykresu są też w ukrytej wizualnie tabeli (<code>sr-only</code>), a sam SVG ma <code>aria-hidden</code>. Kolory spełniają kontrast 4.5:1, a strzałki mają tekst dla czytników („wzrost o 15,9%”). Liczby i daty formatujemy po polsku przez <code>utils/dayjs.ts</code> i <code>Intl.NumberFormat('pl-PL')</code>.</p>
+<p><b>Testy frontu:</b> <code>AnalyticsPage.test.tsx</code>: stany (ładowanie, błąd, wyłączona, backfill, dane, brak sekcji E2), zmiana okresu, wyróżnienie najsłabszego kroku, kierunek koloru dla <code>better=down</code>. Testy wykresów: renderowanie i tabela zastępcza. Typowane fabryki danych bez rzutowania <code>as</code>.</p>
+</div>
+
+<!-- ================= 6 ================= -->
+<h2 id="s6">6. Statystyki organizatora <span class="badge e3">E3</span></h2>
+
+<div class="card">
+<h3 style="margin-top:0">6.1 API <code>GET /api/groups/{group_id}/stats</code></h3>
+<ul class="tight">
+  <li><b>Router:</b> <code>app/analytics/router/organizer.py</code>. Wymaga zalogowania: nowy wiersz macierzy <code>(_methods("GET"), r"^/api/groups/[^/]+/stats$", "READ")</code> z kolejnym numerem, umieszczony <b>przed</b> ogólnymi wierszami <code>/api/groups</code>. Do testu macierzy dochodzą przypadki regresji dla wierszy, przed którymi stoi.</li>
+  <li><b>Kolejność sprawdzeń</b> (zasada „404 przed 403”):
+    <ol class="flow" style="margin:4px 0">
+      <li>Grupa nie istnieje albo jest miękko usunięta: 404 „Nie znaleziono grupy.”</li>
+      <li>Wołający nie jest aktywnym prowadzącym: 403 „Statystyki widzi tylko prowadzący grupę.” Sprawdzamy przez <code>holds_active_leadership</code> z <code>groups/infrastructure/membership.py</code>, udostępnione przez <code>analytics/infrastructure/groups_acl.py</code>, czyli jedną definicję przywództwa w całym projekcie.</li>
+    </ol></li>
+  <li><b>Nagłówki:</b> <code>Cache-Control: private, no-store</code>. Limit czasu 5 s, a <code>57014</code> daje 503, jak w sekcji 5.</li>
+  <li><b>Budżet instrukcji: 5</b>, przypięty testem:
+    <ol class="flow" style="margin:4px 0">
+      <li><code>SET LOCAL</code>,</li>
+      <li>grupa razem ze sprawdzeniem przywództwa,</li>
+      <li>ostatnie 10 minionych spotkań grupy (<code>terms</code> z <code>occurs_on &lt; teraz</code>, malejąco),</li>
+      <li>wiersze <code>analytics_daily</code> dla <code>scope_type='group' AND scope_id=:g</code> oraz <code>scope_type='term' AND scope_id = ANY(:terms)</code> (ostatnie 90 dni i cała historia per spotkanie),</li>
+      <li>suma całej historii grupy (<code>SUM</code> po <code>scope_type='group'</code>).</li>
+    </ol></li>
+</ul>
+<details>
+<summary>Odpowiedź</summary>
+<pre>{
+  "enabled": true,
+  "group": {"id": "uuid", "name": "Wymiana na Żoliborzu"},
+  "computed_at": "2026-12-13T02:15:00",
+  "terms": [
+    {"term_id": "uuid", "occurs_on": "2026-12-06T11:00:00", "title": "Grudniowa wymiana",
+     "views": 214, "visits": 160, "rsvps": 31, "attended": 22,
+     "reserved": 18, "handovers": 14}
+  ],
+  "last_90_days": {"views": 820, "visits": 610, "rsvps": 88, "attended": 61,
+                   "returning_attendees": 19, "handovers": 40},
+  "all_time": {"views": 2400, "rsvps": 260, "attended": 190, "handovers": 130},
+  "sources_90d": [{"source": "facebook.com", "visits": 300},
+                  {"source": "bezposrednio", "visits": 210},
+                  {"source": "inne", "visits": 12}]
+}</pre>
+</details>
+<h3>Zasady</h3>
+<ul class="tight">
+  <li><code>views</code> i <code>visits</code> spotkania to suma ze wszystkich dni, nie tylko z dnia spotkania, bo ludzie oglądają ogłoszenie wcześniej.</li>
+  <li><code>returning_attendees</code> to suma dziennego wskaźnika grupy z sekcji 4.5.</li>
+  <li><code>sources_90d</code> zawiera najwyżej 6 pozycji, a źródła z mniej niż 3 wizytami łączymy w <code>inne</code>.</li>
+  <li>Odpowiedź nie zawiera żadnych imion ani identyfikatorów osób. Lista uczestników istnieje osobno i nie jest częścią statystyk.</li>
+  <li>Przed E2 pola <code>views</code>, <code>visits</code> i <code>sources_90d</code> mają wartość <code>null</code>, a ekran je ukrywa.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">6.2 Ekran <code>/groups/[groupId]/stats</code></h3>
+<ul class="tight">
+  <li><b>Trasa:</b> <code>src/frontend/src/app/(public)/(panel)/groups/[groupId]/stats/page.tsx</code>, czyli cienka strona z widokiem z <code>features/groups/GroupStatsView.tsx</code>. Strona jest chroniona: prefiks w <code>PROTECTED_PREFIXES</code>, jeśli <code>/groups</code> jeszcze tam nie jest.</li>
+  <li><b>Dane:</b> <code>api/groups.ts::getGroupStats(id)</code>, hook <code>hooks/useGroupStats.ts</code> z kluczem <code>GROUP_STATS_KEY</code> + id.</li>
+</ul>
+<b>Wygląd</b> (Tailwind, jak <code>OrganizationStatsView</code>, najpierw telefon)
+<ol class="flow">
+  <li>Nagłówek „Statystyki: {nazwa grupy}” i dopisek „Dane do wczoraj”.</li>
+  <li><b>Ostatnie spotkanie:</b> karta z lejkiem w czterech liczbach: „Obejrzało {views} · Zapisało się {rsvps} · Przyszło {attended} · Rzeczy znalazły dom: {handovers}”. Do tego jedno zdanie podpowiedzi liczone w przeglądarce:
+    <ul class="tight">
+      <li>zapisało się mniej niż 10% oglądających: „Dużo osób ogląda, mało się zapisuje. Może warto doprecyzować opis spotkania?”,</li>
+      <li>przyszło mniej niż 50% zapisanych: „Sporo zapisanych nie przychodzi. Przypomnienie dzień wcześniej może pomóc.”</li>
+    </ul></li>
+  <li><b>Ostatnie 90 dni:</b> kafelki „Wyświetlenia”, „Zapisy”, „Obecni”, „Powracający”, „Przekazane rzeczy”.</li>
+  <li><b>Skąd przychodzą goście:</b> prosta lista z paskami, np. „facebook.com 300”, „bezpośrednio 210”, „inne 12”, z podpisem „Źródło to strona, z której ktoś kliknął link do Twojej grupy lub spotkania.”</li>
+  <li><b>Poprzednie spotkania:</b> tabela do 10 wierszy (data, obejrzało, zapisało się, przyszło, przekazane).</li>
+  <li><b>Stany:</b> ładowanie, 403 i 404 (strona błędu), wyłączona analityka, brak danych („Statystyki liczymy raz na dobę. Wróć jutro.”).</li>
+</ol>
+<p><b>Wejścia do strony:</b> link „📊 Statystyki” na ekranie zarządzania grupą (widok prowadzącego) oraz na liście uczestników spotkania <code>(panel)/terms/[termId]/attendees</code>, który prowadzi do statystyk grupy z przewinięciem do tego spotkania (<code>#term-{id}</code>).</p>
+</div>
+
+<div class="grid2">
+<div class="card">
+<h3 style="margin-top:0">6.3 Organizacja: rozbudowa <code>/organization/stats</code></h3>
+<ul class="tight">
+  <li><code>GET /api/organizations/mine/stats</code> (wiersz 49) i <code>GET /api/admin/organizations/{slug}/stats</code> (wiersz 91) dostają nowe pole <code>traffic</code> (poniżej). Dane pochodzą z <code>analytics_daily</code> dla <code>scope_type='organization'</code>, czyli wyświetleń strony organizacji i jej podstron z sekcji 3.1.</li>
+  <li>Odczyt idzie przez nowy <code>app/pages/infrastructure/analytics_acl.py</code>. Moduł <code>pages</code> ma już wzorzec ACL-i, a lista dozwolonych importerów <code>app.analytics</code> dostaje <code>pages</code>.</li>
+  <li><b>Budżet instrukcji rośnie o 1:</b> właściciel z 6 do 7, admin z 5 do 6. Aktualizujemy przypięte stałe w <code>tests/test_organization_stats.py</code>.</li>
+  <li><b>UI:</b> w <code>OrganizationStatsView.tsx</code> i <code>OrganizationStatsPanel.tsx</code> dochodzi sekcja „Twoja strona (90 dni)” z dwoma kafelkami i listą źródeł. Przed E2 albo gdy <code>traffic</code> ma wartość <code>null</code>, sekcja jest ukryta.</li>
+</ul>
+<pre>"traffic": {"page_views_90d": 1300, "visits_90d": 980,
+            "sources_90d": [{"source": "facebook.com", "visits": 400}]}</pre>
+</div>
+<div class="card">
+<h3 style="margin-top:0">6.4 Testy</h3>
+<b>Backend <code>tests/test_group_stats.py</code></b>
+<ul class="tight">
+  <li>404 dla nieznanej i usuniętej grupy,</li>
+  <li>403 dla członka bez przywództwa i obcego,</li>
+  <li>200 dla prowadzącego,</li>
+  <li>dokładny zestaw kluczy,</li>
+  <li>grupowanie źródeł w <code>inne</code>,</li>
+  <li>budżet 5 instrukcji dla grup z 1 i z 3 spotkaniami,</li>
+  <li>brak danych innej grupy w odpowiedzi (izolacja zakresu).</li>
+</ul>
+<b>Frontend <code>GroupStatsView.test.tsx</code>:</b> stany, podpowiedzi przy niskiej konwersji, ukrycie sekcji ruchu przed E2, link z listy uczestników.
+</div>
+</div>
+
+<div class="card">
+<b>Przypięte budżety instrukcji</b>
+<div class="budget" style="margin-top:8px">
+  <div><b>4</b>panel admina</div>
+  <div><b>5</b>statystyki grupy</div>
+  <div><b>7 / 6</b>Organizacja: właściciel / admin (+1)</div>
+  <div><b>~25 / ~40</b>przeliczanie dnia E1 / E2 (stała)</div>
+</div>
+</div>
+
+<!-- ================= 7 ================= -->
+<h2 id="s7">7. Prywatność, bezpieczeństwo i wdrożenie</h2>
+
+<div class="card">
+<h3 style="margin-top:0">7.1 Strona <code>/privacy</code> <span class="badge e1">E1, przed zbieraniem czegokolwiek w E2</span></h3>
+<b>Pliki i miejsce w serwisie</b>
+<ul class="tight">
+  <li><b>Trasa:</b> <code>src/frontend/src/app/(public)/privacy/page.tsx</code>. Strona serwerowa i statyczna, z <code>generateMetadata</code> (tytuł „Polityka prywatności – gooo”).</li>
+  <li><b>Slug <code>privacy</code></b> dopisujemy jako zarezerwowany w <code>routing/reservedSlugs.ts</code> i w <code>app/organizations/slugs.py</code> <code>RESERVED_SLUGS</code>. Test parytetu obu list przechodzi.</li>
+  <li><b>Przed wdrożeniem</b> sprawdzamy, czy jakaś organizacja nie zajęła już slugu <code>privacy</code>: <code>SELECT slug FROM organizations WHERE lower(slug) = 'privacy'</code> musi zwrócić 0 wierszy.</li>
+  <li><b>Link</b> „Prywatność” trafia do stopki publicznego układu oraz do formularza rejestracji: „Zakładając konto akceptujesz… [Polityka prywatności]”.</li>
+</ul>
+<details>
+<summary>Treść do zatwierdzenia przez właściciela (szkic merytoryczny, nie porada prawna)</summary>
+<ol class="flow">
+  <li>Kto jest administratorem danych i jak się z nim skontaktować (do uzupełnienia przez właściciela).</li>
+  <li>Jakie dane konta przetwarzamy: e-mail, nazwa, treści, rezerwacje i wiadomości. Cel to świadczenie usługi (art. 6 ust. 1 lit. b RODO).</li>
+  <li><b>Statystyki korzystania z serwisu:</b>
+    <ul class="tight">
+      <li>Nie używamy cookies analitycznych.</li>
+      <li>Nie zapisujemy niczego na urządzeniu w celach statystycznych.</li>
+      <li>Nie zapisujemy adresu IP ani informacji o przeglądarce.</li>
+      <li>Zapisujemy, które strony serwisu zostały wyświetlone, z jakiej strony ktoś przyszedł (sama domena) i parametry kampanii z linku.</li>
+      <li>Dla osób zalogowanych zapisujemy też, że to konkretne konto było aktywne.</li>
+      <li>Pojedyncze zapisy usuwamy po 60 dniach. Na stałe zostają wyłącznie liczby zbiorcze, bez możliwości wskazania osoby.</li>
+      <li>Podstawa: prawnie uzasadniony interes, czyli rozwój i utrzymanie serwisu (art. 6 ust. 1 lit. f).</li>
+    </ul></li>
+  <li><b>Wyszukiwanie:</b> frazy wpisane w wyszukiwarkę zapisujemy bez powiązania z kontem. W statystykach pojawiają się tylko frazy wpisane przez co najmniej 3 osoby, a frazy z ciągami cyfr albo znakiem @ są pomijane.</li>
+  <li><b>Organizatorzy</b> widzą liczby dotyczące swoich grup i spotkań, nigdy dane konkretnych osób z tych statystyk.</li>
+  <li>Usługi zewnętrzne: Google (logowanie, mapy, czcionki), Mailgun (e-mail), DigitalOcean Spaces (zdjęcia).</li>
+  <li>Prawa osoby: dostęp, sprostowanie, usunięcie, sprzeciw wobec statystyk. Sprzeciw można zgłosić mailem, a zalogowane konto zostanie wtedy pominięte w zbieraniu. Mechanizm: lista <code>party_id</code> w ustawieniach, poza zakresem pierwszej wersji, obsługiwane ręcznie.</li>
+  <li>Data ostatniej zmiany.</li>
+</ol>
+</details>
+<p><span class="sev warning">warning</span>Pełne brzmienie prawne zatwierdza właściciel. Do czasu zatwierdzenia <b>E2 nie startuje</b>, bo <code>ANALYTICS_ENABLED</code> pozostaje <code>false</code> na produkcji.</p>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">7.2 Konfiguracja</h3>
+<table>
+  <tr><th>Zmienna</th><th>Domyślnie</th><th>Gdzie</th></tr>
+  <tr><td><code>ANALYTICS_ENABLED</code></td><td><code>false</code></td><td><code>app/config.py</code> (<code>analytics_enabled: bool = False</code>), <code>docker-compose.yml</code>, <code>deploy/docker-compose.prod.yml</code>, <code>deploy/env.prod.example</code></td></tr>
+</table>
+<ul class="tight">
+  <li>Przy starcie aplikacji jedna linia logu: <code>analytics: enabled=true|false</code>.</li>
+  <li>Flaga wyłącza naraz: przyjmowanie zdarzeń (odpowiedź 204 bez zapisu), <code>record_event</code>, zadanie przeliczające i odczyty (<code>{"enabled": false}</code>).</li>
+  <li>Interwały i progi są stałymi w kodzie, nie ustawieniami, zgodnie z zasadą minimalizmu: <code>RAW_RETENTION_DAYS=60</code>, <code>MAX_DAYS_PER_RUN=14</code>, <code>MIN_DISTINCT_FOR_PHRASE=3</code>, <code>MIN_VISITS_FOR_SOURCE=3</code>, <code>PER_VISIT_EVENT_CAP=200</code>.</li>
+  <li>Frontend nie potrzebuje żadnej zmiennej, bo tracker zawsze wysyła, a backend decyduje.</li>
+</ul>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">7.3 Bezpieczeństwo, podsumowanie</h3>
+<table>
+  <tr><th style="width:240px">Ryzyko</th><th>Zabezpieczenie</th></tr>
+  <tr><td>Zaśmiecanie licznika fałszywymi zdarzeniami</td><td>nginx <code>limit_req</code> 2 r/s z burst 20 na IP, ciało ≤ 4 KB, filtr user-agentów botów, limit 200 zdarzeń na wizytę, ścisła walidacja pól. Liczby traktujemy jako orientacyjne, nie audytowane</td></tr>
+  <tr><td>Wyciek danych osobowych do sum</td><td>sumy nie mają kolumny osoby. Frazy: próg 3 różnych wizyt, odrzucanie cyfr i <code>@</code>, limit długości. Źródła poniżej 3 trafiają do <code>inne</code> przy odczycie</td></tr>
+  <tr><td>Organizator widzi cudze dane</td><td>każde zapytanie filtruje <code>scope_id</code> po grupach, którymi wołający aktywnie kieruje. Test izolacji</td></tr>
+  <tr><td>Token lub dane w logach</td><td>beacon nie ma parametrów w adresie. Format <code>token_safe</code> nginx loguje <code>$uri</code> bez zapytania. <code>X-Visit-Id</code> nie jest logowany</td></tr>
+  <tr><td>CSRF na publicznym POST</td><td>trasa nie zmienia żadnych danych użytkownika, a tożsamość pochodzi tylko z nagłówka Bearer, nigdy z cookie (zasada już obecna w projekcie)</td></tr>
+  <tr><td>Spowolnienie serwisu</td><td>zapisy serwerowe po odpowiedzi i w osobnej sesji, beacon <code>keepalive</code> bez czekania, przeliczanie w małych transakcjach z limitem czasu</td></tr>
+</table>
+<h3>Nowe wiersze macierzy</h3>
+<table>
+  <tr><th>#</th><th>Metoda</th><th>Wzorzec</th><th>Wymaganie</th></tr>
+  <tr><td>1</td><td>POST</td><td><code>^/api/analytics/events$</code></td><td><span class="badge">PUBLIC</span></td></tr>
+  <tr><td>2</td><td>GET</td><td><code>^/api/admin/analytics$</code></td><td><span class="badge">ADMIN</span></td></tr>
+  <tr><td>3</td><td>GET</td><td><code>^/api/groups/[^/]+/stats$</code></td><td><span class="badge">READ</span></td></tr>
+</table>
+<p class="small">Każdy dostaje numer w kolejności dodania, pozycję według tematu i testy <code>resolve_requirement</code>.</p>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">7.4 Wdrożenie (dopisujemy runbook do <code>architecture.md</code>)</h3>
+<div class="grid3">
+  <div>
+    <span class="badge e1">E1</span>
+    <ol class="flow">
+      <li><code>pg_dump</code> (robi to <code>deploy/remote-deploy.sh</code>).</li>
+      <li>Zapytanie o kolizję slugu <code>privacy</code>.</li>
+      <li>Wdrożenie backendu i weba razem. Migracja dodaje dwie nowe tabele bez blokad na istniejących.</li>
+      <li>Najpierw <code>ANALYTICS_ENABLED=false</code>, sprawdzenie zdrowia aplikacji, potem <code>true</code> i <code>up -d backend</code>.</li>
+      <li>Obserwacja logu <code>analytics rollup: days=14 …</code> co 15 minut aż do końca backfillu.</li>
+      <li>Weryfikacja: <code>SELECT count(*) FROM analytics_rollup_days</code> powinno być równe liczbie dni od pierwszej rejestracji do wczoraj.</li>
+    </ol>
+  </div>
+  <div>
+    <span class="badge e2">E2</span> <span class="small">dopiero po zatwierdzeniu polityki prywatności</span>
+    <ol class="flow">
+      <li><code>pg_dump</code>.</li>
+      <li>Wdrożenie backendu, weba i nginx (nowy obraz frontend z nową strefą i blokiem <code>location</code>).</li>
+      <li>Smoke test: <code>curl -s -o /dev/null -w '%{http_code}' -X POST https://gooo.pl/api/analytics/events -H 'Content-Type: application/json' -d '{}'</code> daje <code>400</code>, a poprawne ciało daje <code>204</code>.</li>
+      <li>Następnego dnia sprawdzenie, że panel pokazuje sekcje ruchu.</li>
+    </ol>
+  </div>
+  <div>
+    <span class="badge e3">E3</span>
+    <p>Wdrożenie backendu i weba, bez migracji.</p>
+  </div>
+</div>
+<h3>Wycofanie</h3>
+<ul class="tight">
+  <li>Każdy etap wyłączamy flagą <code>ANALYTICS_ENABLED=false</code>, bez wycofywania obrazów.</li>
+  <li><span class="sev warning">warning</span>Downgrade migracji E2 usuwa surowe zdarzenia (stratnie, bez strażnika).</li>
+  <li><span class="sev warning">warning</span>Downgrade E1 usuwa sumy (stratnie). Zgodnie z praktyką projektu wykonujemy go z nowego obrazu.</li>
+  <li>Wycofanie samego obrazu do wersji sprzed migracji nie jest możliwe, bo stary obraz nie zna nowej rewizji.</li>
+</ul>
+<p class="small"><b>Pamięć serwera:</b> nie ma nowego kontenera. Postgres zyskuje około 300 MB na dysku przy pełnych 60 dniach zdarzeń. RAM się nie zmienia.</p>
+</div>
+
+<div class="card">
+<h3 style="margin-top:0">7.5 Dokumentacja projektu</h3>
+<ul class="tight">
+  <li><code>architecture.md</code>: opis modułu <code>app/analytics</code>, granic, zadania i runbooków E1–E3.</li>
+  <li><code>INDEX.md</code>: dopisek w sekcji architektury.</li>
+  <li><code>tech-stack.md</code>: zmienna <code>ANALYTICS_ENABLED</code>.</li>
+  <li><code>standards/frontend/data-fetching.md</code>: drugi udokumentowany wyjątek imperatywny (<code>sendPageView</code>).</li>
+  <li><code>standards/backend/models.md</code>: wyjątek <code>analytics_daily</code> i <code>analytics_events</code> na zwykłym <code>Base</code>.</li>
+</ul>
+</div>
+
+<!-- ================= 8 ================= -->
+<h2 id="s8">8. Kryteria akceptacji i testy</h2>
+
+<div class="card">
+<h3 style="margin-top:0">8.1 Kryteria akceptacji, według etapów</h3>
+<table>
+  <tr><th style="width:40px">#</th><th style="width:60px">Etap</th><th>Kryterium</th></tr>
+  <tr><td>1</td><td><span class="badge e1">E1</span></td><td>Po wdrożeniu z <code>ANALYTICS_ENABLED=true</code>, w ciągu kilku godzin <code>analytics_rollup_days</code> obejmuje każdy dzień od pierwszej rejestracji do wczoraj, a log pokazuje postęp <code>analytics rollup: days=…</code>.</td></tr>
+  <tr><td>2</td><td><span class="badge e1">E1</span></td><td><code>/admin/analytics</code> (tylko ADMIN, a <code>/admin</code> tam przekierowuje) pokazuje dla 7, 30 i 90 dni 8 kafelków z wartością, porównaniem do poprzedniego okresu, kolorem zgodnym z kierunkiem „lepiej” i linią trendu.</td></tr>
+  <tr><td>3</td><td><span class="badge e1">E1</span></td><td>Liczby zgadzają się z bazą: dla dnia testowego <code>signups</code>, <code>items_added</code>, <code>reservations_created</code>, <code>handovers</code> i <code>rsvps</code> są równe ręcznym zapytaniom SQL. Wymiana SWAP liczy się raz.</td></tr>
+  <tr><td>4</td><td><span class="badge e1">E1</span></td><td>Lejek aktywacji pokazuje 8 tygodniowych kohort z procentami. Najsłabszy krok jest wyróżniony, a kohorty w toku oznaczone.</td></tr>
+  <tr><td>5</td><td><span class="badge e1">E1</span></td><td>Zamiast „Aktywnych” panel pokazuje „aktywni (wg działań)”, dopóki E2 nie działa.</td></tr>
+  <tr><td>6</td><td><span class="badge e1">E1</span></td><td><code>/privacy</code> jest dostępna, zalinkowana ze stopki i z rejestracji, a slug <code>privacy</code> jest zarezerwowany na obu stosach.</td></tr>
+  <tr><td>7</td><td><span class="badge e1">E1</span></td><td>Z <code>ANALYTICS_ENABLED=false</code> panel pokazuje „Analityka wyłączona” i zadanie nic nie robi.</td></tr>
+  <tr><td>8</td><td><span class="badge e1">E1</span></td><td>Ponowne przeliczenie dnia daje identyczne wiersze (idempotencja). Przerwanie w połowie dnia nie zostawia połówkowych danych.</td></tr>
+  <tr><td>9</td><td><span class="badge e2">E2</span></td><td>Przejście po stronach w przeglądarce zapisuje po jednym <code>page_view</code> na zmianę ścieżki. Zmiana samych filtrów nie zapisuje nowego wyświetlenia. Ścieżki <code>/admin*</code> nie są zapisywane.</td></tr>
+  <tr><td>10</td><td><span class="badge e2">E2</span></td><td>Wejście z linku <code>?utm_source=fb&amp;utm_campaign=x</code> albo z facebook.com daje następnego dnia źródło <code>fb</code> (albo <code>facebook.com</code>) i kampanię <code>x</code> w panelu.</td></tr>
+  <tr><td>11</td><td><span class="badge e2">E2</span></td><td>Na urządzeniu nie ma nowych cookies ani wpisów w storage, co sprawdzamy w DevTools po kilku przejściach.</td></tr>
+  <tr><td>12</td><td><span class="badge e2">E2</span></td><td>Logowanie e-mailem i przez Google, rejestracja i wyszukiwanie zapisują swoje zdarzenia. Gdy baza analityki rzuca błąd, wszystkie te akcje nadal kończą się sukcesem dla użytkownika.</td></tr>
+  <tr><td>13</td><td><span class="badge e2">E2</span></td><td>Fraza wpisana przez 3 różne wizyty pojawia się w „Najczęściej szukane”, a wpisana przez 2 nie. Fraza z „123” albo „@” nigdy się nie pojawia.</td></tr>
+  <tr><td>14</td><td><span class="badge e2">E2</span></td><td>Rejestracja w tej samej wizycie co wcześniejsze wyświetlenia zalicza się do kroku <code>signup</code> lejka wizyty.</td></tr>
+  <tr><td>15</td><td><span class="badge e2">E2</span></td><td>Zdarzenia starsze niż 60 dni znikają, a sumy dzienne z tych dni zostają.</td></tr>
+  <tr><td>16</td><td><span class="badge e2">E2</span></td><td>Żądanie z user-agentem bota albo ponad 200 zdarzeń na wizytę nie jest zapisywane. Ponad 2 żądania na sekundę z jednego IP daje 429 z nginx.</td></tr>
+  <tr><td>17</td><td><span class="badge e3">E3</span></td><td>Prowadzący grupę (także bez Organizacji) widzi link „📊 Statystyki” i stronę <code>/groups/{id}/stats</code> z ostatnim spotkaniem (obejrzało, zapisało się, przyszło, rzeczy przekazane), sumami z 90 dni, źródłami i tabelą 10 spotkań.</td></tr>
+  <tr><td>18</td><td><span class="badge e3">E3</span></td><td>Członek bez przywództwa dostaje 403, a nieistniejąca lub usunięta grupa 404. Odpowiedź nie zawiera danych innych grup ani żadnych osób.</td></tr>
+  <tr><td>19</td><td><span class="badge e3">E3</span></td><td>Wyświetlenia strony spotkania liczą się do spotkania i do jego grupy. Źródła z mniej niż 3 wizytami są łączone w „inne”.</td></tr>
+  <tr><td>20</td><td><span class="badge e3">E3</span></td><td>Właściciel Organizacji widzi na <code>/organization/stats</code> sekcję „Twoja strona (90 dni)”, a admin widzi ją na stronie Organizacji.</td></tr>
+  <tr><td>21</td><td><span class="badge">NFR</span></td><td>Budżety instrukcji są przypięte testami: panel admina 4, statystyki grupy 5, statystyki Organizacji 7 dla właściciela i 6 dla admina, przeliczanie dnia ze stałą liczbą instrukcji.</td></tr>
+  <tr><td>22</td><td><span class="badge">NFR</span></td><td>Budżet instrukcji wyszukiwarki, logowania i rejestracji przed odpowiedzią się nie zmienia, bo istniejące testy liczące zapytania przechodzą bez zmian.</td></tr>
+  <tr><td>23</td><td><span class="badge">NFR</span></td><td><code>mypy</code>, <code>ruff</code>, <code>eslint</code> i <code>tsc</code> nie dodają nowych błędów ponad obecny stan, a wszystkie testy przechodzą.</td></tr>
+</table>
+</div>
+
+<details class="card" open>
+<summary>8.2 Plan testów</summary>
+<h3>Backend (pytest, prawdziwy Postgres z testcontainers)</h3>
+<table>
+  <tr><th>Plik</th><th>Co sprawdza</th></tr>
+  <tr><td><code>test_analytics_rollup.py</code></td><td>wskaźniki domenowe dnia vs ręczne SQL; SWAP liczony raz; granica dnia warszawskiego przy zmianie czasu; idempotencja; nadrabianie po przerwie; <code>MAX_DAYS_PER_RUN</code>; <code>ROLLUP_VERSION</code> nie kasuje ruchu poza zasięgiem surowych danych; stała liczba instrukcji na dzień (1 vs 3 razy więcej wierszy); <code>freeze_local_now</code></td></tr>
+  <tr><td><code>test_analytics_funnels.py</code></td><td>kohorta z oknem 30 dni; kohorty „w toku”; lejek wizyty z rejestracją w tej samej wizycie</td></tr>
+  <tr><td><code>test_analytics_ingest.py</code></td><td>204 dla poprawnego; 400 dla złych pól; boty i limit na wizytę bez zapisu; nieważny token daje anonima, nie 401; źródło z referrera i UTM, własna domena daje null; organizacja po slugu; wyłączona flaga daje 204 bez zapisu; błąd bazy daje 204 i jeden warning</td></tr>
+  <tr><td><code>test_analytics_record.py</code></td><td>login, rejestracja (e-mail i Google), wyszukiwanie zapisują zdarzenie po odpowiedzi; awaria zapisu nie zmienia odpowiedzi; <code>page&gt;1</code> i <code>q&lt;2</code> nie zapisują; budżety zapytań producentów bez zmian</td></tr>
+  <tr><td><code>test_analytics_privacy.py</code></td><td>próg 3 dla fraz; odrzucanie cyfr i <code>@</code>; brak kolumn osoby w <code>analytics_daily</code>; kasowanie po 60 dniach zostawia sumy</td></tr>
+  <tr><td><code>test_admin_analytics.py</code></td><td>403 dla nie-admina; dokładne klucze; okresy i porównanie; <code>better</code>; <code>inne</code>; sekcje E2 <code>null</code> przed E2; 503 przy <code>57014</code>; budżet 4</td></tr>
+  <tr><td><code>test_group_stats.py</code></td><td>z sekcji 6.4</td></tr>
+  <tr><td><code>test_organization_stats.py</code></td><td>aktualizacja budżetów i nowe pole <code>traffic</code></td></tr>
+  <tr><td><code>test_authorization_matrix.py</code></td><td>trzy nowe wiersze i regresje</td></tr>
+  <tr><td><code>test_module_boundaries.py</code></td><td><code>analytics</code> w <code>MODULES</code>, lista dozwolonych importerów (<code>auth</code>, <code>users</code>, <code>search</code>, <code>pages</code>)</td></tr>
+  <tr><td><code>test_analytics_migration.py</code></td><td>downgrade → upgrade head dla obu rewizji</td></tr>
+</table>
+<h3>Frontend (Vitest + Testing Library)</h3>
+<table>
+  <tr><th>Plik</th><th>Co sprawdza</th></tr>
+  <tr><td><code>routeTemplate.test.ts</code></td><td><code>it.each</code> dla każdej trasy z tabeli 3.1, UUID → <code>[id]</code>, zarezerwowane slugi, subdomeny</td></tr>
+  <tr><td><code>PageViewTracker.test.tsx</code></td><td>jedno wysłanie na zmianę ścieżki, brak przy zmianie samych parametrów, <code>landing</code> tylko raz, <code>/admin</code> pomijane, <code>webdriver</code> pomijane, błąd sieci nie rzuca, brak zapisu do storage i cookies</td></tr>
+  <tr><td><code>client.test.ts</code></td><td>nagłówek <code>X-Visit-Id</code> w żądaniach i w <code>AuthContext</code></td></tr>
+  <tr><td><code>AnalyticsPage.test.tsx</code>, <code>charts/*.test.tsx</code></td><td>z sekcji 5.2</td></tr>
+  <tr><td><code>GroupStatsView.test.tsx</code>, <code>OrganizationStatsView.test.tsx</code></td><td>z sekcji 6</td></tr>
+  <tr><td><code>reservedSlugs.test.ts</code></td><td><code>privacy</code> na obu listach</td></tr>
+  <tr><td><code>ssrSafety.test.tsx</code></td><td>tracker nie dotyka <code>window</code> podczas renderu serwerowego</td></tr>
+</table>
+<p class="small"><b>Ręcznie, po każdym etapie na środowisku testowym:</b> przejście kryteriów akceptacji 1–20 według listy oraz weryfikacja w DevTools: brak cookies i storage, żądania <code>keepalive</code>, 204.</p>
+</details>
+
+</main>
+</body>
+</html>

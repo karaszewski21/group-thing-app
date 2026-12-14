@@ -8,6 +8,7 @@ import { useServerInsertedHTML } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { getQueryClient } from "../api/queryClient";
 import { AuthProvider } from "../auth/AuthContext";
+import { PageViewTracker } from "../features/analytics/PageViewTracker";
 import type { InitialSession } from "../auth/session";
 import { NavigationTracker } from "../routing/NavigationTracker";
 import { PublicHostContext } from "../routing/publicHostContext";
@@ -93,6 +94,7 @@ export function Providers({
           <ChakraProvider value={system}>
             <AuthProvider initialSession={initialSession}>
               <NavigationTracker />
+              <PageViewTracker />
               {children}
             </AuthProvider>
           </ChakraProvider>

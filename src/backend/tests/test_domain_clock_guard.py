@@ -1,6 +1,6 @@
-"""Guards for the domain clock: the groups, email, events, pages, points, search and wants
-packages read "now" only through `app.core.clock`, and accepting a swap is gated on the Term not
-having started yet (frozen via the opt-in `freeze_local_now` fixture)."""
+"""Guards for the domain clock: the analytics, groups, email, events, pages, points, search and
+wants packages read "now" only through `app.core.clock`, and accepting a swap is gated on the
+Term not having started yet (frozen via the opt-in `freeze_local_now` fixture)."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ from tests.test_term_item_listings import _propose_in_term
 
 _APP_ROOT = Path(__file__).resolve().parents[1] / "app"
 _GUARDED_DIRS = (
+    _APP_ROOT / "analytics",
     _APP_ROOT / "groups" / "application",
     _APP_ROOT / "groups" / "router",
     _APP_ROOT / "email",

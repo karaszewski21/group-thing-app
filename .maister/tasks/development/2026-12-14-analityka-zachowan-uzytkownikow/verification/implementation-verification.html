@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Verification (after fixes) — User Behaviour Analytics</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.tile.crit b { color:var(--ok); } .tile.warn b { color:var(--warn); } .tile.ok b { color:var(--ok); }
+header .meta { color:var(--dim); font-size:12.5px; }
+.verdict { border-left:5px solid var(--warn); background:var(--warn-soft); border-radius:var(--radius);
+  padding:14px 18px; margin:14px 0; }
+.verdict .v { font-size:18px; font-weight:700; color:var(--warn); }
+.verdict .go { display:inline-block; margin-top:6px; }
+.go-pill { display:inline-block; font-size:11px; font-weight:700; padding:2px 9px; border-radius:99px; margin-right:6px; }
+.go-pill.go { background:var(--ok-soft); color:var(--ok); }
+.go-pill.nogo { background:var(--crit-soft); color:var(--crit); }
+.sev.accepted { background:var(--accent-soft); color:var(--accent); }
+.sev.low { background:var(--info-soft); color:var(--info); }
+.sev.declined { background:var(--border); color:var(--dim); }
+.tldr h3 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); margin:12px 0 6px; }
+.tldr ul { margin:0; padding-left:20px; }
+.toc { font-size:13px; color:var(--dim); margin:10px 0 4px; }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:760px) { .grid2 { grid-template-columns:1fr; } }
+ul.check { list-style:none; padding-left:0; margin:0; }
+ul.check li { padding:3px 0; }
+.ok-mark { color:var(--ok); font-weight:700; }
+.todo-mark { color:var(--dim); font-weight:700; }
+.status-open { color:var(--warn); font-weight:600; }
+.status-owner { color:var(--accent); font-weight:600; }
+</style>
+</head>
+<body>
+
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a>
+  <a href="../implementation/implementation-plan.html">Plan</a>
+  <span class="here">Verification</span>
+  <a href="implementation-verification.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Implementation Verification</span>
+  <h1>Implementation Verification: User Behaviour Analytics (after fixes)</h1>
+  <div class="meta">Re-verification 1 · source: <a href="implementation-verification.md" target="_blank" rel="noopener">implementation-verification.md</a></div>
+</header>
+
+<div class="verdict">
+  <div class="v">⚠️ Passed with Issues (post-fix)</div>
+  <div>The code is ready to merge. Turning the flag on is gated by the owner's <code>/privacy</code> text and by checking server-log retention.</div>
+  <div class="go">
+    <span class="go-pill go">ANALYTICS_ENABLED=false: GO</span>
+    <span class="go-pill nogo">Flag on: NO-GO until /privacy and log retention are done</span>
+  </div>
+</div>
+
+<div class="tiles">
+  <div class="tile crit"><b>0</b><span>critical</span></div>
+  <div class="tile"><b>1</b><span>accepted gate</span></div>
+  <div class="tile warn"><b>5</b><span>open warnings</span></div>
+  <div class="tile"><b>~10</b><span>low / info notes</span></div>
+  <div class="tile ok"><b>11/16</b><span>warnings fixed</span></div>
+  <div class="tile"><b>92%</b><span>prod readiness</span></div>
+</div>
+
+<section class="tldr card" id="tldr">
+  <h3>TL;DR</h3>
+  <ul>
+    <li><b>Verdict: ⚠️ Passed with Issues.</b> The code is ready to merge. Deploying with <code>ANALYTICS_ENABLED=false</code> is GO. Turning the flag on is gated by the owner's <code>/privacy</code> text and by checking server-log retention.</li>
+    <li><b>Re-verification 1:</b> 11 of the 16 warnings were fixed and re-checked as resolved, 2 were declined by the owner and 3 remain open (accepted or owner items). The fixes caused no regression.</li>
+    <li><b>Full suites after the fixes:</b> backend 2600/2601 (only the known stale migration-0053 test failing); vitest 2974/2974; matcher 125; mypy 15, ruff 27, eslint 39, tsc 0.</li>
+    <li><b>Remaining:</b> 0 critical, 1 accepted gate, 5 open warnings (owner or monitoring), about 10 low-severity or info notes.</li>
+  </ul>
+  <h3>Open Questions / Risks</h3>
+  <ul>
+    <li>The <code>/privacy</code> page has 7 placeholders of 6 kinds. They block <code>ANALYTICS_ENABLED=true</code>, and the page is public from deploy day.</li>
+    <li><code>[OKRES]</code> must match the real server-log retention. Compose sets no logging limit, so check the VPS <code>daemon.json</code> and logrotate.</li>
+    <li>A rollup day that keeps failing blocks every later day. Each failure logs a traceback every 15 minutes, and the only alert is the runbook grep. The purge still runs regardless.</li>
+    <li>The beacon uses the shared DB pool with no concurrency cap. Watch it after enabling.</li>
+    <li>For about the first 6 days of tracking, the 7-day active-users count is undercounted, and its delta can show a false ▲ for one period.</li>
+    <li>Nothing has been checked in a real browser yet. That happens in Phase 12.</li>
+  </ul>
+</section>
+
+<nav class="toc">Contents:
+  <a href="#summary">Executive Summary</a> ·
+  <a href="#checks">Checks</a> ·
+  <a href="#tests">Test Suites</a> ·
+  <a href="#reviews">Review Results</a> ·
+  <a href="#remaining">Issues Remaining</a> ·
+  <a href="#history">Fix &amp; Re-Verification History</a> ·
+  <a href="#recs">Recommendations</a> ·
+  <a href="#checklist">Checklist</a>
+</nav>
+
+<main>
+
+<h2 id="summary">Executive Summary</h2>
+<div class="card">
+  All 17 task groups (121 steps) are implemented. The first verification found no critical code defect and 16 warnings. Eleven were fixed: the purge is now independent of the rollup and of the flag, organizer scope rows are kept only for real entities, breakdowns are capped at the top 50 per day, the visit limiter has a memory cap, the funnel sign bug is fixed, search phrases are filtered at write time, the active-users delta is guarded, the source list keeps „inne”, and the runbook and cleanup items are done. The code review, production readiness and reality re-checks confirm the fixes, and the full suites are green.
+</div>
+
+<h2 id="checks">Checks</h2>
+<div class="grid2">
+  <div class="card">
+    <span class="pass">✅ Implementation Plan</span>
+    <p>138/138 checkboxes, 100% (<a href="completeness-report.md" target="_blank" rel="noopener">completeness-report.md</a>).</p>
+  </div>
+  <div class="card">
+    <span class="pass">✅ Standards Compliance</span>
+    <p>19/19 applicable standards are followed. The clock-guard module list in <code>standards/backend/time.md</code> and in INDEX is now refreshed to include <code>app/analytics</code>, <code>app/email</code> and <code>app/points</code>.</p>
+  </div>
+</div>
+<div class="card">
+  <span class="pass">✅ Documentation Completeness</span>
+  <p>The architecture Analytics section and the 0126–0127 runbook are updated for the fixes:</p>
+  <ul>
+    <li>the job is always scheduled, and runs only the purge while the flag is off;</li>
+    <li>the host vhost step now comes before the deploy;</li>
+    <li>the matcher build is mentioned;</li>
+    <li><code>[OKRES]</code> is tied to the real log retention.</li>
+  </ul>
+  <p><span class="sev low">low</span>Stale text remains in three places, which still say the job is not scheduled while the flag is off: <code>implementation/spec.md</code> R3 (line 59), acceptance item 7 (line 547), and <code>analysis/product-design/feature-spec.md:653</code>.</p>
+</div>
+
+<h2 id="tests">Test Suite Results (after fixes)</h2>
+<div class="card">
+  <p>Source: <a href="test-suite-results.md" target="_blank" rel="noopener">test-suite-results.md</a></p>
+  <table>
+    <tr><th>Suite</th><th>Result</th><th>Baseline</th></tr>
+    <tr><td>Backend pytest</td><td>2600 passed, 1 failed: the known stale <code>test_migration0053_downgradeUpgrade_roundTrip</code></td><td>same</td></tr>
+    <tr><td>mypy / ruff</td><td>15 / 27</td><td>≤ 15 / ≤ 28</td></tr>
+    <tr><td>Vitest</td><td class="pass">257 files / 2974 passed</td><td>all green</td></tr>
+    <tr><td>tsc / eslint</td><td>0 / 39</td><td>0 / 39</td></tr>
+    <tr><td>Matcher</td><td class="pass">125 passed</td><td>—</td></tr>
+  </table>
+</div>
+
+<h2 id="reviews">Optional Review Results (after re-check)</h2>
+<div class="card">
+  <table>
+    <tr><th>Review</th><th>Status</th><th>Report</th></tr>
+    <tr><td>Code review</td><td>W1, W2a, W3, W4 (phrase) and W5 resolved; W6 and W7 open, accepted for monitoring; 0 new warnings, 5 info</td><td><a href="code-review-reverify.md" target="_blank" rel="noopener">code-review-reverify.md</a></td></tr>
+    <tr><td>Pragmatic review</td><td>Unchanged. The owner chose to keep the unread fields and metrics and the person-page/<code>utm_medium</code>/login-method capture; W5 drift is already guarded by <code>routeTemplate.test.ts</code></td><td><a href="pragmatic-review.md" target="_blank" rel="noopener">pragmatic-review.md</a></td></tr>
+    <tr><td>Production readiness</td><td>92%. <span class="go-pill go">Flag off: GO</span> <span class="go-pill nogo">Flag on: NO-GO</span> until <code>/privacy</code> and log retention are done. C2, C3, C6 and R1 resolved; C1, C4 and C5 owner/monitoring; 2 new low items</td><td><a href="production-readiness-reverify.md" target="_blank" rel="noopener">production-readiness-reverify.md</a></td></tr>
+    <tr><td>Reality check</td><td>G3–G6 resolved; G1 (owner) and G2 (Phase 12) open; 3 new low items</td><td><a href="reality-check-reverify.md" target="_blank" rel="noopener">reality-check-reverify.md</a></td></tr>
+  </table>
+</div>
+
+<h2 id="remaining">Issues Remaining</h2>
+<div class="card">
+  <table>
+    <tr><th>#</th><th>Severity</th><th>Issue</th><th>Status</th></tr>
+    <tr><td>gate</td><td><span class="sev accepted">accepted</span></td><td><code>/privacy</code> placeholders block enabling</td><td class="status-owner">owner</td></tr>
+    <tr><td>12</td><td><span class="sev warning">warning</span></td><td>Backfill timeout on unindexed date columns blocks later days</td><td>accepted; measure on a prod-size dump before enabling</td></tr>
+    <tr><td>13</td><td><span class="sev warning">warning</span></td><td>Beacon uses the shared DB pool with no concurrency cap</td><td>accepted; monitor</td></tr>
+    <tr><td>15</td><td><span class="sev warning">warning</span></td><td><code>/privacy</code> placeholder page public from deploy day</td><td class="status-owner">owner</td></tr>
+    <tr><td>C4</td><td><span class="sev warning">warning</span></td><td>Log retention unverified; no compose <code>logging</code> limit</td><td class="status-owner">owner</td></tr>
+    <tr><td>16</td><td><span class="sev warning">warning</span></td><td>No real-browser check yet</td><td>Phase 12</td></tr>
+    <tr><td>9, 10</td><td><span class="sev declined">—</span></td><td>Unread data and metrics kept</td><td>declined by owner</td></tr>
+    <tr><td>N-a</td><td><span class="sev low">low</span></td><td>First about 6 days of tracking: 7-day active users undercounted, possible false ▲</td><td class="status-open">open</td></tr>
+    <tr><td>N-b</td><td><span class="sev low">low</span></td><td>Stale spec text: job "not scheduled" when the flag is off</td><td class="status-open">open (docs)</td></tr>
+    <tr><td>N-c</td><td><span class="sev low">low</span></td><td>No <code>AnalyticsPage</code> test for a null KPI delta („—”)</td><td class="status-open">open (test)</td></tr>
+    <tr><td>info</td><td><span class="sev info">info</span></td><td>Limiter full drops new visits silently; per-day top-50 can under-sum long tails; NFKC gap between the Python and SQL phrase rules; a failed rollback can mask the original error; <code>lower(slug)</code> misses the index</td><td>noted</td></tr>
+  </table>
+</div>
+
+<h2 id="history">Fix &amp; Re-Verification History</h2>
+<div class="card">
+  <p><b>Re-verification count: 1.</b> Full suites re-run after the fixes: <span class="pass">green</span>.
+  Re-check reports:
+  <a href="code-review-reverify.md" target="_blank" rel="noopener">code-review-reverify.md</a> ·
+  <a href="production-readiness-reverify.md" target="_blank" rel="noopener">production-readiness-reverify.md</a> ·
+  <a href="reality-check-reverify.md" target="_blank" rel="noopener">reality-check-reverify.md</a></p>
+  <table>
+    <tr><th>Issue</th><th>Fix applied</th><th>Re-check outcome</th></tr>
+    <tr><td>1 Purge depends on the rollup and is off with the flag</td><td><code>run_rollup(roll_up=…)</code> runs the purge after a failure; the job is always scheduled (<code>rollup.py:113-133</code>, <code>main.py:201-231,383</code>)</td><td><span class="pass">✓ resolved</span> (production C2/C3; tests <code>test_runRollup_dayFails_purgesThenReraises</code>, <code>…rollUpOff_purgesOnly…</code>, end-to-end flag-off)</td></tr>
+    <tr><td>2 Fake entity ids</td><td>Scope rows inner-joined to terms, groups and events (<code>rollup.py:465-478</code>)</td><td><span class="pass">✓ resolved</span> (code W2a)</td></tr>
+    <tr><td>3 Unbounded breakdowns</td><td><code>TOP_BREAKDOWN_VALUES_PER_DAY = 50</code>, <code>_top_values</code> (<code>rollup.py:355-367</code>)</td><td><span class="pass">✓ resolved</span> (code W3)</td></tr>
+    <tr><td>4 Limiter memory</td><td><code>MAX_TRACKED_VISITS = 50_000</code> (<code>visit_limiter.py:16,36</code>)</td><td><span class="pass">✓ resolved</span> (code W1)</td></tr>
+    <tr><td>5 Funnel „−-NN%”</td><td><code>stepChangeText</code> / <code>stepChangeArrow</code> (<code>metrics.ts:114-125</code>)</td><td><span class="pass">✓ resolved</span> (code W5)</td></tr>
+    <tr><td>6 Raw phrases with digits or <code>@</code></td><td><code>privacy.phrase_storable</code> at write time (<code>search.py:95-97</code>)</td><td><span class="pass">✓ resolved</span> for the phrase; the <code>visit_id</code> link is accepted</td></tr>
+    <tr><td>7 Active-users delta mixes bases</td><td>Delta is null when the bases differ (<code>reads.py:388-397</code>)</td><td><span class="pass">✓ resolved</span> (reality G3); N-a remains</td></tr>
+    <tr><td>8 „inne” dropped</td><td>Top 5 kept, the rest folded into „inne” (<code>reads.py:633-651</code>)</td><td><span class="pass">✓ resolved</span> (reality G4)</td></tr>
+    <tr><td>11 <code>STATIC_SEGMENTS</code> drift</td><td>Already guarded by <code>routeTemplate.test.ts</code></td><td><span class="pass">✓ no change needed</span></td></tr>
+    <tr><td>14 Runbook</td><td>Vhost step before the deploy, matcher build, <code>[OKRES]</code> retention note</td><td><span class="pass">✓ resolved</span> (production C6/R1; C4 now owner-only)</td></tr>
+    <tr><td>17 Cleanups</td><td><code>did_work</code> removed, <code>day_bounds_utc</code> used, group 503 test added, clock-guard list refreshed</td><td><span class="pass">✓ resolved</span> (reality G5/G6)</td></tr>
+  </table>
+</div>
+
+<h2 id="recs">Recommendations</h2>
+<div class="card">
+  <ol>
+    <li>Owner: fill in <code>/privacy</code>, verify log retention, then set <code>[OKRES]</code>.</li>
+    <li>Optional small cleanups: fix the stale spec text (N-b), add a null-delta UI test (N-c), and decide on N-a.</li>
+    <li>Measure backfill on a production-size dump before enabling (12).</li>
+    <li>Run the Phase 12 browser checks.</li>
+  </ol>
+</div>
+
+<h2 id="checklist">Verification Checklist</h2>
+<div class="card">
+  <ul class="check">
+    <li><span class="ok-mark">☑</span> Completeness checker</li>
+    <li><span class="ok-mark">☑</span> Test suite (re-run after fixes)</li>
+    <li><span class="ok-mark">☑</span> Code review + re-check</li>
+    <li><span class="ok-mark">☑</span> Pragmatic review</li>
+    <li><span class="ok-mark">☑</span> Production readiness + re-check</li>
+    <li><span class="ok-mark">☑</span> Reality check + re-check</li>
+    <li><span class="ok-mark">☑</span> All reports on disk (<code>*-report.md</code>, <code>*-reverify.md</code>, <code>test-suite-results.md</code>)</li>
+    <li><span class="todo-mark">☐</span> Visual fidelity: pending Phase 12</li>
+  </ul>
+</div>
+
+</main>
+</body>
+</html>

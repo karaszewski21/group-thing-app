@@ -80,6 +80,12 @@ A call whose every invocation changes server-side state for the browser is not s
 const nonce = await getGoogleNonce();   // in the hook's flow, never inside useQuery/useMutation
 ```
 
+### Documented Exception: Fire-and-Forget Analytics Beacon
+A page view is a write the page never reads back, so it is neither a query nor a mutation hook. `src/api/analytics.ts::sendPageView` is a raw `fetch("/api/visits", {method: "POST", keepalive: true})` with the Bearer token when a session exists and `visitHeaders()` (`features/analytics/visit.ts`), called imperatively from the `useEffect` in `features/analytics/PageViewTracker.tsx` once per path change. It is never `api.post`: the client's 401 handler would clear the session over a measurement. Every response and error is ignored inside a `try/catch`, nothing is cached, retried or invalidated, and nothing calls `getVisitId` during render. The wrapper still lives in `src/api/`.
+```ts
+sendPageView(body);   // in an effect, result ignored; never inside useQuery/useMutation
+```
+
 ### Query Keys in a Leaf Module
 A helper imported by a hook must not read that hook's exported constants at module load: with the import cycle the value is still `undefined` when the helper's module-level code runs. Put shared query-key prefixes in a leaf module (`hooks/myScenesKey.ts` exporting `MY_SCENES_KEY`) imported by both the hooks (`hooks/useMyScenes.ts`, `hooks/useMyScene.ts`) and the helper (`features/scenes/invalidateSceneQueries.ts`). Not in `api/*.ts`, because many tests mock those modules with factories and the key would vanish.
 ```ts

@@ -1,0 +1,157 @@
+orchestrator:
+  started_phase: phase-0
+  completed_phases: [phase-0, phase-1, phase-2, phase-3, phase-4, phase-5, phase-6, phase-7, phase-8]
+  failed_phases: []
+  auto_fix_attempts: {}
+  options:
+    html_output: true
+    mockup_format: html
+    visual_enabled: true
+  created: "2026-12-13T17:35:04Z"
+  updated: "2026-12-14T10:04:00Z"
+  task_path: .maister/tasks/product-design/2026-12-13-analityka-zachowan-uzytkownikow
+  task_ids: {}
+  next_phase: null
+task:
+  title: Analityka zachowań użytkowników
+  description: "Dodać analitykę do systemu (gooo.pl): mierzyć najważniejsze rzeczy, co użytkownik robi na stronie, śledzić jego ruchy (ścieżki, lejki), wyciągać najważniejsze informacje. Użytkownik pyta „co proponujesz?” — chce propozycji przed budową."
+  status: completed
+  tags: [analytics, product-design]
+  priority: null
+design_context:
+  design_characteristics:
+    is_greenfield: false
+    is_enhancement: true
+    is_ui_focused: true
+    is_backend: true
+    is_complex: true
+    is_simple: false
+  complexity_level: complex
+  project_doc_paths:
+    - .maister/docs/project/tech-stack.md
+    - .maister/docs/project/architecture.md
+  project_context_summary: "gooo.pl: FastAPI + PostgreSQL backend, Next.js 16 frontend, nginx on a shared VPS; microkernel with bounded contexts (inventory, groups/terms, events, wants, points, messaging, search, plans, scenes); admin panel under /admin; no analytics today."
+  collected_urls: []
+  research_topics: []
+  user_files_list: []
+  refinement_iterations:
+    phase_2: 1
+    phase_3: 1
+    phase_5: 1
+    phase_6_sections: {scope_metrics: 1, data_model: 1, capture: 1, rollup: 1, admin_dashboard: 1, organizer_stats: 1, privacy_deploy: 1, acceptance_tests: 1}
+    phase_7: 1
+  visual_companion:
+    available: null
+    port: null
+    pid: null
+    fallback_to_ascii: false
+  research_reference:
+    path: null
+    research_question: null
+  phase_summaries:
+    context_synthesis:
+      summary: "No analytics/consent today; ~80% of KPIs and server funnels computable from existing tables; page views, logins, search queries, anonymous visitors not recorded; VPS too small for ClickHouse tools."
+      sources_count: 3
+      decisions:
+        - {decision: "Analytics must fit the existing VPS. No heavy external stack (PostHog/Plausible self-hosted on ClickHouse)", rationale: "memory budget is ~1.5–2 GB free for the whole gooo stack"}
+        - {decision: "Any persistent analytics cookie/ID would be the first non-essential storage on the site", rationale: "requires consent banner + privacy policy, or the design stays cookieless"}
+      risks:
+        - "Which business questions matter most (activation, take → confirm conversion, wants effectiveness, organizer health, traffic sources)?"
+        - "Consent banner acceptable, or cookieless only?"
+        - "Chart library allowed, or hand-rolled SVG/CSS (minimal-implementation standard)?"
+        - "May search query text be stored? It is free text, so storing it raises PII and moderation questions."
+      artifacts:
+        - {path: analysis/codebase-analysis.md, label: Codebase analysis, html: null}
+        - {path: analysis/design-context.md, label: Design context, html: null}
+    problem_exploration:
+      summary: "Aggregate-only, cookieless, daily-refreshed analytics of growth, funnels, exchange market and page usage for admin and organizers (own scope)."
+      problem_statement: "Owner has no insight into usage (growth, drop-off, exchanges, page usage); organizers see only attendee counts; decisions are made by gut feeling."
+      constraints: [no analytics cookies/banner, aggregates only, search phrases min 3 people, data up to yesterday, aggregates forever raw 30-90 days, up to 1000 people/day on shared VPS, fail-open]
+      success_criteria: [key numbers with week-over-week in a minute, funnel drop-off with before/after comparison, organizers use their stats, no page slowdown and fail-open]
+      decisions:
+        - {decision: "Audience: admin (whole service, /admin) and organizers (own scope only); not regular users, not external investors", rationale: "user's answer in Phase 2"}
+        - {decision: "Privacy: no analytics cookies, no consent banner; anonymous visitors recognized only within one visit, logged-in users by account", rationale: "user's choice"}
+        - {decision: "Granularity: aggregates only; nobody (including admin) browses a specific person's history; no session recordings", rationale: "user's choice"}
+        - {decision: "Search: store queries aggregated (top phrases, zero-result phrases), unlinked from people, phrases from fewer than 3 people hidden", rationale: "user's choice"}
+        - {decision: "Freshness: data up to yesterday, one nightly rollup", rationale: "user's choice"}
+        - {decision: "Retention: daily aggregates kept forever, raw events short (30–90 days)", rationale: "user's choice"}
+        - {decision: "Scale: up to 1,000 people/day in year one", rationale: "plain Postgres is enough"}
+      risks:
+        - "The privacy policy page does not exist yet and must be written. The legal wording (what is collected, legal basis, retention) needs the owner's sign-off."
+        - "Cookieless measurement cannot link an anonymous first visit to a registration days later. Acquisition funnels are only accurate within one visit or once a person is logged in."
+        - "\"Active user\" requires starting to record logged-in visits (logins/page views are not stored today)."
+        - "Organizer-scoped views must never leak data from other organizers' groups (authorization risk)."
+      artifacts:
+        - {path: analysis/problem-statement.md, label: Problem statement, html: null}
+    persona_exploration:
+      summary: "Admin wants a daily one-minute health check and before/after comparisons; a private neighbourhood organizer wants a few per-group numbers (views vs sign-ups, sources, attendance, items rehomed)."
+      personas: [Service owner (admin), Neighbourhood group organizer]
+      user_journeys: ["admin opens /admin/analytics daily: KPI tiles, funnel, search and sources, period comparison", "organizer opens own group stats after/before a meeting: views vs sign-ups, sources, attendance, items"]
+      decisions:
+        - {decision: "The organizer persona is a private person running a group (not only an Organization owner)", rationale: "user's answer; organizer stats must work for any group leader"}
+        - {decision: "NGOs and businesses are not a persona now (few organizers today)", rationale: "the design should not block them later"}
+      risks:
+        - "Organizer stats today live only under `/organization/stats` (Organization owners). A private group leader without an Organization needs an entry point, for example per group."
+        - "\"Where guests came from\" for organizers needs referrer and UTM capture on public term, group and page views. Cookieless visits limit linking a view to a later RSVP to the same visit."
+      artifacts:
+        - {path: analysis/personas.md, label: Personas, html: null}
+    idea_generation:
+      alternatives_count: 20
+      summary: "5 decision areas x 4 alternatives; recommended in-app app/analytics + hybrid capture with in-memory visit id + raw events with generic daily rollup + hand-rolled admin dashboard + per-group organizer stats, in 3 stages."
+      decisions: []
+      risks:
+        - "**ePrivacy/PKE storage rule:** writing even a sessionStorage key can count as \"storing information on the terminal\". The in-memory id avoids that question, but the visit splits on hard reloads. The owner should confirm which wording the privacy policy needs."
+        - "**Beacon abuse:** a PUBLIC POST can be spammed to inflate counts. Mitigations are nginx `limit_req`, a small body, a server-side bot UA filter, a per-visit event cap and JS-only capture, which no curl-based crawler runs. The numbers are indicative, not audited."
+      artifacts:
+        - {path: analysis/alternatives.md, label: Design alternatives, html: analysis/alternatives.html}
+    idea_convergence:
+      summary: "Approved: in-app module, hybrid capture with in-memory visit id, generic daily rollup, single SVG admin page, per-group organizer stats; 3 stages."
+      selected_approach: "1A + 2A/I1 + 3A + 4A + 5B, three stages"
+      trade_offs_accepted: [more custom code than a sidecar, reload starts a new visit, no tooltips/zoom, string metric names, data up to yesterday]
+      key_decisions: [1A, 2A+I1, 3A, 4A, 5B]
+      decisions:
+        - {decision: "Area 1 — 1A in-app module (stage 1 = 1D domain-only)", rationale: "organizer views need page views joined to terms and groups; zero extra RAM; one system."}
+        - {decision: "Area 2 — 2A hybrid capture + I1 in-memory visit id", rationale: "exact signups and searches from the server, real referrers from the client, nothing written to the device."}
+        - {decision: "Area 3 — 3A raw events (60 days) + generic daily-facts table + catch-up rollup, two funnels (per visit, per weekly signup cohort over 30 days)", rationale: "satisfies \"aggregates forever, raw short\" with no migration per metric."}
+        - {decision: "Area 4 — 4A single `/admin/analytics` page, hand-rolled SVG/CSS", rationale: "one-minute morning check, no new dependency."}
+        - {decision: "Area 5 — 5B `/groups/{id}/stats` for any active leader + Organization page views in `/organization/stats`, sources under 3 visits folded into \"inne\"", rationale: "serves private group leaders, the primary organizer persona."}
+      risks:
+        - "Privacy policy wording (in-memory id, 60-day raw `party_id`, aggregated search phrases) needs the owner's sign-off before stage 2 collects anything."
+        - "An anonymous visit on another day is never linked to a later signup; visit → signup is a same-visit number only."
+        - "Organizer reads must scope by led group ids in SQL (leak risk)."
+        - "This is the first retention (purge) job in the project."
+      artifacts:
+        - {path: analysis/design-decisions.md, label: Design decisions, html: analysis/design-decisions.html}
+    feature_specification:
+      summary: "8 sections approved individually; implementation-level spec for E1-E3 in analysis/feature-spec.md."
+      spec_sections: {scope_metrics: approved, data_model: approved, capture: approved, rollup: approved, admin_dashboard: approved, organizer_stats: approved, privacy_deploy: approved, acceptance_tests: approved}
+      sections_count: 8
+      decisions:
+        - {decision: "Three tables: `analytics_daily` (generic daily facts, plain `Base`, no FK on scope), `analytics_rollup_days` (done-day marker + `ROLLUP_VERSION`), `analytics_events` (raw, 60 days, no IP/UA, `party_id` without FK)", rationale: "no migration per new metric; account deletion unaffected."}
+        - {decision: "Ingest `POST /api/analytics/events` is PUBLIC, always 204, fail-open, with an nginx zone (2 r/s, burst 20, 4 KB), a bot UA filter and a 200-per-visit cap; login/signup/search recorded after the response in a separate session", rationale: "fail-open, abuse-limited"}
+        - {decision: "Pinned statement budgets: admin read 4, group stats 5, Organization stats 7/6 (+1), rollup constant per day; `/admin` redirects to `/admin/analytics`", rationale: "project stats pattern"}
+      risks:
+        - "The privacy policy wording (administrator details, legal bases) needs the owner's sign-off; E2 does not start before it."
+        - "An objection to statistics is handled manually in v1 (no in-app opt-out switch)."
+        - "Beacon counts are indicative (spoofable within rate limits)."
+        - "First retention job in the project; the backfill runs about 6.5 h in the background on first enable."
+      artifacts:
+        - {path: analysis/feature-spec.md, label: Feature specification, html: analysis/feature-spec.html}
+    visual_prototyping:
+      summary: "5 HTML mockups: admin analytics (stage 1 backfill + full stage 2), organizer group stats on a phone, the Statystyki link placement, the Organization 'Twoja strona' section."
+      mockup_references: [analysis/mockups/admin-analityka-etap-1-liczenie-historii.html, analysis/mockups/admin-analityka-pe-ny-widok-etap-2.html, analysis/mockups/organizator-statystyki-grupy-telefon.html, analysis/mockups/organizator-gdzie-jest-link-statystyki.html, analysis/mockups/organizacja-nowa-sekcja-twoja-strona.html]
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: analysis/mockups/admin-analityka-etap-1-liczenie-historii.html, label: "Admin – Analityka (etap 1, liczenie historii)", html: analysis/mockups/admin-analityka-etap-1-liczenie-historii.html}
+        - {path: analysis/mockups/admin-analityka-pe-ny-widok-etap-2.html, label: "Admin – Analityka (pełny widok, etap 2)", html: analysis/mockups/admin-analityka-pe-ny-widok-etap-2.html}
+        - {path: analysis/mockups/organizator-statystyki-grupy-telefon.html, label: "Organizator – Statystyki grupy (telefon)", html: analysis/mockups/organizator-statystyki-grupy-telefon.html}
+        - {path: analysis/mockups/organizator-gdzie-jest-link-statystyki.html, label: "Organizator – gdzie jest link „Statystyki”", html: analysis/mockups/organizator-gdzie-jest-link-statystyki.html}
+        - {path: analysis/mockups/organizacja-nowa-sekcja-twoja-strona.html, label: "Organizacja – nowa sekcja „Twoja strona”", html: analysis/mockups/organizacja-nowa-sekcja-twoja-strona.html}
+    review_handoff:
+      summary: "Product brief approved; three stages E1-E3, binding spec in analysis/feature-spec.md."
+      brief_layers: [core, personas, design_decisions, mockups]
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: outputs/product-brief.md, label: Product Brief, html: outputs/product-brief.html}

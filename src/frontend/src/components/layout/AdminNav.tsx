@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from "react";
 import {
   ArrowLeft,
+  BarChart3 as AnalyticsIcon,
   Ban as ChatBansIcon,
   ClipboardList as PlansIcon,
   Coins as PointsIcon,
@@ -67,8 +68,8 @@ function ChatReportsNavItem({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 /** The admin panel's navigation, shared by the desktop `Sidebar` and the
- * phone `MobileDrawer`: the brand, the pages in four groups (Katalog,
- * Moderacja, Społeczność, Ustawienia — plugin pages in the last one), then
+ * phone `MobileDrawer`: the brand, the pages in five groups (Przegląd,
+ * Katalog, Moderacja, Społeczność, Konfiguracja — plugin pages in the last one), then
  * „Wróć do aplikacji” and the signed-in admin with „Wyloguj”. `onNavigate`
  * runs on every link click, e.g. to close the drawer. */
 export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
@@ -84,6 +85,11 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
         <AdminBrand onClick={onNavigate} />
       </div>
       <nav aria-label="Panel admina" className="flex flex-col gap-0.5">
+        {isAdmin && (
+          <NavSection heading="Przegląd">
+            {item({ to: "/admin/analytics", label: "Analityka", icon: AnalyticsIcon })}
+          </NavSection>
+        )}
         <NavSection heading="Katalog">
           {item({ to: "/admin/products", label: "Rzeczy", icon: ProductsIcon })}
           {isAdmin && item({ to: "/admin/categories", label: "Kategorie", icon: CategoriesIcon })}

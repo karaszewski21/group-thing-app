@@ -16,8 +16,10 @@ interface AuthGuardProps {
 /** `requireAuth` pages send a visitor without a session to the login page.
  * A `requireAuth={false}` page (/login's two tabs) sends a logged-in user on
  * to a safe `?returnTo=` (a path, or a page on the apex or an Organization
- * subdomain), else to `homePath(permissions)`: back-office roles
- * to `/admin/products`, everyone else to the panel's Start at "/". */
+ * subdomain), else to `homePath(permissions)`: ADMIN to `/admin/analytics`,
+ * PLUGIN_MANAGEMENT-only staff to `/admin/products`, everyone else to the
+ * panel's Start at "/". The `/admin` page itself sits outside the admin
+ * shell, so it wraps its own `AdminHomeRedirect` in `ClientOnly` + this guard. */
 export function AuthGuard({ children, requireAuth = true }: AuthGuardProps) {
   const { token: currentToken, permissions, expireSession } = useAuth();
   const { config } = usePublicHost();
