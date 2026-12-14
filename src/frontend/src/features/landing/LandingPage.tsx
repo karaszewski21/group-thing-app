@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { getImageProps } from "next/image";
+import Image from "next/image";
 import { Link } from "../../routing/navigation";
 import { authPath } from "../../auth/authPaths";
 import { GiftIcon } from "../../components/shared/appIcons";
@@ -25,40 +25,20 @@ function SwapIcon() {
   );
 }
 
-/** The hero photo, art-directed: on a phone `hero.webp` (the photo over a
- * blurred band for the text) at its own proportions, full card width; from
- * `md` the wide photo filling the card. A phone never downloads the wide one. */
+/** The hero photo: on a phone at its own proportions, full card width; from
+ * `md` filling the card. */
 function HeroPhoto() {
-  const common = { alt: "", priority: true, quality: 90 };
-  const {
-    props: { srcSet: wide },
-  } = getImageProps({
-    ...common,
-    src: "/assets/gooo-home-hero.webp",
-    width: 1536,
-    height: 1024,
-    sizes: "60vw",
-  });
-  const {
-    props: { srcSet: phone, ...img },
-  } = getImageProps({
-    ...common,
-    src: "/assets/hero.webp",
-    width: 720,
-    height: 675,
-    sizes: "100vw",
-  });
-
   return (
-    <picture>
-      <source media="(min-width: 768px)" srcSet={wide} />
-      <source srcSet={phone} />
-      <img
-        {...img}
-        alt=""
-        className="relative block h-auto w-full md:absolute md:inset-0 md:h-full md:object-cover md:object-center"
-      />
-    </picture>
+    <Image
+      src="/assets/gooo-banner-pokoj-dzieciecy.webp"
+      alt=""
+      width={1672}
+      height={941}
+      sizes="(min-width: 768px) 60vw, 100vw"
+      quality={90}
+      priority
+      className="relative block h-auto w-full md:absolute md:inset-0 md:h-full md:object-cover md:object-center"
+    />
   );
 }
 
