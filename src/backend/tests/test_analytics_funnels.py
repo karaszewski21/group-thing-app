@@ -194,6 +194,33 @@ async def test_runRollup_visitFunnel_signupInSameVisitCountsWithIndependentSteps
     assert rows[_site("visits")] == 2
 
 
+async def test_runRollup_visitAudience_byLandingLoginSummingToVisits(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """A visit is `member` when its landing page view carried a login, else
+    `guest`, even if the guest signs in later in the same visit."""
+    day = _today() - timedelta(days=2)
+    _, party, _ = await _account(client, db_session, "funnel.audience@example.com", _at(day, 8))
+    guest, converted, member = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    db_session.add_all(
+        [
+            _view(guest, _at(day, 10), "/", landing=True),
+            _view(guest, _at(day, 10, 1), "/search"),
+            _view(converted, _at(day, 11), "/", landing=True),
+            _view(converted, _at(day, 11, 5), "/search", party_id=party),
+            _view(member, _at(day, 12), "/", landing=True, party_id=party),
+        ]
+    )
+    await db_session.commit()
+
+    await rollup.run_rollup(db_session, today=day + timedelta(days=1))
+
+    rows = await _rows(db_session, day)
+    audience = {key[4]: value for key, value in rows.items() if key[2:4] == ("visits", "audience")}
+    assert audience == {"guest": 2, "member": 1}
+    assert rows[_site("visits")] == 3
+
+
 async def test_runRollup_eventDay_trafficTermViewsForTermAndGroupAndEventBasis(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:

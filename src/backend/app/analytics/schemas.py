@@ -137,6 +137,19 @@ class VisitFunnelResponse(BaseModel):
     previous: VisitStepsResponse
 
 
+class VisitAudienceSplitResponse(BaseModel):
+    guest: int
+    member: int
+
+
+class VisitAudienceResponse(BaseModel):
+    """Visits by whether the landing page view carried a login, in the
+    period and in the one before it."""
+
+    current: VisitAudienceSplitResponse
+    previous: VisitAudienceSplitResponse
+
+
 class MarketDayResponse(BaseModel):
     day: date
     listed: int
@@ -197,7 +210,7 @@ class SearchStatsResponse(BaseModel):
 
 class AdminAnalyticsResponse(BaseModel):
     """`GET /api/admin/analytics`. With analytics off only `enabled` is set,
-    every other key is null. `funnel_visit`, `traffic`, `search` and `active`
+    every other key is null. `funnel_visit`, `visit_audience`, `traffic`, `search` and `active`
     are null while no day of the period has basis `events`; `computed_at`
     (naive UTC) is null before the first rollup."""
 
@@ -210,6 +223,7 @@ class AdminAnalyticsResponse(BaseModel):
     active: ActiveUsersResponse | None = None
     funnel_activation: list[ActivationCohortResponse] | None = None
     funnel_visit: VisitFunnelResponse | None = None
+    visit_audience: VisitAudienceResponse | None = None
     market: MarketResponse | None = None
     traffic: TrafficResponse | None = None
     search: SearchStatsResponse | None = None

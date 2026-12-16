@@ -8,6 +8,7 @@ import { MENU_MAIN, PRODUCT_DETAIL_TABS, PRODUCT_LIST_FILTERS } from "../plugins
 import * as pluginsApi from "../api/plugins";
 import * as productsApi from "../api/products";
 import * as categoriesApi from "../api/categories";
+import { useAuth } from "../auth/AuthContext";
 import { pageOf } from "./page";
 import { createQueryWrapper } from "./queryClient";
 import { renderWithRoute } from "./renderWithRoute";
@@ -279,5 +280,33 @@ describe("PluginListPage", () => {
 
     // Add Plugin button
     expect(screen.getByRole("link", { name: /dodaj plugin/i })).toBeInTheDocument();
+  });
+
+  it.each([
+    [["READ", "EDIT", "ADMIN"], true],
+    [["READ", "EDIT"], false],
+  ])("with permissions %j shows the add link: %s", async (permissions, shown) => {
+    vi.mocked(useAuth).mockReturnValue({
+      token: "test-token",
+      username: "admin",
+      displayName: "Admin User",
+      permissions,
+      login: vi.fn(),
+      register: vi.fn(),
+      loginWithGoogle: vi.fn(),
+      logout: vi.fn(),
+      expireSession: vi.fn(),
+    });
+    const { PluginProvider } = await import("../plugins/host/PluginHost");
+    const { PluginListPage } = await import("../features/admin/PluginListPage");
+
+    renderWithProviders(
+      <PluginProvider>
+        <PluginListPage />
+      </PluginProvider>,
+    );
+
+    expect(await screen.findByText("Warehouse Management")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /dodaj plugin/i }) !== null).toBe(shown);
   });
 });

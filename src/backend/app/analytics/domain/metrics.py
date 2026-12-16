@@ -95,7 +95,12 @@ METRICS: dict[str, Metric] = {
         Metric("active_users_30d", Source.ACTIVE, aggregation=Aggregation.LAST),
         Metric("returning_users_30d", Source.ACTIVE, aggregation=Aggregation.LAST),
         Metric("page_views", Source.EVENTS, scopes=_ORGANIZER_TRAFFIC),
-        Metric("visits", Source.EVENTS, scopes=_ORGANIZER_TRAFFIC),
+        Metric(
+            "visits",
+            Source.EVENTS,
+            dimensions=frozenset({"audience"}),
+            scopes=_ORGANIZER_TRAFFIC,
+        ),
         Metric(
             "landings",
             Source.EVENTS,
@@ -125,6 +130,8 @@ KPIS: tuple[Kpi, ...] = (
 LISTING_MODES = ("GIFT", "SWAP", "POINTS")
 ACTIVATION_STEPS = ("signup", "first_item", "first_listing", "first_reservation", "first_handover")
 VISIT_STEPS = ("landing", "content_view", "auth_view", "signup")
+VISIT_AUDIENCES = ("guest", "member")
+"""A visit's `audience`: whether its landing page view was sent with a login."""
 CONTENT_ENTITY_TYPES = ("item", "term", "event", "group")
 """Page views that count as the visit funnel's `content_view`."""
 AUTH_ROUTE = "/login"

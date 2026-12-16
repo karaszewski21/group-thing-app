@@ -9,7 +9,7 @@ import { AdminPageHeader } from "./AdminPageHeader";
 
 export function PluginListPage() {
   const { permissions } = useAuth();
-  const canManagePlugins = permissions.includes("PLUGIN_MANAGEMENT");
+  const canManagePlugins = permissions.includes("PLUGIN_MANAGEMENT") || permissions.includes("ADMIN");
   const { plugins, loading, error } = usePluginContext();
 
   if (error) {

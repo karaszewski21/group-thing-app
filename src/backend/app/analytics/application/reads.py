@@ -38,6 +38,7 @@ from app.analytics.domain.metrics import (
     ORGANIZATION,
     SITE,
     TERM,
+    VISIT_AUDIENCES,
     VISIT_STEPS,
     Aggregation,
 )
@@ -69,6 +70,8 @@ from app.analytics.schemas import (
     SourceVisitsResponse,
     StatsGroupResponse,
     TrafficResponse,
+    VisitAudienceResponse,
+    VisitAudienceSplitResponse,
     VisitFunnelResponse,
     VisitStepsResponse,
 )
@@ -99,6 +102,7 @@ _DIMENSIONS = (
     ("search_phrase", "phrase"),
     ("search_phrase_zero", "phrase"),
     ("funnel_visit", "step"),
+    ("visits", "audience"),
     ("items_listed", "mode"),
     ("handovers", "type"),
 )
@@ -194,6 +198,7 @@ async def admin_overview(db: AsyncSession, *, period: int, today: date) -> Admin
         active=_active(rows, span.end) if tracked else None,
         funnel_activation=cohorts,
         funnel_visit=_funnel_visit(rows) if tracked else None,
+        visit_audience=_visit_audience(rows) if tracked else None,
         market=_market(rows, span),
         traffic=_traffic(rows) if tracked else None,
         search=_search(rows, span) if tracked else None,
@@ -415,6 +420,16 @@ def _funnel_visit(rows: _SiteRows) -> VisitFunnelResponse:
     return VisitFunnelResponse(
         current=VisitStepsResponse(**{s: steps.get(s, (0, 0))[0] for s in VISIT_STEPS}),
         previous=VisitStepsResponse(**{s: steps.get(s, (0, 0))[1] for s in VISIT_STEPS}),
+    )
+
+
+def _visit_audience(rows: _SiteRows) -> VisitAudienceResponse:
+    split = _per_value(rows, "visits", "audience")
+    return VisitAudienceResponse(
+        current=VisitAudienceSplitResponse(**{a: split.get(a, (0, 0))[0] for a in VISIT_AUDIENCES}),
+        previous=VisitAudienceSplitResponse(
+            **{a: split.get(a, (0, 0))[1] for a in VISIT_AUDIENCES}
+        ),
     )
 
 

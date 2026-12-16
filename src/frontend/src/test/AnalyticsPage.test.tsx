@@ -61,6 +61,7 @@ const BACKFILL: AdminAnalyticsResponse = {
   active: null,
   funnel_activation: COHORTS,
   funnel_visit: null,
+  visit_audience: null,
   market: {
     series: [{ day: "2026-12-12", listed: 30, reserved: 12, handovers: 9 }],
     by_mode: { GIFT: { listed: 820, handovers: 301 }, SWAP: { listed: 410, handovers: 96 }, POINTS: { listed: 150, handovers: 58 } },
@@ -79,6 +80,7 @@ const FULL: AdminAnalyticsResponse = {
     current: { landing: 6120, content_view: 3900, auth_view: 410, signup: 52 },
     previous: { landing: 5300, content_view: 3300, auth_view: 360, signup: 41 },
   },
+  visit_audience: { current: { guest: 6100, member: 2023 }, previous: { guest: 5000, member: 2000 } },
   traffic: {
     top_routes: [
       { route: "/[slug]/product/[id]", landings: 3100, previous: 2800 },
@@ -204,6 +206,15 @@ describe("AnalyticsPage", () => {
     expect(within(tile("Anulowane rezerwacje")).getByText("▲ 9,0%")).toHaveClass("text-danger");
     expect(within(tile("Wystawione rzeczy")).getByText("▼ 3,4%")).toHaveClass("text-danger");
     expect(within(tile("Wizyty")).getByText("▲ 15,9%")).toHaveClass("text-primary-fg");
+  });
+
+  it("splits the visits into guests and logged-in under the Wizyty value", async () => {
+    vi.mocked(analyticsApi.getAdminAnalytics).mockResolvedValue(FULL);
+    renderPage();
+    await screen.findByRole("list", { name: "Wskaźniki" });
+
+    expect(within(tile("Wizyty")).getByText("Goście 6100 · zalogowani 2023")).toBeInTheDocument();
+    expect(within(tile("Rejestracje")).queryByText(/Goście/)).not.toBeInTheDocument();
   });
 
   it("shows a neutral dash when the change cannot be compared", async () => {

@@ -88,6 +88,11 @@ export interface ActivationCohort {
 }
 
 /** Steps counted independently within one visit, so `signup` may exceed `auth_view`. */
+export interface VisitAudience {
+  guest: number;
+  member: number;
+}
+
 export interface VisitFunnelSteps {
   landing: number;
   content_view: number;
@@ -137,7 +142,7 @@ export interface ActiveUsers {
 
 /** `GET /api/admin/analytics`. With analytics off only `enabled: false` is set
  * and every other field is null; `computed_at` (naive UTC) is null before the
- * first rollup. `funnel_visit`, `traffic`, `search` and `active` are null while
+ * first rollup. `funnel_visit`, `visit_audience`, `traffic`, `search` and `active` are null while
  * no day of the period has page views. */
 export interface AdminAnalyticsResponse {
   enabled: boolean;
@@ -149,6 +154,8 @@ export interface AdminAnalyticsResponse {
   active: ActiveUsers | null;
   funnel_activation: ActivationCohort[] | null;
   funnel_visit: { current: VisitFunnelSteps; previous: VisitFunnelSteps } | null;
+  /** Visits whose landing page view was sent without (`guest`) or with (`member`) a login. */
+  visit_audience: { current: VisitAudience; previous: VisitAudience } | null;
   market: AnalyticsMarket | null;
   traffic: AnalyticsTraffic | null;
   search: AnalyticsSearch | null;

@@ -49,6 +49,7 @@ from sqlalchemy import (
     Select,
     String,
     and_,
+    case,
     cast,
     delete,
     distinct,
@@ -92,7 +93,7 @@ from app.analytics.infrastructure import (
 from app.analytics.models import AnalyticsDaily, AnalyticsEvent, AnalyticsRollupDay
 from app.core import clock
 
-ROLLUP_VERSION = 2
+ROLLUP_VERSION = 3
 ANALYTICS_ROLLUP_LOCK = 0x616E616C79746963  # "analytic"
 RAW_RETENTION_DAYS = 60
 MAX_DAYS_PER_RUN = 14
@@ -327,9 +328,16 @@ def _traffic_rows(start: datetime, end: datetime) -> list[Select[Any]]:
     views = and_(e.name == "page_view", e.occurred_at >= start, e.occurred_at < end)
     landed = and_(views, e.landing)
     source, campaign, route = _source(), _text(e.utm_campaign), _text(e.route)
+    audience = case((e.party_id.is_(None), literal("guest")), else_=literal("member"))
     return [
         metric_select("page_views", func.count()).select_from(e).where(views),
         metric_select("visits", func.count(distinct(e.visit_id))).select_from(e).where(landed),
+        metric_select(
+            "visits", func.count(distinct(e.visit_id)), dimension="audience", dim_value=audience
+        )
+        .select_from(e)
+        .where(landed)
+        .group_by(audience),
         metric_select("landings", func.count()).select_from(e).where(landed),
         _top_values(
             metric_select("landings", func.count(), dimension="source", dim_value=source)

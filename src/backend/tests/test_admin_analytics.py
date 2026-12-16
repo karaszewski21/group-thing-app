@@ -20,7 +20,7 @@ from httpx import AsyncClient
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from app.analytics.application import reads
+from app.analytics.application import reads, rollup
 from app.analytics.models import AnalyticsDaily, AnalyticsRollupDay
 from app.config import settings
 from app.core import clock
@@ -41,6 +41,7 @@ TOP_KEYS = {
     "active",
     "funnel_activation",
     "funnel_visit",
+    "visit_audience",
     "market",
     "traffic",
     "search",
@@ -137,7 +138,9 @@ async def test_adminAnalytics_withEvents_exactKeysAndJsonTypes(
 ) -> None:
     admin = await _admin(client, db_session, "analytics.read.keys@example.com")
     to = _yesterday()
-    db_session.add(AnalyticsRollupDay(day=to, computed_at=datetime(2026, 1, 2), version=2))
+    db_session.add(
+        AnalyticsRollupDay(day=to, computed_at=datetime(2026, 1, 2), version=rollup.ROLLUP_VERSION)
+    )
     await _seed(
         db_session,
         _events_basis(to),
@@ -150,6 +153,8 @@ async def test_adminAnalytics_withEvents_exactKeysAndJsonTypes(
         _row(to, "search_phrase", 3, "phrase", "rower"),
         _row(to, "searches", 4),
         _row(to, "funnel_visit", 5, "step", "landing"),
+        _row(to, "visits", 3, "audience", "guest"),
+        _row(to, "visits", 2, "audience", "member"),
         _row(to, "active_users", 2),
     )
 
@@ -183,6 +188,10 @@ async def test_adminAnalytics_withEvents_exactKeysAndJsonTypes(
     assert set(body["funnel_visit"]) == {"current", "previous"}
     assert set(body["funnel_visit"]["current"]) == VISIT_STEP_KEYS
     assert body["funnel_visit"]["current"]["landing"] == 5
+    assert body["visit_audience"] == {
+        "current": {"guest": 3, "member": 2},
+        "previous": {"guest": 0, "member": 0},
+    }
     assert set(body["market"]) == {"series", "by_mode"}
     assert set(body["market"]["by_mode"]) == {"GIFT", "SWAP", "POINTS"}
     assert all(set(mode) == {"listed", "handovers"} for mode in body["market"]["by_mode"].values())
@@ -312,6 +321,7 @@ async def test_adminAnalytics_withoutEventsBasis_pageViewPartsNullAndSevenKpis(
     assert [kpi["code"] for kpi in body["kpis"]] == KPI_CODES[1:]
     assert body["active"] is None
     assert body["funnel_visit"] is None
+    assert body["visit_audience"] is None
     assert body["traffic"] is None
     assert body["search"] is None
 
@@ -363,7 +373,11 @@ async def test_adminAnalytics_cohortsAndBackfill(
         )
     )
     db_session.add_all(
-        AnalyticsRollupDay(day=to - timedelta(days=n), computed_at=datetime(2026, 1, 3), version=2)
+        AnalyticsRollupDay(
+            day=to - timedelta(days=n),
+            computed_at=datetime(2026, 1, 3),
+            version=rollup.ROLLUP_VERSION,
+        )
         for n in range(2)
     )
     await _seed(

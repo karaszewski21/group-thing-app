@@ -7,7 +7,7 @@ import type {
 } from "../../api/analytics";
 
 /** A computed report: the always-present parts are non-null; the page-view
- * parts (`funnel_visit`, `traffic`, `search`, `active`) stay nullable. */
+ * parts (`funnel_visit`, `visit_audience`, `traffic`, `search`, `active`) stay nullable. */
 export interface AnalyticsReport
   extends Omit<AdminAnalyticsResponse, "enabled" | "backfill" | "period" | "computed_at" | "kpis" | "funnel_activation" | "market"> {
   period: AnalyticsPeriodRange;
@@ -58,6 +58,7 @@ export function resolveAnalyticsView({ data, stale, error }: AnalyticsData): Ana
       active: data.active,
       funnel_activation,
       funnel_visit: data.funnel_visit,
+      visit_audience: data.visit_audience,
       market,
       traffic: data.traffic,
       search: data.search,

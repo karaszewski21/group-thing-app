@@ -98,7 +98,16 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function KpiTile({ kpi, label, note, days }: { kpi: AnalyticsKpi; label: string; note?: string; days: number }) {
+interface KpiTileProps {
+  kpi: AnalyticsKpi;
+  label: string;
+  note?: string;
+  /** A line under the value, e.g. the visits split. */
+  detail?: string;
+  days: number;
+}
+
+function KpiTile({ kpi, label, note, detail, days }: KpiTileProps) {
   const tone = deltaTone(kpi.delta_pct, kpi.better);
   return (
     <li className="min-w-0 rounded-[20px] border border-line bg-paper p-3.5">
@@ -112,6 +121,7 @@ function KpiTile({ kpi, label, note, days }: { kpi: AnalyticsKpi; label: string;
         )}
       </p>
       <p className="m-0 mt-1 text-[26px] leading-tight font-extrabold text-ink">{formatKpiValue(kpi.code, kpi.value)}</p>
+      {detail && <p className="m-0 text-[12px] text-ink-soft">{detail}</p>}
       <p className="m-0 text-[12.5px]">
         <span aria-hidden="true" className={`font-extrabold ${TONE_TEXT[tone]}`}>
           {deltaArrow(kpi.delta_pct)}
@@ -137,7 +147,13 @@ function KpiGrid({ report }: { report: AnalyticsReport }) {
         if (kpi === undefined) return null;
         const label =
           tile.code === "active_users_7d" && report.active_basis !== "events" ? ACTIVE_BY_ACTIONS_LABEL : tile.label;
-        return <KpiTile key={tile.code} kpi={kpi} label={label} note={tile.note} days={report.period.days} />;
+        const audience = tile.code === "visits" ? report.visit_audience?.current : undefined;
+        const detail = audience
+          ? `Goście ${formatCount(audience.guest)} · zalogowani ${formatCount(audience.member)}`
+          : undefined;
+        return (
+          <KpiTile key={tile.code} kpi={kpi} label={label} note={tile.note} detail={detail} days={report.period.days} />
+        );
       })}
     </ul>
   );
