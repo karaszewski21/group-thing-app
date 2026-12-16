@@ -18,7 +18,7 @@ export function AppShell({ children }: AppShellProps) {
       <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onMenuOpen={() => setDrawerOpen(true)} />
-        <main className="w-full max-w-250 flex-1 px-3.5 pt-4 pb-8 md:px-10 md:pt-8">{children}</main>
+        <main className="mx-auto w-full max-w-250 flex-1 px-3.5 pt-4 pb-8 md:px-10 md:pt-8">{children}</main>
       </div>
     </div>
   );
