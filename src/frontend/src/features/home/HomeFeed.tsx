@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import type { ExchangeMode } from "../../api/groups";
 import type { SearchFilters, SearchMode } from "../../api/search";
 import { useAuth } from "../../auth/AuthContext";
 import { useNearestLocality } from "../../hooks/useNearestLocality";
@@ -13,7 +14,7 @@ import {
   type HomeSectionView,
   type LocationConsent,
 } from "./homeFeedViewState";
-import { LocationPanel, type LocationPanelState } from "./LocationPanel";
+import { LocationChip, LocationPanel, type LocationPanelState } from "./LocationPanel";
 import { useHomeRadius } from "./useHomeRadius";
 import { useLocationConsent } from "./useLocationConsent";
 
@@ -33,16 +34,31 @@ const NO_FILTERS: SearchFilters = {
   radius: null,
 };
 
-const COPY: Record<SearchMode, { recent: string; nearby: string; empty: string }> = {
-  items: { recent: "Ostatnio dodane rzeczy", nearby: "Rzeczy w pobliżu", empty: "Nikt jeszcze nic nie dodał." },
+/** `short` is the one-line title of the logged-in home, where the place sits in a chip. */
+const COPY: Record<SearchMode, { recent: string; nearby: string; short: string; empty: string }> = {
+  items: {
+    recent: "Ostatnio dodane rzeczy",
+    nearby: "Rzeczy w pobliżu",
+    short: "Ostatnio dodane",
+    empty: "Nikt jeszcze nic nie dodał.",
+  },
   events: {
     recent: "Najbliższe spotkania",
+    short: "Spotkania",
     nearby: "Spotkania w pobliżu",
     empty: "Brak zaplanowanych spotkań i wydarzeń.",
   },
 };
 
 const TOAST_MS = 6000;
+
+const OFFER_CHIPS: { value: ExchangeMode | null; label: string }[] = [
+  { value: null, label: "Wszystko" },
+  { value: "GIFT", label: "Oddam" },
+  { value: "SWAP", label: "Zamienię" },
+  { value: "POINTS", label: "Za punkty" },
+];
+const CHIP = "flex min-h-10 flex-none items-center rounded-full px-3.5 text-[13.5px] font-extrabold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
 /** The location card's state from the consent and the feed view. */
 function panelState(consent: LocationConsent, view: HomeFeedView): LocationPanelState {
@@ -59,14 +75,26 @@ function panelState(consent: LocationConsent, view: HomeFeedView): LocationPanel
  * picked in the card (`useHomeRadius`); without it, or when nothing is near,
  * the newest and soonest from everywhere. Turning the location off shows a
  * short „Cofnij” notice. `top` places the card (the landing page puts it
- * beside its hero); without it the card leads the feed. The grids follow the
- * feed's own width, so the narrow panel column keeps two columns. */
-export function HomeFeed({ top }: { top?: (location: ReactNode) => ReactNode }) {
+ * beside its hero); without it the card leads the feed. `panel` (the
+ * logged-in home) drops the card: the items lead the page under an h1, with
+ * the location as a chip beside offer-type chips, and `afterItems` sits
+ * between the two sections. The grids follow the feed's own width, so the
+ * narrow panel column keeps two columns. */
+export function HomeFeed({
+  top,
+  panel = false,
+  afterItems,
+}: {
+  top?: (location: ReactNode) => ReactNode;
+  panel?: boolean;
+  afterItems?: ReactNode;
+}) {
   const { consent, turnOn, turnOff } = useLocationConsent();
   const nearest = useNearestLocality(consent.kind === "located" ? consent.point : null);
   const view = resolveHomeFeedView(consent, nearest);
   const [radius, setRadius] = useHomeRadius();
   const [offNotice, setOffNotice] = useState(false);
+  const [offerType, setOfferType] = useState<ExchangeMode | null>(null);
 
   useEffect(() => {
     if (!offNotice) return;
@@ -84,6 +112,13 @@ export function HomeFeed({ top }: { top?: (location: ReactNode) => ReactNode }) 
     turnOn();
   }
 
+  const locationProps = {
+    state: panelState(consent, view),
+    radius,
+    onRadiusChange: setRadius,
+    onTurnOn: switchOn,
+    onTurnOff: switchOff,
+  };
   const location = (
     <LocationPanel
       state={panelState(consent, view)}
@@ -96,9 +131,38 @@ export function HomeFeed({ top }: { top?: (location: ReactNode) => ReactNode }) 
 
   return (
     <div className="@container flex flex-col gap-9 md:gap-12">
-      {top ? top(location) : location}
-      <HomeFeedSection mode="items" feed={view} radius={radius} />
-      <HomeFeedSection mode="events" feed={view} radius={radius} />
+      {panel ? null : top ? top(location) : location}
+      <HomeFeedSection
+        mode="items"
+        feed={view}
+        radius={radius}
+        offerType={offerType}
+        lead={panel}
+        short={panel}
+        toolbar={
+          panel && (
+            <div role="group" aria-label="Filtry" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
+              <LocationChip {...locationProps} />
+              {OFFER_CHIPS.map((chip) => {
+                const on = chip.value === offerType;
+                return (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setOfferType(chip.value)}
+                    className={`${CHIP} ${on ? "bg-ink text-on-ink" : "border-[1.5px] border-line bg-paper text-ink hover:border-line-strong"}`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+          )
+        }
+      />
+      {afterItems}
+      <HomeFeedSection mode="events" feed={view} radius={radius} short={panel} />
       {offNotice && (
         <div
           role="status"
@@ -118,8 +182,14 @@ export function HomeFeed({ top }: { top?: (location: ReactNode) => ReactNode }) 
   );
 }
 
-function searchPath(mode: SearchMode, locality: string | null, radius: number | null): string {
+function searchPath(
+  mode: SearchMode,
+  locality: string | null,
+  radius: number | null,
+  offerType: ExchangeMode | null = null,
+): string {
   const params = new URLSearchParams({ mode });
+  if (offerType) params.set("offer_type", offerType);
   if (locality) {
     params.set("locality", locality);
     if (radius) params.set("radius", String(radius));
@@ -127,19 +197,37 @@ function searchPath(mode: SearchMode, locality: string | null, radius: number | 
   return `/search?${params}`;
 }
 
-function HomeFeedSection({ mode, feed, radius }: { mode: SearchMode; feed: HomeFeedView; radius: number | null }) {
+function HomeFeedSection({
+  mode,
+  feed,
+  radius,
+  offerType = null,
+  lead = false,
+  short = false,
+  toolbar,
+}: {
+  mode: SearchMode;
+  feed: HomeFeedView;
+  radius: number | null;
+  offerType?: ExchangeMode | null;
+  /** The page's first section: its title is the page's h1. */
+  lead?: boolean;
+  /** One-line title and a short „Wszystkie →” link (the logged-in home). */
+  short?: boolean;
+  toolbar?: ReactNode;
+}) {
   const { token, username } = useAuth();
   const viewer = token ? username : null;
   const locality = feed.kind === "nearby" ? feed.locality : null;
   const pageSize = PAGE_SIZE[mode];
 
   const nearby = useSearch(
-    { q: "", mode, scope: "all", filters: { ...NO_FILTERS, locality: locality?.id ?? null, radius } },
+    { q: "", mode, scope: "all", filters: { ...NO_FILTERS, offer_type: offerType, locality: locality?.id ?? null, radius } },
     viewer,
     { enabled: locality !== null, pageSize },
   );
   const nearbyEmpty = locality !== null && !nearby.loading && !nearby.error && nearby.items.length === 0;
-  const recent = useSearch({ q: "", mode, scope: "all", filters: NO_FILTERS }, viewer, {
+  const recent = useSearch({ q: "", mode, scope: "all", filters: { ...NO_FILTERS, offer_type: offerType } }, viewer, {
     enabled: feed.kind === "recent" || nearbyEmpty,
     pageSize,
   });
@@ -151,17 +239,25 @@ function HomeFeedSection({ mode, feed, radius }: { mode: SearchMode; feed: HomeF
   const copy = COPY[mode];
   const showsNearby = section.kind === "results" ? section.source === "nearby" : locality !== null;
   const headingId = `home-${mode}`;
+  const Heading = lead ? "h1" : "h2";
 
   return (
     <section aria-labelledby={headingId} aria-busy={section.kind === "loading"}>
       <div className="mb-1 flex items-baseline justify-between gap-2.5">
-        <h2 id={headingId} className={SECTION_TITLE}>
-          {showsNearby ? copy.nearby : copy.recent}
-        </h2>
-        <Link to={searchPath(mode, showsNearby ? (locality?.id ?? null) : null, radius)} className={SECTION_LINK}>
-          Zobacz wszystkie
+        <Heading id={headingId} className={SECTION_TITLE}>
+          {short ? copy.short : showsNearby ? copy.nearby : copy.recent}
+        </Heading>
+        <Link to={searchPath(mode, showsNearby ? (locality?.id ?? null) : null, radius, offerType)} className={SECTION_LINK}>
+          {short ? (
+            <>
+              Wszystkie <span aria-hidden="true">→</span>
+            </>
+          ) : (
+            "Zobacz wszystkie"
+          )}
         </Link>
       </div>
+      {toolbar && <div className="mt-2.5 mb-1">{toolbar}</div>}
       {section.kind === "results" && section.fallback ? (
         <p className="text-sm text-ink-soft">W pobliżu nic nie znaleźliśmy — pokazujemy najnowsze.</p>
       ) : (
@@ -175,6 +271,7 @@ function HomeFeedSection({ mode, feed, radius }: { mode: SearchMode; feed: HomeF
       <div className="mt-3">
         <SectionBody
           mode={mode}
+          filtered={offerType !== null}
           section={section}
           more={{ hasNextPage, fetchingNextPage, nextPageError, loadMore }}
         />
@@ -190,7 +287,17 @@ interface LoadMore {
   loadMore: () => void;
 }
 
-function SectionBody({ mode, section, more }: { mode: SearchMode; section: HomeSectionView; more: LoadMore }) {
+function SectionBody({
+  mode,
+  filtered,
+  section,
+  more,
+}: {
+  mode: SearchMode;
+  filtered: boolean;
+  section: HomeSectionView;
+  more: LoadMore;
+}) {
   switch (section.kind) {
     case "loading":
       return <SearchResultsSkeleton mode={mode} count={PAGE_SIZE[mode]} />;
@@ -203,7 +310,7 @@ function SectionBody({ mode, section, more }: { mode: SearchMode; section: HomeS
     case "empty":
       return (
         <p className="rounded-[22px] border border-dashed border-line bg-paper px-5 py-6 text-center text-sm text-ink-soft">
-          {COPY[mode].empty}
+          {filtered ? "Nie ma teraz takich rzeczy." : COPY[mode].empty}
         </p>
       );
     case "results":

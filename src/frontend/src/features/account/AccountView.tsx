@@ -7,6 +7,7 @@ import { useMyReservations } from "../../hooks/useMyReservations";
 import { useWants } from "../../hooks/useWants";
 import { pluralPl } from "../../utils/plural";
 import { ListCard } from "../../components/shared/appComponents";
+import { capitalize, ITEM_MODE_TONE, ITEM_MODES } from "../../utils/appHelpers";
 import { LogoutIcon } from "../../components/shared/appIcons";
 import { ARCHIVE_PATH, BLOCKED_PATH, INBOX_PATH } from "../../routing/messagesPaths";
 import { viewPath } from "../../routing/paths";
@@ -25,10 +26,11 @@ function wantsMeta(wants: WantResponse[]): string {
   return `${count} · ${newMatches} ${pluralPl(newMatches, "nowe dopasowanie", "nowe dopasowania", "nowych dopasowań")}`;
 }
 
-const SECTION_LABEL = "mb-2.5 text-[13px] font-extrabold tracking-[.12em] text-ink-soft uppercase";
+const SECTION_HEADING = "text-[13px] font-extrabold tracking-[.12em] text-ink-soft uppercase";
+const SECTION_LABEL = `mb-2.5 ${SECTION_HEADING}`;
 
 export function AccountView() {
-  const { items, myGroups, logout } = useAppData();
+  const { items, itemModes, myGroups, logout } = useAppData();
   const { data: reservations, loading: reservationsLoading } = useMyReservations();
   const { data: wants, loading: wantsLoading, error: wantsError } = useWants();
   const { data: points } = useMyPoints();
@@ -44,6 +46,49 @@ export function AccountView() {
       >
         <PointsTiles balance={points?.balance} reputation={points?.reputation} />
       </Link>
+
+      <section aria-labelledby="konto-rzeczy" className="mb-6">
+        <div className="mb-2.5 flex items-baseline justify-between gap-2.5">
+          <h2 id="konto-rzeczy" className={SECTION_HEADING}>
+            Moje rzeczy
+          </h2>
+          <Link
+            to={viewPath("items")}
+            className="rounded text-sm font-extrabold text-primary-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          >
+            Zobacz wszystkie{items.length > 0 ? ` (${items.length})` : ""}
+          </Link>
+        </div>
+        <ul className="mb-2.5 grid grid-cols-3 gap-2.5">
+          {ITEM_MODES.map((mode) => (
+            <li key={mode}>
+              <Link
+                to={viewPath("items")}
+                className={`flex min-h-21 flex-col items-start justify-center rounded-[20px] px-3.5 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${ITEM_MODE_TONE[mode]}`}
+              >
+                <b className="font-serif text-[28px] leading-none font-extrabold">
+                  {items.filter((item) => itemModes[item.id] === mode).length}
+                </b>
+                <span className="mt-1 text-[13px] font-extrabold">{capitalize(mode)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <ListCard
+          rows={[
+            {
+              label: "Zarezerwowane",
+              meta: reservationsLoading ? undefined : reservations.length > 0 ? String(reservations.length) : "brak",
+              to: viewPath("items/reserved"),
+            },
+            {
+              label: "Szukam",
+              meta: wantsLoading || wantsError !== null ? undefined : wantsMeta(wants),
+              to: viewPath("wanted"),
+            },
+          ]}
+        />
+      </section>
 
       <AccountProfileSection />
 
@@ -74,27 +119,6 @@ export function AccountView() {
           { label: "Moje sceny", to: viewPath("scenes") },
         ]}
       />
-
-      <section aria-labelledby="konto-rzeczy" className="mt-6">
-        <h2 id="konto-rzeczy" className={SECTION_LABEL}>
-          Rzeczy
-        </h2>
-        <ListCard
-          rows={[
-            { label: "Moje rzeczy", meta: items.length > 0 ? String(items.length) : "brak", to: viewPath("items") },
-            {
-              label: "Zarezerwowane",
-              meta: reservationsLoading ? undefined : reservations.length > 0 ? String(reservations.length) : "brak",
-              to: viewPath("items/reserved"),
-            },
-            {
-              label: "Szukam",
-              meta: wantsLoading || wantsError !== null ? undefined : wantsMeta(wants),
-              to: viewPath("wanted"),
-            },
-          ]}
-        />
-      </section>
 
       <section aria-labelledby="konto-ustawienia" className="mt-6">
         <h2 id="konto-ustawienia" className={SECTION_LABEL}>

@@ -33,14 +33,11 @@ describe("VerifyEmailBanner", () => {
   ])("for email_verified %s shows the banner: %s", (emailVerified, shown) => {
     renderBanner(emailVerified);
 
-    const heading = screen.queryByRole("heading", { name: "Potwierdź swój adres e-mail" });
     if (shown) {
-      expect(heading).toBeInTheDocument();
-      expect(screen.getByRole("status")).toHaveTextContent("Potwierdź adres, żebyśmy mogli wysyłać Ci ważne wiadomości.");
+      expect(screen.getByRole("status")).toHaveTextContent("Potwierdź e-mail — wyślemy Ci link");
       expect(screen.getByRole("button", { name: "Wyślij link" })).not.toHaveAttribute("aria-disabled");
       expect(screen.queryByRole("button", { name: /Zamknij/ })).not.toBeInTheDocument();
     } else {
-      expect(heading).not.toBeInTheDocument();
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
     }
   });
@@ -51,14 +48,19 @@ describe("VerifyEmailBanner", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Wyślij link" }));
 
-    expect(await screen.findByRole("heading", { name: "Sprawdź skrzynkę" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      `Wysłaliśmy link na ${EMAIL}. Kliknij go, żeby potwierdzić adres.`,
-    );
+    expect(await screen.findByRole("status")).toHaveTextContent(`Sprawdź skrzynkę — link jest na ${EMAIL}`);
     const resend = screen.getByRole("button", { name: "Wyślij ponownie" });
     expect(resend).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(resend);
     expect(authApi.requestEmailVerification).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a ✕ only with onDismiss and calls it", () => {
+    const onDismiss = vi.fn();
+    render(withQueryClient(<VerifyEmailBanner emailVerified={false} email={EMAIL} onDismiss={onDismiss} />));
+
+    fireEvent.click(screen.getByRole("button", { name: "Ukryj przypomnienie o e-mailu" }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   it("shows the failure alert and keeps the send action", async () => {
@@ -68,7 +70,7 @@ describe("VerifyEmailBanner", () => {
     fireEvent.click(screen.getByRole("button", { name: "Wyślij link" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Nie udało się wysłać linku. Spróbuj ponownie.");
-    expect(screen.getByRole("heading", { name: "Potwierdź swój adres e-mail" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Potwierdź e-mail");
     expect(screen.getByRole("button", { name: "Wyślij link" })).not.toHaveAttribute("aria-disabled");
   });
 });

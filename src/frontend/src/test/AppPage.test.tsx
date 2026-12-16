@@ -758,13 +758,13 @@ describe("AppPage — item add entry point", () => {
   });
 });
 
-describe("AppPage — home Zarezerwowane row", () => {
+describe("AppPage — home without own items", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     localStorage.clear();
   });
 
-  it("links the items to receive with their count, also without own items", async () => {
+  it("leads with the newest items and nudges to add the first one below them, with reservations left to Konto", async () => {
     mockGuestDefaults();
     vi.mocked(reservationsApi.getMyReservations).mockResolvedValue([
       {
@@ -786,20 +786,11 @@ describe("AppPage — home Zarezerwowane row", () => {
     ]);
     renderPanel();
 
-    expect(await screen.findByText("Nie masz jeszcze żadnych rzeczy")).toBeInTheDocument();
-    expect(await screen.findByRole("link", { name: /^Zarezerwowane Rzeczy do odebrania 1/ })).toHaveAttribute(
-      "href",
-      "/items/reserved",
-    );
-  });
-
-  it("is hidden without reservations", async () => {
-    mockGuestDefaults();
-    renderPanel();
-
-    await screen.findByRole("heading", { name: /Witaj/ });
-    await waitFor(() => expect(reservationsApi.getMyReservations).toHaveBeenCalled());
+    expect(await screen.findByRole("heading", { level: 1, name: "Ostatnio dodane" })).toBeInTheDocument();
+    const nudge = await screen.findByRole("region", { name: "Masz coś do oddania?" });
+    expect(within(nudge).getByRole("link", { name: "+ Dodaj rzecz" })).toHaveAttribute("href", "/add/product");
     expect(screen.queryByRole("link", { name: /^Zarezerwowane/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Witaj/ })).not.toBeInTheDocument();
   });
 });
 
@@ -825,7 +816,7 @@ describe("AppPage — dismissible home hints", () => {
     unmount();
     mockGuestDefaults();
     renderPanel();
-    await screen.findByRole("heading", { name: /Witaj/ });
+    await screen.findByRole("heading", { level: 1, name: "Ostatnio dodane" });
     expect(screen.queryByText("Załóż grupę")).not.toBeInTheDocument();
   });
 
@@ -3144,13 +3135,13 @@ describe("AppPage — redesigned navigation and pages", () => {
     localStorage.clear();
   });
 
-  it("Start shows the greeting and the five-slot tab bar", async () => {
+  it("Start leads with the newest items and shows the five-slot tab bar", async () => {
     mockGuestDefaults();
     renderPanel();
 
-    expect(await screen.findByRole("heading", { name: /Witaj/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Ostatnio dodane rzeczy" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Najbliższe spotkania" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Ostatnio dodane" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Filtry" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Spotkania" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Nawigacja główna" });
     expect(within(nav).getAllByRole("button").map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
       "Start",
@@ -3162,7 +3153,7 @@ describe("AppPage — redesigned navigation and pages", () => {
     expect(within(nav).getByRole("button", { name: "Start" })).toHaveAttribute("aria-current", "true");
   });
 
-  it("Konto without an organization links the profile and founding one under Profil, then the item sub-pages", async () => {
+  it("Konto without an organization leads with the own items and reservations, then links the profile and founding one under Profil", async () => {
     mockGuestDefaults();
     vi.mocked(reservationsApi.getMyReservations).mockResolvedValue([
       {
@@ -3193,6 +3184,11 @@ describe("AppPage — redesigned navigation and pages", () => {
       .flatMap((list) => within(list).queryAllByRole("link"))
       .map((link) => [link.textContent, link.getAttribute("href")]);
     expect(rows).toEqual([
+      [expect.stringMatching(/^\d+Oddam$/), "/items"],
+      [expect.stringMatching(/^\d+Zamienię$/), "/items"],
+      [expect.stringMatching(/^\d+Za punkty$/), "/items"],
+      ["Zarezerwowane1", "/items/reserved"],
+      ["Szukambrak", "/wanted"],
       ["💬 Wiadomości", "/messages"],
       ["🗄️ Archiwum", "/messages/archive"],
       [expect.stringMatching(/^🚫 Zablokowane osoby/), "/messages/blocked"],
@@ -3202,9 +3198,6 @@ describe("AppPage — redesigned navigation and pages", () => {
       ["Moje grupybrak", "/groups"],
       ["Moje terminy", "/meetings"],
       ["Moje sceny", "/scenes"],
-      [expect.stringMatching(/^Moje rzeczy/), "/items"],
-      ["Zarezerwowane1", "/items/reserved"],
-      ["Szukambrak", "/wanted"],
       ["Powiadomienia e-mail", "/settings"],
     ]);
     expect(screen.queryByRole("link", { name: /Prywatność/ })).not.toBeInTheDocument();

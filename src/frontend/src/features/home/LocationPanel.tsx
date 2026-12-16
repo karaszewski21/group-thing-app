@@ -58,6 +58,56 @@ function LockNote({ children }: { children: string }) {
   );
 }
 
+/** „Twoja okolica”: the place found, how far to look and turning it off. */
+function NearbySheet({
+  locality,
+  radius,
+  onRadiusChange,
+  onTurnOff,
+  onClose,
+}: {
+  locality: Locality;
+  radius: number | null;
+  onRadiusChange: (km: number | null) => void;
+  onTurnOff: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <ModalSheet title="Twoja okolica" onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center gap-3 rounded-[18px] bg-primary-soft p-3.5">
+          <SmallPin />
+          <div>
+            <p className="text-lg font-extrabold text-ink">{locality.name}</p>
+            <p className="text-[13px] text-ink-soft">Ustalona z lokalizacji tego urządzenia</p>
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-extrabold tracking-wide text-ink-soft uppercase">Jak daleko szukać</p>
+          <RadiusChips value={radius} onChange={onRadiusChange} />
+        </div>
+        <p className="text-[13px] leading-snug text-ink-soft">
+          Nie zapisujemy Twojego położenia. Wybór zostaje tylko w tej przeglądarce.
+        </p>
+        <button type="button" onClick={onClose} className={`${PRIMARY_BUTTON} min-h-13`}>
+          Gotowe
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            onClose();
+            onTurnOff();
+          }}
+          className={`${OUTLINE_BUTTON} min-h-13 text-danger`}
+        >
+          Wyłącz lokalizację
+        </button>
+        <p className="-mt-2 text-center text-xs text-ink-soft">Po wyłączeniu pokażemy najnowsze ze wszystkich okolic.</p>
+      </div>
+    </ModalSheet>
+  );
+}
+
 /** The home feed's location card. On a phone the nearby state is a compact
  * bar that opens „Twoja okolica” (radius and turning off) in a sheet; from
  * `md` the card shows the radius chips itself. */
@@ -162,38 +212,13 @@ export function LocationPanel({
             <RadiusChips value={radius} onChange={onRadiusChange} />
           </div>
           {sheetOpen && (
-            <ModalSheet title="Twoja okolica" onClose={() => setSheetOpen(false)}>
-              <div className="flex flex-col gap-4">
-                <div className="flex items-center gap-3 rounded-[18px] bg-primary-soft p-3.5">
-                  <SmallPin />
-                  <div>
-                    <p className="text-lg font-extrabold text-ink">{state.locality.name}</p>
-                    <p className="text-[13px] text-ink-soft">Ustalona z lokalizacji tego urządzenia</p>
-                  </div>
-                </div>
-                <div>
-                  <p className="mb-2 text-xs font-extrabold tracking-wide text-ink-soft uppercase">Jak daleko szukać</p>
-                  <RadiusChips value={radius} onChange={onRadiusChange} />
-                </div>
-                <p className="text-[13px] leading-snug text-ink-soft">
-                  Nie zapisujemy Twojego położenia. Wybór zostaje tylko w tej przeglądarce.
-                </p>
-                <button type="button" onClick={() => setSheetOpen(false)} className={`${PRIMARY_BUTTON} min-h-13`}>
-                  Gotowe
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSheetOpen(false);
-                    onTurnOff();
-                  }}
-                  className={`${OUTLINE_BUTTON} min-h-13 text-danger`}
-                >
-                  Wyłącz lokalizację
-                </button>
-                <p className="-mt-2 text-center text-xs text-ink-soft">Po wyłączeniu pokażemy najnowsze ze wszystkich okolic.</p>
-              </div>
-            </ModalSheet>
+            <NearbySheet
+              locality={state.locality}
+              radius={radius}
+              onRadiusChange={onRadiusChange}
+              onTurnOff={onTurnOff}
+              onClose={() => setSheetOpen(false)}
+            />
           )}
         </section>
       );
@@ -228,5 +253,74 @@ export function LocationPanel({
           </p>
         </section>
       );
+  }
+}
+
+const CHIP = `flex min-h-10 flex-none items-center gap-1.5 rounded-full border-[1.5px] px-3 text-[13.5px] font-extrabold whitespace-nowrap ${FOCUS}`;
+
+/** The logged-in home's location as one chip in the feed's filter row: the
+ * place and radius (opening „Twoja okolica”) once located, „Pokaż w pobliżu”
+ * while it is off or not asked yet, nothing where the browser has none. */
+export function LocationChip({
+  state,
+  radius,
+  onRadiusChange,
+  onTurnOn,
+  onTurnOff,
+}: {
+  state: LocationPanelState;
+  radius: number | null;
+  onRadiusChange: (km: number | null) => void;
+  onTurnOn: () => void;
+  onTurnOff: () => void;
+}) {
+  const [sheetOpen, setSheetOpen] = useState(false);
+
+  switch (state.kind) {
+    case "checking":
+      return <span aria-hidden="true" className="h-10 w-32 flex-none rounded-full bg-paper" />;
+    case "locating":
+      return (
+        <span role="status" className={`${CHIP} border-line bg-paper text-ink-soft`}>
+          <SmallPin /> Ustalamy okolicę…
+        </span>
+      );
+    case "ask":
+    case "off":
+      return (
+        <button type="button" onClick={onTurnOn} className={`${CHIP} border-primary bg-primary-soft text-primary-fg`}>
+          <SmallPin /> Pokaż w pobliżu
+        </button>
+      );
+    case "nearby":
+      return (
+        <>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setSheetOpen(true)}
+            className={`${CHIP} border-primary bg-primary-soft text-ink`}
+          >
+            <SmallPin />
+            <span>
+              {state.locality.name} · {radiusLabel(radius)}
+            </span>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 flex-none text-primary-fg">
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+          {sheetOpen && (
+            <NearbySheet
+              locality={state.locality}
+              radius={radius}
+              onRadiusChange={onRadiusChange}
+              onTurnOff={onTurnOff}
+              onClose={() => setSheetOpen(false)}
+            />
+          )}
+        </>
+      );
+    case "unavailable":
+      return null;
   }
 }
