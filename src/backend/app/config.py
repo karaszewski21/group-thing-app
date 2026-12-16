@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     # Analytics (`app/analytics`): the beacon, the server events and the rollup.
     analytics_enabled: bool = False
 
+    # Comma-separated emails granted ADMIN at their next login, once verified.
+    bootstrap_admin_emails: str = ""
+
     @field_validator("auth_cookie_secure", mode="before")
     @classmethod
     def _empty_cookie_secure_is_default(cls, value: Any) -> Any:
@@ -130,6 +133,11 @@ class Settings(BaseSettings):
         if isinstance(value, str) and not value.strip() and info.field_name:
             return cls.model_fields[info.field_name].default
         return value
+
+    @property
+    def bootstrap_admin_email_list(self) -> list[str]:
+        """Trimmed, lowercased, the form stored in `user_profiles.email`."""
+        return [e.strip().lower() for e in self.bootstrap_admin_emails.split(",") if e.strip()]
 
     @property
     def cors_allowed_origins_list(self) -> list[str]:

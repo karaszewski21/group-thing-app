@@ -205,6 +205,8 @@ asyncio.run(main())
 
 Oczekiwany wynik: `UPDATE 1` i `UPDATE 2`.
 
+**Własne konto administratora.** Wpisz swój adres w `.env`, np. `BOOTSTRAP_ADMIN_EMAILS=ty@example.com` (kilka adresów rozdziel przecinkami), i uruchom `compose up -d backend`. Konto z tym adresem dostaje uprawnienie ADMIN przy najbliższym logowaniu, ale tylko wtedy, gdy adres jest potwierdzony: przez Google albo linkiem z maila. Ustawienie działa też na zupełnie nowej bazie, więc po odtworzeniu serwera nie trzeba nic robić ręcznie. Usunięcie adresu z listy nie odbiera uprawnienia, które konto już dostało.
+
 ## 9. Sprawdzenie
 
 - `https://gooo.pl` otwiera stronę główną z kłódką.

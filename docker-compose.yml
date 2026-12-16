@@ -64,6 +64,7 @@ services:
       EMAIL_SMTP_PORT: ${EMAIL_SMTP_PORT:-}
       # Analytics stays off until ANALYTICS_ENABLED=true.
       ANALYTICS_ENABLED: ${ANALYTICS_ENABLED:-false}
+      BOOTSTRAP_ADMIN_EMAILS: ${BOOTSTRAP_ADMIN_EMAILS:-}
       APP_PUBLIC_BASE_URL: ${APP_PUBLIC_BASE_URL:-}
     depends_on:
       postgres:

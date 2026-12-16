@@ -3,15 +3,17 @@ sign-in routes."""
 
 from __future__ import annotations
 
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
 from typing import cast
 
-from sqlalchemy import select
+from sqlalchemy import exists, func, literal, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.core.errors import (
     EntityNotFoundException,
     ModerationUnavailable,
@@ -23,14 +25,46 @@ from app.users.models import UserProfile
 from app.users.schemas import normalize_email
 
 from .google import GoogleClaims
-from .models import IdentityProvider, User, UserIdentity, user_permissions
+from .models import IdentityProvider, Permission, User, UserIdentity, user_permissions
+
+logger = logging.getLogger(__name__)
 
 _DISPLAY_NAME_MAX_LENGTH = 255
 
 
+async def _grant_bootstrap_admin(db: AsyncSession, user_id: uuid.UUID) -> None:
+    """Grants ADMIN, once, to an account whose verified email is listed in
+    `BOOTSTRAP_ADMIN_EMAILS`, so a fresh database needs no manual SQL. An
+    unverified email never qualifies: whoever registers the address first
+    must not become admin."""
+    emails = settings.bootstrap_admin_email_list
+    if not emails:
+        return
+    granted = await db.execute(
+        user_permissions.insert()
+        .from_select(
+            ["user_id", "permission"],
+            select(UserProfile.account_user_id, literal(Permission.ADMIN.value)).where(
+                UserProfile.account_user_id == user_id,
+                UserProfile.email_verified_at.is_not(None),
+                func.lower(UserProfile.email).in_(emails),
+                ~exists().where(
+                    user_permissions.c.user_id == user_id,
+                    user_permissions.c.permission == Permission.ADMIN.value,
+                ),
+            ),
+        )
+        .returning(user_permissions.c.user_id)
+    )
+    if granted.first() is not None:
+        await db.commit()
+        logger.info("bootstrap admin granted: user_id=%s", user_id)
+
+
 async def load_permissions(db: AsyncSession, user_id: uuid.UUID) -> list[str]:
     """The account's `user_permissions` rows, the `permissions` claim of its
-    login token."""
+    login token, after the bootstrap ADMIN grant."""
+    await _grant_bootstrap_admin(db, user_id)
     result = await db.execute(
         select(user_permissions.c.permission).where(user_permissions.c.user_id == user_id)
     )
