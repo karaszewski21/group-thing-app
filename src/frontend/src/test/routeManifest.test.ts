@@ -86,6 +86,7 @@ const ADMIN = [
   "/admin/plans",
   "/admin/settings",
   "/admin/user-scenes",
+  "/admin/users",
   "/admin/chat-reports",
   "/admin/chat-bans",
   "/admin/plugins",

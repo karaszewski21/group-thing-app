@@ -198,7 +198,7 @@ describe("Sidebar ADMIN gating", () => {
     expect(reports?.querySelector("[data-counter]")).toHaveTextContent("3");
     const hrefs = links.map((link) => link.getAttribute("href"));
     const at = hrefs.indexOf("/admin/chat-reports");
-    expect(hrefs.slice(at, at + 3)).toEqual(["/admin/chat-reports", "/admin/chat-bans", "/admin/groups"]);
+    expect(hrefs.slice(at, at + 4)).toEqual(["/admin/chat-reports", "/admin/chat-bans", "/admin/users", "/admin/groups"]);
     expect(links[at + 1]).toHaveTextContent("Zablokowane konta");
     admin.unmount();
 

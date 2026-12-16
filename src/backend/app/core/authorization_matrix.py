@@ -252,6 +252,8 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
     # 94: the admin chat moderation queue (reports, ban, dismiss) and the
     # list and lifting of chat bans (`app/messaging/admin_router.py`).
     (None, r"^/api/admin/chat-(reports|bans)(/.*)?$", ("ADMIN",)),  # 94
+    # 98: app.users - the admin list of registered accounts (read-only).
+    (_methods("GET"), r"^/api/admin/users$", ("ADMIN",)),  # 98
     # 55-56: app.category — reintroduced standalone Category reference
     # table (implementation/spec.md). The tree is static, non-personalised
     # reference data, so its GETs are PUBLIC: guests use it in the search

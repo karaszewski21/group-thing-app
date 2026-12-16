@@ -75,6 +75,7 @@ from app.settings.router import public_router as settings_public_router
 from app.settings.router import router as settings_router
 from app.storage import outbox_listener as storage_outbox_listener
 from app.system.router import router as system_router
+from app.users.admin_router import admin_router as users_admin_router
 from app.users.router import router as users_router
 from app.wants.application import bells_due as wants_bells_due
 from app.wants.application import embeddings as wants_embeddings
@@ -429,6 +430,7 @@ app.include_router(product_router)
 app.include_router(category_router)
 app.include_router(plugin_router)
 app.include_router(users_router)
+app.include_router(users_admin_router)
 app.include_router(pages_router)
 app.include_router(groups_router)
 app.include_router(organizations_router)

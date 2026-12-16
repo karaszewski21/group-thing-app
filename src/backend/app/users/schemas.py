@@ -10,6 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.pagination import Page
 from app.core.security import check_password_length
 from app.media.schemas import OwnerMediaResponse
 from app.organizations.palettes import PALETTE_PRESET_KEYS
@@ -159,3 +160,27 @@ class RegisterResponse(BaseModel):
     token: str
     party_id: uuid.UUID
     role: str
+
+
+class AdminAccountOrganization(BaseModel):
+    name: str
+    slug: str
+
+
+class AdminAccountResponse(BaseModel):
+    """A registered account in the admin list; `party_id` is the person's
+    profile id (`/<party-id>`)."""
+
+    party_id: uuid.UUID
+    display_name: str
+    email: str | None
+    email_verified: bool
+    has_password: bool
+    has_google: bool
+    permissions: list[str]
+    organization: AdminAccountOrganization | None
+    created_at: datetime
+
+
+class AdminAccountPage(Page[AdminAccountResponse]):
+    pass

@@ -126,6 +126,22 @@ describe("MobileDrawer admin items", () => {
     expect(labels[labels.indexOf("Terminy") + 1]).toBe("Sceny użytkowników");
   });
 
+  it("Konta nav entry first in Społeczność for admins only", async () => {
+    mockPermissions(["ADMIN"]);
+    const admin = renderDrawer(vi.fn());
+
+    const link = await screen.findByRole("link", { name: "Konta" });
+    expect(link).toHaveAttribute("href", "/admin/users");
+    const labels = screen.getAllByRole("link").map((item) => item.textContent?.trim());
+    expect(labels[labels.indexOf("Konta") + 1]).toBe("Grupy");
+    admin.unmount();
+
+    mockPermissions(["PLUGIN_MANAGEMENT"]);
+    renderDrawer(vi.fn());
+    await screen.findByRole("link", { name: "Rzeczy" });
+    expect(screen.queryByRole("link", { name: "Konta" })).not.toBeInTheDocument();
+  });
+
   it("hides User scenes without admin", async () => {
     mockPermissions(["PLUGIN_MANAGEMENT"]);
     renderDrawer(vi.fn());

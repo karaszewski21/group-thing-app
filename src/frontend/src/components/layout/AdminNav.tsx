@@ -8,6 +8,7 @@ import {
   Flag as ChatReportsIcon,
   Drama as UserScenesIcon,
   Settings as SettingsIcon,
+  Users as AccountsIcon,
   type LucideIcon,
 } from "lucide-react";
 import { Link, useAppPathname } from "../../routing/navigation";
@@ -103,6 +104,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
         )}
         {isAdmin && (
           <NavSection heading="Społeczność">
+            {item({ to: "/admin/users", label: "Konta", icon: AccountsIcon })}
             {item({ to: "/admin/groups", label: "Grupy", icon: GroupsIcon })}
             {item({ to: "/admin/terms", label: "Terminy", icon: TermsIcon })}
             {item({ to: "/admin/user-scenes", label: "Sceny użytkowników", icon: UserScenesIcon })}

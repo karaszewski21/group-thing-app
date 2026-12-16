@@ -12,6 +12,7 @@ export function adminSectionTitle(pathname: string): string {
     ["/admin/photos", "Zdjęcia"],
     ["/admin/chat-reports", "Zgłoszenia"],
     ["/admin/chat-bans", "Zablokowane konta"],
+    ["/admin/users", "Konta"],
     ["/admin/groups", "Grupy"],
     ["/admin/terms", "Terminy"],
     ["/admin/user-scenes", "Sceny użytkowników"],

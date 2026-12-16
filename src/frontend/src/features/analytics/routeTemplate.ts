@@ -43,6 +43,7 @@ const STATIC_SEGMENTS: ReadonlySet<string> = new Set([
   "stats",
   "term",
   "user-scenes",
+  "users",
 ]);
 
 /** Owner pages counted for the Organization (or the person) itself. */
