@@ -328,6 +328,11 @@ def _access_record(path: str) -> logging.LogRecord:
         ("/api/email/unsubscribe/1.WANTS.abc.sig?x=1", "/api/email/unsubscribe/[redacted]?x=1"),
         ("/reset-password?token=secret-1&a=b", "/reset-password?token=[redacted]&a=b"),
         ("/oauth2/authorize?a=b&_token=jwt.value", "/oauth2/authorize?a=b&_token=[redacted]"),
+        (
+            "/api/public/items?ids=11111111-1111-1111-1111-111111111111&ids=22222222-2222-2222-2222-222222222222",
+            "/api/public/items?ids=[redacted]&ids=[redacted]",
+        ),
+        ("/api/public/search?q=rower&valids=1", "/api/public/search?q=rower&valids=1"),
         ("/api/email/preferences", "/api/email/preferences"),
     ],
 )

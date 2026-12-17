@@ -82,7 +82,7 @@ function heroRow(location: ReactNode) {
   return (
     <div className="flex flex-col gap-7 md:flex-row md:items-stretch md:gap-6">
       <Hero />
-      <div className="md:w-95 md:flex-none">{location}</div>
+      <div className="md:w-80 md:flex-none">{location}</div>
     </div>
   );
 }

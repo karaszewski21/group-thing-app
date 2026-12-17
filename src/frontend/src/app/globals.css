@@ -60,8 +60,8 @@
   --color-sage: #5d8a63;
   --color-sage-soft: #dfebdc;
 
-  --font-serif: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-  --font-sans: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --font-serif: var(--font-bricolage), "Segoe UI", system-ui, sans-serif;
+  --font-sans: var(--font-figtree), "Segoe UI", system-ui, sans-serif;
 }
 #root {
   width: 100%;

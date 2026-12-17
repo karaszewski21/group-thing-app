@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Start zalogowanego — karuzela na górze (telefon i komputer) — Product Design</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #f5f5f5;
+      color: #222;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1.5rem;
+      background: #fff;
+      border-bottom: 1px solid #ddd;
+    }
+    header h1 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+    #status { font-size: 0.8rem; color: #4a4; font-weight: 500; }
+    #status.disconnected { color: #a44; }
+
+    /* Screen navigation */
+    .screen-nav {
+      background: #fafafa;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 0.5rem 1.5rem;
+    }
+    .nav-screens {
+      display: flex;
+      gap: 0.25rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.25rem;
+    }
+    .nav-screen {
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      text-decoration: none;
+      color: #555;
+      font-size: 0.8rem;
+      background: #eee;
+      transition: background 0.15s;
+    }
+    .nav-screen:hover { background: #ddd; }
+    .nav-screen.active { background: #333; color: #fff; }
+    .nav-prevnext {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 0.25rem;
+    }
+    .nav-arrow {
+      font-size: 0.8rem;
+      color: #0066cc;
+      text-decoration: none;
+    }
+    .nav-arrow:hover { text-decoration: underline; }
+
+    /* Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+      padding: 1rem 0;
+    }
+    .gallery-card {
+      display: block;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 6px;
+      overflow: hidden;
+      text-decoration: none;
+      color: inherit;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .gallery-card:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: translateY(-2px);
+    }
+    .gallery-card-title {
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border-bottom: 1px solid #eee;
+      background: #fafafa;
+    }
+    .gallery-card-preview {
+      height: 230px;
+      overflow: hidden;
+      position: relative;
+      background: #0e0f11;
+    }
+    /* The screen renders in a private iframe at desktop width, scaled down to a
+       thumbnail. pointer-events off so the whole card stays a single click target. */
+    .gallery-frame {
+      width: 1280px;
+      height: 820px;
+      border: 0;
+      transform: scale(0.27);
+      transform-origin: top left;
+      pointer-events: none;
+    }
+
+    /* Mockup content */
+    main {
+      max-width: 1200px;
+      margin: 1.5rem auto;
+      padding: 1.5rem;
+      background: #fff;
+      border: 1px solid #e0e0e0;
+      border-radius: 4px;
+      min-height: 300px;
+      position: relative;
+    }
+    .placeholder {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      color: #999;
+      font-size: 1rem;
+      text-align: center;
+      line-height: 1.8;
+    }
+    .annotation-tooltip {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.75);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 8px;
+      border-radius: 3px;
+      pointer-events: none;
+      max-width: 250px;
+      z-index: 1000;
+      line-height: 1.3;
+    }
+    .annotation-tooltip::before {
+      content: '';
+      position: absolute;
+      top: -4px;
+      left: 10px;
+      width: 8px;
+      height: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      transform: rotate(45deg);
+    }
+
+    /* Interactive screen-to-screen navigation */
+    [data-screen] { cursor: pointer; }
+    [data-screen]:hover { outline: 2px solid #0066cc; outline-offset: 2px; border-radius: 2px; }
+
+    /* Annotation toggle */
+    .annotations-hidden .annotation-tooltip { display: none; }
+    #annotation-toggle {
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid #ccc;
+      border-radius: 3px;
+      background: #f0f0f0;
+      cursor: pointer;
+      margin-left: 0.75rem;
+    }
+    #annotation-toggle:hover { background: #e0e0e0; }
+    #annotation-toggle.active { background: #333; color: #fff; border-color: #333; }
+    #gallery-link {
+      display: inline-block; margin-right: 0.5rem; padding: 0.35rem 0.75rem;
+      border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem;
+      color: #333; text-decoration: none; background: #f5f5f5;
+    }
+    #gallery-link:hover { background: #e0e0e0; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Start zalogowanego — karuzela na górze (telefon i komputer)</h1>
+    <div>
+      <a href="/" id="gallery-link" title="Back to the gallery of all screens">⊞ Gallery</a>
+      <button id="annotation-toggle" class="active" title="Toggle annotation tooltips">Annotations</button>
+      <span id="status">Connected</span>
+    </div>
+  </header>
+
+  
+
+  <main id="mockup-container">
+    <style>
+:root{--paper:#fff;--ink:#1e2e27;--ink-soft:#5c7069;--on-ink:#eaf2e9;--line:#e2eadf;--line-strong:#cbdac7;--primary:#1b8168;--primary-fg:#117b63;--primary-soft:#dcf5ec;--accent:#a9c24f;--accent-soft:#eaf2ce;--orange:#ff6a0d;--cream:#f4f8f0;--stage:#edf1ea;}
+*{box-sizing:border-box} body{font-family:Figtree,'Segoe UI',system-ui,sans-serif;color:var(--ink);background:#d9ded6;margin:0}
+.frames{display:flex;gap:32px;align-items:flex-start;padding:24px;flex-wrap:wrap}
+.frame{background:var(--cream);border-radius:28px;box-shadow:0 10px 30px -12px rgba(0,0,0,.35);overflow:hidden}
+.phone{width:390px}.desk{width:1040px}
+.cap{font:700 12px/1 system-ui;color:#45534c;margin:0 0 8px 4px;text-transform:none}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:var(--paper);border-bottom:1px solid var(--line);font-weight:800}
+.logo{font-family:'Bricolage Grotesque',system-ui;font-size:20px;color:var(--primary-fg)}
+.page{padding:16px 16px 40px;display:flex;flex-direction:column;gap:36px}
+.desk .page{padding:28px 32px 48px;gap:48px}
+.srh1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.h2{font-family:'Bricolage Grotesque',system-ui;font-weight:800;font-size:22px;letter-spacing:-.01em;margin:0}
+.desk .h2{font-size:30px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}
+.link{font-size:14px;font-weight:800;color:var(--primary-fg);background:none;border:0;padding:0;cursor:pointer;white-space:nowrap}
+.strip{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none;list-style:none}
+.desk .strip{margin:0;padding:0 0 4px;gap:16px}
+.strip>li{flex:none;width:150px;scroll-snap-align:start}
+.desk .strip>li{width:184px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;list-style:none;padding:0;margin:0}
+.desk .grid{grid-template-columns:repeat(4,1fr);gap:16px}
+.card{position:relative;display:flex;flex-direction:column;height:100%;border:1px solid var(--line);background:var(--paper);border-radius:20px;padding:8px}
+.ph{aspect-ratio:1;border-radius:14px;width:100%;background:linear-gradient(135deg,#cfe3d6,#a8c9b5)}
+.ph.b{background:linear-gradient(135deg,#f3dcc3,#e0b58c)}.ph.c{background:linear-gradient(135deg,#d6dbef,#a9b3da)}.ph.d{background:linear-gradient(135deg,#efe6b8,#d2c171)}
+.badge{position:absolute;top:14px;left:14px;font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px}
+.gift{background:var(--primary);color:#fff}.swap{background:var(--accent);color:var(--ink)}.pts{background:var(--orange);color:var(--ink)}
+.name{margin-top:8px;font-size:14px;font-weight:800;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cond{margin-top:2px;font-size:12px;color:var(--ink-soft)}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:0 16px;scrollbar-width:none}
+.desk .chips{margin:0 0 14px;padding:0;flex-wrap:wrap}
+.chip{flex:none;min-height:40px;display:flex;align-items:center;border-radius:999px;padding:0 14px;font-size:13.5px;font-weight:800;border:1.5px solid var(--line);background:var(--paper)}
+.chip.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+.hero{background:var(--primary);color:#fff;border-radius:28px;padding:120px 20px 22px}
+.hero h1{font-family:'Bricolage Grotesque',system-ui;font-size:29px;line-height:1.06;margin:0}
+.hero p{margin:10px 0 16px;font-size:15px;opacity:.95}
+.btn{display:inline-flex;min-height:48px;align-items:center;border-radius:999px;padding:0 20px;font-weight:800;margin-right:8px}
+.btn.w{background:#fff;color:var(--primary-fg)}.btn.o{border:1.5px solid rgba(255,255,255,.6)}
+.loc{background:var(--paper);border:1px solid var(--line);border-radius:22px;padding:16px;font-size:14px}
+.loc b{display:block;font-size:16px;margin-bottom:4px}
+.deskhero{display:flex;gap:24px}.deskhero .hero{flex:1.4;padding-top:160px}.deskhero .loc{width:380px}
+.sk{background:var(--stage);border-radius:20px;padding:8px;height:100%}
+.sk .ph{background:#e2e8df;animation:p 1.4s infinite}
+.sk .l1{height:12px;border-radius:6px;background:#e2e8df;margin-top:10px;width:85%}
+.sk .l2{height:10px;border-radius:6px;background:#e2e8df;margin-top:6px;width:50%}
+@keyframes p{50%{opacity:.55}}
+.meet{height:110px;border-radius:20px;background:var(--paper);border:1px solid var(--line)}
+.note{font:600 12px system-ui;color:#45534c;max-width:390px;margin-top:8px}
+</style>
+<div id="mockup-content"><div class="frames"><div><p class="cap">Telefon 390 px · /home</p><div class="frame phone"><div class="top"><span class="logo">gooo</span><span>☰</span></div><div class="page"><h1 class="srh1">Start</h1><section class="recent" aria-labelledby="rv"><div class="head"><h2 id="rv" class="h2">Ostatnio oglądane</h2><button class="link" type="button">Wyczyść</button></div><ul class="strip" aria-label="Ostatnio oglądane"><li><article class="card"><div class="ph "></div><span class="badge gift">Oddam</span><a class="name" href="#">Rower dziecięcy 16 cali</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph b"></div><span class="badge swap">Zamienię</span><a class="name" href="#">Kurtka zimowa Reserved 128</a><span class="cond">Stan: bardzo dobry</span></article></li><li><article class="card"><div class="ph c"></div><span class="badge pts">40 pkt</span><a class="name" href="#">Lego Classic 10698</a><span class="cond">Stan: jak nowy</span></article></li><li><article class="card"><div class="ph d"></div><span class="badge gift">Oddam</span><a class="name" href="#">Krzesło IKEA Ingolf</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph "></div><span class="badge swap">Zamienię</span><a class="name" href="#">Buty trekkingowe 39</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph b"></div><span class="badge gift">Oddam</span><a class="name" href="#">Książki dla dzieci (5 szt.)</a><span class="cond">Stan: dobry</span></article></li></ul></section><section><div class="head"><h2 class="h2">Ostatnio dodane</h2><a class="link" href="#">Pokaż więcej</a></div><div class="chips"><span class="chip">📍 Warszawa · 10 km</span><span class="chip on">Wszystko</span><span class="chip">Oddam</span><span class="chip">Zamienię</span><span class="chip">Za punkty</span></div><ul class="grid"><li><article class="card"><div class="ph c"></div><span class="badge pts">40 pkt</span><a class="name" href="#">Lego Classic 10698</a><span class="cond">Stan: jak nowy</span></article></li><li><article class="card"><div class="ph d"></div><span class="badge gift">Oddam</span><a class="name" href="#">Krzesło IKEA Ingolf</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph "></div><span class="badge swap">Zamienię</span><a class="name" href="#">Buty trekkingowe 39</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph b"></div><span class="badge gift">Oddam</span><a class="name" href="#">Książki dla dzieci (5 szt.)</a><span class="cond">Stan: dobry</span></article></li></ul></section><section><div class="head"><h2 class="h2">Spotkania</h2><a class="link" href="#">Pokaż więcej</a></div><div class="meet"></div></section></div></div><p class="note">Ukryty h1 „Start” (sr-only); „Ostatnio oglądane” i „Ostatnio dodane” to h2.</p></div><div><p class="cap">Komputer · /home</p><div class="frame desk"><div class="top"><span class="logo">gooo</span><span>☰</span></div><div class="page"><h1 class="srh1">Start</h1><section class="recent" aria-labelledby="rv"><div class="head"><h2 id="rv" class="h2">Ostatnio oglądane</h2><button class="link" type="button">Wyczyść</button></div><ul class="strip" aria-label="Ostatnio oglądane"><li><article class="card"><div class="ph "></div><span class="badge gift">Oddam</span><a class="name" href="#">Rower dziecięcy 16 cali</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph b"></div><span class="badge swap">Zamienię</span><a class="name" href="#">Kurtka zimowa Reserved 128</a><span class="cond">Stan: bardzo dobry</span></article></li><li><article class="card"><div class="ph c"></div><span class="badge pts">40 pkt</span><a class="name" href="#">Lego Classic 10698</a><span class="cond">Stan: jak nowy</span></article></li><li><article class="card"><div class="ph d"></div><span class="badge gift">Oddam</span><a class="name" href="#">Krzesło IKEA Ingolf</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph "></div><span class="badge swap">Zamienię</span><a class="name" href="#">Buty trekkingowe 39</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph b"></div><span class="badge gift">Oddam</span><a class="name" href="#">Książki dla dzieci (5 szt.)</a><span class="cond">Stan: dobry</span></article></li></ul></section><section><div class="head"><h2 class="h2">Ostatnio dodane</h2><a class="link" href="#">Pokaż więcej</a></div><div class="chips"><span class="chip">📍 Warszawa · 10 km</span><span class="chip on">Wszystko</span><span class="chip">Oddam</span><span class="chip">Zamienię</span><span class="chip">Za punkty</span></div><ul class="grid"><li><article class="card"><div class="ph c"></div><span class="badge pts">40 pkt</span><a class="name" href="#">Lego Classic 10698</a><span class="cond">Stan: jak nowy</span></article></li><li><article class="card"><div class="ph d"></div><span class="badge gift">Oddam</span><a class="name" href="#">Krzesło IKEA Ingolf</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph "></div><span class="badge swap">Zamienię</span><a class="name" href="#">Buty trekkingowe 39</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph b"></div><span class="badge gift">Oddam</span><a class="name" href="#">Książki dla dzieci (5 szt.)</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph "></div><span class="badge gift">Oddam</span><a class="name" href="#">Rower dziecięcy 16 cali</a><span class="cond">Stan: dobry</span></article></li><li><article class="card"><div class="ph b"></div><span class="badge swap">Zamienię</span><a class="name" href="#">Kurtka zimowa Reserved 128</a><span class="cond">Stan: bardzo dobry</span></article></li><li><article class="card"><div class="ph c"></div><span class="badge pts">40 pkt</span><a class="name" href="#">Lego Classic 10698</a><span class="cond">Stan: jak nowy</span></article></li><li><article class="card"><div class="ph d"></div><span class="badge gift">Oddam</span><a class="name" href="#">Krzesło IKEA Ingolf</a><span class="cond">Stan: dobry</span></article></li></ul></section><section><div class="head"><h2 class="h2">Spotkania</h2><a class="link" href="#">Pokaż więcej</a></div><div class="meet"></div></section></div></div></div></div></div>
+  </main>
+
+  <script>
+    // SSE client for live refresh. It must NOT hijack the user's location — during a
+    // multi-screen batch that would repeatedly yank the browser to the newest screen and
+    // make it impossible to browse the gallery. On the gallery/latest we reload in place
+    // (so new cards appear live); on an individual screen we show a dismissible toast so a
+    // reader is never interrupted mid-review.
+    const statusEl = document.getElementById('status');
+    const evtSource = new EventSource('/events');
+    function showRefreshToast() {
+      if (document.getElementById('refresh-toast')) return;
+      const t = document.createElement('button');
+      t.id = 'refresh-toast';
+      t.textContent = '↻ Screens updated — click to refresh';
+      t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:9999;'
+        + 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:10px 16px;font:600 13px Inter,sans-serif;'
+        + 'cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)';
+      t.onclick = function(){ window.location.reload(); };
+      document.body.appendChild(t);
+    }
+    evtSource.onmessage = function(e) {
+      if (e.data !== 'refresh') return;
+      if (window.location.pathname === '/' || window.location.pathname === '/latest') {
+        window.location.reload();
+      } else {
+        showRefreshToast();
+      }
+    };
+    evtSource.onopen = function() {
+      statusEl.textContent = 'Connected';
+      statusEl.className = '';
+    };
+    evtSource.onerror = function() {
+      statusEl.textContent = 'Reconnecting...';
+      statusEl.className = 'disconnected';
+    };
+
+    // Annotation overlay rendering
+    const annotations = [{"selector":".recent .strip","text":"Poziomy pasek: flex snap-x snap-mandatory overflow-x-auto; na telefonie -mx-4 px-4 (pełna szerokość, widać kawałek następnej karty). Karty = SearchResultCard → ItemCard (bez zmian)."},{"selector":".recent .link","text":"„Wyczyść” — <button type=button> w stylu SECTION_LINK; czyści od razu, sekcja znika."},{"selector":".recent .h2","text":"h2 „Ostatnio oglądane”; sekcja <section aria-labelledby>; ukryta całkowicie, gdy lista pusta."},{"selector":".chips","text":"Chipy filtrów zostają pod nagłówkiem „Ostatnio dodane” (teraz h2 zamiast h1)."}];
+    function renderAnnotations() {
+      const container = document.getElementById('mockup-container');
+      annotations.forEach(function(ann) {
+        if (!ann.selector) return;
+        const target = container.querySelector(ann.selector);
+        if (!target) return;
+        const text = ann.note || ann.text || '';
+        if (!text) return;
+        const rect = target.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const tooltip = document.createElement('div');
+        tooltip.className = 'annotation-tooltip';
+        tooltip.textContent = text;
+        tooltip.style.top = (rect.bottom - containerRect.top + 6) + 'px';
+        tooltip.style.left = (rect.left - containerRect.left) + 'px';
+        container.appendChild(tooltip);
+      });
+    }
+    if (annotations.length > 0) requestAnimationFrame(renderAnnotations);
+
+    // Annotation toggle with localStorage persistence
+    var toggleBtn = document.getElementById('annotation-toggle');
+    var container = document.getElementById('mockup-container');
+    var annotationsVisible = localStorage.getItem('annotations-visible') !== 'false'; // default: true
+    function updateToggle() {
+      if (annotationsVisible) {
+        container.classList.remove('annotations-hidden');
+        toggleBtn.classList.add('active');
+      } else {
+        container.classList.add('annotations-hidden');
+        toggleBtn.classList.remove('active');
+      }
+    }
+    updateToggle();
+    toggleBtn.addEventListener('click', function() {
+      annotationsVisible = !annotationsVisible;
+      localStorage.setItem('annotations-visible', annotationsVisible);
+      updateToggle();
+    });
+
+    // Screen-to-screen navigation: clicking elements with data-screen="slug" navigates to that screen
+    document.getElementById('mockup-container').addEventListener('click', function(e) {
+      var target = e.target.closest('[data-screen]');
+      if (target) {
+        e.preventDefault();
+        window.location.href = '/screen/' + target.getAttribute('data-screen');
+      }
+    });
+  </script>
+</body>
+</html>

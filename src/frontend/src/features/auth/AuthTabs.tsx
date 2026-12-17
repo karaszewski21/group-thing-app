@@ -65,8 +65,12 @@ export function AuthTabs({
         })}
       </div>
       <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-${tab}-tab`}>
-        <SocialAuthButtons tab={tab} onSwitchToLogin={() => onSelect("login")} />
-        {tab === "login" ? <LoginForm onNavigateAway={onNavigateAway} /> : <RegisterForm onSwitchToLogin={() => onSelect("login")} />}
+        <SocialAuthButtons tab={tab} onSwitchToLogin={() => onSelect("login")} onNavigateAway={onNavigateAway} />
+        {tab === "login" ? (
+          <LoginForm onNavigateAway={onNavigateAway} />
+        ) : (
+          <RegisterForm onSwitchToLogin={() => onSelect("login")} onNavigateAway={onNavigateAway} />
+        )}
       </div>
       <p className="mt-3 text-center text-[13px] text-ink-soft md:mt-4 md:text-[14.5px]">
         {tab === "login" ? "Pierwszy raz tutaj?" : "Masz już konto?"}{" "}

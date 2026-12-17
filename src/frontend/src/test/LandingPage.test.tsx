@@ -5,12 +5,14 @@ import * as searchApi from "../api/search";
 import type { SearchPage, SearchQuery, SearchResult } from "../api/search";
 import { LandingPage } from "../features/landing/LandingPage";
 import { LandingPageSkeleton } from "../features/home/HomeSkeleton";
+import { clearRecentlyViewed } from "../features/home/recentlyViewedStore";
 import { makeLocality } from "./fixtures/locations";
 import { createQueryWrapper } from "./queryClient";
 import { renderWithRoute } from "./renderWithRoute";
 
 vi.mock("../api/search", () => ({ searchPublic: vi.fn() }));
 vi.mock("../api/localities", () => ({ getNearestLocality: vi.fn() }));
+vi.mock("../api/recentlyViewed", () => ({ getItemsByIds: vi.fn() }));
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ token: null, username: null }) }));
 
 const KETY = makeLocality();
@@ -76,6 +78,7 @@ function renderLanding() {
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
+  clearRecentlyViewed();
 });
 
 afterEach(() => {

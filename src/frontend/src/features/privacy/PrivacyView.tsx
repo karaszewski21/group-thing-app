@@ -1,16 +1,15 @@
-const CARD = "rounded-[22px] border border-line bg-paper p-5";
-const HEADING = "m-0 text-lg font-extrabold text-ink";
-const TEXT = "mt-1.5 text-[14px] leading-relaxed text-ink";
-const LIST = "mt-2 flex list-disc flex-col gap-1.5 pl-5 text-[14px] leading-relaxed text-ink";
+import { Link } from "../../routing/navigation";
+import { COOKIES_PATH } from "../../routing/paths";
+import { CARD, HEADING, LEAD, LIST, PAGE, TEXT, TEXT_LINK, TITLE } from "../legal/legalStyles";
 
 /** The public privacy policy (/privacy). The bracketed placeholders are
  * filled in by the owner before analytics is switched on in production. */
 export function PrivacyView() {
   return (
-    <article className="mx-auto flex w-full max-w-130 flex-col gap-3.5 px-4.5 pt-4 pb-8 font-sans text-ink">
+    <article className={PAGE}>
       <header className="px-1">
-        <h1 className="m-0 font-serif text-[28px] font-extrabold text-ink">Polityka prywatności</h1>
-        <p className="mt-1 text-[14px] text-ink-soft">Jakie dane zbieramy, po co i jak długo je trzymamy.</p>
+        <h1 className={TITLE}>Polityka prywatności</h1>
+        <p className={LEAD}>Jakie dane zbieramy, po co i jak długo je trzymamy.</p>
       </header>
 
       <section aria-labelledby="privacy-admin" className={CARD}>
@@ -56,6 +55,14 @@ export function PrivacyView() {
           <li>Zapisujemy też aktywność zalogowanego konta.</li>
           <li>Pojedyncze zapisy usuwamy po 60 dniach; zostają tylko zbiorcze liczby.</li>
           <li>Podstawa prawna: nasz prawnie uzasadniony interes (art. 6 ust. 1 lit. f RODO).</li>
+          <li>
+            Pliki cookie i pamięć przeglądarki, których używamy do logowania, ustawień i — za Twoją zgodą — zapamiętania
+            ostatnio oglądanych rzeczy, opisuje{" "}
+            <Link to={COOKIES_PATH} className={TEXT_LINK}>
+              Polityka cookies
+            </Link>
+            .
+          </li>
         </ul>
       </section>
 
@@ -85,7 +92,13 @@ export function PrivacyView() {
           6. Usługi zewnętrzne
         </h2>
         <ul className={LIST}>
-          <li>Google — logowanie, mapy i czcionki.</li>
+          <li>
+            Google — logowanie i mapy (mapy tylko za Twoją zgodą — zobacz{" "}
+            <Link to={COOKIES_PATH} className={TEXT_LINK}>
+              Polityka cookies
+            </Link>
+            ).
+          </li>
           <li>Mailgun — wysyłka e-maili.</li>
           <li>DigitalOcean Spaces — przechowywanie zdjęć.</li>
           <li>[DOSTAWCA HOSTINGU] — hosting serwera; przetwarza też logi serwera.</li>

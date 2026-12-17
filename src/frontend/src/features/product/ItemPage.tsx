@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useAuth } from "../../auth/AuthContext";
 import { CARD } from "../../components/shared/uiStyles";
 import { useItemActions } from "../../hooks/useItemActions";
@@ -8,6 +8,8 @@ import { useItemDetail } from "../../hooks/useItemDetail";
 import { useOpenAndNavigate } from "../../hooks/useOpenAndNavigate";
 import { Navigate, notFound, useAppSearch } from "../../routing/navigation";
 import { AuthPromptButtons } from "../auth/AuthSheet";
+import { useCookieConsent } from "../consent/useCookieConsent";
+import { recordView } from "../home/recentlyViewedStore";
 import { resolveItemActionsView } from "./itemActionsViewState";
 import { ItemBackButton } from "./ItemBackButton";
 import { ItemLoadError, ItemPageContext, type ItemPageValue } from "./ItemPageContext";
@@ -35,6 +37,13 @@ export function ItemPage({ slug, id, children }: { slug: string; id: string; chi
     error: details.error,
     isLoggedIn,
   });
+  const recordId =
+    view.kind === "content" && !view.item.is_owner && view.item.deleted_at == null ? view.item.id : null;
+  // Also once functional consent is given on this page.
+  const { functional } = useCookieConsent();
+  useEffect(() => {
+    if (recordId && functional) recordView(recordId);
+  }, [recordId, functional]);
   switch (view.kind) {
     case "redirect":
       return <Navigate to={view.to} replace />;

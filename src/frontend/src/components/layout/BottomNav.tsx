@@ -34,8 +34,8 @@ function activeTab(pathname: string): TabKey | undefined {
 /** The app-wide sticky bottom tab bar: Start · Czat · a raised "+" (the Dodaj
  * page) · Moje rzeczy · Konto — a full-width bar on a phone, a floating pill
  * with the labels beside the icons from `md`. Shown to anonymous visitors
- * too — every tab but Start is behind AuthGuard, which sends them to /login
- * and back. */
+ * too — Start, "+" and Konto open for them; Czat and Moje rzeczy are behind
+ * AuthGuard, which sends them to /login and back. */
 export function BottomNav() {
   const navigate = useAppNavigate();
   const pathname = useAppPathname();

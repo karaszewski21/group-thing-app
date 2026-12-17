@@ -9,11 +9,11 @@ const config = defineConfig({
     },
     body: {
       bg: "#f4f8f0",
-      fontFamily: "'Figtree', 'Segoe UI', system-ui, sans-serif",
+      fontFamily: "var(--font-figtree), 'Segoe UI', system-ui, sans-serif",
       color: "#1e2e27",
     },
     "h1, h2, h3, h4, h5, h6": {
-      fontFamily: "'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif",
+      fontFamily: "var(--font-bricolage), 'Segoe UI', system-ui, sans-serif",
     },
   },
   theme: {
@@ -28,8 +28,8 @@ const config = defineConfig({
     },
     tokens: {
       fonts: {
-        heading: { value: "'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif" },
-        body: { value: "'Figtree', 'Segoe UI', system-ui, sans-serif" },
+        heading: { value: "var(--font-bricolage), 'Segoe UI', system-ui, sans-serif" },
+        body: { value: "var(--font-figtree), 'Segoe UI', system-ui, sans-serif" },
       },
       colors: {
         // Mint — ported 1:1 from the Tailwind palette in index.css so the

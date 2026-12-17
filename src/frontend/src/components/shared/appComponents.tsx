@@ -460,9 +460,13 @@ export function ModalSheet({
 
 export interface ListRowItem {
   label: string;
+  /** An emoji before the label, hidden from screen readers. */
+  icon?: string;
   meta?: string;
   to?: string;
   onClick?: () => void;
+  /** `aria-haspopup` of a button row that opens a dialog. */
+  hasPopup?: "dialog";
 }
 
 /** A white card of tappable rows (label · meta · chevron), as in Konto. */
@@ -474,7 +478,14 @@ export function ListCard({ rows }: { rows: ListRowItem[] }) {
       {rows.map((row) => {
         const content = (
           <>
-            <span className="min-w-0 flex-1 text-base font-semibold">{row.label}</span>
+            <span className="min-w-0 flex-1 text-base font-semibold">
+              {row.icon && (
+                <>
+                  <span aria-hidden="true">{row.icon}</span>{" "}
+                </>
+              )}
+              {row.label}
+            </span>
             {row.meta && <span className="text-sm text-ink-soft">{row.meta}</span>}
             <span className="text-ink-soft">
               <ChevronRightIcon />
@@ -488,7 +499,7 @@ export function ListCard({ rows }: { rows: ListRowItem[] }) {
                 {content}
               </Link>
             ) : (
-              <button type="button" onClick={row.onClick} className={rowClass}>
+              <button type="button" onClick={row.onClick} aria-haspopup={row.hasPopup} className={rowClass}>
                 {content}
               </button>
             )}

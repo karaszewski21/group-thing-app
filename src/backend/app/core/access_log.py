@@ -1,6 +1,7 @@
 """Keeps link tokens out of uvicorn's access log: the unsubscribe token in
 `/api/email/unsubscribe/<token>` and any `token=`/`_token=` query value are
-replaced by `[redacted]`. Access logging itself stays on."""
+replaced by `[redacted]`, as are the viewed item ids (`ids=`) of the
+recently-viewed read. Access logging itself stays on."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import re
 
 _REDACTED = "[redacted]"
 _UNSUBSCRIBE_PATH = re.compile(r"(/api/email/unsubscribe/)[^/?#\s\"]+")
-_TOKEN_QUERY = re.compile(r"([?&]_?token=)[^&#\s\"]*")
+_TOKEN_QUERY = re.compile(r"([?&](?:_?token|ids)=)[^&#\s\"]*")
 
 
 def redact_tokens(text: str) -> str:

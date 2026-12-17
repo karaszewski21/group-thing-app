@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specification — Pomoc, Regulamin, Polityka cookies i okno zgody</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.tldr { border-left:4px solid var(--accent); }
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:760px){ .grid2 { grid-template-columns:1fr; } }
+.in h3 { color:var(--ok); margin:0 0 6px; font-size:14px; } .out h3 { color:var(--crit); margin:0 0 6px; font-size:14px; }
+.stories { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+.story { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:12px 14px; }
+.toc { font-size:13px; color:var(--dim); }
+ul { padding-left:20px; } li { margin:3px 0; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Spec</span>
+  <a href="implementation-plan.html">Plan</a>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="../verification/spec-audit.md" target="_blank" rel="noopener">Spec audit (md) ↗</a>
+  <a href="spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Specification</span> <span class="badge">revised after audit</span>
+  <h1>Pomoc, Regulamin, Polityka cookies i okno zgody</h1>
+  <div style="color:var(--dim);font-size:13px">Generated 2026-12-16 · development task <code>2026-12-16-pomoc-regulamin-cookies</code></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>24</b><span>requirements</span></div>
+  <div class="tile"><b>3</b><span>consent categories</span></div>
+  <div class="tile"><b>15</b><span>reused components</span></div>
+  <div class="tile"><b>10</b><span>new components</span></div>
+  <div class="tile"><b>9</b><span>mockup refs</span></div>
+  <div class="tile"><b>Low-Med</b><span>risk</span></div>
+</div>
+
+<section class="card tldr">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <ul>
+    <li>Add three public server pages: <code>/pomoc</code> (FAQ by topic), <code>/regulamin</code> (draft terms) and <code>/cookies</code> (real cookie and storage inventory, incl. the carousel's <code>recently_viewed</code>). Their copy is fixed in <code>content-*.md</code> next to the spec.</li>
+    <li>Add an OLX-style consent box ("Akceptuję / Odrzuć / Ustawienia") with a settings sheet of three categories: Niezbędne (locked), Mapy i treści zewnętrzne (Google), Funkcjonalne (ostatnio oglądane rzeczy). The choice lives in a domain-wide <code>gooo_consent</code> cookie read by the server, so the box never flashes. Maps get a click-to-load placeholder; <code>recently_viewed</code> is written only with functional consent and deleted on withdrawal.</li>
+    <li><code>/account</code> opens for guests with an "Informacje" section at the bottom. <code>SiteFooter</code> is removed. Sign-up notices mention the Regulamin. Fonts move to <code>next/font</code>. <code>pomoc</code>, <code>regulamin</code> and <code>cookies</code> become reserved slugs. This task creates <code>lib/documentCookie.ts</code>, and it ships in the same release as the carousel task.</li>
+  </ul>
+  <h3>Key Decisions</h3>
+  <ul>
+    <li><code>gooo_consent</code> = <code>&lt;version&gt;.&lt;maps 0|1&gt;.&lt;functional 0|1&gt;.&lt;YYYY-MM-DD UTC&gt;</code>, <code>Path=/</code>, <code>SameSite=Lax</code>, <code>Secure</code> on https, not HttpOnly, Max-Age 365 days, <code>Domain=&lt;base&gt;</code> with subdomains on; parsed by the root layout as the server snapshot. localStorage was rejected because it is per origin.</li>
+    <li>Three categories: Niezbędne (locked on), Mapy i treści zewnętrzne (Google), Funkcjonalne (<code>recently_viewed</code>). Both optional ones start off, never pre-ticked. <code>CONSENT_VERSION</code> stays <code>1</code> (nothing released yet).</li>
+    <li>Google sign-in and the place-form autocomplete are not gated. The Google script loads as soon as the login/register screen or the sign-in sheet is shown, not only on click, and the copy says so.</li>
+    <li><b>Release order: this task and the carousel ship in the same release (one web image).</b> It may be merged first but not deployed alone. <code>/cookies</code> must name a concrete cookie with its real lifetime; wording true either way would be vague, and conditional wording is not allowed. The carousel cannot ship first because it needs the consent API. Release gate in the runbook (R23).</li>
+    <li><code>lib/documentCookie.ts</code> is created here (moved from <code>auth/session.ts</code>); the carousel uses it. A coordination note is appended to the carousel spec.</li>
+    <li>The box is mounted in <code>PublicLayout</code>, non-modal, z-30, centred without CSS transforms; the settings sheet renders as a sibling outside the box. The box registers as an open sheet so <code>PendingActionsHost</code> waits.</li>
+    <li>The guest <code>/account</code> is a <code>PanelGate</code> branch (the <code>/add</code> pattern). <code>PROTECTED_PREFIXES</code>: <code>"/account"</code> → <code>"/account/"</code>.</li>
+    <li>Copy is inline JSX. Shared styles move to <code>features/legal/legalStyles.ts</code>; Konto section labels to <code>features/account/accountStyles.ts</code>.</li>
+    <li>Fonts come from <code>next/font/google</code> as CSS variables on <code>&lt;html&gt;</code>.</li>
+  </ul>
+  <h3>Open Questions / Risks</h3>
+  <ul>
+    <li><span class="sev warning">warning</span>Legal drafts carry placeholders; a lawyer reviews them (age 16, 14-day periods). The former Regulamin 6.5 (reversing points) was removed: no ledger mechanism. An anti-abuse clause needs one first.</li>
+    <li><span class="sev warning">warning</span>The release gate couples two tasks: if the carousel slips, this task waits with it.</li>
+    <li><span class="sev info">info</span>Until a choice is made, the box covers the bottom of the content, incl. the bottom of <code>/add/term</code> and <code>/add/event</code> on phones. It never covers BottomNav. A logged-in user who ignores it gets no pending-action prompts until they decide (accepted).</li>
+    <li><span class="sev info">info</span>A tab on another subdomain syncs on focus. Same-origin tabs sync instantly.</li>
+    <li><span class="sev warning">warning</span>Existing jsdom tests that render <code>PublicLayout</code> now also render the box; <code>PublicLayout.test.tsx:221</code> must seed a consent cookie.</li>
+    <li><span class="sev info">info</span>The guest <code>/account</code> is client-only (brief blank, like <code>/add</code>).</li>
+    <li><span class="sev info">info</span><code>next build</code> needs network access to Google Fonts.</li>
+    <li><span class="sev info">info</span>Proof of consent is the cookie's version and date only; no server log. Mention it to the lawyer.</li>
+  </ul>
+</section>
+
+<p class="toc">Contents: <a href="#scope">Scope</a> · <a href="#stories">User stories</a> · <a href="#requirements">Requirements</a> · <a href="#consent">Consent model</a> · <a href="#visual">Visual design</a> · <a href="#reuse">Components</a> · <a href="#tech">Technical approach</a> · <a href="#tests">Testing</a> · <a href="#success">Success criteria</a> · <a href="#appendices">Copy appendices</a></p>
+
+<h2 id="scope">Goal &amp; scope</h2>
+<div class="card">Give gooo the legal and help pages users expect: Pomoc, Regulamin and a cookie policy. Load third-party Google Maps content and remember recently viewed items only with real, changeable consent, and remove the last request to Google on every page view (fonts).</div>
+<div class="grid2">
+  <div class="card in"><h3>In scope</h3><ul>
+    <li>/pomoc, /regulamin, /cookies with binding copy</li>
+    <li>Consent box, three-category settings sheet, <code>gooo_consent</code> cookie, server read, live sync</li>
+    <li>Consent API for the carousel; <code>recently_viewed</code> deleted on withdrawal</li>
+    <li><code>lib/documentCookie.ts</code> shared cookie helper</li>
+    <li>Map placeholder; no auto map for a stored pin or a picked suggestion without consent</li>
+    <li>Guest Konto + Informacje section (both variants)</li>
+    <li>SiteFooter removed; sign-up and Google notices; PrivacyView links</li>
+    <li>next/font; 3 reserved slugs; docs, runbook with release gate</li>
+  </ul></div>
+  <div class="card out"><h3>Out of scope</h3><ul>
+    <li>Storing Regulamin acceptance in the database, a checkbox or a migration</li>
+    <li>Help search, a contact form, an in-app account deletion</li>
+    <li>Analytics or marketing categories; gating the cookieless statistics beacon</li>
+    <li>Gating Google sign-in or the place-form autocomplete; loading GIS only on click (possible follow-up)</li>
+    <li>The carousel itself (belongs to the carousel task)</li>
+    <li>A points correction mechanism and its Regulamin clause</li>
+    <li>The box on <code>admin/*</code> and the OAuth2 consent page; plugin iframes</li>
+    <li>Server-side logging of consent decisions</li>
+    <li>Final legal wording (drafts need a lawyer)</li>
+  </ul></div>
+</div>
+
+<h2 id="stories">User stories</h2>
+<div class="stories">
+  <div class="story">As a <b>first-time visitor</b>, I want to accept or reject optional cookies with one equally easy click, so that I control what third parties learn about me and what my browser remembers.</div>
+  <div class="story">As a <b>visitor</b>, I want to see a map anyway (once) or always, so that the place is clear without changing my settings elsewhere.</div>
+  <div class="story">As a <b>user</b> (logged in or not), I want Pomoc, Regulamin, Polityka prywatności, Polityka cookies and my cookie settings in one place (Konto → Informacje), so that I can find them and withdraw consent at any time.</div>
+  <div class="story">As a <b>new user</b>, I want to know which rules I accept when I create an account, by e-mail or through Google.</div>
+  <div class="story">As an <b>Organization owner</b>, I want my subdomain visitors to be asked once for the whole gooo domain, not again on my subdomain.</div>
+  <div class="story">As the <b>owner</b>, I want a launch checklist (placeholders, lawyer review, slug collisions, release order), so that the drafts never go live unfinished or untrue.</div>
+</div>
+
+<h2 id="requirements">Requirements</h2>
+<div class="card">
+<table>
+  <thead><tr><th>ID</th><th>Area</th><th>Requirement</th><th>Priority</th></tr></thead>
+  <tbody>
+    <tr><td>R1</td><td>Pages</td><td><code>/pomoc</code> server page → <code>HelpView</code>; 9 topics, 34 questions, chip TOC; no client JS</td><td>Must</td></tr>
+    <tr><td>R2</td><td>Pages</td><td><code>/regulamin</code> → <code>TermsOfServiceView</code>; 14 sections, anchors <code>#regulamin-1…14</code></td><td>Must</td></tr>
+    <tr><td>R3</td><td>Pages</td><td><code>/cookies</code> → <code>CookiePolicyView</code> + client <code>CookieSettingsCard</code>; 9 sections incl. "4. Funkcjonalne pliki cookie" with <code>recently_viewed</code></td><td>Must</td></tr>
+    <tr><td>R4</td><td>Pages</td><td>PrivacyView layout; <code>scroll-mt-20</code> on anchor targets; path constants <code>HELP_PATH</code>, <code>TERMS_OF_SERVICE_PATH</code>, <code>COOKIES_PATH</code>; not protected</td><td>Must</td></tr>
+    <tr><td>R5</td><td>Consent</td><td>Four-part format; UTC date; valid up to tomorrow; no age check (Max-Age 365 d); <code>CONSENT_VERSION = 1</code>; <code>RECENTLY_VIEWED_COOKIE</code> exported</td><td>Must</td></tr>
+    <tr><td>R6</td><td>Consent</td><td><code>lib/documentCookie.ts</code> moved from <code>auth/session.ts</code>; consent written only on a user action, domain-wide, host-only copy expired first, logout leaves it</td><td>Must</td></tr>
+    <tr><td>R7</td><td>Consent</td><td>Server read in <code>app/layout.tsx</code>; context default "undecided"; primitive <code>ConsentState</code> (<code>"undecided"</code> or <code>00/10/01/11</code>); <code>readConsent</code>, <code>subscribeConsent</code>, <code>saveConsent</code>, <code>hasFunctionalConsent()</code>; <code>useCookieConsent()</code> → <code>{ decided, maps, functional, save }</code></td><td>Must</td></tr>
+    <tr><td>R8</td><td>Consent</td><td>Live sync (listeners, BroadcastChannel, visibilitychange); maps withdrawal shows placeholders; functional off expires <code>recently_viewed</code></td><td>Must</td></tr>
+    <tr><td>R9</td><td>Consent</td><td>Consent box: new copy naming maps and recently viewed items; Akceptuję = both on, Odrzuć = both off; Ustawienia <code>aria-haspopup="dialog"</code>; centred without transforms; sheet rendered outside the region</td><td>Must</td></tr>
+    <tr><td>R10</td><td>Consent</td><td>Settings sheet: intro as a wrapping body paragraph (no subtitle); three rows (Niezbędne locked, Mapy, Funkcjonalne); Zapisz wybór / Akceptuj wszystkie</td><td>Must</td></tr>
+    <tr><td>R11</td><td>Maps</td><td>Map placeholder with "Pokaż mapę" and "Zawsze pokazuj mapy" (keeps the functional choice)</td><td>Must</td></tr>
+    <tr><td>R12</td><td>Maps</td><td>Place form: no auto map for a stored pin or a picked autocomplete suggestion without consent</td><td>Must</td></tr>
+    <tr><td>R13</td><td>Konto</td><td>Guest <code>/account</code> via <code>PanelGate</code> branch; <code>"/account/"</code> prefix</td><td>Must</td></tr>
+    <tr><td>R14</td><td>Konto</td><td>Informacje section; <code>accountStyles.ts</code>; <code>ListRowItem</code> <code>icon</code> (aria-hidden) and <code>hasPopup</code>; meta: Nie wybrano / Tylko niezbędne / Tylko mapy / Tylko ostatnio oglądane / Wszystkie włączone</td><td>Must</td></tr>
+    <tr><td>R15</td><td>Konto</td><td>Logged-in Konto: Informacje under "Wyloguj się"</td><td>Must</td></tr>
+    <tr><td>R16</td><td>Konto</td><td><code>BottomNav</code> doc comment updated</td><td>Should</td></tr>
+    <tr><td>R17</td><td>Links</td><td><code>SiteFooter</code> removed</td><td>Must</td></tr>
+    <tr><td>R18</td><td>Links</td><td>Register and Google notices link Regulamin + Polityka prywatności; <code>onNavigateAway</code></td><td>Must</td></tr>
+    <tr><td>R19</td><td>Links</td><td>Apex links on subdomains, no extra code</td><td>Must</td></tr>
+    <tr><td>R20</td><td>Privacy</td><td>PrivacyView: cookie sentence (incl. recently viewed with consent) and Google item link to <code>/cookies</code></td><td>Must</td></tr>
+    <tr><td>R21</td><td>Fonts</td><td><code>next/font</code> Figtree + Bricolage Grotesque as CSS variables</td><td>Must</td></tr>
+    <tr><td>R22</td><td>Slugs</td><td><code>pomoc</code>, <code>regulamin</code>, <code>cookies</code> reserved on both stacks</td><td>Must</td></tr>
+    <tr><td>R23</td><td>Docs</td><td>architecture.md subsection + runbook (1 release gate with the carousel, 2 slug query, 3 placeholders + session length, 4 lawyer, 5 smoke test), tech-stack, INDEX, CHANGELOG</td><td>Must</td></tr>
+    <tr><td>R24</td><td>Carousel</td><td>Consent API for the carousel (<code>hasFunctionalConsent</code>, <code>subscribeConsent</code>, <code>RECENTLY_VIEWED_COOKIE</code>, <code>documentCookie.ts</code>); coordination note appended to the carousel spec</td><td>Must</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="consent">Consent model</h2>
+<div class="card">
+<table>
+  <thead><tr><th>Category</th><th>Default</th><th>Covers</th><th>Withdrawal</th></tr></thead>
+  <tbody>
+    <tr><td>Niezbędne</td><td>Always on (locked switch)</td><td><code>auth_token</code>, <code>aj_google_nonce</code>, <code>gooo_consent</code></td><td>n/a</td></tr>
+    <tr><td>Mapy i treści zewnętrzne (Google)</td><td>Off</td><td>Google Maps embed on item, term and event pages</td><td>Maps replaced by the placeholder at once</td></tr>
+    <tr><td>Funkcjonalne</td><td>Off</td><td><code>recently_viewed</code> (≤20 items, 90 days, carousel task)</td><td><code>recently_viewed</code> deleted at once (host-only and domain copies)</td></tr>
+  </tbody>
+</table>
+<p style="color:var(--dim);font-size:13px;margin-bottom:0">Buttons: Akceptuję and Akceptuj wszystkie → both on; Odrzuć → both off; Zapisz wybór → as the switches; Zawsze pokazuj mapy → maps on, functional unchanged.</p>
+</div>
+
+<h2 id="visual">Visual design</h2>
+<div class="card">
+<p>Mockups in <code>analysis/design-context/</code> are binding inputs (high fidelity). The implementation-planner attaches <code>Visual References</code> to UI task groups.</p>
+<table>
+  <thead><tr><th>ID</th><th>Mockup</th><th>Req.</th><th>Key elements</th></tr></thead>
+  <tbody>
+    <tr><td><code>screen:consent-box</code></td><td><a href="../analysis/design-context/mockups/okno-zgody-na-cookies-pierwsza-wizyta.html">okno-zgody…</a></td><td>R9</td><td>radius 22px, shadow, above BottomNav, z-30; equal Akceptuję + Odrzuć; full-width Ustawienia; Polityka cookies link</td></tr>
+    <tr><td><code>screen:consent-settings</code></td><td><a href="../analysis/design-context/mockups/ustawienia-plik-w-cookie-modalsheet.html">ustawienia…</a></td><td>R10</td><td>ModalSheet; category rows with switches; Zapisz wybór + Akceptuj wszystkie</td></tr>
+    <tr><td><code>component:map-placeholder</code></td><td><a href="../analysis/design-context/mockups/zast-pcze-pole-mapy-brak-zgody.html">zastępcze pole mapy</a></td><td>R11</td><td>striped dashed box; Pokaż mapę; Zawsze pokazuj mapy</td></tr>
+    <tr><td><code>screen:account-guest</code></td><td><a href="../analysis/design-context/mockups/konto-go-niezalogowany.html">konto-gość</a></td><td>R13, R14</td><td>h1 Konto; mint welcome card; Informacje</td></tr>
+    <tr><td><code>screen:account-logged-in</code></td><td><a href="../analysis/design-context/mockups/konto-zalogowany.html">konto-zalogowany</a></td><td>R14, R15</td><td>Informacje under Wyloguj się</td></tr>
+    <tr><td><code>component:info-section</code></td><td><a href="../analysis/design-context/mockups/konto-go-niezalogowany.html">konto-gość</a></td><td>R14</td><td>uppercase label; ListCard, five rows; consent summary meta</td></tr>
+    <tr><td><code>screen:help</code></td><td><a href="../analysis/design-context/mockups/pomoc-pomoc.html">pomoc</a></td><td>R1</td><td>chip TOC; CARD per topic with <code>&lt;details&gt;</code></td></tr>
+    <tr><td><code>screen:terms</code></td><td><a href="../analysis/design-context/mockups/regulamin-regulamin.html">regulamin</a></td><td>R2</td><td>effective date lead; numbered TOC; numbered sections</td></tr>
+    <tr><td><code>screen:cookie-policy</code></td><td><a href="../analysis/design-context/mockups/polityka-cookies-cookies.html">polityka-cookies</a></td><td>R3</td><td>"1. Twoje ustawienia" status + button; tables with <code>&lt;code&gt;</code> names</td></tr>
+  </tbody>
+</table>
+<details><summary>Approved deviations (9)</summary>
+<ul>
+  <li>Settings sheet: a third "Funkcjonalne" row with the same row pattern as the maps row (mockup shows two categories).</li>
+  <li>Settings sheet: the intro sentence is the first, wrapping body paragraph, not the truncating ModalSheet subtitle.</li>
+  <li>Consent box text no longer says "Używamy tylko niezbędnych plików cookie"; it names the maps and the recently viewed items.</li>
+  <li>Box centring uses margins, not a transform; the sheet opens outside the box (no visual change).</li>
+  <li>The "Ustawienia plików cookie" row keeps ListCard's chevron; its meta summarises both optional categories; row emoji are aria-hidden icons.</li>
+  <li>Help copy uses "Zamienię" (mockup: "Wymienię").</li>
+  <li>The Regulamin drops "pożyczania".</li>
+  <li><code>/cookies</code> has 9 sections and two status lines in section 1 (mockup: an excerpt of 4 sections, one line).</li>
+  <li>Guest buttons link to <code>/login</code> and <code>/login?mode=register</code>, not <code>?tab=</code>.</li>
+</ul></details>
+</div>
+
+<h2 id="reuse">Components: reuse vs new</h2>
+<div class="grid2">
+  <div class="card"><h3 style="margin-top:0">Existing code to leverage</h3><ul>
+    <li><code>features/privacy/PrivacyView.tsx</code> + its page: view template</li>
+    <li><code>features/points/AboutPointsView.tsx</code>: static view with <code>Link</code></li>
+    <li><code>components/shared/ModalSheet.tsx</code>: the settings sheet (subtitle not used)</li>
+    <li><code>components/shared/openSheets.ts</code> <code>useRegisterOpenSheet</code> + <code>PendingActionsHost.tsx:133</code></li>
+    <li><code>appComponents.tsx</code> <code>ListCard</code>/<code>ListRowItem</code> (461-500), extended with <code>icon</code>, <code>hasPopup</code></li>
+    <li><code>uiStyles.ts</code> <code>BTN_PRIMARY</code>, <code>BTN_GHOST</code></li>
+    <li><code>PhoneFrame.tsx</code> + <code>PanelGate.tsx:27-35</code> guest branch</li>
+    <li><code>auth/session.ts:80-111</code> cookie helpers → <code>lib/documentCookie.ts</code></li>
+    <li><code>AccountView.tsx:29-30</code> section labels → <code>accountStyles.ts</code></li>
+    <li><code>app/layout.tsx:15</code> + <code>app/providers.tsx</code> context pattern</li>
+    <li><code>useSyncExternalStore</code> with <code>getServerSnapshot</code> (<code>lib/useClientValue.ts</code> pattern)</li>
+    <li><code>routing/navigation.tsx</code> <code>Link</code> + <code>resolveHref</code>/<code>APEX_ONLY_SEGMENTS</code></li>
+    <li><code>auth/authPaths.ts</code> <code>authPath</code></li>
+    <li><code>PlaceCard.tsx</code> <code>PlaceDetails</code></li>
+    <li>Reserved-slug pattern for <code>privacy</code></li>
+  </ul></div>
+  <div class="card"><h3 style="margin-top:0">New components</h3>
+  <table><thead><tr><th>New</th><th>Why</th></tr></thead><tbody>
+    <tr><td><code>HelpView</code>, <code>TermsOfServiceView</code>, <code>CookiePolicyView</code> + pages</td><td>new content</td></tr>
+    <tr><td><code>legal/legalStyles.ts</code></td><td>4 views share constants</td></tr>
+    <tr><td><code>account/accountStyles.ts</code></td><td>constants were private in a component file</td></tr>
+    <tr><td><code>consent/consentCookie.ts</code></td><td>pure parse/format + <code>RECENTLY_VIEWED_COOKIE</code></td></tr>
+    <tr><td><code>consent/consentStore.ts</code></td><td>read/subscribe/save + <code>hasFunctionalConsent()</code></td></tr>
+    <tr><td><code>consent/useCookieConsent.ts</code></td><td>hook + context</td></tr>
+    <tr><td><code>CookieConsentBox</code>, <code>CookieSettingsSheet</code>, <code>CookieSettingsCard</code></td><td>new UI</td></tr>
+    <tr><td><code>GuestAccountView</code>, <code>AccountInfoSection</code></td><td>guest variant without auth hooks; shared section</td></tr>
+    <tr><td><code>lib/documentCookie.ts</code></td><td>one domain rule for three cookies, one owner for both tasks</td></tr>
+    <tr><td><code>app/fonts.ts</code></td><td>next/font kept out of tests</td></tr>
+  </tbody></table></div>
+</div>
+
+<h2 id="tech">Technical approach</h2>
+<div class="card">
+<details open><summary>Data flow</summary>
+<p>request → <code>app/layout.tsx</code> parses <code>gooo_consent</code> (UTC today) → <code>Providers initialConsent</code> → context (default "undecided") → <code>useCookieConsent</code> (server snapshot = context; client snapshot = <code>readConsent()</code>, a primitive) → box, sheet, placeholders, meta lines, <code>/cookies</code> card. A save writes the cookie, expires <code>recently_viewed</code> when functional is off, notifies listeners and posts to the BroadcastChannel. Non-React readers (the carousel store) use <code>hasFunctionalConsent()</code> and <code>subscribeConsent</code>.</p></details>
+<details><summary>Date skew</summary><p>The client writes a UTC date and both sides accept up to tomorrow, so a visitor just after midnight Warsaw time, or with a clock up to a day ahead, is "decided" on both sides and the box does not flash.</p></details>
+<details><summary>Module rules</summary><p><code>consentCookie.ts</code> uses no browser globals. <code>consentStore.ts</code> and <code>documentCookie.ts</code> touch <code>document</code>/<code>window</code>/<code>BroadcastChannel</code> only inside functions. Component files export only components. <code>PlaceMapEmbed.tsx</code> becomes <code>"use client"</code>.</p></details>
+<details><summary>Layers</summary><p>Box z-30 above <code>BottomNav</code> and the header (z-20), below the ModalSheet overlay (z-[60]). The sheet is rendered outside the box's element, so its fixed overlay covers the viewport and is outside the box's region and stacking context. <code>useRegisterOpenSheet(true)</code> holds back the pending-actions prompt until a decision.</p></details>
+<details><summary>Panel gate and routing tests</summary><p>Guest <code>/account</code>: proxy (now public) → <code>(panel)</code> <code>ClientOnly</code> → <code>PanelGate</code> guest branch. <code>routeManifest.test.ts</code> adds the three pages to <code>INVENTORY</code> and the path list, and expects <code>["/account", "/add"]</code> open to guests.</p></details>
+</div>
+
+<h2 id="tests">Testing</h2>
+<div class="card">
+<p>2-8 focused tests per implementation step group; verification runs only new and changed tests.</p>
+<table><thead><tr><th>Group</th><th>Files</th><th>Covers</th></tr></thead><tbody>
+  <tr><td>Consent core</td><td><code>consentCookie</code>, <code>consentStore</code>, <code>documentCookie</code> tests</td><td>four-part parse for all codes; three-part/old version → undecided; tomorrow valid, day after not; no age check; UTC date; attributes; functional off expires <code>recently_viewed</code>; <code>hasFunctionalConsent</code>; listeners; nothing on import; session tests green</td></tr>
+  <tr><td>Consent UI</td><td><code>CookieConsentBox</code>, <code>CookieSettingsSheet</code> tests</td><td>box shown/hidden (also without provider); no "tylko niezbędnych"; Akceptuję/Odrzuć both on/off; sheet outside the region; intro visible in full; three rows; Zapisz wybór; Akceptuj wszystkie; Esc; open-sheet count</td></tr>
+  <tr><td>Map gate</td><td><code>PlaceMapEmbed</code>, <code>LocationAddForm</code> cases</td><td>placeholder; one map; all maps keeping functional; consent → iframe; no key; stored pin; picked suggestion with and without consent</td></tr>
+  <tr><td>Konto</td><td><code>GuestAccountView</code>, <code>AccountView</code>, <code>routeManifest</code></td><td>no API calls; hrefs; names without emoji; <code>aria-haspopup</code>; meta follows consent; proxy rules</td></tr>
+  <tr><td>Pages</td><td><code>HelpView</code>, <code>TermsOfServiceView</code>, <code>CookiePolicyView</code>, <code>ssrSafety</code></td><td>h2 counts 9/14/9 + TOC; anchors with <code>scroll-mt-20</code>; placeholders; <code>recently_viewed</code> listed; SSR; box on the server</td></tr>
+  <tr><td>Links and guards</td><td><code>PublicLayout</code> (seed cookie at line 221), <code>EventPage</code>, <code>PrivacyView</code>, slug tests (both stacks)</td><td>no <code>contentinfo</code>; notices link Regulamin/privacy; PrivacyView links <code>/cookies</code> twice; slugs reserved</td></tr>
+</tbody></table>
+</div>
+
+<h2 id="success">Success criteria</h2>
+<div class="card"><ul>
+  <li>The box is in the first server HTML for a new visitor, with no flash (also around midnight Warsaw time); after a choice it stays away on the apex and all subdomains for 12 months or until <code>CONSENT_VERSION</code> changes.</li>
+  <li>With "Odrzuć": no <code>google.com/maps/embed</code> request until "Pokaż mapę"/"Zawsze pokazuj mapy", and no <code>recently_viewed</code> written. With "Akceptuję": maps as today, the carousel may record views.</li>
+  <li>Withdrawing functional consent deletes <code>recently_viewed</code> at once.</li>
+  <li>No request to <code>fonts.googleapis.com</code>/<code>fonts.gstatic.com</code>.</li>
+  <li>A guest reaches all four documents and the cookie settings from Konto; a logged-in user sees the same section under "Wyloguj się".</li>
+  <li>The three pages render on the server and are reserved on both stacks.</li>
+  <li>R1-R24 each have a passing test or doc change; no new typecheck/lint errors (eslint 39, mypy 15, ruff 28).</li>
+</ul></div>
+
+<h2 id="appendices">Copy appendices (binding)</h2>
+<div class="card"><ul>
+  <li><a href="content-regulamin.md" target="_blank" rel="noopener">content-regulamin.md</a> ↗: Regulamin, 14 sections</li>
+  <li><a href="content-pomoc.md" target="_blank" rel="noopener">content-pomoc.md</a> ↗: Pomoc, 9 topics, 34 Q&amp;A</li>
+  <li><a href="content-cookies.md" target="_blank" rel="noopener">content-cookies.md</a> ↗: Polityka cookies, 9 sections, inventory tables, browser instructions</li>
+  <li>Consent box, settings sheet, placeholder and Konto copy: R9-R14 in <a href="spec.md" target="_blank" rel="noopener">spec.md</a> ↗</li>
+</ul></div>
+</body>
+</html>

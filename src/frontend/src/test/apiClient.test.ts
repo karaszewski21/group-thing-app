@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "../api/client";
+import { CONSENT_COOKIE } from "../features/consent/consentCookie";
+import { saveConsent } from "../features/consent/consentStore";
+import { clearRecentlyViewed, recordView } from "../features/home/recentlyViewedStore";
 import { setBrowserPublicHost } from "../routing/publicHostStore";
 import { DISABLED_PUBLIC_HOST, parsePublicHost } from "../routing/subdomains";
 
@@ -44,6 +47,22 @@ describe("api client 401 handling", () => {
 
     expect(location.href).toBe(`/login?returnTo=${encodeURIComponent("/org/group/5/term/7?tab=rzeczy")}`);
     expect(localStorage.getItem("auth_token")).toBeNull();
+  });
+
+  it("request_unauthorizedWithToken_clearsRecentlyViewed", async () => {
+    saveConsent({ maps: false, functional: true });
+    recordView("4f1c2b3a-5d6e-4f70-8a9b-0c1d2e3f4a5b");
+    stubLocation("/", "");
+    try {
+      expect(document.cookie).toContain("recently_viewed=");
+
+      await expect(api.get("/notifications/mine")).rejects.toBeInstanceOf(ApiError);
+
+      expect(document.cookie).not.toContain("recently_viewed=");
+    } finally {
+      clearRecentlyViewed();
+      document.cookie = `${CONSENT_COOKIE}=; Path=/; Max-Age=0`;
+    }
   });
 
   it("request_unauthorizedOnLoginPage_doesNotRedirect", async () => {

@@ -25,6 +25,7 @@ import * as locationsApi from "../api/locations";
 import * as eventsApi from "../api/events";
 import * as wantsApi from "../api/wants";
 import { AppPage } from "../features/panel/AppPage";
+import { clearRecentlyViewed } from "../features/home/recentlyViewedStore";
 import { emitPendingActionResolved } from "../components/layout/pending/pendingActionResolved";
 import { ApiError } from "../api/client";
 import { makeLocality, makeLocalitySearchResult, makeLocationRef, makeLocationResponse, makePublicLocation } from "./fixtures/locations";
@@ -231,7 +232,12 @@ vi.mock("../api/reservations", async (importOriginal) => ({
   // Bug #4c: MyItemsView's "Anuluj wymianę" tile fallback button.
   cancelTransaction: vi.fn(),
 }));
+vi.mock("../api/recentlyViewed", () => ({ getItemsByIds: vi.fn() }));
 
+// jsdom keeps cookies for the whole file: every test starts without viewed items.
+beforeEach(() => {
+  clearRecentlyViewed();
+});
 
 const mockProfile: peopleApi.MyProfileResponse = {
   id: "1",
@@ -786,7 +792,7 @@ describe("AppPage — home without own items", () => {
     ]);
     renderPanel();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Ostatnio dodane" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Ostatnio dodane" })).toBeInTheDocument();
     const nudge = await screen.findByRole("region", { name: "Masz coś do oddania?" });
     expect(within(nudge).getByRole("link", { name: "+ Dodaj rzecz" })).toHaveAttribute("href", "/add/product");
     expect(screen.queryByRole("link", { name: /^Zarezerwowane/ })).not.toBeInTheDocument();
@@ -816,7 +822,7 @@ describe("AppPage — dismissible home hints", () => {
     unmount();
     mockGuestDefaults();
     renderPanel();
-    await screen.findByRole("heading", { level: 1, name: "Ostatnio dodane" });
+    await screen.findByRole("heading", { level: 2, name: "Ostatnio dodane" });
     expect(screen.queryByText("Załóż grupę")).not.toBeInTheDocument();
   });
 
@@ -3139,7 +3145,8 @@ describe("AppPage — redesigned navigation and pages", () => {
     mockGuestDefaults();
     renderPanel();
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Ostatnio dodane" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Ostatnio dodane" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent)).toEqual(["Start"]);
     expect(screen.getByRole("group", { name: "Filtry" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Spotkania" })).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Nawigacja główna" });
@@ -3199,6 +3206,10 @@ describe("AppPage — redesigned navigation and pages", () => {
       ["Moje terminy", "/meetings"],
       ["Moje sceny", "/scenes"],
       ["Powiadomienia e-mail", "/settings"],
+      ["❓ Pomoc", "/pomoc"],
+      ["📄 Regulamin", "/regulamin"],
+      ["🔒 Polityka prywatności", "/privacy"],
+      ["🍪 Polityka cookies", "/cookies"],
     ]);
     expect(screen.queryByRole("link", { name: /Prywatność/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Wyloguj się" })).toBeInTheDocument();

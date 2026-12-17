@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { ApiError } from "../api/client";
 import { getQueryClient } from "../api/queryClient";
 import { sessionFromToken } from "../auth/session";
@@ -9,6 +9,9 @@ import { system } from "../theme/system";
 import { createQueryWrapper } from "./queryClient";
 import { authPath } from "../auth/authPaths";
 import { replaceDocument } from "../routing/documentNavigation";
+import { clearRecentlyViewed, recordView } from "../features/home/recentlyViewedStore";
+import { CONSENT_COOKIE } from "../features/consent/consentCookie";
+import { saveConsent } from "../features/consent/consentStore";
 import { getTestRouter, renderWithRoute } from "./renderWithRoute";
 
 // Mock fetch globally
@@ -528,6 +531,75 @@ describe("AuthProvider session change", () => {
     fireEvent.click(screen.getByRole("button", { name: "Expire" }));
 
     await waitFor(() => expect(getQueryClient().getQueryState(CATEGORIES_KEY)?.isInvalidated).toBe(true));
+  });
+});
+
+describe("AuthProvider recently viewed", () => {
+  const VIEWED_ID = "4f1c2b3a-5d6e-4f70-8a9b-0c1d2e3f4a5b";
+
+  function renderSession(action: "logout" | "expireSession") {
+    const payload = btoa(JSON.stringify({ sub: "viewer", permissions: [], exp: Math.floor(Date.now() / 1000) + 3600 }));
+    const viewerToken = `eyJhbGciOiJIUzI1NiJ9.${payload}.signature`;
+    localStorage.setItem("auth_token", viewerToken);
+    mockUseAuth.mockImplementation(realUseAuth);
+
+    function TestConsumer() {
+      const auth = mockUseAuth() as ReturnType<typeof realUseAuth>;
+      return <button onClick={auth[action]}>End</button>;
+    }
+
+    render(
+      <RealAuthProvider initialSession={sessionFromToken(viewerToken)}>
+        <TestConsumer />
+      </RealAuthProvider>,
+      { wrapper: createQueryWrapper() },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "End" }));
+  }
+
+  beforeEach(() => {
+    clearRecentlyViewed();
+    saveConsent({ maps: false, functional: true });
+    recordView(VIEWED_ID);
+  });
+
+  afterEach(() => {
+    document.cookie = `${CONSENT_COOKIE}=; Path=/; Max-Age=0`;
+  });
+
+  it("logout clears the recently viewed cookie", () => {
+    expect(document.cookie).toContain(`recently_viewed=${VIEWED_ID}`);
+
+    renderSession("logout");
+
+    expect(document.cookie).not.toContain("recently_viewed=");
+    expect(mockLocation.href).toContain("/login");
+  });
+
+  it("expireSession clears the recently viewed cookie", () => {
+    renderSession("expireSession");
+
+    expect(document.cookie).not.toContain("recently_viewed=");
+  });
+
+  it("an expired stored token found at boot clears the recently viewed cookie", () => {
+    const payload = btoa(JSON.stringify({ sub: "viewer", permissions: [], exp: Math.floor(Date.now() / 1000) - 60 }));
+    localStorage.setItem("auth_token", `eyJhbGciOiJIUzI1NiJ9.${payload}.signature`);
+    mockUseAuth.mockImplementation(realUseAuth);
+
+    render(<RealAuthProvider initialSession={null}>{null}</RealAuthProvider>, { wrapper: createQueryWrapper() });
+
+    expect(localStorage.getItem("auth_token")).toBeNull();
+    expect(document.cookie).not.toContain("recently_viewed=");
+  });
+
+  it("a guest boot without any token keeps the recently viewed cookie", () => {
+    localStorage.removeItem("auth_token");
+    mockUseAuth.mockImplementation(realUseAuth);
+
+    render(<RealAuthProvider initialSession={null}>{null}</RealAuthProvider>, { wrapper: createQueryWrapper() });
+
+    expect(document.cookie).toContain(`recently_viewed=${VIEWED_ID}`);
   });
 });
 

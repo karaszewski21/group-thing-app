@@ -4,6 +4,7 @@ import { ApiError } from "../api/client";
 import { getMyProfile } from "../api/people";
 import { getQueryClient } from "../api/queryClient";
 import { visitHeaders } from "../features/analytics/visit";
+import { clearRecentlyViewed } from "../features/home/recentlyViewedStore";
 import { CATEGORIES_KEY } from "../hooks/useCategories";
 import { useRouterRefresh } from "../routing/navigation";
 import { usePublicHost } from "../routing/publicHostContext";
@@ -96,7 +97,10 @@ export function AuthProvider({ children, initialSession }: { children: ReactNode
 
   // Layout effect: runs before any child's data fetch reads the stored token.
   useLayoutEffect(() => {
+    const hadToken = readStoredToken() !== null || readCookieToken() !== null;
     const reconciled = reconcileSession();
+    // A stored token that did not survive means the session ended.
+    if (hadToken && !reconciled) clearRecentlyViewed();
     if (reconciled !== initialToken) showToken(reconciled);
     if (reconciled) void refreshDisplayName();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,13 +179,18 @@ export function AuthProvider({ children, initialSession }: { children: ReactNode
     [applyToken],
   );
 
+  const expireSession = useCallback(() => {
+    resetAuth();
+    clearRecentlyViewed();
+  }, [resetAuth]);
+
   const publicHost = usePublicHost();
   const logout = useCallback(() => {
-    resetAuth();
+    expireSession();
     // A subdomain serves no /login; logging in again happens on the apex.
     const onSubdomain = publicHost.config.enabled && publicHost.currentLabel !== null;
     window.location.href = onSubdomain ? `${publicHost.config.origin}/login` : "/login";
-  }, [resetAuth, publicHost]);
+  }, [expireSession, publicHost]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -193,9 +202,9 @@ export function AuthProvider({ children, initialSession }: { children: ReactNode
       register,
       loginWithGoogle,
       logout,
-      expireSession: resetAuth,
+      expireSession,
     }),
-    [token, username, displayName, permissions, login, register, loginWithGoogle, logout, resetAuth],
+    [token, username, displayName, permissions, login, register, loginWithGoogle, logout, expireSession],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

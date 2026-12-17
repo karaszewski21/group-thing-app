@@ -67,6 +67,14 @@ describe("proxy", () => {
     });
   });
 
+  it("leaves /account public and gates its sub-paths", () => {
+    expect(resolveProxy(request({ pathname: "/account" }), BACKEND)).toEqual({ kind: "next" });
+    expect(resolveProxy(request({ pathname: "/account/x" }), BACKEND)).toEqual({
+      kind: "redirect",
+      location: "/login?returnTo=%2Faccount%2Fx",
+    });
+  });
+
   it("leaves /search public for guests", () => {
     expect(resolveProxy(request({ pathname: "/search", search: "?q=klocki" }), BACKEND)).toEqual({ kind: "next" });
   });

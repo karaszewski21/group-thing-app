@@ -1,0 +1,173 @@
+orchestrator:
+  started_phase: phase-1
+  completed_phases: [phase-1, phase-2, phase-4, phase-5, phase-6, phase-7, phase-8, phase-10, phase-11, phase-14]
+  failed_phases: []
+  auto_fix_attempts: {}
+  options:
+    sequential: null
+    html_output: true
+    mockup_format: html
+    spec_audit_enabled: true
+    skip_test_suite: false
+    e2e_enabled: false  # skipped by user at Phase 12: local backend on 8080 predates the new code
+    user_docs_enabled: false  # skipped by user at Phase 13 (no running carousel for screenshots)
+    code_review_enabled: true
+    pragmatic_review_enabled: true
+    reality_check_enabled: true
+    production_check_enabled: true
+  created: "2026-12-16T11:56:41Z"
+  updated: "2026-12-16T20:09:10Z"
+  task_path: .maister/tasks/development/2026-12-16-ostatnio-ogladane-karuzela
+  task_ids: {}
+task:
+  title: "Ostatnio oglądane — karuzela na stronie home"
+  description: "„Ostatnio oglądane” na stronie home — karuzela (jak OLX), dla gości i zalogowanych. Wersja 1 bez bazy: id oglądanych rzeczy w localStorage zapisywane na stronie rzeczy (max ~20, najnowsze pierwsze, bez duplikatów); nowy publiczny endpoint batch (np. GET /api/public/items?ids=..., max 20, kolejność zachowana, filtr widoczności, stała liczba zapytań, personalised cache headers, wiersz PUBLIC w AUTHORIZATION_MATRIX, testy); sekcja „Ostatnio oglądane” w HomeFeed jako poziomy pasek ze scroll-snap i SearchResultCard, ukryta gdy pusta, przycisk „Wyczyść”, hook TanStack Query, SSR-safe. Do decyzji: czyszczenie przy wylogowaniu / lista per konto; zdanie w /privacy. Synchronizacja w bazie poza zakresem."
+  status: completed
+  tags: [frontend, backend, home]
+  priority: null
+task_context:
+  risk_level: low-medium
+  clarifications_resolved: true
+  scope_expanded: false
+  architecture_decision: "Cookie store on apex domain + GET /api/public/items?ids= in app/search reusing search select and card builder"
+  tech_clarified: true
+  task_characteristics:
+    has_reproducible_defect: false
+    modifies_existing_code: true
+    creates_new_entities: true
+    involves_data_operations: true
+    ui_heavy: true
+  research_reference:
+    path: null
+    research_question: null
+    research_type: null
+    confidence_level: null
+  design_reference:
+    source: mockup-studio
+    product_design_path: null
+    mockup_count: 3
+    has_brief: false
+    index_path: analysis/design-context/INDEX.md
+  design_resources:
+    ran: true
+    standards: [.maister/docs/standards/frontend/components.md, .maister/docs/standards/frontend/accessibility.md, .maister/docs/standards/frontend/responsive.md, .maister/docs/standards/frontend/css.md]
+    design_system: [app/globals.css tailwind theme tokens, components/shared/ItemCard.tsx, HomeFeed SECTION_TITLE/SECTION_LINK/chip classes]
+    skill_hints: []
+    found_any: true
+  project_context:
+    project_doc_paths:
+      - .maister/docs/project/tech-stack.md
+      - .maister/docs/project/architecture.md
+  phase_summaries:
+    codebase_analysis:
+      summary: "Backend: public read in app/search reusing _items_select + _product_results filtered by item_id IN ids (ProductResult card, matrix row already PUBLIC). Frontend: localStorage store via useSyncExternalStore, api/recentlyViewed.ts + hook, scroll-snap section in HomeFeed, record in ItemPage."
+      key_files: [src/backend/app/search/application/search.py, src/backend/app/search/router/__init__.py, src/frontend/src/features/home/HomeFeed.tsx, src/frontend/src/features/product/ItemPage.tsx, src/frontend/src/auth/AuthContext.tsx]
+      primary_language: python+typescript
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: analysis/codebase-analysis.md, label: Codebase analysis, html: null}
+        - {path: analysis/clarifications.md, label: Clarifications, html: null}
+    clarifications:
+      - "Lista czyszczona przy wylogowaniu (AuthContext logout/resetAuth, nie clearSession)"
+      - "Karuzela na samej górze feedu, przed Ostatnio dodane"
+      - "Tylko cudze rzeczy (bez is_owner)"
+      - "/privacy bez zmian"
+    gap_analysis:
+      summary: "Additive feature built from existing parts; critical gap: Organization item pages live on <slug>.gooo.pl subdomains, so localStorage views there never reach the main-domain home carousel."
+      integration_points: [app/search router + search.py, features/home/HomeFeed.tsx, features/product/ItemPage.tsx, auth/AuthContext.tsx, features/panel/HomeView.tsx]
+      decisions: []
+      risks:
+        - "Organization subdomains split localStorage per host (critical C1)"
+        - "h2 above the panel h1 Ostatnio dodane (AppPage.test L789/L819/L3142)"
+        - "Carousel appears after hydration at the top - layout shift"
+      artifacts:
+        - {path: analysis/gap-analysis.md, label: Gap analysis, html: null}
+        - {path: analysis/scope-clarifications.md, label: Scope clarifications, html: null}
+    scope_clarifications:
+      scope_expanded: false
+      summary: "C1 cookie on whole domain instead of localStorage; I1 hidden h1 Start; I2 guest carousel below hero+location; I3 clear only on Wyloguj; I4 keep missing ids; I5 clear at once; I6 skeleton while loading."
+      decisions:
+        - {decision: "Lista id w ciasteczku na całą domenę (Domain=apex)", rationale: "rzeczy organizacji na subdomenach"}
+        - {decision: "Ukryty h1 Start na /home, sekcje jako h2", rationale: "poprawna hierarchia nagłówków"}
+        - {decision: "Gość: karuzela pod hero i kartą lokalizacji", rationale: "rekomendacja"}
+        - {decision: "Czyszczenie tylko przy Wyloguj", rationale: "rekomendacja"}
+        - {decision: "Zniknięte id zostają, limit 20", rationale: "prostota"}
+        - {decision: "Wyczyść od razu, bez potwierdzenia", rationale: "rekomendacja"}
+        - {decision: "Szkielet podczas ładowania", rationale: "mniejszy przeskok"}
+      risks: []
+      artifacts:
+        - {path: analysis/scope-clarifications.md, label: Scope clarifications, html: null}
+    ui_mockups:
+      summary: "3 HTML mockups: /home with carousel at top (sr-only h1 Start), guest landing with carousel under hero+location card, loading skeleton row."
+      components_designed: [recently-viewed-section]
+      format_used: html
+      decisions: []
+      risks: []
+      artifacts:
+        - {path: analysis/design-context/mockups/start-zalogowanego-karuzela-na-g-rze-telefon-i-komputer.html, label: "Mockup: Start zalogowanego", html: null}
+        - {path: analysis/design-context/mockups/strona-go-cia-karuzela-pod-powitaniem-i-kart-lokalizacji.html, label: "Mockup: strona gościa", html: null}
+        - {path: analysis/design-context/mockups/stan-adowania-szkielet-kart.html, label: "Mockup: szkielet", html: null}
+        - {path: analysis/design-context/INDEX.md, label: Design index, html: null}
+    design:
+      summary: "Design context from Phase 4 mockups; see INDEX.md"
+      screen_count: 3
+      component_count: 1
+      index_path: analysis/design-context/INDEX.md
+    specification:
+      summary: "Spec R1-R10: cookie store recently_viewed (apex domain, 90 days), GET /api/public/items?ids= (1-20) returning list[ProductResult] via search.py items_by_ids, RecentlyViewedSection at top of feed, sr-only h1 Start, logout clears."
+      decisions:
+        - {decision: "Cookie recently_viewed, ids joined by '.', Domain=<apex> via sharedCookieDomain() from auth/session.ts", rationale: "C1 shared list across subdomains"}
+        - {decision: "GET /api/public/items with repeated ids 1-20, bare list[ProductResult]", rationale: "collection read, no clash, PUBLIC row covers it"}
+        - {decision: "HomeView sr-only h1 Start; HomeFeedSection lead prop removed", rationale: "I1"}
+        - {decision: "Cross-tab refresh on focus/visibilitychange", rationale: "cookies fire no storage event"}
+      risks:
+        - "The cookie (<=0.75 KB) travels with every request (accepted)"
+        - "No storage event for cookies: another tab updates only on focus"
+        - "Layout shift on the SSR landing page after hydration (accepted, I6)"
+      artifacts:
+        - {path: analysis/requirements.md, label: Requirements, html: null}
+        - {path: implementation/spec.md, label: Specification, html: implementation/spec.html}
+    spec_audit:
+      summary: "pass-with-concerns: 0 critical/high, 3 medium (resolver order, statement-count wording, list[ProductResult] typing), 9 low. All 12 applied to the spec."
+      decisions:
+        - {decision: "All audit findings applied to spec (Spec audit resolution section)", rationale: "user approved"}
+      risks:
+        - "M1 resolver order: disabled query counts as pending; placeholderData can keep old cards after Wyczyść"
+        - "M2 statement count constant only when at least one card is returned"
+        - "M3 list[ProductResult] vs list[SearchResult] mypy mismatch"
+      artifacts:
+        - {path: verification/spec-audit.md, label: Spec audit, html: null}
+    planning:
+      summary: "7 task groups, 34 steps, medium complexity; groups 1-3 independent, 4 depends on 2+3, 5 on 2, 6 docs, 7 test review."
+      decisions:
+        - {decision: "Frontend groups independent of backend group (contract fixed in spec, tests mock it)", rationale: "parallel waves"}
+      risks:
+        - "router/__init__.py combine could drop search routes; Group 1 reruns test_search_api.py"
+        - "Four HomeFeed test files need clearRecentlyViewed() in beforeEach"
+      artifacts:
+        - {path: implementation/implementation-plan.md, label: Implementation plan, html: implementation/implementation-plan.html}
+        - {path: implementation/visual-coverage.md, label: Visual coverage, html: null}
+    implementation:
+      summary: "7/7 groups, 34 steps. Backend GET /api/public/items, cookie store, hook, RecentlyViewedSection, recording in ItemPage, logout clearing, architecture.md entry. Feature tests green; full suite 2 failures not caused by this task."
+      decisions:
+        - {decision: "Consent gate wired as Group 8 (writes and reads only with functional consent, re-read on consent change)", rationale: "user approved at Phase 8 gate once consent files landed"}
+      risks:
+        - "resolved: consent gate wired in Group 8"
+        - "ItemDetailPage map test broken by parallel consent task (PlaceMapEmbed)"
+        - "Pre-existing stale backend test test_migration0053_downgradeUpgrade_roundTrip"
+      artifacts:
+        - {path: implementation/work-log.md, label: Work log, html: null}
+        - {path: verification/test-suite-results.md, label: Test suite results, html: null}
+  verification_context:
+    reverify_count: 1
+    final_status: passed
+    fixes_applied:
+      - {issue: W1, fix: "ItemPage records after consent given on page"}
+      - {issue: W2, fix: "nginx public_reads limit on /api/public/items"}
+      - {issue: W3, fix: "dead sharedCookieDomain re-export removed"}
+      - {issue: W4, fix: "list cleared on every session end (I3 revised)"}
+      - {issue: W5, fix: "thin scrollbar md+, aria-labelledby"}
+      - {issue: W6, fix: "ids= masked in access log"}
+      - {issue: W7, fix: "runbook smoke/rollback lines"}
+      - {issue: W8, fix: "Group 8 in plan, spec amended"}

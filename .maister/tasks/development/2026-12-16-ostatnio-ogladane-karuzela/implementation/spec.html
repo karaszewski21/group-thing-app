@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Specification — Ostatnio oglądane (recently viewed carousel)</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:720px){ .two { grid-template-columns:1fr; } }
+.in { border-left:4px solid var(--ok); } .out { border-left:4px solid var(--dim); }
+.stories { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
+.stories .card { margin:0; }
+.toc { font-size:13px; color:var(--dim); }
+header .meta { color:var(--dim); font-size:12.5px; }
+ul.tight { margin:6px 0; padding-left:20px; }
+</style>
+</head>
+<body>
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <span class="here">Spec</span> <a href="implementation-plan.html">Plan</a>
+  <a href="../verification/implementation-verification.html">Verification</a>
+  <a href="spec.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <span class="badge">Specification</span>
+  <h1>„Ostatnio oglądane”: recently viewed carousel on the home page</h1>
+  <div class="meta">Generated 2026-12-16 · task 2026-12-16-ostatnio-ogladane-karuzela · <a href="spec.md" target="_blank" rel="noopener">spec.md</a></div>
+</header>
+
+<div class="tiles">
+  <div class="tile"><b>10</b><span>requirements</span></div>
+  <div class="tile"><b>17</b><span>reused parts</span></div>
+  <div class="tile"><b>7</b><span>new units</span></div>
+  <div class="tile"><b>4</b><span>mockup refs</span></div>
+  <div class="tile"><b>low–med</b><span>risk</span></div>
+</div>
+
+<section class="tldr card">
+  <h2 style="margin-top:0">TL;DR</h2>
+  <p>The product page records each successfully opened item of someone else in a domain-wide cookie <code>recently_viewed</code> (≤20 UUIDs, newest first, no duplicates, 90 days, renewed on every write). Guests and logged-in users then see an „Ostatnio oglądane” carousel at the top of the home feed.
+  A new public read <code>GET /api/public/items?ids=…</code> in <code>app/search</code> returns the existing <code>ProductResult</code> cards for those ids. It reuses the search item select, so visibility, listed-only (R12) and guest redaction are already handled, and it keeps the request order.
+  Frontend: a cookie store read through <code>useSyncExternalStore</code>, a query hook, and <code>RecentlyViewedSection</code> (h2, „Wyczyść”, a scroll-snap strip of <code>SearchResultCard</code>, a skeleton row). <code>/home</code> gets an sr-only h1 „Start”. The list is cleared only by an explicit „Wyloguj”. No database, no migration.</p>
+  <h3>Key Decisions</h3>
+  <ul class="tight">
+    <li><b>Storage is a cookie, not localStorage.</b> It is set with <code>Domain=&lt;apex&gt;</code> when subdomains are on (C1); otherwise it is host-only, by the same rule as <code>auth_token</code> (<code>sharedCookieDomain()</code>). Attributes: <code>Path=/</code>, <code>SameSite=Lax</code>, Max-Age 90 days, <code>Secure</code> on https, not HttpOnly. The ids are joined by <code>.</code> (≈0.75 KB). The backend never reads it.</li>
+    <li><b><code>GET /api/public/items</code></b> takes a repeated <code>ids</code> (1–20). It does not clash with <code>/{id}/details|actions</code>. The PUBLIC matrix row already exists, so only the test gets a new case.</li>
+    <li><b>The response is a bare array of <code>ProductResult</code>.</b> There is no paging, total or mode, and the <code>/api/needed-items</code> precedent does the same.</li>
+    <li>Unknown, invisible, draft or unlisted ids are <b>skipped silently</b>. The order is the request order after dedupe.</li>
+    <li>The viewer's own listed items are shown if present: harmless, and never recorded.</li>
+    <li>A public wrapper in <code>search.py</code> serves the read. It is not <code>can_view_item</code> and not <code>search()</code>.</li>
+    <li>A fetch error <b>hides the section silently</b>; a 503 is not retried.</li>
+    <li><code>HomeView</code> renders the sr-only h1 „Start”; the <code>lead</code> prop is dropped, so all feed headings are h2.</li>
+    <li>The store lives in <code>features/home/recentlyViewedStore.ts</code>; <code>AuthContext</code> imports it for logout.</li>
+  </ul>
+  <h3>Open Questions / Risks</h3>
+  <ul class="tight">
+    <li><span class="sev info">info</span>The cookie (≤0.75 KB) travels with every request. Accepted.</li>
+    <li><span class="sev warning">warning</span>Cookies fire no <code>storage</code> event. The store re-reads the cookie on <code>focus</code>/<code>visibilitychange</code> and through the raw-string snapshot comparison.</li>
+    <li><span class="sev info">info</span>One-step layout shift on the SSR landing page and on <code>/home</code> (its <code>HomeFeedSkeleton</code> is unchanged), since the section appears after hydration. Accepted (I6).</li>
+    <li><span class="sev info">info</span>On a shared device without „Wyloguj”, the list stays. <code>/privacy</code> is unchanged.</li>
+    <li><span class="sev info">info</span>Stale ids are not pruned; the cap of 20 ages them out.</li>
+  </ul>
+</section>
+
+<p class="toc">Contents: <a href="#audit">Spec audit resolution</a> · <a href="#scope">Scope</a> · <a href="#requirements">Requirements</a> · <a href="#stories">User Stories</a> · <a href="#visual">Visual Design</a> · <a href="#reuse">Reuse vs New</a> · <a href="#technical">Technical Approach</a> · <a href="#tests">Testing &amp; Standards</a> · <a href="#success">Success Criteria</a></p>
+
+<main>
+<h2 id="audit">Spec audit resolution</h2>
+<div class="card">
+<p>Findings from <a href="../verification/spec-audit.md">verification/spec-audit.md</a>, all user-approved.</p>
+<table>
+  <tr><th>Finding</th><th>Change</th></tr>
+  <tr><td><span class="sev warning">M1</span>resolver order</td><td>No ids → hidden; error → hidden; cards → results; loading → skeleton; otherwise → hidden. New <code>it.each</code> rows: empty ids while loading, empty ids with old/placeholder data, error over placeholder data, empty result.</td></tr>
+  <tr><td><span class="sev warning">M2</span>statement count</td><td>Constant per viewer kind and storage presence whenever at least one card is returned; test compares 1 vs N visible ids.</td></tr>
+  <tr><td><span class="sev warning">M3</span>typing</td><td><code>_product_results</code> narrowed to <code>list[ProductResult]</code>; <code>search_items</code> still type-checks.</td></tr>
+  <tr><td><span class="sev info">L1</span>skeleton</td><td>One tile per stored id, at most 6.</td></tr>
+  <tr><td><span class="sev info">L2</span>layout shift</td><td>Risk now also covers <code>/home</code> (<code>HomeFeedSkeleton</code> unchanged).</td></tr>
+  <tr><td><span class="sev info">L3</span>focus rings</td><td>Strip gets <code>pt-1 pb-2</code> (as <code>ScenePicker.tsx:351</code>).</td></tr>
+  <tr><td><span class="sev info">L4</span>duplicate cookies</td><td>Read rule mirroring <code>session.ts</code> L69–76; writes/clears remove the host-only copy; store test with two entries.</td></tr>
+  <tr><td><span class="sev info">L5</span>tap target</td><td>„Wyczyść” gets <code>min-h-10</code>, same look.</td></tr>
+  <tr><td><span class="sev info">L6</span><code>SearchSkeleton</code></td><td>Inaccurate „exports only components” remark removed.</td></tr>
+  <tr><td><span class="sev info">L7</span>mock count</td><td>5 test files, not 3.</td></tr>
+  <tr><td><span class="sev info">L8</span>banner</td><td><code>VerifyEmailBanner</code> stays above the carousel on <code>/home</code>.</td></tr>
+  <tr><td><span class="sev info">L9</span>test setup</td><td><code>ItemPage</code> tests do not mock <code>../api/recentlyViewed</code>; cookie cleared in <code>beforeEach</code>.</td></tr>
+</table>
+</div>
+
+<h2 id="scope">Scope</h2>
+<div class="two">
+  <div class="card in"><b>In scope</b>
+    <ul class="tight">
+      <li>Recording on the product page (another person's item, not deleted, content view)</li>
+      <li>A domain-wide cookie store (≤20, newest first, dedupe, 90 days)</li>
+      <li><code>GET /api/public/items?ids=</code> returning <code>ProductResult</code> cards</li>
+      <li><code>RecentlyViewedSection</code> on <code>/home</code> and the guest landing page</li>
+      <li>Skeleton row, „Wyczyść”, hidden when empty</li>
+      <li>sr-only h1 „Start” on <code>/home</code>; the feed headings become h2</li>
+      <li>Clearing on an explicit „Wyloguj”</li>
+    </ul>
+  </div>
+  <div class="card out"><b>Out of scope</b>
+    <ul class="tight">
+      <li>DB sync for logged-in users</li>
+      <li><code>/privacy</code> changes</li>
+      <li>Per-card ✕; a confirmation dialog</li>
+      <li>Pruning missing ids</li>
+      <li>Desktop arrows</li>
+      <li>Clearing on session expiry or a 401</li>
+      <li>SSR of the section; an analytics event</li>
+    </ul>
+  </div>
+</div>
+
+<h2 id="requirements">Core Requirements</h2>
+<div class="card">
+<table>
+  <tr><th>ID</th><th>Requirement</th><th>Priority</th></tr>
+  <tr><td>R1</td><td>Record <code>item.id</code> in an effect on the <code>content</code> view only, when the item is not the viewer's own and not deleted. Never for loading, redirect, loginRequired, notFound or error.</td><td>must</td></tr>
+  <tr><td>R2</td><td>A new id moves to the front, with dedupe and a cap of 20. Every write renews the 90-day Max-Age. On read, only valid UUIDs are kept, deduplicated and cut to 20.</td><td>must</td></tr>
+  <tr><td>R3</td><td>Cookie domain as for <code>auth_token</code>. A host-only copy is expired before a domain write. Clearing expires both the host-only and the domain cookie. Duplicate entries (L4): as in <code>session.ts</code> L69–76, with subdomains on and two entries the host-only copy is expired and the shared list read (outside render, on subscribe, focus/visibility and before writes); writes and clears remove the host-only copy.</td><td>must</td></tr>
+  <tr><td>R4</td><td>SSR-safe store: <code>getServerSnapshot</code> returns an empty array, the snapshot is cached by raw value, and listeners are notified on writes and on focus/visibility. No browser globals at load or during render.</td><td>must</td></tr>
+  <tr><td>R5</td><td><code>GET /api/public/items</code>:
+    <ul class="tight">
+      <li>1–20 ids, else 400; invalid input is also a 400; dedupe;</li>
+      <li>viewer via <code>users_acl</code>; <code>_items_select</code> + <code>IN</code>, <code>_product_results(guest=…)</code>, request order;</li>
+      <li><code>SET LOCAL</code> timeout, <code>57014</code> → 503;</li>
+      <li>personalised cache headers;</li>
+      <li>no analytics; statement count constant per viewer kind (guest/logged-in) and storage presence whenever at least one card is returned (≤5, fewer when nothing matches).</li>
+    </ul></td><td>must</td></tr>
+  <tr><td>R6</td><td>Section: <code>aria-labelledby</code>, h2 „Ostatnio oglądane”, a „Wyczyść” button (<code>SECTION_LINK</code> style + <code>min-h-10</code> tap target, clears at once), a scroll-snap <code>ul</code> of <code>SearchResultCard</code> with <code>pt-1 pb-2</code> so focus rings are not clipped.</td><td>must</td></tr>
+  <tr><td>R7</td><td>States: no ids → nothing, no request; pending → skeleton row (one tile per stored id, at most 6, <code>aria-hidden</code>, <code>aria-busy</code>); results → strip; empty or error → nothing. Reserved items are shown as in search.</td><td>must</td></tr>
+  <tr><td>R8</td><td>Placement: [top/location] → [Ostatnio oglądane] → [items] → [afterItems] → [events]. On <code>/home</code> the <code>VerifyEmailBanner</code> stays above the carousel.</td><td>must</td></tr>
+  <tr><td>R9</td><td>sr-only h1 „Start” first in <code>HomeView</code> (before the banner); all feed headings h2; update <code>AppPage.test.tsx</code> L789/L819/L3142.</td><td>must</td></tr>
+  <tr><td>R10</td><td><code>AuthContext.logout</code> clears the list; <code>resetAuth</code>/<code>expireSession</code>/<code>clearSession</code> do not.</td><td>must</td></tr>
+</table>
+</div>
+
+<h2 id="stories">User Stories</h2>
+<div class="stories">
+  <div class="card"><span class="badge">Guest</span><p>As a guest browsing items (search, an Organization subdomain, a shared link), I want to see the items I opened at the top of the home page, so that I can go back to one without searching again.</p></div>
+  <div class="card"><span class="badge">Logged in</span><p>As a logged-in user, I want the same carousel at the very top of Start, so that items I was considering are one tap away.</p></div>
+  <div class="card"><span class="badge">Shared device</span><p>As a user on a shared device, I want „Wyloguj” and „Wyczyść” to remove the list, so that the next person does not see what I looked at.</p></div>
+</div>
+
+<h2 id="visual">Visual Design</h2>
+<div class="card">
+<p>Mockups in <code>analysis/design-context/</code> are binding inputs. The implementation-planner will attach <code>Visual References</code> to the UI task groups.</p>
+<table>
+  <tr><th>ID</th><th>Mockup</th><th>Key elements</th></tr>
+  <tr><td><code>screen:home-panel-recently-viewed</code></td><td><a href="../analysis/design-context/mockups/start-zalogowanego-karuzela-na-g-rze-telefon-i-komputer.html">start-zalogowanego…html</a></td><td><code>/home</code>, phone + desktop: sr-only h1 „Start”, carousel, then „Ostatnio dodane” (h2) with chips, then „Spotkania”.</td></tr>
+  <tr><td><code>screen:landing-recently-viewed</code></td><td><a href="../analysis/design-context/mockups/strona-go-cia-karuzela-pod-powitaniem-i-kart-lokalizacji.html">strona-go-cia…html</a></td><td>Guest <code>/</code>: hero + location card, carousel, then „Ostatnio dodane rzeczy”, then meetings.</td></tr>
+  <tr><td><code>screen:recently-viewed-loading</code></td><td><a href="../analysis/design-context/mockups/stan-adowania-szkielet-kart.html">stan-adowania…html</a></td><td>Heading and „Wyczyść” visible; an <code>aria-hidden</code> row of skeleton cards, one per stored id, at most 6; shown only when ids exist.</td></tr>
+  <tr><td><code>component:recently-viewed-section</code></td><td><a href="../analysis/design-context/mockups/start-zalogowanego-karuzela-na-g-rze-telefon-i-komputer.html">start-zalogowanego…html</a></td><td>h2 on the left, „Wyczyść” on the right (14 px / 800 / <code>text-primary-fg</code>). Strip with <code>snap-x snap-mandatory pt-1 pb-2</code> and a hidden scrollbar. Phone: gap 12, cells 150 px, <code>-mx-4 px-4</code> bleed. Desktop: gap 16, cells 184 px, no bleed. <code>ItemCard</code> unchanged.</td></tr>
+</table>
+<p>Fidelity is high: real Tailwind tokens, <code>SECTION_TITLE</code>/<code>SECTION_LINK</code>, the <code>ItemCard</code> markup. The bleed mirrors the existing panel chip toolbar, with <code>scroll-px-4 md:scroll-px-0</code>.</p>
+</div>
+
+<h2 id="reuse">Reusable vs New Components</h2>
+<div class="card">
+<table>
+  <tr><th>Reused</th><th>Where</th><th>Use</th></tr>
+  <tr><td><code>_items_select</code></td><td><code>app/search/application/search.py</code> L275</td><td><code>query=None</code>, <code>ALL</code>, empty filters, <code>page_columns=True</code> + <code>item_id IN ids</code></td></tr>
+  <tr><td><code>_product_results</code></td><td>same, L362</td><td><code>guest=viewer is None</code>; return annotation narrowed to <code>list[ProductResult]</code> (M3)</td></tr>
+  <tr><td><code>search()</code> template, <code>STATEMENT_TIMEOUT</code>, <code>QUERY_CANCELED</code></td><td>same, L966 / L102–103</td><td>timeout, viewer, 503</td></tr>
+  <tr><td><code>ProductResult</code>, <code>ProductMeta</code></td><td><code>app/search/schemas.py</code></td><td>response element</td></tr>
+  <tr><td><code>set_personalised_cache_headers</code></td><td><code>app/core/cache_headers.py</code></td><td>after success</td></tr>
+  <tr><td><code>OptionalPrincipal</code></td><td><code>app.core.auth_deps</code></td><td>route dependency</td></tr>
+  <tr><td>Repeated UUID param</td><td><code>app/groups/router/terms.py:149</code></td><td><code>Query(min_length=1, max_length=20)</code></td></tr>
+  <tr><td>PUBLIC matrix row</td><td><code>app/core/authorization_matrix.py</code> L60</td><td>no change</td></tr>
+  <tr><td>Test helpers</td><td><code>test_search_api.py</code>, <code>conftest.py</code>, <code>test_term_item_listings.py</code>, <code>test_event_item_reservations.py</code>, <code>test_membership_characterisation.py</code></td><td>seeding, key sets, <code>count_queries</code></td></tr>
+  <tr><td><code>SearchResultCard</code> → <code>ItemCard</code></td><td><code>features/search/SearchResultCard.tsx</code></td><td>as is, in fixed-width cells</td></tr>
+  <tr><td><code>ProductSearchResult</code></td><td><code>api/search.ts</code> L41</td><td>type-only import</td></tr>
+  <tr><td><code>ItemTileSkeleton</code></td><td><code>features/search/SearchSkeleton.tsx</code></td><td>exported, used in the skeleton row</td></tr>
+  <tr><td><code>SECTION_TITLE</code>/<code>SECTION_LINK</code></td><td><code>features/home/HomeFeed.tsx</code> L23–24</td><td>moved to a shared <code>.ts</code></td></tr>
+  <tr><td><code>sharedCookieDomain</code></td><td><code>auth/session.ts</code></td><td>exported, used by the store</td></tr>
+  <tr><td><code>useSearch</code> hook template</td><td><code>hooks/useSearch.ts</code></td><td>viewer key, 503 no-retry, fallback</td></tr>
+  <tr><td>View-state resolvers</td><td><code>features/home/homeFeedViewState.ts</code></td><td>new <code>resolveRecentlyViewedView</code></td></tr>
+  <tr><td>Store pattern; <code>api.get</code></td><td><code>openSheets.ts</code>, <code>snoozeStore.ts</code>; <code>api/client.ts</code></td><td>subscribe/snapshot; repeated params</td></tr>
+</table>
+<table style="margin-top:14px">
+  <tr><th>New</th><th>Why reuse is not possible</th></tr>
+  <tr><td><code>search.py::items_by_ids</code></td><td><code>search()</code> brings validation, analytics and paging; the router must not import private helpers</td></tr>
+  <tr><td><code>app/search/router/items.py</code> + combined <code>router</code></td><td>no route reads by an id list; <code>main.py</code> imports one <code>router</code></td></tr>
+  <tr><td><code>features/home/recentlyViewedStore.ts</code></td><td>no cookie store exists; localStorage is per origin (C1)</td></tr>
+  <tr><td><code>api/recentlyViewed.ts</code></td><td><code>api/search.ts</code> is factory-mocked in 5 test files</td></tr>
+  <tr><td><code>hooks/useRecentlyViewedItems.ts</code></td><td>no hook reads cards by id</td></tr>
+  <tr><td><code>features/home/RecentlyViewedSection.tsx</code></td><td>no item carousel exists; the skeleton is a grid</td></tr>
+  <tr><td><code>features/home/homeFeedClasses.ts</code></td><td>component modules export only components</td></tr>
+</table>
+</div>
+
+<h2 id="technical">Technical Approach</h2>
+<details class="card"><summary>Backend: <code>items_by_ids</code> and the route</summary>
+<ul class="tight">
+  <li><code>items_by_ids</code> steps, in order:
+    <ol class="tight">
+      <li>Dedupe the ids, preserving first occurrence.</li>
+      <li><code>SET LOCAL statement_timeout</code>.</li>
+      <li>Resolve the viewer through <code>users_acl</code>; no party counts as a guest.</li>
+      <li>One select (<code>_items_select</code> + the id filter).</li>
+      <li><code>_product_results</code>.</li>
+      <li>Sort by request position.</li>
+    </ol></li>
+  <li><code>57014</code> → <code>ServiceUnavailableException</code> with its own Polish message (e.g. „Nie udało się teraz wczytać ostatnio oglądanych rzeczy.”). Other DB errors propagate.</li>
+  <li>Statements: SET LOCAL, an optional viewer lookup, the select, org slugs, photos. Equal for 1 and 20 returned cards with the same viewer kind and storage; fewer when nothing matches or without storage.</li>
+  <li><b>Typing (M3).</b> <code>_product_results</code> → <code>list[ProductResult]</code>. <code>search_items</code> still type-checks (<code>pydantic.mypy</code>, default <code>init_typed = false</code>); confirmed with mypy during implementation, widened at the call site if ever needed.</li>
+  <li>Route in <code>router/items.py</code>; <code>set_personalised_cache_headers</code> after success; the docstring names the PUBLIC row.</li>
+  <li>Module boundaries unchanged.</li>
+</ul>
+</details>
+<details class="card"><summary>Frontend data flow</summary>
+<ol class="tight">
+  <li><b>Product page.</b> <code>ItemPage</code> computes <code>recordId</code> (<code>content</code> view, not the viewer's own, not deleted); an effect before the <code>switch</code> calls <code>recordView</code>.</li>
+  <li><b>Store.</b> It writes the cookie and notifies the listeners; <code>useRecentlyViewedIds()</code> returns <code>string[]</code>.</li>
+  <li><b>Hook.</b> <code>useRecentlyViewedItems(ids, viewer)</code>: key <code>[RECENTLY_VIEWED_KEY, {ids, viewer}]</code>, <code>enabled: ids.length &gt; 0</code>, no 503 retry, previous data kept for the same viewer only. It returns <code>{data, loading, error, refetch}</code>.</li>
+  <li><b>View state.</b> <code>resolveRecentlyViewedView</code> → <code>hidden | loading | results</code>, and the section switches over it. Fixed order (M1): no ids → hidden; error → hidden; cards → results; loading → skeleton; otherwise (empty result) → hidden.</li>
+  <li><b>Clear.</b> „Wyczyść” calls <code>clearRecentlyViewed()</code> and the section disappears. <code>AuthContext.logout</code> calls it right after <code>resetAuth()</code>.</li>
+</ol>
+<p><b>Modified:</b> <code>HomeFeed.tsx</code>, <code>HomeView.tsx</code>, <code>ItemPage.tsx</code>, <code>AuthContext.tsx</code>, <code>session.ts</code>, <code>SearchSkeleton.tsx</code>, <code>homeFeedViewState.ts</code>, <code>app/search/application/search.py</code>, <code>.maister/docs/project/architecture.md</code>.</p>
+</details>
+
+<h2 id="tests">Testing &amp; Standards</h2>
+<div class="card">
+<p>Write 2–8 focused tests per implementation step group; verification runs only the new and updated tests.</p>
+<details><summary>Backend: <code>tests/test_recently_viewed_items.py</code> + a matrix case</summary>
+<ul class="tight">
+  <li>Request order, dedupe, exact key sets.</li>
+  <li>Unknown, draft, given-away/unlisted and deleted ids skipped (R12).</li>
+  <li>Visibility: a guest gets no PRIVATE item, a private-group member does; the counterparty case.</li>
+  <li>Guest <code>reserved_until</code> null.</li>
+  <li>400 for no ids, an invalid UUID, 21 ids.</li>
+  <li>Cache headers for guest and logged-in callers.</li>
+  <li><code>count_queries</code> equal for 1 visible id and N visible ids, same viewer and storage override.</li>
+</ul></details>
+<details><summary>Frontend (Vitest)</summary>
+<ul class="tight">
+  <li>Store:
+    <ul class="tight">
+      <li>order, dedupe, cap, garbage;</li>
+      <li>cookie attributes and Domain;</li>
+      <li>clear;</li>
+      <li>stable snapshot;</li>
+      <li>re-read on focus;</li>
+      <li>two entries (host-only + domain): host-only expired, shared list read, one entry after a write.</li>
+    </ul></li>
+  <li>Hook: disabled with no ids, viewer in the key, repeated params.</li>
+  <li>Section: hidden, skeleton (one tile per id, ≤6), ordered cards, hidden on empty or error, „Wyczyść”.</li>
+  <li><code>homeFeedViewState</code> <code>it.each</code> table incl. empty ids while loading, empty ids with old data, error over placeholder data, empty result.</li>
+  <li><code>ItemDetailPage</code> recording cases.</li>
+  <li>Logout clears the list; <code>expireSession</code> does not.</li>
+  <li><code>ssrSafety</code>: the landing page.</li>
+  <li><code>AppPage</code> heading updates.</li>
+  <li>Only tests rendering <code>HomeFeed</code> mock <code>../api/recentlyViewed</code>; <code>ItemPage</code> tests do not. Both clear the cookie in <code>beforeEach</code>.</li>
+</ul></details>
+<details><summary>Standards compliance</summary>
+<ul class="tight">
+  <li>backend/api, security (PUBLIC row, personalised cache headers), queries (batched, count not growing with ids, <code>SET LOCAL</code>).</li>
+  <li>global/error-handling (<code>57014</code> → 503), validation (server bounds, UUID allowlist on read), minimal-implementation (no test-only reset, no pruning).</li>
+  <li>frontend/components (components-only modules, <code>getServerSnapshot</code>, pure view-state resolver), data-fetching (hook over api, prefix key, app-shaped return), accessibility (<code>aria-labelledby</code>, h2, button, <code>aria-hidden</code> skeleton + <code>aria-busy</code>, sr-only h1), css/responsive (tokens, mobile-first).</li>
+  <li>testing/backend + frontend (real DB, <code>count_queries</code>, exact keys, <code>leaf_category_ids</code>, typed fixtures, explicit Vitest imports).</li>
+</ul></details>
+</div>
+
+<h2 id="success">Success Criteria</h2>
+<div class="card">
+<ul class="tight">
+  <li>An item opened on the apex or on an Organization subdomain shows first in „Ostatnio oglądane”: ≤20 items, newest first, no duplicates.</li>
+  <li>Own items, deleted items, 404s and login-required pages are never recorded.</li>
+  <li>No ids: no section and no request. Loading: skeleton row. Nothing visible returned, or „Wyczyść”: the section disappears.</li>
+  <li>„Wyloguj” on any host empties the list everywhere; session expiry leaves it.</li>
+  <li>The endpoint never reveals an item that search would hide. For a given viewer kind and storage it uses the same number of statements for 1 and 20 returned cards (≤5) and sets the personalised cache headers.</li>
+  <li><code>/home</code> has exactly one h1 („Start”, sr-only); the landing page renders on the server without errors.</li>
+  <li>All new and updated tests pass; ruff, mypy, ESLint and <code>tsc</code> report no new findings.</li>
+</ul>
+</div>
+</main>
+</body>
+</html>

@@ -93,6 +93,10 @@ describe("hasSubdomain", () => {
   it("never gives the privacy page's segment a subdomain", () => {
     expect(hasSubdomain("privacy")).toBe(false);
   });
+
+  it.each(["pomoc", "regulamin", "cookies"])("never gives the %s page's segment a subdomain", (slug) => {
+    expect(hasSubdomain(slug)).toBe(false);
+  });
 });
 
 describe("hostnameOf", () => {

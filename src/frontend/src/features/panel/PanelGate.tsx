@@ -5,6 +5,7 @@ import { clearSession } from "../../auth/session";
 import { PhoneFrame } from "../../components/shared/PhoneFrame";
 import { useAppPathname } from "../../routing/navigation";
 import { viewPath } from "../../routing/paths";
+import { GuestAccountView } from "../account/GuestAccountView";
 import { PublicAddView } from "../add/AddView";
 import { LandingPage } from "../landing/LandingPage";
 import { AppPage } from "./AppPage";
@@ -13,7 +14,7 @@ import { AppPage } from "./AppPage";
  * AppPage's frame and panel data, kept mounted while switching sections. An
  * anonymous visitor gets the LandingPage at "/" (a stale session cookie that
  * led here is cleared), the "Co dodajesz?" tiles at /add (each leading to the
- * login page) and the login page elsewhere. */
+ * login page), the guest Konto at /account and the login page elsewhere. */
 export function PanelGate({ children }: { children: ReactNode }) {
   const { token } = useAuth();
   const pathname = useAppPathname();
@@ -29,6 +30,15 @@ export function PanelGate({ children }: { children: ReactNode }) {
       <PhoneFrame>
         <div className="flex-1 overflow-y-auto px-[18px] pb-6 pt-[18px]">
           <PublicAddView />
+        </div>
+      </PhoneFrame>
+    );
+  }
+  if (!token && pathname === viewPath("account")) {
+    return (
+      <PhoneFrame>
+        <div className="flex-1 overflow-y-auto px-[18px] pb-6 pt-[18px]">
+          <GuestAccountView />
         </div>
       </PhoneFrame>
     );

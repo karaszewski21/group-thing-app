@@ -17,6 +17,9 @@ import AdminHomeRoutePage from "../app/admin/page";
 import SettingsPage from "../app/(public)/(panel)/settings/page";
 import PublicRouteLayout from "../app/(public)/layout";
 import PrivacyRoutePage from "../app/(public)/privacy/page";
+import CookiesRoutePage from "../app/(public)/cookies/page";
+import HelpRoutePage from "../app/(public)/pomoc/page";
+import TermsOfServiceRoutePage from "../app/(public)/regulamin/page";
 import ResetPasswordRoutePage from "../app/(public)/reset-password/page";
 import UnsubscribeRoutePage from "../app/(public)/unsubscribe/page";
 import VerifyEmailRoutePage from "../app/(public)/verify-email/page";
@@ -24,6 +27,7 @@ import SearchPage from "../app/(public)/search/page";
 import { AuthProvider } from "../auth/AuthContext";
 import { PublicLayout } from "../components/layout/PublicLayout";
 import { PageViewTracker } from "../features/analytics/PageViewTracker";
+import { ConsentContext } from "../features/consent/useCookieConsent";
 import { LoginPage } from "../features/auth/LoginPage";
 import { EmailSettingsView } from "../features/email/EmailSettingsView";
 import { AppDataProvider } from "../features/panel/AppDataContext";
@@ -244,6 +248,7 @@ describe("SSR safety", () => {
       </PublicLayout>,
     );
     expect(landing.length).toBeGreaterThan(0);
+    expect(landing).not.toContain("Ostatnio oglądane");
 
     const login = renderOnServer("/login", "/login", <LoginPage />);
     expect(login.length).toBeGreaterThan(0);
@@ -342,10 +347,38 @@ describe("SSR safety", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("renders /privacy with its footer link for an anonymous visitor without a request", () => {
+  it("renders /privacy with the consent box for an undecided visitor, without a footer or a request", () => {
     const html = renderOnServer("/privacy", "/privacy", <PublicRouteLayout><PrivacyRoutePage /></PublicRouteLayout>);
     expect(html).toContain("Polityka prywatności");
-    expect(html).toContain('href="/privacy"');
+    expect(html).toContain('role="region"');
+    expect(html).toContain("Dbamy o Twoją prywatność");
+    expect(html).toContain('href="/cookies"');
+    expect(html).not.toContain("<footer");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("renders no consent box on the server once the request carries a choice", () => {
+    const html = renderOnServer(
+      "/privacy",
+      "/privacy",
+      <ConsentContext.Provider value="00">
+        <PublicRouteLayout>
+          <PrivacyRoutePage />
+        </PublicRouteLayout>
+      </ConsentContext.Provider>,
+    );
+    expect(html).toContain("Polityka prywatności");
+    expect(html).not.toContain("Dbamy o Twoją prywatność");
+  });
+
+  it.each([
+    ["/pomoc", <HelpRoutePage key="help" />, "Pomoc", "Jak założyć konto?"],
+    ["/regulamin", <TermsOfServiceRoutePage key="terms" />, "Regulamin", "14. Zmiany Regulaminu"],
+    ["/cookies", <CookiesRoutePage key="cookies" />, "Polityka cookies", "Ustawienia plików cookie"],
+  ])("renders %s for a guest on the server without a request", (url, page, title, content) => {
+    const html = renderOnServer(url, url, page);
+    expect(html).toContain(`>${title}</h1>`);
+    expect(html).toContain(content);
     expect(fetch).not.toHaveBeenCalled();
   });
 

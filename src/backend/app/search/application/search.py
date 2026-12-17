@@ -102,6 +102,7 @@ SearchMode = Literal["items", "events"]
 STATEMENT_TIMEOUT = "3s"
 QUERY_CANCELED = "57014"
 TIMED_OUT_MESSAGE = "Wyszukiwanie trwa zbyt długo. Spróbuj zawęzić zapytanie."
+ITEMS_TIMED_OUT_MESSAGE = "Nie udało się teraz wczytać ostatnio oglądanych rzeczy."
 _UUID = postgresql.UUID(as_uuid=True)
 THUMB_RENDITION = "w400.webp"
 
@@ -361,7 +362,7 @@ async def _count(db: AsyncSession, select_query: Select[Any]) -> int:
 
 async def _product_results(
     db: AsyncSession, rows: list[Row[Any]], storage: ObjectStorage | None, *, guest: bool
-) -> list[SearchResult]:
+) -> list[ProductResult]:
     """The item cards; a guest learns only that an item is reserved, never
     the date it is reserved for."""
     organizations = await organizations_acl.get_own_organizations_by_party_ids(
@@ -372,7 +373,7 @@ async def _product_results(
         if storage is not None
         else {}
     )
-    results: list[SearchResult] = []
+    results: list[ProductResult] = []
     for row in rows:
         organization = organizations.get(row.owner_party_id)
         slug = groups_acl.derive_party_slug(
@@ -995,3 +996,40 @@ async def search(
         if getattr(exc.orig, "sqlstate", None) == QUERY_CANCELED:
             raise ServiceUnavailableException(TIMED_OUT_MESSAGE) from exc
         raise
+
+
+async def items_by_ids(
+    db: AsyncSession,
+    principal: Principal | None,
+    ids: list[uuid.UUID],
+    storage: ObjectStorage | None,
+) -> list[ProductResult]:
+    """The cards of the requested items the viewer may see (listed only,
+    hidden and unknown ids skipped) in the order of their first occurrence
+    in `ids`; a principal without a profile counts as a guest. One select
+    whatever the number of ids. A statement cancelled by
+    `STATEMENT_TIMEOUT` is a 503; any other database error propagates."""
+    requested = list(dict.fromkeys(ids))
+    await db.execute(text(f"SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}'"))
+    try:
+        viewer = (
+            await users_acl.find_party_id_by_principal(db, principal)
+            if principal is not None
+            else None
+        )
+        rows = list(
+            (
+                await db.execute(
+                    _items_select(
+                        None, viewer, VisibilityScope.ALL, SearchFilters(), None, page_columns=True
+                    ).where(groups_acl.ItemListingPreference.item_id.in_(requested))
+                )
+            ).all()
+        )
+        cards = await _product_results(db, rows, storage, guest=viewer is None)
+    except DBAPIError as exc:
+        if getattr(exc.orig, "sqlstate", None) == QUERY_CANCELED:
+            raise ServiceUnavailableException(ITEMS_TIMED_OUT_MESSAGE) from exc
+        raise
+    position = {item_id: index for index, item_id in enumerate(requested)}
+    return sorted(cards, key=lambda card: position[card.id])

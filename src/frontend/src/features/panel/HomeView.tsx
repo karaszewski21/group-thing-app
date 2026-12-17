@@ -60,6 +60,7 @@ export function HomeView() {
 
   return (
     <>
+      <h1 className="sr-only">Start</h1>
       {!hintVerifyDismissed && (
         <div className="mb-4">
           <VerifyEmailBanner

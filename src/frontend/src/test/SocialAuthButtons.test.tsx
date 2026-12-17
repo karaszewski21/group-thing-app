@@ -374,4 +374,34 @@ describe("SocialAuthButtons", () => {
     expect(authApi.getGoogleNonce).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("alert")).toHaveTextContent(GENERIC);
   });
+
+  it("names the Regulamin and the privacy policy beside the Google button, and not without it", async () => {
+    const { unmount } = renderButtons("login");
+    await settle();
+
+    const notice = screen.getByText(/Logując się przez Google, akceptujesz/);
+    expect(notice).toHaveTextContent("Logując się przez Google, akceptujesz Regulamin i znasz Politykę prywatności.");
+    expect(within(notice).getByRole("link", { name: "Regulamin" })).toHaveAttribute("href", "/regulamin");
+    expect(within(notice).getByRole("link", { name: "Politykę prywatności" })).toHaveAttribute("href", "/privacy");
+    unmount();
+
+    vi.mocked(googleIdentity.isGoogleLoginConfigured).mockReturnValue(false);
+    renderButtons("register");
+    await settle();
+    expect(screen.queryByText(/Logując się przez Google/)).not.toBeInTheDocument();
+  });
+
+  it("closes the host sheet when a notice link in either sign-up path is followed", async () => {
+    const onNavigateAway = vi.fn();
+    renderWithRoute(<AuthTabs tab="register" onSelect={vi.fn()} onNavigateAway={onNavigateAway} />, { url: "/login" });
+    await settle();
+
+    const googleNotice = screen.getByText(/Logując się przez Google/);
+    fireEvent.click(within(googleNotice).getByRole("link", { name: "Regulamin" }));
+    expect(onNavigateAway).toHaveBeenCalledTimes(1);
+
+    const registerNotice = screen.getByText(/Zakładając konto, akceptujesz/);
+    fireEvent.click(within(registerNotice).getByRole("link", { name: "Politykę prywatności" }));
+    expect(onNavigateAway).toHaveBeenCalledTimes(2);
+  });
 });

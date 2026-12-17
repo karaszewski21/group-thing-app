@@ -46,3 +46,13 @@ def test_analyticsEnabled_envAndComposeFiles_defaultFalse() -> None:
         assert re.search(
             r"^\s+ANALYTICS_ENABLED: \$\{ANALYTICS_ENABLED:-false\}$", _read(compose), re.M
         ), compose
+
+
+def test_publicItemsLocation_stackNginx_limitedBeforeApiPrefix() -> None:
+    locations = _read("src/frontend/nginx/locations.conf")
+    block = _location_block(locations, "location = /api/public/items {")
+
+    assert "limit_req zone=public_reads burst=20 nodelay;" in block
+    assert "error_page 429 @too_many_requests;" in block
+    assert "proxy_pass http://backend:8080;" in block
+    assert locations.index("location = /api/public/items {") < locations.index("location /api/ {")

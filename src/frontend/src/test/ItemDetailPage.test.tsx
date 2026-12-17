@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ItemEditView } from "../features/items/ItemEditView";
 import * as itemsApi from "../api/items";
@@ -33,6 +33,8 @@ import { makeWant } from "./fixtures/wants";
 import { createQueryWrapper } from "./queryClient";
 import { itemRouteElement } from "./itemRoute";
 import { getTestLocation, renderWithRoute } from "./renderWithRoute";
+import { clearRecentlyViewed } from "../features/home/recentlyViewedStore";
+import { saveConsent } from "../features/consent/consentStore";
 
 vi.mock("../api/items", () => ({
   getItemDetails: vi.fn(),
@@ -1027,6 +1029,7 @@ describe("ItemDetailPage context actions", () => {
 
   it("with a Maps key, the location card maps the locality for others and the address for the owner", async () => {
     vi.stubEnv("NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", "test-key");
+    document.cookie = `gooo_consent=1.1.0.${new Date().toISOString().slice(0, 10)}; Path=/`;
     try {
       vi.mocked(itemActionsApi.getItemActions).mockResolvedValue(itemActions({ location: OWN_LOCATION }));
       const { unmount } = await renderPage(`/bartek/product/${ITEM_ID}`);
@@ -1044,6 +1047,7 @@ describe("ItemDetailPage context actions", () => {
       expect(ownMap.searchParams.get("q")).toMatch(/^ul\. Polna 12, 32-650 Nowa Wieś, Nowa Wieś/);
     } finally {
       vi.unstubAllEnvs();
+      document.cookie = "gooo_consent=; Path=/; Max-Age=0";
     }
   });
 
@@ -1801,5 +1805,74 @@ describe("ItemDetailPage PRIVATE item with an open reservation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Anuluj rezerwację" }));
     fireEvent.click(await screen.findByRole("button", { name: "Tak, anuluj" }));
     await waitFor(() => expect(reservationsApi.cancelTransaction).toHaveBeenCalledWith("r-1"));
+  });
+});
+
+describe("ItemPage recently viewed", () => {
+  const HEADING = { name: "Wózek spacerowy Baby Jogger" };
+  const DELETED_STATUS = {
+    code: "DELETED",
+    term_occurs_on: null,
+    due_date: null,
+    counterparty_label: null,
+    personal_pickup: false,
+  } as const;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockDefaults();
+    clearRecentlyViewed();
+    document.cookie = `gooo_consent=1.0.1.${new Date().toISOString().slice(0, 10)}; Path=/`;
+  });
+
+  afterEach(() => {
+    document.cookie = "gooo_consent=; Path=/; Max-Age=0";
+  });
+
+  it("records the item a non-owner opens", async () => {
+    vi.mocked(itemsApi.getItemDetails).mockResolvedValue(details({ is_owner: false }));
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    expect(await screen.findByRole("heading", HEADING)).toBeInTheDocument();
+    await waitFor(() => expect(document.cookie).toContain(`recently_viewed=${ITEM_ID}`));
+  });
+
+  it("records the open item once functional consent is given on the page", async () => {
+    document.cookie = "gooo_consent=; Path=/; Max-Age=0";
+    vi.mocked(itemsApi.getItemDetails).mockResolvedValue(details({ is_owner: false }));
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    expect(await screen.findByRole("heading", HEADING)).toBeInTheDocument();
+    expect(document.cookie).not.toContain("recently_viewed=");
+
+    act(() => saveConsent({ maps: false, functional: true }));
+
+    await waitFor(() => expect(document.cookie).toContain(`recently_viewed=${ITEM_ID}`));
+  });
+
+  it("does not record the owner's own item", async () => {
+    vi.mocked(itemsApi.getItemDetails).mockResolvedValue(details({ is_owner: true }));
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    expect(await screen.findByRole("heading", HEADING)).toBeInTheDocument();
+    expect(document.cookie).not.toContain("recently_viewed=");
+  });
+
+  it("does not record a deleted item", async () => {
+    vi.mocked(itemsApi.getItemDetails).mockResolvedValue(
+      details({ is_owner: false, deleted_at: "2026-10-14T09:00:00", status: DELETED_STATUS }),
+    );
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    expect(await screen.findByText("Rzecz usunięta")).toBeInTheDocument();
+    expect(document.cookie).not.toContain("recently_viewed=");
+  });
+
+  it("does not record an item that is not found", async () => {
+    vi.mocked(itemsApi.getItemDetails).mockRejectedValue(new ApiError(404, "Not Found", null));
+    await renderPage(`/bartek/product/${ITEM_ID}`);
+
+    expect(await screen.findByText("Nie znaleziono tej rzeczy.")).toBeInTheDocument();
+    expect(document.cookie).not.toContain("recently_viewed=");
   });
 });

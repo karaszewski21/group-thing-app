@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as localitiesApi from "../api/localities";
 import type { LocationRequest, LocationResponse } from "../api/locations";
 import { LocationAddForm } from "../components/shared/LocationAddForm";
+import { CONSENT_COOKIE } from "../features/consent/consentCookie";
 import * as googleMaps from "../lib/googleMaps";
 import type { LatLng, PlacesApi, ResolvedPlace, Suggestion } from "../lib/googleMaps";
 import { makeLocality, makeLocalitySearchResult, makeLocationResponse } from "./fixtures/locations";
@@ -104,7 +105,29 @@ function stubGoogle() {
   vi.mocked(googleMaps.resolve).mockResolvedValue(SOBIESKIEGO);
 }
 
+function clearCookies(): void {
+  for (const part of document.cookie.split("; ")) {
+    const name = part.split("=")[0];
+    if (name) document.cookie = `${name}=; Path=/; Max-Age=0`;
+  }
+}
+
+function grantMapsConsent(): void {
+  document.cookie = `${CONSENT_COOKIE}=1.1.0.2026-01-01; Path=/`;
+}
+
+async function pickSuggestion() {
+  await pickLocality("Kę", "Kęty");
+  const address = screen.getByRole("combobox", { name: "Adres (opcjonalnie)" });
+  fireEvent.focus(address);
+  fireEvent.change(address, { target: { value: "Sobieskiego 1" } });
+  const listbox = await screen.findByRole("listbox", { name: "Podpowiedzi adresów" });
+  fireEvent.click(within(listbox).getByRole("option", { name: /Jana III Sobieskiego 1/ }));
+  await screen.findByText("Dokładne położenie zaznaczone");
+}
+
 beforeEach(() => {
+  clearCookies();
   vi.resetAllMocks();
   vi.stubEnv("NEXT_PUBLIC_GOOGLE_MAPS_API_KEY", "");
   vi.mocked(localitiesApi.searchLocalities).mockResolvedValue({ results: [KETY, BULOWICE], total: 2 });
@@ -112,6 +135,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  clearCookies();
 });
 
 describe("LocationAddForm", () => {
@@ -362,5 +386,40 @@ describe("LocationAddForm", () => {
         lng: 19.2233,
       }),
     );
+  });
+
+  it("without maps consent an existing pin offers Wskaż na mapie instead of loading the map", () => {
+    stubGoogle();
+    const initial = makeLocationResponse({
+      formatted_address: "sala przy remizie",
+      lat: 49.8811,
+      lng: 19.2233,
+      source: "MANUAL",
+    });
+    renderForm(makeSubmit(initial), initial);
+
+    expect(screen.getByText("Dokładne położenie zaznaczone")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "kliknij mapę" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Wskaż na mapie" }));
+    expect(screen.getByRole("button", { name: "kliknij mapę" })).toBeInTheDocument();
+  });
+
+  it("a picked suggestion opens no map without maps consent", async () => {
+    stubGoogle();
+    renderForm(makeSubmit());
+
+    await pickSuggestion();
+    expect(screen.queryByRole("button", { name: "kliknij mapę" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wskaż na mapie" })).toBeInTheDocument();
+  });
+
+  it("a picked suggestion opens the map with maps consent", async () => {
+    stubGoogle();
+    grantMapsConsent();
+    renderForm(makeSubmit());
+
+    await pickSuggestion();
+    expect(screen.getByRole("button", { name: "kliknij mapę" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Wskaż na mapie" })).not.toBeInTheDocument();
   });
 });

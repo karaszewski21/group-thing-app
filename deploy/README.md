@@ -49,6 +49,8 @@ sudo ss -tlnp | grep ':8180 '    # pusto = port 8180 wolny (inaczej zmień GOOO_
 nginx -v                         # wersja nginx na serwerze
 ```
 
+Budowa obrazu `web` (`next build`) pobiera czcionki przez `next/font/google`, więc maszyna, na której się buduje, musi mieć wychodzący dostęp HTTPS do `fonts.googleapis.com` i `fonts.gstatic.com` (`curl -sI https://fonts.gstatic.com | head -1` zwraca kod HTTP). Odwiedzający potem z Google Fonts się nie łączą, bo czcionki są serwowane z naszego serwera.
+
 Jeśli serwer nie ma swapu, dodaj go. Swap to zapas pamięci na dysku: chroni eduservice, gdy budowa chwilowo zużyje więcej RAM-u.
 
 ```bash

@@ -10,7 +10,7 @@ import { isPhoneFullScreenPath, viewPath } from "../../routing/paths";
 import { INBOX_PATH } from "../../routing/messagesPaths";
 import { authPath } from "../../auth/authPaths";
 import { BottomNav } from "./BottomNav";
-import { SiteFooter } from "./SiteFooter";
+import { CookieConsentBox } from "../../features/consent/CookieConsentBox";
 import { adminHomePath, homePath } from "../../auth/homePath";
 import { ShieldCheck } from "lucide-react";
 import { usePublicHost } from "../../routing/publicHostContext";
@@ -27,7 +27,8 @@ const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus
  * bottom tab bar (Czat, Konto). The scene editor (/scenes/new, /scenes/<id>)
  * and the form screens (/add/term, /add/event, /events/<id>/edit) have the
  * whole screen on a phone: no top bar and no tab bar below 900 px.
- * Logged in, the app-wide pending-actions prompt is mounted too. */
+ * Logged in, the app-wide pending-actions prompt is mounted too. Until the
+ * visitor makes a cookie choice, the consent box sits above the tab bar. */
 export function PublicLayout({ children }: { children: ReactNode }) {
   const { token, permissions } = useAuth();
   const isBackOffice = token !== null && homePath(permissions) !== "/";
@@ -81,11 +82,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       </header>
       <main tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
         {children}
-        <SiteFooter />
       </main>
       <div className={`contents${hiddenOnPhone}`}>
         <BottomNav />
       </div>
+      <CookieConsentBox />
       {token && <PendingActionsHost />}
     </div>
   );

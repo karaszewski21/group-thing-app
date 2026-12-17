@@ -6,8 +6,8 @@ import { SearchResultsSkeleton } from "../search/SearchSkeleton";
 /** The location card's place while the page loads. */
 function LocationCardSkeleton() {
   return (
-    <div className="flex h-full min-h-24 flex-col gap-3 rounded-[22px] border border-line bg-paper p-4 md:min-h-72 md:rounded-4xl md:p-7">
-      <Skeleton className="h-12 w-12 rounded-full md:h-19 md:w-19" />
+    <div className="flex h-full min-h-20 flex-col gap-3 rounded-[20px] border border-line bg-paper p-3.5 md:min-h-60 md:rounded-3xl md:p-5">
+      <Skeleton className="h-10 w-10 rounded-full md:h-14 md:w-14" />
       <Skeleton className="h-5 w-3/4 rounded-md md:h-6" />
       <Skeleton className="hidden h-3.5 w-full rounded-md md:block" />
       <Skeleton className="mt-auto hidden h-11 w-44 rounded-full md:block" />
@@ -51,7 +51,7 @@ export function LandingPageSkeleton() {
           top={(location) => (
             <div className="flex flex-col gap-7 md:flex-row md:items-stretch md:gap-6">
               <div className="h-64 rounded-[28px] bg-primary/25 md:h-auto md:min-h-88 md:flex-[1.4] md:rounded-4xl" />
-              <div className="md:w-95 md:flex-none">{location}</div>
+              <div className="md:w-80 md:flex-none">{location}</div>
             </div>
           )}
         />

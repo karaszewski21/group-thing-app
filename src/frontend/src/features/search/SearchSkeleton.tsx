@@ -14,7 +14,7 @@ const TITLE_WIDTHS = ["w-4/5", "w-3/5", "w-[70%]", "w-1/2"];
 
 /** One `ItemCard` while it loads: the photo with its badge's place, two
  * lines of name and the condition. */
-function ItemTileSkeleton({ index }: { index: number }) {
+export function ItemTileSkeleton({ index }: { index: number }) {
   return (
     <div className="flex flex-col rounded-[20px] border border-line bg-paper p-2 md:rounded-[22px] md:p-2.5">
       <div className="relative">

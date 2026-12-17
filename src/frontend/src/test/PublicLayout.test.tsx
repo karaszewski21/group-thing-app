@@ -49,9 +49,14 @@ function renderPublicPage(initialEntry = "/skrzaty") {
   });
 }
 
+function seedConsentCookie() {
+  document.cookie = `gooo_consent=1.0.0.${new Date().toISOString().slice(0, 10)}; Path=/`;
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   localStorage.clear();
+  document.cookie = "gooo_consent=; Path=/; Max-Age=0";
   resetSnoozeStoreForTests();
   mockAuth = { token: null };
   vi.mocked(notificationsApi.getMyNotifications).mockResolvedValue([]);
@@ -231,26 +236,36 @@ describe("PublicLayout", () => {
         reservation_id: null,
       },
     ]);
+    // An undecided visitor's consent box counts as an open sheet and holds the prompt back.
+    seedConsentCookie();
     renderPublicPage();
 
     expect(await screen.findAllByRole("dialog", { name: "Potwierdź przekazanie" })).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "Strona publiczna" })).toBeInTheDocument();
   });
 
-  it("the footer inside the main area links to the privacy page", () => {
+  it("has no footer; an undecided visitor gets the consent box outside the main area", () => {
     renderPublicPage();
 
-    const footer = screen.getByRole("contentinfo");
-    expect(screen.getByRole("main")).toContainElement(footer);
-    const link = within(footer).getByRole("link", { name: "Prywatność" });
-    expect(link).toHaveAttribute("href", "/privacy");
-    expect(link).toHaveClass("inline-flex", "min-h-11");
+    expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
+    const box = screen.getByRole("region", { name: "Dbamy o Twoją prywatność" });
+    expect(screen.getByRole("main")).not.toContainElement(box);
+    expect(box).toHaveClass("fixed", "z-30");
   });
 
-  it("the register form links to the privacy policy under its submit button", () => {
+  it("a decided visitor gets no consent box", () => {
+    seedConsentCookie();
+    renderPublicPage();
+
+    expect(screen.queryByRole("region", { name: "Dbamy o Twoją prywatność" })).not.toBeInTheDocument();
+  });
+
+  it("the register form links to the Regulamin and the privacy policy under its submit button", () => {
     renderWithRoute(<RegisterForm onSwitchToLogin={() => undefined} />, { url: "/login" });
 
-    expect(screen.getByText(/Zakładając konto, potwierdzasz, że znasz naszą/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Politykę prywatności" })).toHaveAttribute("href", "/privacy");
+    const notice = screen.getByText(/Zakładając konto, akceptujesz/);
+    expect(notice).toHaveTextContent("Zakładając konto, akceptujesz Regulamin i znasz Politykę prywatności.");
+    expect(within(notice).getByRole("link", { name: "Regulamin" })).toHaveAttribute("href", "/regulamin");
+    expect(within(notice).getByRole("link", { name: "Politykę prywatności" })).toHaveAttribute("href", "/privacy");
   });
 });

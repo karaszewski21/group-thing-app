@@ -7,6 +7,7 @@ import { useSearch } from "../../hooks/useSearch";
 import { Link } from "../../routing/navigation";
 import { SearchResultCard } from "../search/SearchResultCard";
 import { ITEM_GRID_CLASS, MEETING_GRID_CLASS, SearchResultsSkeleton } from "../search/SearchSkeleton";
+import { SECTION_LINK, SECTION_TITLE } from "./homeFeedClasses";
 import {
   resolveHomeFeedView,
   resolveHomeSectionView,
@@ -15,13 +16,12 @@ import {
   type LocationConsent,
 } from "./homeFeedViewState";
 import { LocationChip, LocationPanel, type LocationPanelState } from "./LocationPanel";
+import { RecentlyViewedSection } from "./RecentlyViewedSection";
 import { useHomeRadius } from "./useHomeRadius";
 import { useLocationConsent } from "./useLocationConsent";
 
 const PAGE_SIZE: Record<SearchMode, number> = { items: 8, events: 4 };
 
-const SECTION_TITLE = "font-serif text-[22px] leading-tight font-extrabold tracking-tight text-ink @3xl:text-[30px]";
-const SECTION_LINK = "flex-none rounded text-sm font-extrabold whitespace-nowrap text-primary-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 const LIST_CLASS: Record<SearchMode, string> = { items: ITEM_GRID_CLASS, events: MEETING_GRID_CLASS };
 
 const NO_FILTERS: SearchFilters = {
@@ -68,15 +68,15 @@ function panelState(consent: LocationConsent, view: HomeFeedView): LocationPanel
   return view.location === "turnOn" ? { kind: "off" } : { kind: "unavailable" };
 }
 
-/** The home page's location card and two sections, the same for a guest and
- * a logged-in visitor: items (the newest first) and meetings (terms and
- * events, the soonest first), each with „Pokaż więcej”. With the visitor's
+/** The home page's location card, „Ostatnio oglądane” and two sections, the
+ * same for a guest and a logged-in visitor: items (the newest first) and
+ * meetings (terms and events, the soonest first), each with „Pokaż więcej”. With the visitor's
  * consent both list what lies around their locality, within the radius
  * picked in the card (`useHomeRadius`); without it, or when nothing is near,
  * the newest and soonest from everywhere. Turning the location off shows a
  * short „Cofnij” notice. `top` places the card (the landing page puts it
  * beside its hero); without it the card leads the feed. `panel` (the
- * logged-in home) drops the card: the items lead the page under an h1, with
+ * logged-in home) drops the card: the recently viewed and the items lead the page, with
  * the location as a chip beside offer-type chips, and `afterItems` sits
  * between the two sections. The grids follow the feed's own width, so the
  * narrow panel column keeps two columns. */
@@ -132,12 +132,12 @@ export function HomeFeed({
   return (
     <div className="@container flex flex-col gap-9 md:gap-12">
       {panel ? null : top ? top(location) : location}
+      <RecentlyViewedSection />
       <HomeFeedSection
         mode="items"
         feed={view}
         radius={radius}
         offerType={offerType}
-        lead={panel}
         short={panel}
         toolbar={
           panel && (
@@ -202,7 +202,6 @@ function HomeFeedSection({
   feed,
   radius,
   offerType = null,
-  lead = false,
   short = false,
   toolbar,
 }: {
@@ -210,8 +209,6 @@ function HomeFeedSection({
   feed: HomeFeedView;
   radius: number | null;
   offerType?: ExchangeMode | null;
-  /** The page's first section: its title is the page's h1. */
-  lead?: boolean;
   /** One-line title and a short „Wszystkie →” link (the logged-in home). */
   short?: boolean;
   toolbar?: ReactNode;
@@ -239,14 +236,13 @@ function HomeFeedSection({
   const copy = COPY[mode];
   const showsNearby = section.kind === "results" ? section.source === "nearby" : locality !== null;
   const headingId = `home-${mode}`;
-  const Heading = lead ? "h1" : "h2";
 
   return (
     <section aria-labelledby={headingId} aria-busy={section.kind === "loading"}>
       <div className="mb-1 flex items-baseline justify-between gap-2.5">
-        <Heading id={headingId} className={SECTION_TITLE}>
+        <h2 id={headingId} className={SECTION_TITLE}>
           {short ? copy.short : showsNearby ? copy.nearby : copy.recent}
-        </Heading>
+        </h2>
         <Link to={searchPath(mode, showsNearby ? (locality?.id ?? null) : null, radius, offerType)} className={SECTION_LINK}>
           {short ? (
             <>

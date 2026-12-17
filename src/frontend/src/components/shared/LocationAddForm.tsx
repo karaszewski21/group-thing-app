@@ -1,6 +1,7 @@
 import { Check, Eye, Lock, MapPin } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Locality, LocationRequest, LocationResponse } from "../../api/locations";
+import { useCookieConsent } from "../../features/consent/useCookieConsent";
 import {
   isGoogleMapsConfigured,
   loadPlaces,
@@ -121,6 +122,7 @@ export function LocationAddForm({
   footer?: ReactNode;
 }) {
   const googleConfigured = isGoogleMapsConfigured();
+  const { maps } = useCookieConsent();
   const [locality, setLocality] = useState<Locality | null>(initial?.locality ?? null);
   const [localityInvalid, setLocalityInvalid] = useState(false);
   const [address, setAddress] = useState(initial?.formatted_address ?? "");
@@ -311,10 +313,10 @@ export function LocationAddForm({
     }
   }
 
-  // The map opens on request or once there is a pin, so a form left unused
-  // costs no map load.
+  // The map opens on request, or by itself for a pin only with maps consent,
+  // so a form left unused costs no map load.
   const mapAllowed = googleConfigured && !mapUnavailable && locality !== null;
-  const showMap = mapAllowed && (mapRequested || pin !== null);
+  const showMap = mapAllowed && (mapRequested || (pin !== null && maps));
   // On an empty field a map point also fills in its address; typed text is
   // never replaced.
   const mapPick = address.trim()

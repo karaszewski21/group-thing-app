@@ -38,8 +38,17 @@ export function viewPath(view: View): string {
 /** The public page that explains points and reputation. */
 export const ABOUT_POINTS_PATH = "/about/points";
 
-/** The public privacy policy, linked from the footer and the register form. */
+/** The public privacy policy, linked from Konto → Informacje and the sign-up notices. */
 export const PRIVACY_PATH = "/privacy";
+
+/** The public help page (FAQ by topic). */
+export const HELP_PATH = "/pomoc";
+
+/** The public terms of service (`/terms` holds the meeting dates). */
+export const TERMS_OF_SERVICE_PATH = "/regulamin";
+
+/** The public cookie policy with the cookie settings. */
+export const COOKIES_PATH = "/cookies";
 
 /** The query parameter that opens the owner's "Zmień design" sheet on their page. */
 export const DESIGN_SHEET_PARAM = "design";
@@ -184,7 +193,8 @@ export function isPhoneFullScreenPath(pathname: string): boolean {
 }
 
 /** Path prefixes that need a session; each matches on a segment boundary
- * (`/add/` with its slash, so `/add` itself stays public). `/search` is
+ * (`/add/` and `/account/` with their slash, so `/add` and `/account`
+ * themselves stay public). `/search` is
  * public: a guest searches everywhere. */
 export const PROTECTED_PREFIXES: readonly string[] = [
   "/home",
@@ -194,7 +204,7 @@ export const PROTECTED_PREFIXES: readonly string[] = [
   "/profile",
   "/places",
   "/family",
-  "/account",
+  "/account/",
   "/settings",
   "/points",
   "/plan",

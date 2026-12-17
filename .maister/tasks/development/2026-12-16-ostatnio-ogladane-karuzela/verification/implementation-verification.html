@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Implementation Verification — Ostatnio oglądane (recently viewed carousel)</title>
+<style>
+:root {
+  --bg:#f6f7f9; --surface:#fff; --border:#e2e5ea; --text:#1a1d23; --dim:#6b7280;
+  --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3;
+  --warn:#d97706; --warn-soft:#fffbeb; --crit:#dc2626; --crit-soft:#fef2f2;
+  --info:#2563eb; --info-soft:#eff6ff; --radius:10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#111418; --surface:#1a1f26; --border:#2e3640; --text:#e6e9ee; --dim:#9aa4b2;
+    --accent:#818cf8; --accent-soft:#26294a; --ok:#4ade80; --ok-soft:#11291a;
+    --warn:#fbbf24; --warn-soft:#2e2410; --crit:#f87171; --crit-soft:#321616;
+    --info:#60a5fa; --info-soft:#15233a; }
+}
+* { box-sizing:border-box; }
+body { margin:0 auto; max-width:1100px; padding:24px 20px 64px; background:var(--bg);
+  color:var(--text); font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+h1 { font-size:22px; letter-spacing:-.01em; } h2 { font-size:16px; margin-top:28px; }
+.card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin:14px 0; }
+.badge { display:inline-block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.04em; padding:2px 8px; border-radius:99px; background:var(--accent-soft); color:var(--accent); }
+.sev { display:inline-block; font-size:10.5px; font-weight:700; text-transform:uppercase;
+  padding:1.5px 7px; border-radius:99px; margin-right:6px; }
+.sev.critical { background:var(--crit-soft); color:var(--crit); }
+.sev.warning  { background:var(--warn-soft); color:var(--warn); }
+.sev.info     { background:var(--info-soft); color:var(--info); }
+.pass { color:var(--ok); font-weight:600; } .fail { color:var(--crit); font-weight:600; }
+table { width:100%; border-collapse:collapse; }
+th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+th { font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); }
+code { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12.5px;
+  background:var(--accent-soft); padding:1px 5px; border-radius:4px; }
+img.shot { max-width:100%; border:1px solid var(--border); border-radius:var(--radius); }
+details > summary { cursor:pointer; font-weight:600; }
+
+.crumbs { display:flex; gap:14px; font-size:13px; margin-bottom:18px; flex-wrap:wrap; }
+.crumbs a.md { margin-left:auto; color:var(--dim); }
+.crumbs .here { font-weight:650; color:var(--text); }
+.tiles { display:flex; gap:10px; flex-wrap:wrap; margin:14px 0; }
+.tile { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:10px 16px; text-align:center; min-width:90px; }
+.tile b { display:block; font-size:20px; letter-spacing:-.01em; }
+.tile span { font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); }
+
+.verdict { background:var(--ok-soft); border:1px solid var(--ok); border-radius:var(--radius);
+  padding:14px 18px; margin:10px 0; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+.verdict .big { font-size:20px; font-weight:700; color:var(--ok); }
+.tile.ok b { color:var(--ok); } .tile.info b { color:var(--info); } .tile.gate b { color:var(--warn); }
+.sev.gate { background:var(--warn-soft); color:var(--warn); border:1px dashed var(--warn); }
+.meta { color:var(--dim); font-size:12.5px; }
+.tldr h3 { font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:14px 0 6px; }
+.tldr ul { margin:0; padding-left:20px; }
+.toc { font-size:13px; margin:8px 0 4px; color:var(--dim); }
+.ok-mark { color:var(--ok); font-weight:700; margin-right:4px; }
+ul.check { list-style:none; padding-left:0; margin:0; }
+ul.check li::before { content:"☑ "; color:var(--ok); }
+.related a { margin-right:14px; }
+</style>
+</head>
+<body>
+
+<nav class="crumbs">
+  <a href="../dashboard.html">← Dashboard</a>
+  <a href="../implementation/spec.html">Spec</a>
+  <a href="../implementation/implementation-plan.html">Plan</a>
+  <span class="here">Verification</span>
+  <a href="implementation-verification.md" target="_blank" rel="noopener" class="md">md twin ↗</a>
+</nav>
+
+<header>
+  <h1>Implementation Verification — „Ostatnio oglądane” (recently viewed carousel)</h1>
+  <span class="badge">Implementation verification</span>
+  <span class="meta">&nbsp;Re-verified once (reverify_count 1) ·
+    <a href="implementation-verification.md" target="_blank" rel="noopener">implementation-verification.md ↗</a></span>
+</header>
+
+<div class="verdict">
+  <span class="big">✅ Passed</span>
+  <span>Verdict after fixes, for the carousel code. All 8 warnings (W1–W8) were fixed and re-checked.</span>
+</div>
+
+<div class="tiles">
+  <div class="tile ok"><b>0</b><span>critical</span></div>
+  <div class="tile ok"><b>0</b><span>warnings</span></div>
+  <div class="tile info"><b>3</b><span>info notes</span></div>
+  <div class="tile gate"><b>1</b><span>external release gate</span></div>
+  <div class="tile ok"><b>3371/3371</b><span>tests after fixes</span></div>
+  <div class="tile"><b>39/39</b><span>plan steps</span></div>
+</div>
+
+<section class="tldr card">
+  <h3>TL;DR</h3>
+  <ul>
+    <li>Verdict after fixes: <b class="pass">✅ Passed</b> for the carousel code. All 8 warnings (W1–W8) were fixed and re-checked.</li>
+    <li>Tests after fixes: 3371 of 3371 passed. That covers the full frontend suite (3100) plus the backend tests for the touched areas (271). The last full backend run was 2620 of 2621, and its one failure is the old stale migration-0053 test.</li>
+    <li>Remaining: 0 critical, 0 warnings, 3 info notes. There is also 1 external release gate: the cookie-consent task, with its placeholders and lawyer review, has to ship in the same image.</li>
+    <li>Re-verified once (reverify_count 1).</li>
+  </ul>
+  <h3>Open Questions / Risks</h3>
+  <ul>
+    <li><span class="sev gate">release gate</span><b>External to this task:</b> the consent task still has 10 placeholders and is waiting for the lawyer review. Both tasks are uncommitted and must ship in one web image.</li>
+    <li><span class="sev info">I1</span>The host vhost <code>deploy/host-nginx-gooo.pl.conf</code> (<code>location /</code>) logs full URLs, so <code>?ids=</code> is recorded at the host level. <code>?token=</code> page URLs are logged there the same way, and that problem predates this task. The fix would be <code>access_log off</code> or a format without the query for that location.</li>
+    <li><span class="sev info">I2</span>If a token expires while a public page is open, the list stays until the next full load or 401. Public reads never answer 401.</li>
+  </ul>
+</section>
+
+<nav class="toc">Contents:
+  <a href="#summary">Summary</a> ·
+  <a href="#tests">Test suite</a> ·
+  <a href="#reviews">Reviews</a> ·
+  <a href="#fixes">Fix history</a> ·
+  <a href="#remaining">Remaining issues</a> ·
+  <a href="#recs">Recommendations</a> ·
+  <a href="#checklist">Checklist</a>
+</nav>
+
+<main>
+
+<h2 id="summary">Executive summary</h2>
+<div class="card">
+  <p style="margin-top:0">The feature works end to end for guests and logged-in users, across Organization subdomains, and only with functional cookie consent. The first verification cycle found 0 critical issues and 8 warnings. The user approved fixing all 8, including two changes of earlier decisions: I3, the list is now cleared on every session end, and W6, <code>ids=</code> is masked in the log. One re-verification cycle confirmed every fix and found no new problems.</p>
+  <p><b>Implementation plan:</b> 39 of 39 steps are done. That is groups 1–7 plus Group 8 (consent gate), which is now recorded in the plan (<a href="../implementation/implementation-plan.md" target="_blank" rel="noopener">md ↗</a> and <a href="../implementation/implementation-plan.html">HTML</a>).</p>
+  <p style="margin-bottom:0"><b>Standards and documentation:</b> standards compliant; the dead re-export flagged under minimal-implementation has been removed. <code>architecture.md</code> has been updated: the Recently viewed entry; the personalised routes line, including <code>Vary: Authorization, Cookie</code>; the <code>lib/documentCookie</code> note; runbook step 5 (smoke checks) and step 7 (rollback). The spec has a new „Verification amendments” section, and its text on the consent gate and I3 is updated.</p>
+</div>
+
+<h2 id="tests">Test suite</h2>
+<div class="card">
+  <table>
+    <tr><th>Run</th><th>Result</th></tr>
+    <tr><td>Re-verify: Vitest, full run</td><td class="pass">3100/3100 ✅</td></tr>
+    <tr><td>Re-verify: backend (email config/access log, deploy config, recently viewed, search, matrix, boundaries)</td><td class="pass">271/271 ✅</td></tr>
+    <tr><td>mypy / tsc / ESLint</td><td class="pass">15 / 0 / 39, all at baseline ✅</td></tr>
+    <tr><td>Earlier: full backend run (no change to backend business code since; only <code>access_log.py</code> was changed)</td><td>2620/2621; the failure is the stale migration-0053 test</td></tr>
+  </table>
+  <p class="meta" style="margin-bottom:0">Details: <a href="test-suite-results-reverify.md" target="_blank" rel="noopener">test-suite-results-reverify.md ↗</a></p>
+</div>
+
+<h2 id="reviews">Optional reviews (cycle 1 → after fixes)</h2>
+<div class="card">
+  <table>
+    <tr><th>Review</th><th>Cycle 1</th><th>After fixes</th></tr>
+    <tr><td>Code review</td><td>2 warnings, 5 info</td><td class="pass">clean, 3 info (<a href="code-review-reverify.md" target="_blank" rel="noopener">code-review-reverify.md ↗</a>)</td></tr>
+    <tr><td>Pragmatic review</td><td>appropriate, 1 dead re-export</td><td class="pass">re-export removed</td></tr>
+    <tr><td>Production readiness</td><td>GO with mitigations; release NO-GO</td><td>rate limit, log masking and runbook lines added; release still waits on the consent task's gates</td></tr>
+    <tr><td>Reality check</td><td>ready, G1 gap</td><td class="pass">G1 fixed (W1)</td></tr>
+  </table>
+</div>
+
+<h2 id="fixes">Fix &amp; Re-Verification History</h2>
+<div class="card">
+  <table>
+    <tr><th>Issue</th><th>Fix</th><th>Re-check</th></tr>
+    <tr><td><span class="sev warning">W1</span>consent given on the item page did not record the item</td><td><code>ItemPage</code> effect depends on <code>useCookieConsent().functional</code></td><td><span class="ok-mark">✓</span>resolved: test at <code>ItemDetailPage.test.tsx:1840</code></td></tr>
+    <tr><td><span class="sev warning">W2</span>no nginx rate limit</td><td><code>location = /api/public/items</code> on <code>public_reads</code> (burst 20, 429)</td><td><span class="ok-mark">✓</span>resolved: <code>locations.conf:37-42</code> plus a static config test</td></tr>
+    <tr><td><span class="sev warning">W3</span>dead <code>sharedCookieDomain</code> re-export</td><td>removed from <code>auth/session.ts</code>; docs updated</td><td><span class="ok-mark">✓</span>resolved: no importer left</td></tr>
+    <tr><td><span class="sev warning">W4</span>list survived a session end</td><td>cleared in <code>expireSession</code> (also called by logout and AuthGuard), on a 401 with a token, and when the boot reconcile drops a stored token; guests keep the list</td><td><span class="ok-mark">✓</span>resolved: 4 auth tests plus 1 API client test</td></tr>
+    <tr><td><span class="sev warning">W5</span>strip hard to scroll on desktop</td><td>thin scrollbar from <code>md:</code>; <code>ul aria-labelledby</code> points at the h2</td><td><span class="ok-mark">✓</span>resolved</td></tr>
+    <tr><td><span class="sev warning">W6</span><code>ids=</code> in the access log</td><td><code>[?&amp;](?:_?token|ids)=</code> masked</td><td><span class="ok-mark">✓</span>resolved in the app; the host-nginx log is I1</td></tr>
+    <tr><td><span class="sev warning">W7</span>runbook gaps</td><td>carousel smoke checks in step 5, rollback in step 7, L235 route list</td><td><span class="ok-mark">✓</span>resolved</td></tr>
+    <tr><td><span class="sev warning">W8</span>plan and spec drift</td><td>Group 8 added to the plan; spec amended</td><td><span class="ok-mark">✓</span>resolved</td></tr>
+    <tr><td><span class="sev info">I3</span>(reverify info) docs wording about boot clearing</td><td><code>architecture.md</code> now says "does not survive the boot reconcile"</td><td><span class="ok-mark">✓</span>resolved</td></tr>
+  </table>
+</div>
+
+<h2 id="remaining">Remaining issues</h2>
+<div class="card">
+  <table>
+    <tr><th>#</th><th>Severity</th><th>Issue</th><th>Fixable</th></tr>
+    <tr><td>R</td><td><span class="sev gate">release gate</span></td><td>Consent task placeholders and lawyer review; ship both tasks in one image</td><td>no (owner)</td></tr>
+    <tr><td>I1</td><td><span class="sev info">info</span></td><td>Host vhost access log records query strings (<code>ids=</code>, <code>token=</code>)</td><td>yes (infrastructure; outside this task)</td></tr>
+    <tr><td>I2</td><td><span class="sev info">info</span></td><td>Token expiry on an open public page clears the list only on the next full load</td><td>accept</td></tr>
+  </table>
+</div>
+
+<h2 id="recs">Recommendations</h2>
+<div class="card">
+  <ol style="margin:0">
+    <li>Close the consent task's gates, then deploy both tasks together through <code>deploy/remote-deploy.sh</code> and run the step-5 smoke checks.</li>
+    <li>Optionally set <code>access_log off</code> (or a format without the query) on the host vhost <code>location /</code>.</li>
+  </ol>
+</div>
+
+<h2 id="checklist">Verification checklist</h2>
+<div class="card">
+  <ul class="check">
+    <li>Completeness</li>
+    <li>Test suite, re-run after fixes</li>
+    <li>Code review, plus a re-review of the fixes</li>
+    <li>Pragmatic review</li>
+    <li>Production readiness</li>
+    <li>Reality check</li>
+    <li>Every report is on disk (test-suite-results-reverify.md and code-review-reverify.md included)</li>
+  </ul>
+  <p class="related meta" style="margin-bottom:0">Re-verify reports:
+    <a href="code-review-reverify.md" target="_blank" rel="noopener">code-review-reverify.md ↗</a>
+    <a href="test-suite-results-reverify.md" target="_blank" rel="noopener">test-suite-results-reverify.md ↗</a>
+    <a href="implementation-verification.md" target="_blank" rel="noopener">md twin ↗</a>
+  </p>
+</div>
+
+</main>
+</body>
+</html>

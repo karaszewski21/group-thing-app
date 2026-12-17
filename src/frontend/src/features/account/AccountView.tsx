@@ -13,7 +13,9 @@ import { ARCHIVE_PATH, BLOCKED_PATH, INBOX_PATH } from "../../routing/messagesPa
 import { viewPath } from "../../routing/paths";
 import { useAppData } from "../panel/appDataStore";
 import { PointsTiles } from "../points/PointsTiles";
+import { AccountInfoSection } from "./AccountInfoSection";
 import { AccountProfileSection } from "./AccountProfileSection";
+import { ACCOUNT_MAIN_SECTION_LABEL, ACCOUNT_SECTION_HEADING } from "./accountPageStyles";
 
 /** "N rzeczy · M nowe dopasowania" over the active wants; "brak" without any.
  * The row shows no meta while loading or when loading failed. */
@@ -25,9 +27,6 @@ function wantsMeta(wants: WantResponse[]): string {
   if (newMatches === 0) return count;
   return `${count} · ${newMatches} ${pluralPl(newMatches, "nowe dopasowanie", "nowe dopasowania", "nowych dopasowań")}`;
 }
-
-const SECTION_HEADING = "text-[13px] font-extrabold tracking-[.12em] text-ink-soft uppercase";
-const SECTION_LABEL = `mb-2.5 ${SECTION_HEADING}`;
 
 export function AccountView() {
   const { items, itemModes, myGroups, logout } = useAppData();
@@ -49,7 +48,7 @@ export function AccountView() {
 
       <section aria-labelledby="konto-rzeczy" className="mb-6">
         <div className="mb-2.5 flex items-baseline justify-between gap-2.5">
-          <h2 id="konto-rzeczy" className={SECTION_HEADING}>
+          <h2 id="konto-rzeczy" className={ACCOUNT_SECTION_HEADING}>
             Moje rzeczy
           </h2>
           <Link
@@ -93,7 +92,7 @@ export function AccountView() {
       <AccountProfileSection />
 
       <section aria-labelledby="konto-wiadomosci" className="mb-6">
-        <h2 id="konto-wiadomosci" className={SECTION_LABEL}>
+        <h2 id="konto-wiadomosci" className={ACCOUNT_MAIN_SECTION_LABEL}>
           Wiadomości
         </h2>
         <ListCard
@@ -121,7 +120,7 @@ export function AccountView() {
       />
 
       <section aria-labelledby="konto-ustawienia" className="mt-6">
-        <h2 id="konto-ustawienia" className={SECTION_LABEL}>
+        <h2 id="konto-ustawienia" className={ACCOUNT_MAIN_SECTION_LABEL}>
           Ustawienia
         </h2>
         <div className="mb-3">
@@ -135,6 +134,8 @@ export function AccountView() {
           <LogoutIcon /> Wyloguj się
         </button>
       </section>
+
+      <AccountInfoSection />
     </>
   );
 }

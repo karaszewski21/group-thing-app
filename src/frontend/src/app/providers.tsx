@@ -9,6 +9,8 @@ import { useState, type ReactNode } from "react";
 import { getQueryClient } from "../api/queryClient";
 import { AuthProvider } from "../auth/AuthContext";
 import { PageViewTracker } from "../features/analytics/PageViewTracker";
+import type { ConsentState } from "../features/consent/consentCookie";
+import { ConsentContext } from "../features/consent/useCookieConsent";
 import type { InitialSession } from "../auth/session";
 import { NavigationTracker } from "../routing/NavigationTracker";
 import { PublicHostContext } from "../routing/publicHostContext";
@@ -81,10 +83,12 @@ export function PublicHostProvider({ children, publicHost }: { children: ReactNo
 export function Providers({
   children,
   initialSession,
+  initialConsent,
   publicHost,
 }: {
   children: ReactNode;
   initialSession: InitialSession | null;
+  initialConsent: ConsentState;
   publicHost: PublicHost;
 }) {
   return (
@@ -93,9 +97,11 @@ export function Providers({
         <EmotionRegistry>
           <ChakraProvider value={system}>
             <AuthProvider initialSession={initialSession}>
-              <NavigationTracker />
-              <PageViewTracker />
-              {children}
+              <ConsentContext.Provider value={initialConsent}>
+                <NavigationTracker />
+                <PageViewTracker />
+                {children}
+              </ConsentContext.Provider>
             </AuthProvider>
           </ChakraProvider>
         </EmotionRegistry>

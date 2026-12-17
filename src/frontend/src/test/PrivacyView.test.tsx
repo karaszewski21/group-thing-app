@@ -35,4 +35,18 @@ describe("PrivacyView", () => {
     expect(text).not.toMatch(/bez powiązania z kontem/);
     expect(text).not.toMatch(/co najmniej 3 osoby/);
   });
+
+  it("points to the cookie policy from the statistics and the Google item, no longer naming fonts", () => {
+    renderWithRoute(<PrivacyView />, { url: "/privacy" });
+
+    const cookieLinks = screen.getAllByRole("link", { name: "Polityka cookies" });
+    expect(cookieLinks).toHaveLength(2);
+    for (const link of cookieLinks) expect(link).toHaveAttribute("href", "/cookies");
+    const items = screen.getAllByRole("listitem").map((item) => item.textContent);
+    expect(items).toContain(
+      "Pliki cookie i pamięć przeglądarki, których używamy do logowania, ustawień i — za Twoją zgodą — zapamiętania ostatnio oglądanych rzeczy, opisuje Polityka cookies.",
+    );
+    expect(items).toContain("Google — logowanie i mapy (mapy tylko za Twoją zgodą — zobacz Polityka cookies).");
+    expect(document.body.textContent).not.toContain("czcionki");
+  });
 });

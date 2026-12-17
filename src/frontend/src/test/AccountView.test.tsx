@@ -92,4 +92,20 @@ describe("AccountView", () => {
     const plan = screen.getByRole("link", { name: /^Mój plan/ });
     expect(section.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it("ends with the „Informacje” section under „Wyloguj się”", async () => {
+    renderWithRoute(withQueryClient(<AccountView />), { url: "/account" });
+
+    const logout = screen.getByRole("button", { name: "Wyloguj się" });
+    const info = screen.getByRole("region", { name: "Informacje" });
+    expect(logout.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(info).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/pomoc",
+      "/regulamin",
+      "/privacy",
+      "/cookies",
+    ]);
+    expect(within(info).getByRole("button", { name: /^Ustawienia plików cookie/ })).toBeInTheDocument();
+    await screen.findByRole("link", { name: /^Moje punkty: 0 punktów/ });
+  });
 });

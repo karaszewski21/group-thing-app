@@ -42,6 +42,14 @@ describe("reserved slugs", () => {
     expect(SUBDOMAIN_RESERVED_LABELS.has("privacy")).toBe(true);
   });
 
+  it("reserves the help, terms and cookie policy pages in all three lists", () => {
+    for (const slug of ["pomoc", "regulamin", "cookies"]) {
+      expect(RESERVED_SLUGS, slug).toContain(slug);
+      expect(backendReservedSlugs(), slug).toContain(slug);
+      expect(SUBDOMAIN_RESERVED_LABELS.has(slug), slug).toBe(true);
+    }
+  });
+
   it("is reserved by the backend too", () => {
     const backend = backendReservedSlugs();
     expect(backend).toContain("home");

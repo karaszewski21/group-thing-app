@@ -1,6 +1,7 @@
 import { authPath } from "../auth/authPaths";
 import { clearSession, readStoredToken } from "../auth/session";
 import { visitHeaders } from "../features/analytics/visit";
+import { clearRecentlyViewed } from "../features/home/recentlyViewedStore";
 import { browserPublicHost } from "../routing/publicHostStore";
 
 export class ApiError extends Error {
@@ -48,6 +49,7 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     if (response.status === 401 && token) {
       if (typeof window !== "undefined") {
         clearSession();
+        clearRecentlyViewed();
         const { config, currentLabel } = browserPublicHost();
         if (config.enabled && currentLabel !== null) {
           // Logging in happens on the apex; it sends the user back here.

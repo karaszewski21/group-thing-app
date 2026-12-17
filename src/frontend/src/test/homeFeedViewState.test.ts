@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
-import type { SearchResult } from "../api/search";
+import type { ProductSearchResult } from "../api/search";
 import type { Locality } from "../api/locations";
 import {
   resolveHomeFeedView,
   resolveHomeSectionView,
+  resolveRecentlyViewedView,
   type HomeFeedView,
   type HomeSectionView,
   type LocationConsent,
+  type RecentlyViewedView,
   type SectionSearch,
 } from "../features/home/homeFeedViewState";
 import { makeLocality } from "./fixtures/locations";
 
 const KETY = makeLocality();
 const POINT = { lat: 49.88, lng: 19.22 };
-const ITEM: SearchResult = {
+const ITEM: ProductSearchResult = {
   kind: "product",
   id: "it-1",
   title: "Rowerek",
@@ -92,5 +94,21 @@ describe("resolveHomeSectionView", () => {
     ["nothing anywhere", false, search(), search(), { kind: "empty" }],
   ])("%s", (_label, pending, nearby, recent, expected) => {
     expect(resolveHomeSectionView(pending, nearby, recent)).toEqual(expected);
+  });
+});
+
+describe("resolveRecentlyViewedView", () => {
+  const IDS = Array.from({ length: 8 }, (_, index) => `id-${index}`);
+
+  it.each<[string, { ids: string[]; data: ProductSearchResult[]; loading: boolean; error: string | null }, RecentlyViewedView]>([
+    ["empty ids while loading", { ids: [], data: [], loading: true, error: null }, { kind: "hidden" }],
+    ["empty ids with old placeholder data", { ids: [], data: [ITEM], loading: true, error: null }, { kind: "hidden" }],
+    ["error over placeholder data", { ids: IDS, data: [ITEM], loading: false, error: "Błąd" }, { kind: "hidden" }],
+    ["empty result", { ids: IDS, data: [], loading: false, error: null }, { kind: "hidden" }],
+    ["ids loading without data, at most 6 tiles", { ids: IDS, data: [], loading: true, error: null }, { kind: "loading", tiles: 6 }],
+    ["two ids loading", { ids: IDS.slice(0, 2), data: [], loading: true, error: null }, { kind: "loading", tiles: 2 }],
+    ["ids with data", { ids: IDS, data: [ITEM], loading: false, error: null }, { kind: "results", items: [ITEM] }],
+  ])("%s", (_label, input, expected) => {
+    expect(resolveRecentlyViewedView(input)).toEqual(expected);
   });
 });

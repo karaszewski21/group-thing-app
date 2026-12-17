@@ -4,8 +4,8 @@ import { ModalSheet } from "../../components/shared/ModalSheet";
 import { RadiusChips } from "../../components/shared/RadiusChips";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-const CARD = "flex h-full flex-col rounded-[22px] border border-line bg-paper p-4 md:rounded-4xl md:p-7";
-const TITLE = "font-serif text-[20px] leading-tight font-extrabold text-ink md:text-[24px]";
+const CARD = "flex h-full flex-col rounded-[20px] border border-line bg-paper p-3.5 md:rounded-3xl md:p-5";
+const TITLE = "font-serif text-[18px] leading-tight font-extrabold text-ink md:text-[20px]";
 const PRIMARY_BUTTON = `flex min-h-11 items-center justify-center rounded-full bg-primary px-5 text-[15px] font-extrabold text-on-primary ${FOCUS}`;
 const OUTLINE_BUTTON = `flex min-h-11 items-center justify-center rounded-full border-[1.5px] border-line bg-paper px-5 text-[15px] font-extrabold text-ink hover:border-line-strong ${FOCUS}`;
 
@@ -128,12 +128,12 @@ export function LocationPanel({
 
   switch (state.kind) {
     case "checking":
-      return <div aria-hidden="true" className={`${CARD} min-h-24 md:min-h-72`} />;
+      return <div aria-hidden="true" className={`${CARD} min-h-20 md:min-h-60`} />;
 
     case "locating":
       return (
         <section className={`${CARD} flex-row items-center gap-3.5 md:flex-col md:items-start`}>
-          <svg aria-hidden="true" viewBox="0 0 76 76" className="h-12 w-12 flex-none md:h-19 md:w-19">
+          <svg aria-hidden="true" viewBox="0 0 76 76" className="h-10 w-10 flex-none md:h-14 md:w-14">
             <circle cx="38" cy="38" r="37" className="fill-primary-soft" />
             <circle cx="38" cy="38" r="26" fill="none" strokeWidth="4" strokeDasharray="40 124" strokeLinecap="round" className="origin-center animate-spin stroke-primary motion-reduce:animate-none" />
             <circle cx="38" cy="38" r="6" className="fill-primary" />
@@ -149,7 +149,7 @@ export function LocationPanel({
       return (
         <section aria-labelledby="home-location" className={CARD}>
           <div className="flex items-center gap-3.5 md:flex-col md:items-start md:gap-4">
-            <PinMark className="h-14 w-14 flex-none md:h-19 md:w-19" />
+            <PinMark className="h-11 w-11 flex-none md:h-14 md:w-14" />
             <h2 id="home-location" className={TITLE}>
               Pokazać, co jest blisko Ciebie?
             </h2>
@@ -171,7 +171,7 @@ export function LocationPanel({
 
     case "nearby":
       return (
-        <section aria-labelledby="home-location" className={`${CARD} p-2 md:p-7`}>
+        <section aria-labelledby="home-location" className={`${CARD} p-2 md:p-5`}>
           <div className="flex items-center gap-2 md:items-start md:justify-between">
             <button
               type="button"
@@ -191,7 +191,7 @@ export function LocationPanel({
               <h2 id="home-location" className="text-xs font-extrabold tracking-wide text-ink-soft uppercase">
                 Twoja okolica
               </h2>
-              <p className="mt-1 flex items-center gap-2 font-serif text-[30px] leading-tight font-extrabold text-ink">
+              <p className="mt-1 flex items-center gap-2 font-serif text-[24px] leading-tight font-extrabold text-ink">
                 <SmallPin />
                 {state.locality.name}
               </p>
@@ -225,9 +225,9 @@ export function LocationPanel({
 
     case "off":
       return (
-        <section className={`${CARD} flex-row items-center justify-between gap-2.5 bg-stage p-3 md:flex-col md:items-start md:justify-start md:bg-paper md:p-7`}>
+        <section className={`${CARD} flex-row items-center justify-between gap-2.5 bg-stage p-3 md:flex-col md:items-start md:justify-start md:bg-paper md:p-5`}>
           <div>
-            <p className="text-[13px] text-ink md:font-serif md:text-[24px] md:leading-tight md:font-extrabold">
+            <p className="text-[13px] text-ink md:font-serif md:text-[20px] md:leading-tight md:font-extrabold">
               Pokazujemy najnowsze ze wszystkich okolic.
             </p>
             <p className="mt-2 hidden text-[15px] text-ink-soft md:block">Włącz lokalizację, żeby zobaczyć, co jest blisko.</p>
@@ -245,7 +245,7 @@ export function LocationPanel({
     case "unavailable":
       return (
         <section className={`${CARD} bg-stage md:bg-paper`}>
-          <p className="text-[13px] text-ink md:font-serif md:text-[24px] md:leading-tight md:font-extrabold">
+          <p className="text-[13px] text-ink md:font-serif md:text-[20px] md:leading-tight md:font-extrabold">
             Pokazujemy najnowsze ze wszystkich okolic.
           </p>
           <p className="mt-1 text-[13px] text-ink-soft md:mt-2 md:text-[15px]">

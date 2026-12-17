@@ -54,6 +54,10 @@ RESERVED_SLUGS: frozenset[str] = frozenset(
         "about",
         # The privacy policy (`/privacy`).
         "privacy",
+        # Pomoc, Regulamin i Polityka cookies (`/pomoc`, `/regulamin`, `/cookies`).
+        "pomoc",
+        "regulamin",
+        "cookies",
         # The e-mail link pages (`/verify-email`, `/reset-password`, `/unsubscribe`).
         "verify-email",
         "reset-password",

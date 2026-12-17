@@ -5,17 +5,20 @@ import { authPath } from "../auth/authPaths";
 import { resolveProxy } from "../proxy";
 import { ARCHIVE_PATH, BLOCKED_PATH, INBOX_PATH, threadPath } from "../routing/messagesPaths";
 import {
+  COOKIES_PATH,
   eventEditPath,
   eventPath,
   familyMemberEditPath,
   groupDetailsPath,
   groupEditPath,
   groupStatsPath,
+  HELP_PATH,
   ownerPagePath,
   placeEditPath,
   PRIVACY_PATH,
   termAttendeesPath,
   termEditPath,
+  TERMS_OF_SERVICE_PATH,
   viewPath,
   wantEditPath,
   wantPath,
@@ -104,6 +107,9 @@ const INVENTORY = [
   "/unsubscribe",
   "/about/points",
   "/privacy",
+  "/pomoc",
+  "/regulamin",
+  "/cookies",
   "/search",
   ...PANEL,
   "/:slug",
@@ -189,6 +195,9 @@ describe("App Router route manifest", () => {
       BLOCKED_PATH,
       authPath("login").split("?")[0],
       PRIVACY_PATH,
+      HELP_PATH,
+      TERMS_OF_SERVICE_PATH,
+      COOKIES_PATH,
     ];
     for (const url of urls) expect(pageFor(url), url).not.toBeNull();
   });
@@ -210,14 +219,15 @@ describe("App Router route manifest", () => {
     ).not.toBe("next");
   });
 
-  it("opens only /add of the panel to guests, with its own PanelGate branch", () => {
+  it("opens only /account and /add of the panel to guests, each with its own PanelGate branch", () => {
     const open = PANEL.filter((pattern) => !pattern.includes(":")).filter(
       (pathname) =>
         resolveProxy({ method: "GET", pathname, search: "", hasSession: false }, "http://backend").kind === "next",
     );
-    expect(open).toEqual(["/add"]);
+    expect(open).toEqual(["/account", "/add"]);
     const gate = readFileSync(resolve(APP_DIR, "../features/panel/PanelGate.tsx"), "utf8");
     expect(gate).toContain('pathname === viewPath("add")');
+    expect(gate).toContain('pathname === viewPath("account")');
   });
 
   it.each(["/verify-email", "/reset-password", "/unsubscribe"])(

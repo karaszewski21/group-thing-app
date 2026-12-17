@@ -1,5 +1,5 @@
 import type { Locality } from "../../api/locations";
-import type { SearchResult } from "../../api/search";
+import type { ProductSearchResult, SearchResult } from "../../api/search";
 import type { Coordinates } from "../../hooks/useNearestLocality";
 
 /** Where the browser's location stands: `checking` until the permission is
@@ -74,4 +74,33 @@ export function resolveHomeSectionView(
   if (recent.error) return { kind: "error", message: recent.error };
   if (recent.items.length === 0) return { kind: "empty" };
   return { kind: "results", items: recent.items, source: "recent", fallback: nearby !== null };
+}
+
+const MAX_SKELETON_TILES = 6;
+
+/** The „Ostatnio oglądane” section: nothing (`hidden`), a skeleton row of
+ * `tiles` cards, or the cards. */
+export type RecentlyViewedView =
+  | { kind: "hidden" }
+  | { kind: "loading"; tiles: number }
+  | { kind: "results"; items: ProductSearchResult[] };
+
+/** The order matters: a query disabled by an empty list stays pending and may
+ * still hold the previous cards, and an error may come with them. */
+export function resolveRecentlyViewedView({
+  ids,
+  data,
+  loading,
+  error,
+}: {
+  ids: string[];
+  data: ProductSearchResult[];
+  loading: boolean;
+  error: string | null;
+}): RecentlyViewedView {
+  if (ids.length === 0) return { kind: "hidden" };
+  if (error) return { kind: "hidden" };
+  if (data.length > 0) return { kind: "results", items: data };
+  if (loading) return { kind: "loading", tiles: Math.min(ids.length, MAX_SKELETON_TILES) };
+  return { kind: "hidden" };
 }

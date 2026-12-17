@@ -1,5 +1,4 @@
-import { browserPublicHost } from "../routing/publicHostStore";
-import { parsePublicHost } from "../routing/subdomains";
+import { expireDocumentCookie, sharedCookieDomain, writeDocumentCookie } from "../lib/documentCookie";
 
 /** The login JWT lives in two places kept in lockstep: localStorage (read by
  * `api/client.ts` and the plugin host's `getToken`) and the non-HttpOnly
@@ -75,22 +74,8 @@ function readCookieTokens(): string[] {
     .map((entry) => decodeURIComponent(entry.slice(prefix.length)));
 }
 
-/** With Organization subdomains on, the cookie is shared by the apex and
- * every subdomain (`Domain=<base hostname>`); `null` keeps it host-only. */
-function sharedCookieDomain(): string | null {
-  const { config } = browserPublicHost();
-  return config.enabled ? config.cookieDomain : null;
-}
-
-function writeCookie(value: string, maxAgeSeconds: number | null, domain: string | null = null): void {
-  const scope = domain ? `; Domain=${domain}` : "";
-  const maxAge = maxAgeSeconds === null ? "" : `; Max-Age=${maxAgeSeconds}`;
-  const secure = window.location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${TOKEN_KEY}=${encodeURIComponent(value)}; Path=/${scope}; SameSite=Lax${maxAge}${secure}`;
-}
-
 function expireHostOnlyCookie(): void {
-  writeCookie("", 0);
+  writeDocumentCookie(TOKEN_KEY, "", 0);
 }
 
 export function setSession(jwt: string): void {
@@ -100,16 +85,12 @@ export function setSession(jwt: string): void {
   localStorage.setItem(TOKEN_KEY, jwt);
   const { exp } = decodeJwtPayload(jwt);
   const maxAge = exp === undefined ? null : Math.max(0, exp - Math.floor(Date.now() / 1000));
-  writeCookie(jwt, maxAge, domain);
+  writeDocumentCookie(TOKEN_KEY, jwt, maxAge, domain);
 }
 
 export function clearSession(): void {
   localStorage.removeItem(TOKEN_KEY);
-  expireHostOnlyCookie();
-  // With subdomains switched off, a domain cookie from when they were on
-  // would otherwise outlive the logout on this host.
-  const domain = sharedCookieDomain() ?? parsePublicHost(window.location.origin).cookieDomain;
-  if (domain) writeCookie("", 0, domain);
+  expireDocumentCookie(TOKEN_KEY);
 }
 
 /** Boot reconciliation, returning the surviving token. With subdomains on,
