@@ -66,7 +66,7 @@ vi.mock("../api/pledges", () => ({ getMyPledges: vi.fn(), withdrawPledge: vi.fn(
 vi.mock("../api/itemListingPreferences", () => ({ setItemListingPreference: vi.fn() }));
 
 const GROUP_ID = "6a1b2c3d-4e5f-4a6b-8c7d-0000000000a1";
-const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko", category: "PUBLIC" });
+const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko", category: "NEIGHBOURS" });
 const HINT = "Widoczny na stronie terminów grupy i w wyszukiwarce. Bez linków i danych kontaktowych.";
 const TOO_LONG = "Opis może mieć najwyżej 500 znaków.";
 

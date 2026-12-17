@@ -19,15 +19,15 @@ vi.mock("../api/scenes", () => ({
   getSceneTemplates: vi.fn(),
 }));
 
-const BOISKO = makeScene({ id: "s-boisko", name: "Boisko piłkarskie", category: "SPORT" });
-const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko", category: "PUBLIC" });
+const BOISKO = makeScene({ id: "s-boisko", name: "Boisko piłkarskie", category: "KIDS" });
+const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko", category: "NEIGHBOURS" });
 const STOL = makeScene({
   id: "s-stol",
   name: "Stół biesiadny",
-  category: "PARTY",
+  category: "HOME",
   layout: { total: 22, rest: 0, seat_size: 4, organizer: [80, 20], rest_point: [80, 190], seats: makeSeats(22) },
 });
-const PIKNIK = makeScene({ id: "s-piknik", name: "Piknik", category: "PARTY", is_published: false });
+const PIKNIK = makeScene({ id: "s-piknik", name: "Piknik", category: "HOME", is_published: false });
 
 function makeMyScene(
   overrides: Partial<MySceneResponse> & Pick<MySceneResponse, "id" | "name">,
@@ -181,19 +181,19 @@ describe("ScenePicker — one list", () => {
     expect(within(dialog).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual([
       "Ustawienie domyślne · 1",
       "Twoje sceny · 1",
-      "Sport · 1",
-      "Przyjęcia · 1",
-      "Miejsca publiczne · 1",
+      "Dzieci i rodzina · 1",
+      "U kogoś w domu · 1",
+      "Sąsiedzi i osiedle · 1",
     ]);
     expect(within(dialog).getByRole("link", { name: "Utwórz własną scenę" })).toHaveAttribute("href", "/scenes/new");
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Sport" }));
-    expect(within(dialog).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["Sport · 1"]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Dzieci i rodzina" }));
+    expect(within(dialog).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["Dzieci i rodzina · 1"]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Wszystkie" }));
     fireEvent.change(within(dialog).getByRole("searchbox", { name: "Szukaj sceny" }), { target: { value: "ognisko" } });
     expect(within(dialog).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual([
       "Twoje sceny · 1",
-      "Miejsca publiczne · 1",
+      "Sąsiedzi i osiedle · 1",
     ]);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Ognisko" }));

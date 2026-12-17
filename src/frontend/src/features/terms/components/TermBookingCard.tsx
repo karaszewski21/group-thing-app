@@ -21,7 +21,7 @@ interface TermBookingCardProps {
   children?: ReactNode;
 }
 
-/** "Termin zajęć", the term page's booking card: the date tile, the place,
+/** "Termin", the term page's booking card: the date tile, the place,
  * the price, seats and points chips, the viewer's actions passed as
  * `children`, then the calendar and copy-link actions. Its chrome (border,
  * radius) comes from `BookingLayout`, which joins it with the title on a phone.
@@ -35,7 +35,7 @@ export function TermBookingCard({ term, groupName, url, onCopyLink, children }: 
   const location = term.location ?? null;
 
   return (
-    <section aria-label="Termin zajęć">
+    <section aria-label="Termin">
       <div className="flex items-center gap-3.5">
         <span
           aria-hidden="true"
@@ -45,7 +45,7 @@ export function TermBookingCard({ term, groupName, url, onCopyLink, children }: 
           <span className="font-serif text-[26px] leading-none font-extrabold text-ink">{start.format("D")}</span>
         </span>
         <div className="min-w-0">
-          <p className={EYEBROW}>Termin zajęć</p>
+          <p className={EYEBROW}>Termin</p>
           <p className="text-base font-bold text-ink first-letter:uppercase">{start.format("dddd, D MMMM YYYY")}</p>
           <p className="text-sm text-ink-soft">godz. {start.format("HH:mm")}</p>
         </div>

@@ -9,15 +9,27 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 # Mirrors `SceneCategory`'s declaration order (the display order).
-CATEGORY_ORDER = ("BASIC", "SPORT", "PARTY", "SCHOOL", "PUBLIC", "HOLIDAYS", "TRIP")
+CATEGORY_ORDER = (
+    "MARKET",
+    "KIDS",
+    "WORKSHOP",
+    "CULTURE",
+    "GAMES",
+    "HOME",
+    "NEIGHBOURS",
+    "SPORT",
+    "HOLIDAYS",
+)
 CATEGORY_LABELS = {
-    "BASIC": "Podstawowe",
+    "MARKET": "Wymiany i bazarki",
+    "KIDS": "Dzieci i rodzina",
+    "WORKSHOP": "Warsztaty i hobby",
+    "CULTURE": "Kultura",
+    "GAMES": "Gry i zabawa",
+    "HOME": "U kogoś w domu",
+    "NEIGHBOURS": "Sąsiedzi i osiedle",
     "SPORT": "Sport",
-    "PARTY": "Przyjęcia",
-    "SCHOOL": "Szkoła",
-    "PUBLIC": "Miejsca publiczne",
     "HOLIDAYS": "Święta",
-    "TRIP": "Wyjazdy i plener",
 }
 
 MAX_TOTAL = 100

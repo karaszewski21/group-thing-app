@@ -41,7 +41,7 @@ MY_KEYS = SCENE_KEYS | {"blocked", "avatar_uploaded", "usage", "created_at", "up
 
 async def _create(client: AsyncClient, token: str, name: str) -> Any:
     return await client.post(
-        BASE, json={"name": name, "category": "BASIC", "layout": LAYOUT}, headers=auth(token)
+        BASE, json={"name": name, "category": "HOME", "layout": LAYOUT}, headers=auth(token)
     )
 
 
@@ -335,14 +335,14 @@ async def test_createScene_concurrentAtLimitMinusOne_oneSucceedsOne409(
             seed.add(
                 SceneTemplate(
                     name=f"Scena {index}",
-                    category=SceneCategory.BASIC,
+                    category=SceneCategory.HOME,
                     layout=LAYOUT,
                     owner_party_id=party_id,
                 )
             )
         await seed.commit()
     body = CreateSceneTemplateRequest.model_validate(
-        {"name": "Ostatnia", "category": "BASIC", "layout": LAYOUT}
+        {"name": "Ostatnia", "category": "HOME", "layout": LAYOUT}
     )
     try:
         async with AsyncSession(engine) as first, AsyncSession(engine) as second:

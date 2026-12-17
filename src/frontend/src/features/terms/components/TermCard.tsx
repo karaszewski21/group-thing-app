@@ -17,7 +17,7 @@ interface TermCardProps {
   paymentUrl?: string | null;
 }
 
-/** "Termin zajęć" card: a date badge with the Term's full date and time and a
+/** "Termin" card: a date badge with the Term's full date and time and a
  * notice once no places remain, or an empty-state message when the Circle has
  * no Term yet. Capacity is informational only: signing up is never blocked. */
 export function TermCard({
@@ -29,7 +29,7 @@ export function TermCard({
   paymentUrl = null,
 }: TermCardProps) {
   return (
-    <section aria-label="Termin zajęć" className="mx-5 mt-6 rounded-3xl border border-line bg-paper p-4">
+    <section aria-label="Termin" className="mx-5 mt-6 rounded-3xl border border-line bg-paper p-4">
       {date ? (
         <>
           <div className="flex items-center gap-3.5">
@@ -45,7 +45,7 @@ export function TermCard({
               </span>
             </span>
             <div className="min-w-0">
-              <p className={EYEBROW}>Termin zajęć</p>
+              <p className={EYEBROW}>Termin</p>
               <p className="text-base font-bold text-ink first-letter:uppercase">
                 {dayjs(date).format("dddd, D MMMM YYYY")}
               </p>
@@ -92,7 +92,7 @@ export function TermCard({
         </>
       ) : (
         <div>
-          <p className={EYEBROW}>Termin zajęć</p>
+          <p className={EYEBROW}>Termin</p>
           <p className="text-sm text-ink-soft">Organizator nie dodał jeszcze żadnych zajęć.</p>
         </div>
       )}

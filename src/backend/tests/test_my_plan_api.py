@@ -99,7 +99,7 @@ async def test_getMyPlan_usage_capPredicatesAndAnonymous401(
     for name in ("Plan scena 1", "Plan scena 2"):
         scene = await client.post(
             "/api/scenes",
-            json={"name": name, "category": "BASIC", "layout": LAYOUT},
+            json={"name": name, "category": "HOME", "layout": LAYOUT},
             headers=_auth(token),
         )
         assert scene.status_code == 201, scene.text

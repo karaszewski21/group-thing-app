@@ -49,7 +49,7 @@ async def _avatar_template(db_session: AsyncSession, name: str) -> tuple[str, st
     avatar_key = f"scenes/{uuid.uuid4()}/avatar"
     template = SceneTemplate(
         name=name,
-        category=SceneCategory.BASIC,
+        category=SceneCategory.HOME,
         layout={
             "total": 1,
             "rest": 0,

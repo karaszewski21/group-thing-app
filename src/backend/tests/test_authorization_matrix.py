@@ -341,7 +341,7 @@ async def test_apiScenes_mcpToken_403_guest_401_login_reaches(client: AsyncClien
     scene_url = f"/api/scenes/{uuid.uuid4()}"
     draft = {
         "name": "Moja",
-        "category": "BASIC",
+        "category": "HOME",
         "layout": {
             "total": 1,
             "rest": 0,

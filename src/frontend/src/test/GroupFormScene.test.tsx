@@ -51,8 +51,8 @@ vi.mock("../features/panel/appDataStore", async () => {
 });
 
 const GROUP_ID = "g-1";
-const BOISKO = makeScene({ id: "s-boisko", name: "Boisko", category: "PUBLIC" });
-const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko", category: "PUBLIC" });
+const BOISKO = makeScene({ id: "s-boisko", name: "Boisko", category: "NEIGHBOURS" });
+const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko", category: "NEIGHBOURS" });
 const PLAZA: scenesApi.MySceneResponse = {
   ...makeScene({ id: "u-plaza", name: "Ognisko na plaży", is_published: false, is_user_scene: true }),
   blocked: false,

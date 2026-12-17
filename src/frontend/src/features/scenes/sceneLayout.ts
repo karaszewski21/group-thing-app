@@ -24,13 +24,15 @@ export interface BackgroundFit {
 
 /** The template categories in their enum order, with the Polish labels. */
 export const SCENE_CATEGORY_LABELS = [
-  ["BASIC", "Podstawowe"],
+  ["MARKET", "Wymiany i bazarki"],
+  ["KIDS", "Dzieci i rodzina"],
+  ["WORKSHOP", "Warsztaty i hobby"],
+  ["CULTURE", "Kultura"],
+  ["GAMES", "Gry i zabawa"],
+  ["HOME", "U kogoś w domu"],
+  ["NEIGHBOURS", "Sąsiedzi i osiedle"],
   ["SPORT", "Sport"],
-  ["PARTY", "Przyjęcia"],
-  ["SCHOOL", "Szkoła"],
-  ["PUBLIC", "Miejsca publiczne"],
   ["HOLIDAYS", "Święta"],
-  ["TRIP", "Wyjazdy i plener"],
 ] as const;
 
 export type SceneCategory = (typeof SCENE_CATEGORY_LABELS)[number][0];

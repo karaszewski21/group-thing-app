@@ -20,7 +20,7 @@ export function OwnSceneNewPage() {
   const create = useCallback(() => {
     setState({ kind: "creating" });
     getSDK().thisPlugin.saveState("saving");
-    createOwnScene("Nowa scena", "BASIC", defaultLayout()).then(
+    createOwnScene("Nowa scena", "HOME", defaultLayout()).then(
       (scene) => navigate(`/mine/${encodeURIComponent(scene.id)}`, { replace: true }),
       (error: unknown) => {
         // No draft exists yet, so nothing is left unsaved either way.

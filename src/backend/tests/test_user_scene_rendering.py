@@ -47,7 +47,7 @@ async def _user_scene(db_session: AsyncSession, owner_party_id: str, name: str) 
     """An unpublished scene owned by `owner_party_id`, with a background."""
     template = SceneTemplate(
         name=name,
-        category=SceneCategory.BASIC,
+        category=SceneCategory.HOME,
         layout=_LAYOUT,
         background_media_key=f"scenes/{uuid.uuid4()}/background",
         owner_party_id=uuid.UUID(owner_party_id),

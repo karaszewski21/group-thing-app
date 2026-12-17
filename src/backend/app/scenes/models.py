@@ -38,13 +38,15 @@ def _enum_column(enum_cls: type[enum.StrEnum], length: int) -> Enum:
 class SceneCategory(enum.StrEnum):
     """The declaration order is the display order in the app and the plugin."""
 
-    BASIC = "BASIC"
+    MARKET = "MARKET"
+    KIDS = "KIDS"
+    WORKSHOP = "WORKSHOP"
+    CULTURE = "CULTURE"
+    GAMES = "GAMES"
+    HOME = "HOME"
+    NEIGHBOURS = "NEIGHBOURS"
     SPORT = "SPORT"
-    PARTY = "PARTY"
-    SCHOOL = "SCHOOL"
-    PUBLIC = "PUBLIC"
     HOLIDAYS = "HOLIDAYS"
-    TRIP = "TRIP"
 
 
 class SceneTemplate(BaseEntity):

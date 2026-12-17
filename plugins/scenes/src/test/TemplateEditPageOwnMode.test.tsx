@@ -17,7 +17,7 @@ function ownScene(overrides: Partial<OwnScene> = {}): OwnScene {
   return {
     id: SCENE_ID,
     name: "Ognisko na plaży",
-    category: "BASIC",
+    category: "HOME",
     organizer_role: null,
     layout: defaultLayout(),
     background: null,
@@ -83,7 +83,7 @@ describe("TemplateEditPage in own-scene mode", () => {
     expect(init?.method).toBe("PUT");
     expect(JSON.parse(init?.body ?? "null")).toEqual({
       name: "Ognisko na plaży",
-      category: "BASIC",
+      category: "HOME",
       organizer_role: null,
       layout: defaultLayout(),
       background_fit: null,

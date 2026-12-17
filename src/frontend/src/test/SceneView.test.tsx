@@ -8,7 +8,7 @@ function makeScene(overrides: Partial<SceneResponse> = {}): SceneResponse {
   return {
     id: "scene-1",
     name: "Ognisko",
-    category: "BASIC",
+    category: "HOME",
     organizer_role: "prowadzący",
     layout: {
       total: 5,

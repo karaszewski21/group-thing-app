@@ -1,10 +1,8 @@
-import type { BackgroundFit, SceneLayout } from "../features/scenes/sceneLayout";
+import type { BackgroundFit, SceneCategory, SceneLayout } from "../features/scenes/sceneLayout";
 import { api } from "./client";
 import { pageParams, type Page } from "./pagination";
 
-export type { BackgroundFit, SceneLayout };
-
-export type SceneCategory = "BASIC" | "SPORT" | "PARTY" | "SCHOOL" | "PUBLIC" | "HOLIDAYS" | "TRIP";
+export type { BackgroundFit, SceneCategory, SceneLayout };
 
 export interface SceneBackgroundResponse {
   url: string;

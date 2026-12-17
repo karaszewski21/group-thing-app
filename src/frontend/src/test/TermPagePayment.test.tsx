@@ -123,7 +123,7 @@ describe("TermPage — price before signing up", () => {
       <TermCard date={term.occurs_on} capacity={null} attendancePoints={20} price="25.50" paymentUrl={PAY_URL} />,
       { url: "/" },
     );
-    const card = screen.getByRole("region", { name: "Termin zajęć" });
+    const card = screen.getByRole("region", { name: "Termin" });
     const badge = within(card).getByText(PRICE);
     expect(badge.compareDocumentPosition(within(card).getByText("+20 pkt za obecność"))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,

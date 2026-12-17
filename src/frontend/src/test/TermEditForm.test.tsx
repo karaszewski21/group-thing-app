@@ -106,7 +106,7 @@ const term: termsApi.TermResponse = {
 };
 
 const CHOINKA = makeScene({ id: "s-choinka", name: "Choinka", category: "HOLIDAYS" });
-const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko", category: "PUBLIC" });
+const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko", category: "NEIGHBOURS" });
 
 const neededItem: termsApi.NeededItemResponse = {
   id: "ni1",

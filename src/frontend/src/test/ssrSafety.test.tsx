@@ -718,7 +718,7 @@ describe("SSR safety", () => {
           scene={{
             id: "scene-1",
             name: "Ognisko",
-            category: "BASIC",
+            category: "HOME",
             organizer_role: "prowadzący",
             layout: { total: 2, rest: 1, seat_size: 4, organizer: [80, 20], rest_point: [140, 180], seats: [[80, 100]] },
             background: { url: "/media/bg/w1600.webp", thumb_url: "/media/bg/w400.webp" },

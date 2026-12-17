@@ -1,7 +1,8 @@
 """Migrations `0115_scene_templates`, `0116_group_term_scene_columns`,
-`0117_drop_group_layout_mode` and `0118_app_settings_scene_columns`. Each test
-that moves the shared session database down always upgrades it back to head
-and deletes the rows it committed, so later tests see the full schema."""
+`0117_drop_group_layout_mode`, `0118_app_settings_scene_columns` and
+`0128_scene_categories`. Each test that moves the shared session database
+down always upgrades it back to head and deletes the rows it committed, so
+later tests see the full schema."""
 
 from __future__ import annotations
 
@@ -178,8 +179,8 @@ async def test_downgrade0115_templateMedia_stagesBothRenditionsPerPrefix(
         engine,
         "INSERT INTO scene_templates (id, name, category, layout, background_media_key, "
         "avatar_media_key, created_at, updated_at) VALUES "
-        "(gen_random_uuid(), 'Las', 'TRIP', '{}'::jsonb, :background, :avatar, now(), now()), "
-        "(gen_random_uuid(), 'Pusta', 'BASIC', '{}'::jsonb, NULL, NULL, now(), now())",
+        "(gen_random_uuid(), 'Las', 'HOME', '{}'::jsonb, :background, :avatar, now(), now()), "
+        "(gen_random_uuid(), 'Pusta', 'HOME', '{}'::jsonb, NULL, NULL, now(), now())",
         {"background": background, "avatar": avatar},
     )
     try:
@@ -215,3 +216,79 @@ async def test_downgrade0118_meetingAvatar_stagesBothRenditions(
         await _delete_staged(engine, key)
         await _execute(engine, "UPDATE app_settings SET meeting_avatar_key = NULL")
     assert restored.returncode == 0, restored.stderr
+
+
+async def test_downgradeThenUpgrade0128_categories_remappedBothWays(
+    engine: AsyncEngine, database_url: str
+) -> None:
+    tag = f"m0128-{uuid.uuid4().hex[:12]}"
+    new_categories = [
+        "MARKET",
+        "KIDS",
+        "WORKSHOP",
+        "CULTURE",
+        "GAMES",
+        "HOME",
+        "NEIGHBOURS",
+        "SPORT",
+        "HOLIDAYS",
+    ]
+
+    async def categories() -> dict[str, str]:
+        async with engine.connect() as conn:
+            rows = (
+                await conn.execute(
+                    text("SELECT name, category FROM scene_templates WHERE name LIKE :tag"),
+                    {"tag": f"{tag}%"},
+                )
+            ).all()
+        await engine.dispose()
+        return {row.name.removeprefix(f"{tag}-"): row.category for row in rows}
+
+    await _execute(
+        engine,
+        "INSERT INTO scene_templates (id, name, category, layout, created_at, updated_at) "
+        "SELECT gen_random_uuid(), :tag || '-' || c, c, '{}'::jsonb, now(), now() "
+        "FROM unnest(CAST(:categories AS text[])) AS c",
+        {"tag": tag, "categories": new_categories},
+    )
+    try:
+        downgraded = _alembic(database_url, "downgrade", "0127")
+        assert downgraded.returncode == 0, downgraded.stderr
+        assert await categories() == {
+            "MARKET": "BASIC",
+            "KIDS": "SCHOOL",
+            "WORKSHOP": "BASIC",
+            "CULTURE": "BASIC",
+            "GAMES": "BASIC",
+            "HOME": "BASIC",
+            "NEIGHBOURS": "PUBLIC",
+            "SPORT": "SPORT",
+            "HOLIDAYS": "HOLIDAYS",
+        }
+        for name, old in (("HOME", "PARTY"), ("GAMES", "TRIP")):
+            await _execute(
+                engine,
+                "UPDATE scene_templates SET category = :old WHERE name = :name",
+                {"old": old, "name": f"{tag}-{name}"},
+            )
+    finally:
+        restored = _alembic(database_url, "upgrade", "head")
+        await engine.dispose()
+    try:
+        assert restored.returncode == 0, restored.stderr
+        assert await categories() == {
+            "MARKET": "HOME",
+            "KIDS": "KIDS",
+            "WORKSHOP": "HOME",
+            "CULTURE": "HOME",
+            "GAMES": "NEIGHBOURS",
+            "HOME": "HOME",
+            "NEIGHBOURS": "NEIGHBOURS",
+            "SPORT": "SPORT",
+            "HOLIDAYS": "HOLIDAYS",
+        }
+    finally:
+        await _execute(
+            engine, "DELETE FROM scene_templates WHERE name LIKE :tag", {"tag": f"{tag}%"}
+        )

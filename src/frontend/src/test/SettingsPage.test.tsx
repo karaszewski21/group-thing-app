@@ -36,7 +36,7 @@ function template(id: string, name: string): SceneResponse {
   return {
     id,
     name,
-    category: "BASIC",
+    category: "HOME",
     organizer_role: null,
     layout: { total: 1, rest: 0, seat_size: 40, organizer: [100, 100], rest_point: [200, 200], seats: [[150, 150]] },
     background: null,

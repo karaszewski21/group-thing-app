@@ -46,7 +46,7 @@ const PATH = `/ania/group/${GROUP_ID}/term/${TERM_ID}`;
 const SCENE: SceneResponse = {
   id: "scene-1",
   name: "Ognisko",
-  category: "BASIC",
+  category: "HOME",
   organizer_role: "prowadzący",
   layout: {
     total: 3,
@@ -388,7 +388,7 @@ describe("TermPage — place and capacity", () => {
   it("shows the place card under the term card: locality, address and a Google Maps link", async () => {
     renderPage();
 
-    await screen.findByRole("region", { name: "Termin zajęć" });
+    await screen.findByRole("region", { name: "Termin" });
     const card = screen.getByRole("region", { name: "Gdzie?" });
     expect(within(card).getByText("Poznań")).toBeInTheDocument();
     expect(within(card).getByText("ul. Polna 12, 60-595 Poznań")).toBeInTheDocument();
@@ -404,7 +404,7 @@ describe("TermPage — place and capacity", () => {
     );
     renderPage();
 
-    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    const card = await screen.findByRole("region", { name: "Termin" });
     expect(screen.queryByRole("region", { name: "Gdzie?" })).not.toBeInTheDocument();
     expect(within(card).queryByRole("link")).not.toBeInTheDocument();
     expect(within(card).queryByText(/Zapisanych/)).not.toBeInTheDocument();
@@ -413,7 +413,7 @@ describe("TermPage — place and capacity", () => {
   it("shows neither a places count nor a full notice while places remain", async () => {
     renderPage();
 
-    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    const card = await screen.findByRole("region", { name: "Termin" });
     expect(within(card).queryByText(/Zapisanych/)).not.toBeInTheDocument();
     expect(within(card).queryByText("Brak wolnych miejsc")).not.toBeInTheDocument();
   });
@@ -425,7 +425,7 @@ describe("TermPage — place and capacity", () => {
     );
     renderPage();
 
-    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    const card = await screen.findByRole("region", { name: "Termin" });
     expect(within(card).getByRole("status")).toHaveTextContent("Brak wolnych miejsc");
     expect(screen.getByRole("button", { name: "＋ Zapisz się" })).toBeEnabled();
   });
@@ -438,7 +438,7 @@ describe("TermPage — booking card", () => {
     );
     renderPage();
 
-    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    const card = await screen.findByRole("region", { name: "Termin" });
     expect(within(card).getByRole("link", { name: "Inne terminy grupy" })).toHaveAttribute(
       "href",
       `/ania/group/${circle.id}/terms`,
@@ -448,7 +448,7 @@ describe("TermPage — booking card", () => {
   it("shows free places and offers the calendar and copy link", async () => {
     renderPage();
 
-    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    const card = await screen.findByRole("region", { name: "Termin" });
     expect(within(card).getByText(/Wolne miejsca: 9 z 12/)).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: /Dodaj do kalendarza/ })).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Kopiuj link" })).toBeInTheDocument();
@@ -462,7 +462,7 @@ describe("TermPage — booking card", () => {
     );
     renderPage();
 
-    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    const card = await screen.findByRole("region", { name: "Termin" });
     expect(within(card).getByText("Prowadzisz ten termin")).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: "Zapisani i obecność · 3" })).toHaveAttribute(
       "href",
@@ -479,7 +479,7 @@ describe("TermPage — booking card", () => {
     );
     renderPage();
 
-    const card = await screen.findByRole("region", { name: "Termin zajęć" });
+    const card = await screen.findByRole("region", { name: "Termin" });
     expect(within(card).getByText("Jesteś zapisany(-a)")).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Czat terminu" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "＋ Zapisz się" })).not.toBeInTheDocument();

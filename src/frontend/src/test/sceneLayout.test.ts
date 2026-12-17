@@ -142,15 +142,17 @@ describe("sceneLayout", () => {
 });
 
 describe("SCENE_CATEGORY_LABELS", () => {
-  it("lists the seven categories in the enum order with their Polish labels", () => {
+  it("lists the nine categories in the enum order with their Polish labels", () => {
     expect(SCENE_CATEGORY_LABELS).toEqual([
-      ["BASIC", "Podstawowe"],
+      ["MARKET", "Wymiany i bazarki"],
+      ["KIDS", "Dzieci i rodzina"],
+      ["WORKSHOP", "Warsztaty i hobby"],
+      ["CULTURE", "Kultura"],
+      ["GAMES", "Gry i zabawa"],
+      ["HOME", "U kogoś w domu"],
+      ["NEIGHBOURS", "Sąsiedzi i osiedle"],
       ["SPORT", "Sport"],
-      ["PARTY", "Przyjęcia"],
-      ["SCHOOL", "Szkoła"],
-      ["PUBLIC", "Miejsca publiczne"],
       ["HOLIDAYS", "Święta"],
-      ["TRIP", "Wyjazdy i plener"],
     ]);
   });
 });

@@ -138,8 +138,8 @@ describe("SceneLibraryView (/scenes)", () => {
     vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(
       makeSceneList([
         makeScene({ id: "t-tree", name: "Choinka", category: "HOLIDAYS" }),
-        makeScene({ id: "t-fire", name: "Ognisko", category: "PUBLIC" }),
-        makeScene({ id: "t-pitch", name: "Boisko", category: "PUBLIC" }),
+        makeScene({ id: "t-fire", name: "Ognisko", category: "NEIGHBOURS" }),
+        makeScene({ id: "t-pitch", name: "Boisko", category: "NEIGHBOURS" }),
       ]),
     );
     renderView();
@@ -148,8 +148,8 @@ describe("SceneLibraryView (/scenes)", () => {
     const headings = within(system)
       .getAllByRole("heading", { level: 3 })
       .map((h) => h.textContent);
-    expect(headings).toEqual(["Miejsca publiczne", "Święta"]);
-    const publicList = within(system).getByRole("list", { name: "Miejsca publiczne" });
+    expect(headings).toEqual(["Sąsiedzi i osiedle", "Święta"]);
+    const publicList = within(system).getByRole("list", { name: "Sąsiedzi i osiedle" });
     expect(within(publicList).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
       expect.stringContaining("Ognisko"),
       expect.stringContaining("Boisko"),

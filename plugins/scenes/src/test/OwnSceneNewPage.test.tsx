@@ -17,7 +17,7 @@ function created(): unknown {
   return {
     id: SCENE_ID,
     name: "Nowa scena",
-    category: "BASIC",
+    category: "HOME",
     organizer_role: null,
     layout: defaultLayout(),
     background: null,
@@ -66,7 +66,7 @@ describe("OwnSceneNewPage", () => {
     const [url, init] = fetchMock().mock.calls[0];
     expect(url).toBe("/api/scenes");
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(init?.body ?? "null")).toEqual({ name: "Nowa scena", category: "BASIC", layout: defaultLayout() });
+    expect(JSON.parse(init?.body ?? "null")).toEqual({ name: "Nowa scena", category: "HOME", layout: defaultLayout() });
     expect(saveStateMock()).toHaveBeenCalledWith("saving");
   });
 

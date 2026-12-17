@@ -16,7 +16,7 @@ export function TermInfo({ children }: { children?: ReactNode }) {
   const { group } = view;
   if (!group.term) {
     return (
-      <section aria-label="Termin zajęć">
+      <section aria-label="Termin">
         <p className="text-sm text-ink-soft">Organizator nie dodał jeszcze żadnych zajęć.</p>
       </section>
     );

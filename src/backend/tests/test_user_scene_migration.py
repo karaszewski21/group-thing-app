@@ -100,7 +100,7 @@ async def _insert_scene(engine: AsyncEngine, owner_party_id: uuid.UUID | None) -
         engine,
         "INSERT INTO scene_templates (id, name, category, layout, owner_party_id, "
         "created_at, updated_at) "
-        "VALUES (:scene, 'm0119', 'BASIC', '{}'::jsonb, :owner, now(), now())",
+        "VALUES (:scene, 'm0119', 'HOME', '{}'::jsonb, :owner, now(), now())",
         {"scene": scene_id, "owner": owner_party_id},
     )
     return scene_id
@@ -309,7 +309,7 @@ async def test_blockedCheck_systemTemplate_rejected(engine: AsyncEngine) -> None
                 text(
                     "INSERT INTO scene_templates (id, name, category, layout, blocked_at, "
                     "created_at, updated_at) "
-                    "VALUES (gen_random_uuid(), 'm0119', 'BASIC', '{}'::jsonb, now(), "
+                    "VALUES (gen_random_uuid(), 'm0119', 'HOME', '{}'::jsonb, now(), "
                     "now(), now())"
                 )
             )

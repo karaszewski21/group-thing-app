@@ -10,7 +10,7 @@ function template(overrides: Partial<SceneTemplate> = {}): SceneTemplate {
   return {
     id: "t1",
     name: "Ognisko",
-    category: "BASIC",
+    category: "HOME",
     organizer_role: null,
     layout: defaultLayout(),
     background: null,

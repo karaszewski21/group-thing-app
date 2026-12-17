@@ -136,7 +136,7 @@ async def test_deleteVsGroupSave_twoSessions_noServerError(engine: AsyncEngine) 
             )
             group_ids = [keeping.id, assigning.id]
             scene = SceneTemplate(
-                name="Ścigana", category=SceneCategory.BASIC, layout=LAYOUT, owner_party_id=party_id
+                name="Ścigana", category=SceneCategory.HOME, layout=LAYOUT, owner_party_id=party_id
             )
             seed.add(scene)
             await seed.flush()

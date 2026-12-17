@@ -11,7 +11,7 @@ export function makeSeats(n: number): ScenePoint[] {
 export function makeScene(overrides: Partial<SceneResponse> & Pick<SceneResponse, "id" | "name">): SceneResponse {
   const seats = makeSeats(12);
   return {
-    category: "BASIC",
+    category: "HOME",
     organizer_role: null,
     layout: { total: seats.length, rest: 0, seat_size: 5, organizer: [80, 20], rest_point: [80, 190], seats },
     background: null,

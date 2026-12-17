@@ -81,7 +81,7 @@ async def create_template(db_session: AsyncSession, name: str, *, published: boo
     with a background so the resolved scene carries storage URLs."""
     template = SceneTemplate(
         name=name,
-        category=SceneCategory.BASIC,
+        category=SceneCategory.HOME,
         layout=_LAYOUT,
         background_media_key=f"scenes/{uuid.uuid4()}/background",
         is_published=published,
@@ -238,7 +238,7 @@ async def test_groupScene_ownScene_assignedAndRendered(
     group = await create_group(client, token, "Krąg Mojej Sceny")
     created = await client.post(
         "/api/scenes",
-        json={"name": "Moja scena", "category": "BASIC", "layout": _LAYOUT},
+        json={"name": "Moja scena", "category": "HOME", "layout": _LAYOUT},
         headers=auth(token),
     )
     assert created.status_code == 201, created.text

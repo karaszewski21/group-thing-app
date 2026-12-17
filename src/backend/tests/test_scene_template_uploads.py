@@ -88,7 +88,7 @@ async def test_uploadAvatar_winsOverBackground_deleteFallsBackToBackgroundWithFi
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     headers = await _admin(client, db_session, "scenes-avatar@example.com")
-    template = await _create(client, headers, "Klasa", "SCHOOL")
+    template = await _create(client, headers, "Klasa", "KIDS")
     background = await _upload(client, headers, template["id"], "background", _png(3))
     fit = {"zoom": 2.0, "x": -0.5, "y": 0.5}
     fitted = await _put(client, headers, background.json(), background_fit=fit)
@@ -125,7 +125,7 @@ async def test_upload_storageOff409_oversize400(
     from app.storage.service import get_storage
 
     headers = await _admin(client, db_session, "scenes-upload-errors@example.com")
-    template = await _create(client, headers, "Plac", "PUBLIC")
+    template = await _create(client, headers, "Plac", "NEIGHBOURS")
 
     too_large = await _upload(
         client, headers, template["id"], "background", b"\0" * (MAX_UPLOAD_BYTES + 1)

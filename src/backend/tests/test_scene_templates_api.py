@@ -51,7 +51,7 @@ LAYOUT: dict[str, Any] = {
 
 
 async def _create(
-    client: AsyncClient, headers: dict[str, str], name: str, category: str = "BASIC"
+    client: AsyncClient, headers: dict[str, str], name: str, category: str = "HOME"
 ) -> dict[str, Any]:
     response = await client.post(
         BASE, json={"name": name, "category": category, "layout": LAYOUT}, headers=headers
@@ -95,7 +95,7 @@ async def _user_scene(client: AsyncClient, db_session: AsyncSession, email: str)
     assert registered.status_code == 201, registered.text
     template = SceneTemplate(
         name="Cudza",
-        category=SceneCategory.BASIC,
+        category=SceneCategory.HOME,
         layout=LAYOUT,
         is_published=True,
         owner_party_id=uuid.UUID(registered.json()["party_id"]),
@@ -117,11 +117,11 @@ async def test_createTemplate_admin_returns201DraftAdminShape(
 ) -> None:
     headers = await _admin(client, db_session, "scenes-create@example.com")
 
-    created = await _create(client, headers, "  Ognisko  ", "TRIP")
+    created = await _create(client, headers, "  Ognisko  ", "NEIGHBOURS")
 
     assert set(created) == ADMIN_KEYS
     assert created["name"] == "Ognisko"
-    assert created["category"] == "TRIP"
+    assert created["category"] == "NEIGHBOURS"
     assert created["layout"] == LAYOUT
     assert (created["is_published"], created["dark"], created["sort_order"]) == (False, False, 0)
     assert created["background"] is None and created["avatar"] is None
@@ -135,11 +135,11 @@ async def test_listTemplates_admin_bareArrayInCategoryOrdinalOrderWithDefault(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:
     headers = await _admin(client, db_session, "scenes-list@example.com")
-    # Alphabetically PARTY < SPORT < TRIP; the ordinal order is SPORT, PARTY, TRIP.
-    trip = await _create(client, headers, "A wyjazd", "TRIP")
-    party_b = await _create(client, headers, "B impreza", "PARTY")
-    party_a = await _create(client, headers, "A impreza", "PARTY")
-    sport = await _create(client, headers, "Z boisko", "SPORT")
+    # Alphabetically KIDS < MARKET < SPORT; the ordinal order is MARKET, KIDS, SPORT.
+    trip = await _create(client, headers, "A wyjazd", "SPORT")
+    party_b = await _create(client, headers, "B impreza", "KIDS")
+    party_a = await _create(client, headers, "A impreza", "KIDS")
+    sport = await _create(client, headers, "Z boisko", "MARKET")
     published = await _put(client, headers, party_b, is_published=True)
     assert published.status_code == 200, published.text
     await _set_default(db_session, party_b["id"])
@@ -200,7 +200,7 @@ async def test_publicList_anonymous_onlyPublishedWithDefaultId(
 ) -> None:
     headers = await _admin(client, db_session, "scenes-public@example.com")
     draft = await _create(client, headers, "Szkic")
-    shown = await _create(client, headers, "Park", "PUBLIC")
+    shown = await _create(client, headers, "Park", "NEIGHBOURS")
     published = await _put(client, headers, shown, is_published=True)
     assert published.status_code == 200, published.text
 
