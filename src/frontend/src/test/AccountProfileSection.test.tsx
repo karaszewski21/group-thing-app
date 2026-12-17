@@ -38,15 +38,15 @@ describe("AccountProfileSection", () => {
     organization.data = null;
   });
 
-  it("without an Organization links the own profile and, in a card of its own, founding one", () => {
+  it("without an Organization shows only the card inviting to found one", () => {
     renderWithRoute(<AccountProfileSection />, { url: "/account" });
 
-    const section = screen.getByRole("region", { name: "Profil" });
-    expect(within(section).getByRole("link", { name: "Mój profil: Anna Nowak" })).toHaveAttribute("href", "/p-1");
-    const invite = within(section).getByRole("region", { name: "Prowadzisz zajęcia, klub albo grupę?" });
+    expect(screen.queryByRole("region", { name: "Profil" })).not.toBeInTheDocument();
+    const invite = screen.getByRole("region", { name: "Prowadzisz zajęcia, klub albo grupę?" });
     expect(within(invite).getByRole("link", { name: "Załóż organizację" })).toHaveAttribute("href", "/organization");
-    expect(within(section).queryByRole("button", { name: /Twoje imię i nazwisko/ })).not.toBeInTheDocument();
-    expect(within(section).queryByRole("link", { name: /Statystyki organizacji/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^Mój profil/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Twoje imię i nazwisko/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Statystyki organizacji/ })).not.toBeInTheDocument();
   });
 
   it("with an Organization shows its page, its statistics, its name and the person's name in one card, without Zmień design", () => {

@@ -3160,7 +3160,7 @@ describe("AppPage — redesigned navigation and pages", () => {
     expect(within(nav).getByRole("button", { name: "Start" })).toHaveAttribute("aria-current", "true");
   });
 
-  it("Konto without an organization leads with the own items and reservations, then links the profile and founding one under Profil", async () => {
+  it("Konto without an organization links the own profile on top, then the own items and reservations, then founding one", async () => {
     mockGuestDefaults();
     vi.mocked(reservationsApi.getMyReservations).mockResolvedValue([
       {
@@ -3182,10 +3182,10 @@ describe("AppPage — redesigned navigation and pages", () => {
     ]);
     renderPanel("/account");
 
-    const profile = await screen.findByRole("region", { name: "Profil" });
-    expect(within(profile).getByRole("link", { name: "Załóż organizację" })).toHaveAttribute("href", "/organization");
+    const invite = await screen.findByRole("region", { name: "Prowadzisz zajęcia, klub albo grupę?" });
+    expect(within(invite).getByRole("link", { name: "Załóż organizację" })).toHaveAttribute("href", "/organization");
     expect(await screen.findByRole("link", { name: /^Zarezerwowane\s*1/ })).toHaveAttribute("href", "/items/reserved");
-    expect(within(profile).getByRole("link", { name: "Mój profil: Jan Kowalski" })).toHaveAttribute("href", "/1");
+    expect(screen.getByRole("link", { name: "Mój profil: Jan Kowalski" })).toHaveAttribute("href", "/1");
     const rows = screen
       .getAllByRole("list")
       .flatMap((list) => within(list).queryAllByRole("link"))
@@ -3212,7 +3212,7 @@ describe("AppPage — redesigned navigation and pages", () => {
       ["🍪 Polityka cookies", "/cookies"],
     ]);
     expect(screen.queryByRole("link", { name: /Prywatność/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Wyloguj się" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Ustawienia" })).getByRole("button", { name: "Wyloguj się" })).toBeInTheDocument();
   });
 
   it("Konto with an organization shows its card with both names under Profil, Moje grupy and Moje terminy outside", async () => {

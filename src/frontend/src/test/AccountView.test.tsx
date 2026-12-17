@@ -96,7 +96,7 @@ describe("AccountView", () => {
   it("ends with the „Informacje” section under „Wyloguj się”", async () => {
     renderWithRoute(withQueryClient(<AccountView />), { url: "/account" });
 
-    const logout = screen.getByRole("button", { name: "Wyloguj się" });
+    const logout = within(screen.getByRole("region", { name: "Ustawienia" })).getByRole("button", { name: "Wyloguj się" });
     const info = screen.getByRole("region", { name: "Informacje" });
     expect(logout.compareDocumentPosition(info) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(info).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
@@ -106,6 +106,17 @@ describe("AccountView", () => {
       "/cookies",
     ]);
     expect(within(info).getByRole("button", { name: /^Ustawienia plików cookie/ })).toBeInTheDocument();
+    await screen.findByRole("link", { name: /^Moje punkty: 0 punktów/ });
+  });
+
+  it("has a second „Wyloguj się” for the wide layout, under the profile card and shown only there", async () => {
+    renderWithRoute(withQueryClient(<AccountView />), { url: "/account" });
+
+    const [wide, phone] = screen.getAllByRole("button", { name: "Wyloguj się" });
+    expect(wide).toHaveClass("hidden", "@4xl:flex");
+    expect(phone).toHaveClass("flex", "@4xl:hidden");
+    expect(screen.getByRole("link", { name: /^Mój profil/ }).compareDocumentPosition(wide)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(screen.getByRole("region", { name: "Ustawienia" })).getByRole("button", { name: "Wyloguj się" })).toBe(phone);
     await screen.findByRole("link", { name: /^Moje punkty: 0 punktów/ });
   });
 });

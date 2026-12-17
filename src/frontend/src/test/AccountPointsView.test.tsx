@@ -226,7 +226,7 @@ describe("AccountView points entry", () => {
     vi.mocked(plansApi.getMyPlan).mockResolvedValue(MY_PLAN);
   });
 
-  it("shows the points and reputation tiles above the menu, linking to /points", async () => {
+  it("shows the points and reputation tiles under the own profile link, linking to /points", async () => {
     renderWithRoute(withQueryClient(<AccountView />), { url: "/account" });
 
     const link = await screen.findByRole("link", { name: "Moje punkty: 130 punktów, 80 reputacji" });
@@ -234,7 +234,7 @@ describe("AccountView points entry", () => {
     expect(link).toHaveTextContent("80 reputacji");
     expect(link).toHaveAttribute("href", "/points");
     expect(link.compareDocumentPosition(screen.getByRole("link", { name: /^Mój profil/ }))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
+      Node.DOCUMENT_POSITION_PRECEDING,
     );
   });
 

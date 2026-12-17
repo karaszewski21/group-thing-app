@@ -20,7 +20,7 @@ export function AccountInfoSection() {
   }
 
   return (
-    <section aria-labelledby="konto-informacje" className="mt-6">
+    <section aria-labelledby="konto-informacje">
       <h2 id="konto-informacje" className={ACCOUNT_MAIN_SECTION_LABEL}>
         Informacje
       </h2>

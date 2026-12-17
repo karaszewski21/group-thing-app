@@ -36,7 +36,7 @@ describe("GuestAccountView", () => {
     renderWithRoute(<GuestAccountView />, { url: "/account" });
 
     expect(screen.getByRole("heading", { level: 1, name: "Konto" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Witaj w gooo!" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Witaj w Gooo!" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Zaloguj się" })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: "Załóż konto" })).toHaveAttribute("href", "/login?mode=register");
     expect(pointsApi.getMyPoints).not.toHaveBeenCalled();
