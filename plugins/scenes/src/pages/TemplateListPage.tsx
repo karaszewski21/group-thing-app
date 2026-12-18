@@ -6,6 +6,7 @@ import {
   seatCountLabel,
 } from "../../../../src/frontend/src/features/scenes/sceneLayout.ts";
 import { ApiError, MESSAGES, createTemplate, listTemplates, type SceneTemplate } from "../domain";
+import { DeleteTemplateDialog } from "../components/DeleteTemplateDialog";
 import { Stage } from "../components/Stage";
 
 type ListState = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; templates: SceneTemplate[] };
@@ -17,6 +18,7 @@ export function TemplateListPage() {
   const [state, setState] = useState<ListState>({ kind: "loading" });
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<SceneTemplate | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -28,6 +30,13 @@ export function TemplateListPage() {
       active = false;
     };
   }, []);
+
+  function removeDeleted(id: string) {
+    setState((current) =>
+      current.kind === "ready" ? { kind: "ready", templates: current.templates.filter((t) => t.id !== id) } : current,
+    );
+    setToDelete(null);
+  }
 
   async function create() {
     setCreating(true);
@@ -49,7 +58,7 @@ export function TemplateListPage() {
           ＋ Nowy szablon
         </button>
       </header>
-      <p className="hint">Kliknij szablon, żeby go edytować. Domyślną scenę wybiera się w Settings.</p>
+      <p className="hint">Kliknij szablon, żeby go edytować. Domyślną scenę wybiera się w Settings i nie można jej usunąć.</p>
       {createError && (
         <p role="alert" className="tc-error">
           {createError}
@@ -92,12 +101,29 @@ export function TemplateListPage() {
                         </span>
                       </span>
                     </Link>
+                    {!template.is_default && (
+                      <button
+                        type="button"
+                        className="tc-ghost-button tc-ghost-button--danger tile-delete"
+                        aria-label={`Usuń szablon ${template.name}`}
+                        onClick={() => setToDelete(template)}
+                      >
+                        Usuń
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
             </section>
           );
         })}
+      {toDelete && (
+        <DeleteTemplateDialog
+          template={toDelete}
+          onDeleted={() => removeDeleted(toDelete.id)}
+          onClose={() => setToDelete(null)}
+        />
+      )}
     </main>
   );
 }

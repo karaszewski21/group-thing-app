@@ -1,6 +1,7 @@
 import { ChakraProvider } from "@chakra-ui/react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ApiError } from "../api/client";
 import * as scenesApi from "../api/scenes";
 import type { AdminUserScenePage, AdminUserSceneResponse } from "../api/scenes";
 import { UserScenesPage } from "../features/admin/UserScenesPage";
@@ -10,6 +11,7 @@ import { createQueryWrapper } from "./queryClient";
 vi.mock("../api/scenes", () => ({
   getAdminUserScenes: vi.fn(),
   setUserSceneBlocked: vi.fn(),
+  deleteUserScene: vi.fn(),
   getMeetingAvatar: vi.fn(),
 }));
 
@@ -144,6 +146,26 @@ describe("UserScenesPage", () => {
         "Scena „Wieczór gier” (Piotr Nowak) nie jest nigdzie używana. Właściciel zobaczy ją jako zablokowaną i nie przypisze jej ponownie.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("Delete asks first, then deletes; a refusal stays in the dialog", async () => {
+    vi.mocked(scenesApi.deleteUserScene)
+      .mockRejectedValueOnce(new ApiError(404, "Not Found", { message: "Nie znaleziono sceny." }))
+      .mockResolvedValueOnce(undefined);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Usuń scenę Ognisko na plaży" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(/jest używana w 2 grupach i 1 terminie\..*Właściciel: Anna Kowalska\./)).toBeInTheDocument();
+    expect(scenesApi.deleteUserScene).not.toHaveBeenCalled();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Usuń" }));
+    expect(await within(dialog).findByText("Nie znaleziono sceny.")).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Usuń" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(scenesApi.deleteUserScene).toHaveBeenLastCalledWith(BEACH.id);
+    expect(scenesApi.getAdminUserScenes).toHaveBeenCalledTimes(2);
   });
 
   it("Unblock applies at once", async () => {

@@ -8,9 +8,9 @@ template row is locked, so the lock covers only the key swap. Lock order:
 the `app_settings` row first, then the template row (`FOR NO KEY UPDATE`,
 as it is an FK target of groups, terms and settings); an own-scene create
 locks the owner's party row (`FOR NO KEY UPDATE`, the cap mutex) and then
-only reads the caller's plan limit. An own-scene delete locks the referencing groups,
-then the referencing terms (each `FOR NO KEY UPDATE` in id order), then the
-template `FOR UPDATE`, so the foreign keys' `SET NULL` never waits on a row
+only reads the caller's plan limit. A delete (own scene or admin) locks the
+referencing groups, then the referencing terms (each `FOR NO KEY UPDATE` in
+id order), then the template `FOR UPDATE`, so the foreign keys' `SET NULL` never waits on a row
 a group or term save holds while it waits for the template. A blocked scene
 is read-only for its owner (no save, upload or avatar clear) but can still
 be deleted."""
@@ -89,6 +89,13 @@ class SceneTemplateChangedException(BusinessConflictException):
 class DefaultSceneUnpublishException(BusinessConflictException):
     def __init__(self) -> None:
         super().__init__("To domyślna scena. Najpierw wybierz inną w ustawieniach.")
+
+
+class DefaultSceneDeleteException(BusinessConflictException):
+    def __init__(self) -> None:
+        super().__init__(
+            "To domyślna scena, nie można jej usunąć. Najpierw wybierz inną w ustawieniach."
+        )
 
 
 class SceneBlockedException(BusinessConflictException):
@@ -545,16 +552,20 @@ async def clear_my_avatar(
     return await get_my_scene(db, storage, template_id, party_id)
 
 
-async def delete_my_scene(db: AsyncSession, template_id: uuid.UUID, party_id: uuid.UUID) -> None:
-    """Deletes an own scene, blocked or not, in the module's lock order. Its
+async def _delete_scene(db: AsyncSession, template_id: uuid.UUID, scope: Scope) -> None:
+    """Deletes a scene, blocked or not, in the module's lock order. Its
     image files go to the outbox in one row, and the foreign keys' `ON
     DELETE SET NULL` detach every group and term using it, which then fall
-    back to the group's scene or the admin default."""
-    await _load(db, template_id, party_id)
+    back to the group's scene or the admin default. The default template
+    itself is refused; only a system template can be it."""
+    await _load(db, template_id, scope)
     async with mapped_transaction_conflicts(db):
+        if scope == SYSTEM and await settings_acl.lock_default_template_id(db) == template_id:
+            await db.rollback()
+            raise DefaultSceneDeleteException()
         await groups_acl.lock_referencing_groups(db, template_id)
         await groups_acl.lock_referencing_terms(db, template_id)
-        template = await _lock(db, template_id, party_id, key_share=False)
+        template = await _lock(db, template_id, scope, key_share=False)
         keys = [
             key
             for prefix in (template.background_media_key, template.avatar_media_key)
@@ -565,6 +576,19 @@ async def delete_my_scene(db: AsyncSession, template_id: uuid.UUID, party_id: uu
             await outbox_service.append(db, event_type=OBJECTS_DELETE, payload={"keys": keys})
         await db.delete(template)
         await db.commit()
+
+
+async def delete_my_scene(db: AsyncSession, template_id: uuid.UUID, party_id: uuid.UUID) -> None:
+    await _delete_scene(db, template_id, party_id)
+
+
+async def delete_template(db: AsyncSession, template_id: uuid.UUID) -> None:
+    await _delete_scene(db, template_id, SYSTEM)
+
+
+async def delete_user_scene(db: AsyncSession, template_id: uuid.UUID) -> None:
+    """The admin's delete of any user's scene."""
+    await _delete_scene(db, template_id, USER)
 
 
 def _with_usage(

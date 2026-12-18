@@ -113,6 +113,11 @@ export function getAdminUserScenes(blocked: boolean | null, page: number): Promi
   return api.get(`/admin/user-scenes?${query}`);
 }
 
+/** Deletes any user's scene; groups and terms using it fall back to their group or default scene. */
+export function deleteUserScene(id: string): Promise<void> {
+  return api.delete(`/admin/user-scenes/${encodeURIComponent(id)}`);
+}
+
 export function setUserSceneBlocked(id: string, blocked: boolean): Promise<AdminUserSceneResponse> {
   return api.put(`/admin/user-scenes/${encodeURIComponent(id)}/blocked`, { blocked });
 }

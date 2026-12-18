@@ -8,6 +8,7 @@ export const MESSAGES = {
   ownLoadFailed: "Nie udało się wczytać sceny.",
   conflict: "Ktoś inny zmienił tę scenę.",
   templateCreateFailed: "Nie udało się utworzyć szablonu.",
+  templateDeleteFailed: "Nie udało się usunąć szablonu.",
   createFailed: "Nie udało się utworzyć sceny.",
   blocked: "Ta scena jest zablokowana przez administratora.",
   saveFailed: "Nie udało się zapisać",
@@ -151,6 +152,11 @@ export function createTemplate(name: string, category: SceneCategory, layout: Sc
 
 export function getTemplate(id: string): Promise<SceneTemplate> {
   return templateRequest(() => getSDK().hostApp.fetch(templateUrl(id)), 200, MESSAGES.templateLoadFailed);
+}
+
+/** Groups and terms using it fall back to their group or default scene; the default template is a 409. */
+export async function deleteTemplate(id: string): Promise<void> {
+  await request(() => getSDK().hostApp.fetch(templateUrl(id), { method: "DELETE" }), 204, MESSAGES.templateDeleteFailed);
 }
 
 /** The fields both PUTs replace, trimmed; a blank role is none. */

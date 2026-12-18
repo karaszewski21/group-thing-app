@@ -1,4 +1,4 @@
-import { Badge, Box, Button, Table, Text } from "@chakra-ui/react";
+import { Badge, Box, Button, Flex, Table, Text } from "@chakra-ui/react";
 import { useState } from "react";
 import { PAGE_SIZE } from "../../api/pagination";
 import type { AdminUserSceneResponse, SceneUsage } from "../../api/scenes";
@@ -12,6 +12,7 @@ import { pluralPl } from "../../utils/plural";
 import { AdminFilterChips } from "./AdminFilterChips";
 import { AdminPageHeader } from "./AdminPageHeader";
 import { SceneAvatar } from "../scenes/SceneAvatar";
+import { deleteConfirmBody } from "../scenes/sceneUsage";
 
 type Filter = "all" | "active" | "blocked";
 
@@ -39,15 +40,19 @@ function blockMessage(scene: AdminUserSceneResponse) {
 }
 
 /** ADMIN-only: every user-created scene, newest first, filterable by status,
- * with Zablokuj (after a confirm naming the owner and usage) and Odblokuj. */
+ * with Zablokuj (after a confirm naming the owner and usage), Odblokuj and
+ * Usuń (after a confirm naming the usage). */
 export function UserScenesPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [page, setPage] = useState(1);
   const blocked = FILTERS.find((f) => f.key === filter)?.blocked ?? null;
-  const { data, loading, error, setBlocked } = useAdminUserScenes(blocked, page);
+  const { data, loading, error, setBlocked, remove } = useAdminUserScenes(blocked, page);
   const [toBlock, setToBlock] = useState<AdminUserSceneResponse | null>(null);
   const [blocking, setBlocking] = useState(false);
   const [blockError, setBlockError] = useState<string | null>(null);
+  const [toDelete, setToDelete] = useState<AdminUserSceneResponse | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -68,6 +73,28 @@ export function UserScenesPage() {
       setBlockError(err instanceof Error ? err.message : String(err));
     } finally {
       setBlocking(false);
+    }
+  }
+
+  function openDelete(scene: AdminUserSceneResponse) {
+    setDeleteError(null);
+    setActionError(null);
+    setToDelete(scene);
+  }
+
+  async function confirmDelete() {
+    if (toDelete === null) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await remove(toDelete.id);
+      setToDelete(null);
+      // The last scene of a later page is gone: that page no longer exists.
+      if (data.items.length === 1 && page > 1) setPage(page - 1);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -155,20 +182,31 @@ export function UserScenesPage() {
                   <Badge colorPalette={scene.blocked ? "red" : "green"}>{scene.blocked ? "Zablokowana" : "Aktywna"}</Badge>
                 </Table.Cell>
                 <Table.Cell>
-                  {scene.blocked ? (
+                  <Flex gap="8px">
+                    {scene.blocked ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        loading={unblockingId === scene.id}
+                        onClick={() => void unblock(scene)}
+                      >
+                        Odblokuj
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="outline" colorPalette="red" onClick={() => openBlock(scene)}>
+                        Zablokuj
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
-                      loading={unblockingId === scene.id}
-                      onClick={() => void unblock(scene)}
+                      colorPalette="red"
+                      aria-label={`Usuń scenę ${scene.name}`}
+                      onClick={() => openDelete(scene)}
                     >
-                      Odblokuj
+                      Usuń
                     </Button>
-                  ) : (
-                    <Button size="sm" variant="outline" colorPalette="red" onClick={() => openBlock(scene)}>
-                      Zablokuj
-                    </Button>
-                  )}
+                  </Flex>
                 </Table.Cell>
               </Table.Row>
             );
@@ -185,6 +223,15 @@ export function UserScenesPage() {
         confirmLabel="Zablokuj"
         loading={blocking}
         error={blockError}
+      />
+      <ConfirmDialog
+        open={toDelete !== null}
+        onClose={() => setToDelete(null)}
+        onConfirm={() => void confirmDelete()}
+        title="Usunąć scenę?"
+        message={toDelete ? `${deleteConfirmBody(toDelete.name, toDelete.usage)} Właściciel: ${toDelete.owner_name}.` : ""}
+        loading={deleting}
+        error={deleteError}
       />
     </Box>
   );

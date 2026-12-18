@@ -1,5 +1,6 @@
 """Scene routes, mounted by `app.main`: the ADMIN template editor API
-(matrix row 84), the ADMIN user-scene list with its block switch (row 85),
+(matrix row 84), the ADMIN user-scene list with its block switch and delete
+(row 85),
 the public list of published templates (the
 `/api/public/` GET row) and the caller's own scenes (rows 86-87, login
 only; the owner always comes from the principal)."""
@@ -80,6 +81,13 @@ async def update_template(
     return await service.update_template(db, storage, template_id, body)
 
 
+@admin_router.delete("/{template_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_template(
+    template_id: uuid.UUID, db: DbSession, _principal: AdminPrincipal
+) -> None:
+    await service.delete_template(db, template_id)
+
+
 @admin_router.post("/{template_id}/background", response_model=SceneTemplateAdminResponse)
 async def set_background(
     template_id: uuid.UUID,
@@ -135,6 +143,11 @@ async def set_user_scene_blocked(
     _principal: AdminPrincipal,
 ) -> AdminUserSceneResponse:
     return await service.set_user_scene_blocked(db, storage, scene_id, body.blocked)
+
+
+@admin_user_router.delete("/{scene_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_user_scene(scene_id: uuid.UUID, db: DbSession, _principal: AdminPrincipal) -> None:
+    await service.delete_user_scene(db, scene_id)
 
 
 @public_router.get("/api/public/scene-templates", response_model=SceneTemplateListResponse)

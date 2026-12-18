@@ -167,6 +167,38 @@ h3 {
   color: #555555;
 }
 
+.tile-delete {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.confirm {
+  width: min(360px, calc(100vw - 32px));
+  border: 0;
+  border-radius: 20px;
+  padding: 20px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+.confirm::backdrop {
+  background: rgb(30 46 39 / 45%);
+}
+
+.confirm h2 {
+  font-size: 18px;
+}
+
+.confirm p {
+  font-size: 14px;
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 /* Edit page */
 .edit {
   display: flex;

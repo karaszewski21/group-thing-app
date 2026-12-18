@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { useCallback } from "react";
 import { extractProblemMessage } from "../api/problem";
 import {
+  deleteUserScene,
   getAdminUserScenes,
   setUserSceneBlocked,
   type AdminUserScenePage,
@@ -24,11 +25,13 @@ interface UseAdminUserScenesResult {
   refetch: () => Promise<void>;
   /** Blocks or unblocks a user scene; rejects with the server's message. */
   setBlocked: (id: string, blocked: boolean) => Promise<AdminUserSceneResponse>;
+  /** Deletes a user scene; rejects with the server's message. */
+  remove: (id: string) => Promise<void>;
 }
 
 /** One page of user scenes, newest first; `blocked` null means all. The
- * previous page stays shown while the next one loads. A block change
- * refreshes every filter and page, since the scene moves between them. */
+ * previous page stays shown while the next one loads. A block change or a
+ * delete refreshes every filter and page, since the scene moves between them. */
 export function useAdminUserScenes(blocked: boolean | null, page: number): UseAdminUserScenesResult {
   const queryClient = useQueryClient();
   const query = useQuery({
@@ -56,11 +59,24 @@ export function useAdminUserScenes(blocked: boolean | null, page: number): UseAd
     [queryClient],
   );
 
+  const remove = useCallback(
+    async (id: string) => {
+      try {
+        await deleteUserScene(id);
+      } catch (err) {
+        throw new Error(extractProblemMessage(err));
+      }
+      await queryClient.invalidateQueries({ queryKey: [ADMIN_USER_SCENES_KEY] });
+    },
+    [queryClient],
+  );
+
   return {
     data: query.data ?? NO_PAGE,
     loading: query.isPending,
     error: query.error ? extractProblemMessage(query.error) : null,
     refetch,
     setBlocked,
+    remove,
   };
 }
