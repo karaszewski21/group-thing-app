@@ -51,7 +51,7 @@ export function EventPage({ eventId, children }: { eventId: string; children: Re
 
   switch (view.kind) {
     case "loading":
-      return <TermPageSkeleton />;
+      return <TermPageSkeleton hero="banner" />;
     case "redirect":
       return <Navigate to={view.to} replace />;
     case "notFound":
