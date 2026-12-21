@@ -35,14 +35,10 @@ export function HomeView() {
   // Dismissed flags are per account (`hintKey`): a browser shared by several
   // accounts never hides a new account's hints because another dismissed them.
   //  - "Załóż grupę": no led group yet
-  //  - "Stwórz wizytówkę": groups but no Organization
   //  - "Dopracuj stronę organizacji": groups and an Organization
   //  - "Dodaj swój pierwszy termin": groups but no term
   const [hintCreateGroupDismissed, dismissCreateGroupHint] = useDismissibleHint(
     hintKey("hint_create_group_dismissed", username),
-  );
-  const [hintCreateOrgDismissed, dismissCreateOrgHint] = useDismissibleHint(
-    hintKey("hint_create_org_dismissed", username),
   );
   const [hintOrgFirstTermDismissed, dismissOrgFirstTermHint] = useDismissibleHint(
     hintKey("hint_org_first_term_dismissed", username),
@@ -105,17 +101,6 @@ export function HomeView() {
             ctaLabel="Zacznijmy →"
             ctaTo={viewPath("groups/new")}
             onDismiss={dismissCreateGroupHint}
-          />
-        )}
-
-        {hasGroups && organizationSlug === null && !hintCreateOrgDismissed && (
-          <HintCard
-            icon={<BuildingIcon c="currentColor" />}
-            title="Stwórz wizytówkę"
-            description="Publiczna strona z własnym adresem dla Twoich grup."
-            ctaLabel="Przejdź →"
-            ctaTo="/organization"
-            onDismiss={dismissCreateOrgHint}
           />
         )}
 

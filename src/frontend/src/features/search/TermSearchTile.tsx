@@ -30,12 +30,17 @@ export function TileLink({
   );
 }
 
+/** The corner badges' shared look: smaller on a phone, where two tiles sit
+ * side by side and the date and the points share a narrow row. */
+const BADGE_CLASS =
+  "absolute top-2 z-3 rounded-lg px-1.5 py-0.5 text-[10px] font-extrabold whitespace-nowrap text-ink md:top-2.5 md:rounded-[10px] md:px-2 md:py-1 md:text-[11px]";
+
 /** The white „SOB 30 LIS” chip; decorative, the tile reads the date out in a hidden line. */
 export function DateChip({ startsAt }: { startsAt: string }) {
   return (
     <span
       aria-hidden="true"
-      className="absolute top-2.5 left-2.5 z-3 rounded-[10px] bg-paper px-2 py-1 text-[11px] font-extrabold tracking-[.02em] text-ink uppercase"
+      className={`${BADGE_CLASS} left-2 bg-paper tracking-[.02em] uppercase md:left-2.5`}
     >
       {dayjs(startsAt).format("ddd D MMM")}
     </span>
@@ -133,7 +138,7 @@ export function TermTile({ href, title, subtitle, startsAt, place, attendancePoi
       </SceneTileBody>
       <DateChip startsAt={startsAt} />
       {attendancePoints > 0 && (
-        <span className="absolute top-2.5 right-2.5 z-3 rounded-[10px] bg-orange px-2 py-1 text-[11px] font-extrabold text-ink">
+        <span className={`${BADGE_CLASS} right-2 bg-orange md:right-2.5`}>
           +{attendancePoints} pkt<span className="sr-only"> za obecność</span>
         </span>
       )}

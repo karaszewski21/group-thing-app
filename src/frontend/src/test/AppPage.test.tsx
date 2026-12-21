@@ -834,23 +834,14 @@ describe("AppPage — dismissible home hints", () => {
     expect(await screen.findByText("Załóż grupę")).toBeInTheDocument();
   });
 
-  it('a leader without an Organization and without terms sees "Stwórz wizytówkę" then "Dodaj swój pierwszy termin", dismissed on their own keys', async () => {
+  it('a leader without an Organization and without terms sees only "Dodaj swój pierwszy termin", dismissed on its own key', async () => {
     mockOrganizerDefaults();
     renderPanel();
 
-    await screen.findByText("Stwórz wizytówkę");
-    expect(screen.getByText("Publiczna strona z własnym adresem dla Twoich grup.")).toBeInTheDocument();
+    await screen.findByText("Dodaj swój pierwszy termin");
+    expect(screen.queryByText("Stwórz wizytówkę")).not.toBeInTheDocument();
     expect(screen.queryByText("Załóż grupę")).not.toBeInTheDocument();
     expect(screen.queryByText("Dopracuj stronę organizacji")).not.toBeInTheDocument();
-    const html = document.body.innerHTML;
-    expect(html.indexOf("Stwórz wizytówkę")).toBeLessThan(html.indexOf("Dodaj swój pierwszy termin"));
-    expect(screen.getByRole("link", { name: "Przejdź →" })).toHaveAttribute("href", "/organization");
-
-    fireEvent.click(screen.getByRole("button", { name: "Zamknij: Stwórz wizytówkę" }));
-    expect(screen.queryByText("Stwórz wizytówkę")).not.toBeInTheDocument();
-    expect(screen.getByText("Dodaj swój pierwszy termin")).toBeInTheDocument();
-    expect(localStorage.getItem("hint_create_org_dismissed:guest")).toBe("1");
-    expect(localStorage.getItem("hint_org_first_term_dismissed:guest")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Zamknij: Dodaj swój pierwszy termin" }));
     expect(screen.queryByText("Dodaj swój pierwszy termin")).not.toBeInTheDocument();
@@ -863,7 +854,9 @@ describe("AppPage — dismissible home hints", () => {
     vi.mocked(groupsApi.getGroup).mockResolvedValue({ ...mockGroup, term_count: 1 });
     renderPanel();
 
-    await screen.findByText("Stwórz wizytówkę");
+    await screen.findByRole("heading", { level: 2, name: "Ostatnio dodane" });
+    await waitFor(() => expect(screen.queryByText("Ustal pierwsze spotkanie w swojej grupie.")).not.toBeInTheDocument());
+    expect(screen.queryByText("Załóż grupę")).not.toBeInTheDocument();
     expect(screen.queryByText("Ustal pierwsze spotkanie w swojej grupie.")).not.toBeInTheDocument();
   });
 
@@ -933,8 +926,6 @@ describe("AppPage — dismissible home hints", () => {
     await waitFor(() =>
       expect(screen.queryByText("Ustal pierwsze spotkanie w swojej grupie.")).not.toBeInTheDocument(),
     );
-    // the "Stwórz wizytówkę" hint is a separate, still-undismissed card — unaffected.
-    expect(screen.getByText("Stwórz wizytówkę")).toBeInTheDocument();
   });
 });
 

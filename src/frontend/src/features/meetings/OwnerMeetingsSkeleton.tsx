@@ -18,7 +18,7 @@ const FILTER_WIDTHS = ["w-24", "w-40", "w-32"];
 function MeetingTileSkeleton() {
   return (
     <div className="relative aspect-[4/5] overflow-hidden rounded-[18px] border border-line bg-line/60">
-      <Skeleton className="absolute top-2.5 left-2.5 h-6 w-20 rounded-[10px]" tone="paper" />
+      <Skeleton className="absolute top-2 left-2 h-5 w-16 rounded-lg md:top-2.5 md:left-2.5 md:h-6 md:w-20 md:rounded-[10px]" tone="paper" />
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1.5 p-3">
         <Skeleton className="h-2.5 w-16 rounded-md" tone="paper" />
         <Skeleton className="h-4 w-[85%] rounded-md" tone="paper" />

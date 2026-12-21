@@ -33,7 +33,7 @@ function MeetingTileSkeleton({ index }: { index: number }) {
   return (
     <div className="relative aspect-[4/5] overflow-hidden rounded-[18px] border border-line">
       <Skeleton className="absolute inset-0 rounded-none" />
-      <span className="absolute top-2.5 left-2.5 h-6 w-16 rounded-[10px] bg-paper/70" />
+      <span className="absolute top-2 left-2 h-5 w-16 rounded-lg bg-paper/70 md:top-2.5 md:left-2.5 md:h-6 md:rounded-[10px]" />
       <div className="absolute inset-x-3 bottom-3 flex flex-col gap-2">
         <Skeleton tone="paper" className="h-2.5 w-16 rounded-md" />
         <Skeleton tone="paper" className={`h-4 rounded-md ${TITLE_WIDTHS[index % TITLE_WIDTHS.length]}`} />

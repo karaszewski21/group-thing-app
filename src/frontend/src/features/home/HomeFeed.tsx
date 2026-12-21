@@ -34,20 +34,9 @@ const NO_FILTERS: SearchFilters = {
   radius: null,
 };
 
-/** `short` is the one-line title of the logged-in home, where the place sits in a chip. */
-const COPY: Record<SearchMode, { recent: string; nearby: string; short: string; empty: string }> = {
-  items: {
-    recent: "Ostatnio dodane rzeczy",
-    nearby: "Rzeczy w pobliżu",
-    short: "Ostatnio dodane",
-    empty: "Nikt jeszcze nic nie dodał.",
-  },
-  events: {
-    recent: "Najbliższe spotkania",
-    short: "Spotkania",
-    nearby: "Spotkania w pobliżu",
-    empty: "Brak zaplanowanych spotkań i wydarzeń.",
-  },
+const COPY: Record<SearchMode, { title: string; empty: string }> = {
+  items: { title: "Ostatnio dodane", empty: "Nikt jeszcze nic nie dodał." },
+  events: { title: "Spotkania", empty: "Brak zaplanowanych spotkań i wydarzeń." },
 };
 
 const TOAST_MS = 6000;
@@ -60,7 +49,7 @@ const OFFER_CHIPS: { value: ExchangeMode | null; label: string }[] = [
 ];
 const CHIP = "flex min-h-10 flex-none items-center rounded-full px-3.5 text-[13.5px] font-extrabold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 
-/** The location card's state from the consent and the feed view. */
+/** The location control's state from the consent and the feed view. */
 function panelState(consent: LocationConsent, view: HomeFeedView): LocationPanelState {
   if (view.kind === "nearby") return { kind: "nearby", locality: view.locality };
   if (view.kind === "pending") return consent.kind === "checking" ? { kind: "checking" } : { kind: "locating" };
@@ -68,27 +57,17 @@ function panelState(consent: LocationConsent, view: HomeFeedView): LocationPanel
   return view.location === "turnOn" ? { kind: "off" } : { kind: "unavailable" };
 }
 
-/** The home page's location card, „Ostatnio oglądane” and two sections, the
- * same for a guest and a logged-in visitor: items (the newest first) and
- * meetings (terms and events, the soonest first), each with „Pokaż więcej”. With the visitor's
- * consent both list what lies around their locality, within the radius
- * picked in the card (`useHomeRadius`); without it, or when nothing is near,
- * the newest and soonest from everywhere. Turning the location off shows a
- * short „Cofnij” notice. `top` places the card (the landing page puts it
- * beside its hero); without it the card leads the feed. `panel` (the
- * logged-in home) drops the card: the recently viewed and the items lead the page, with
- * the location as a chip beside offer-type chips, and `afterItems` sits
- * between the two sections. The grids follow the feed's own width, so the
- * narrow panel column keeps two columns. */
-export function HomeFeed({
-  top,
-  panel = false,
-  afterItems,
-}: {
-  top?: (location: ReactNode) => ReactNode;
-  panel?: boolean;
-  afterItems?: ReactNode;
-}) {
+/** The home page's feed: „Ostatnio oglądane” and two sections, items (the
+ * newest first) and meetings (terms and events, the soonest first), each with
+ * „Pokaż więcej”. With the visitor's consent both list what lies around their
+ * locality, within the picked radius (`useHomeRadius`); without it, or when
+ * nothing is near, the newest and soonest from everywhere. Turning the
+ * location off shows a short „Cofnij” notice. A guest gets the location as a
+ * low bar above the items. `panel` (the logged-in home) has it as a chip
+ * beside offer-type chips instead, and `afterItems` sits between the two
+ * sections. The grids follow the feed's own width, so the narrow panel column
+ * keeps two columns. */
+export function HomeFeed({ panel = false, afterItems }: { panel?: boolean; afterItems?: ReactNode }) {
   const { consent, turnOn, turnOff } = useLocationConsent();
   const nearest = useNearestLocality(consent.kind === "located" ? consent.point : null);
   const view = resolveHomeFeedView(consent, nearest);
@@ -119,26 +98,15 @@ export function HomeFeed({
     onTurnOn: switchOn,
     onTurnOff: switchOff,
   };
-  const location = (
-    <LocationPanel
-      state={panelState(consent, view)}
-      radius={radius}
-      onRadiusChange={setRadius}
-      onTurnOn={switchOn}
-      onTurnOff={switchOff}
-    />
-  );
-
   return (
     <div className="@container flex flex-col gap-9 md:gap-12">
-      {panel ? null : top ? top(location) : location}
       <RecentlyViewedSection />
+      {!panel && <LocationPanel {...locationProps} />}
       <HomeFeedSection
         mode="items"
         feed={view}
         radius={radius}
         offerType={offerType}
-        short={panel}
         toolbar={
           panel && (
             <div role="group" aria-label="Filtry" className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0">
@@ -162,7 +130,7 @@ export function HomeFeed({
         }
       />
       {afterItems}
-      <HomeFeedSection mode="events" feed={view} radius={radius} short={panel} />
+      <HomeFeedSection mode="events" feed={view} radius={radius} />
       {offNotice && (
         <div
           role="status"
@@ -202,15 +170,12 @@ function HomeFeedSection({
   feed,
   radius,
   offerType = null,
-  short = false,
   toolbar,
 }: {
   mode: SearchMode;
   feed: HomeFeedView;
   radius: number | null;
   offerType?: ExchangeMode | null;
-  /** One-line title and a short „Wszystkie →” link (the logged-in home). */
-  short?: boolean;
   toolbar?: ReactNode;
 }) {
   const { token, username } = useAuth();
@@ -233,7 +198,6 @@ function HomeFeedSection({
   const { hasNextPage, fetchingNextPage, nextPageError, fetchNextPage } = shown;
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
 
-  const copy = COPY[mode];
   const showsNearby = section.kind === "results" ? section.source === "nearby" : locality !== null;
   const headingId = `home-${mode}`;
 
@@ -241,16 +205,10 @@ function HomeFeedSection({
     <section aria-labelledby={headingId} aria-busy={section.kind === "loading"}>
       <div className="mb-1 flex items-baseline justify-between gap-2.5">
         <h2 id={headingId} className={SECTION_TITLE}>
-          {short ? copy.short : showsNearby ? copy.nearby : copy.recent}
+          {COPY[mode].title}
         </h2>
         <Link to={searchPath(mode, showsNearby ? (locality?.id ?? null) : null, radius, offerType)} className={SECTION_LINK}>
-          {short ? (
-            <>
-              Wszystkie <span aria-hidden="true">→</span>
-            </>
-          ) : (
-            "Zobacz wszystkie"
-          )}
+          Wszystkie <span aria-hidden="true">→</span>
         </Link>
       </div>
       {toolbar && <div className="mt-2.5 mb-1">{toolbar}</div>}

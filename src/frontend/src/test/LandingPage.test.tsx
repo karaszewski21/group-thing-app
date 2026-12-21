@@ -94,11 +94,11 @@ describe("LandingPage", () => {
 
     expect(screen.getByRole("link", { name: "Załóż konto" })).toHaveAttribute("href", "/login?mode=register");
     expect(screen.getByRole("link", { name: "Mam już konto" })).toHaveAttribute("href", "/login");
-    expect(await screen.findByRole("heading", { name: "Ostatnio dodane rzeczy" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Najbliższe spotkania" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Ostatnio dodane" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Spotkania" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Rowerek" })).toHaveAttribute("href", "/ania/product/it-1");
     expect(await screen.findByText("Kiermasz")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Pokazać, co jest blisko Ciebie?" })).toBeInTheDocument();
+    expect(screen.getByText("Pokazać, co jest blisko?")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Pokaż więcej" }));
 
@@ -119,8 +119,8 @@ describe("LandingPage", () => {
     renderLanding();
     fireEvent.click(await screen.findByRole("button", { name: "Włącz lokalizację" }));
 
-    expect(await screen.findByRole("heading", { name: "Rzeczy w pobliżu" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Fotelik" })).toBeInTheDocument();
+    expect(screen.getByText(`${KETY.name} i do 25 km dookoła`)).toBeInTheDocument();
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
     // Rounded to about 1 km before it leaves the browser.
     expect(localitiesApi.getNearestLocality).toHaveBeenCalledWith(49.88, 19.22);
@@ -148,7 +148,6 @@ describe("LandingPage", () => {
     renderLanding();
 
     expect(await screen.findByRole("link", { name: "Fotelik" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Spotkania w pobliżu" })).toBeInTheDocument();
     expect(await screen.findByText("Spacer")).toBeInTheDocument();
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Włącz lokalizację" })).not.toBeInTheDocument();
@@ -165,7 +164,8 @@ describe("LandingPage", () => {
     });
 
     const first = renderLanding();
-    const radii = await screen.findByRole("group", { name: "Odległość" });
+    fireEvent.click(await screen.findByRole("button", { name: `${KETY.name} · do 25 km` }));
+    const radii = screen.getByRole("group", { name: "Odległość" });
     expect(within(radii).getAllByRole("button").map((chip) => chip.textContent)).toEqual([
       "Tylko tu",
       "+5 km",
@@ -184,14 +184,14 @@ describe("LandingPage", () => {
         4,
       ),
     );
-    expect(screen.getAllByRole("link", { name: "Zobacz wszystkie" })[0]).toHaveAttribute(
+    expect(screen.getAllByRole("link", { name: "Wszystkie" })[0]).toHaveAttribute(
       "href",
       `/search?mode=items&locality=${KETY.id}&radius=5`,
     );
     first.unmount();
 
     renderLanding();
-    expect(await screen.findByRole("button", { name: "+5 km" })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByRole("button", { name: `${KETY.name} · do 5 km` })).toBeInTheDocument();
   });
 
   it("remembers „Nie teraz” and keeps the newest, with a way to turn the location on", async () => {
@@ -272,8 +272,8 @@ describe("LandingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Wyłącz lokalizację" }));
 
     expect(await screen.findByRole("link", { name: "Rowerek" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Ostatnio dodane rzeczy" })).toBeInTheDocument();
-    expect(screen.queryByRole("group", { name: "Odległość" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ostatnio dodane" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: new RegExp(KETY.name) })).not.toBeInTheDocument();
     first.unmount();
 
     // Off wins over the browser's granted permission on the next visit.
@@ -290,7 +290,7 @@ describe("LandingPage", () => {
 });
 
 describe("LandingPageSkeleton", () => {
-  it("draws the hero, the location card and both sections in their grids while the page loads", () => {
+  it("draws the hero, the location bar and both sections in their grids while the page loads", () => {
     const { container } = renderWithRoute(<LandingPageSkeleton />, { url: "/" });
 
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
