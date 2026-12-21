@@ -115,7 +115,7 @@ afterEach(() => {
 });
 
 describe("ScenePicker — one list", () => {
-  it("one horizontal list with no section headings: first option, own scenes, system scenes; the create tile before it", async () => {
+  it("one horizontal list with no section headings: first option, own scenes, system scenes; „Utwórz” beside the title", async () => {
     vi.mocked(getSceneTemplates).mockResolvedValue(list("s-ognisko"));
     mine(PLAZA, GRY);
     renderPicker({ variant: "group" });
@@ -153,18 +153,30 @@ describe("ScenePicker — one list", () => {
     expect(checked()).toEqual([screen.getByRole("radio", { name: "Wieczór gier" })]);
     expect(stops()).toEqual([screen.getByRole("radio", { name: "Wieczór gier" })]);
 
-    // From the last own scene straight to the first system scene.
-    fireEvent.keyDown(screen.getByRole("radio", { name: "Wieczór gier" }), { key: "ArrowRight" });
+    // The scene picked when the form opens leads the row, the rest keep their order.
+    expect(screen.getAllByRole("radio").map((r) => r.getAttribute("aria-labelledby"))).toEqual([
+      "test-scene-u-gry-label",
+      "test-scene-none-label",
+      "test-scene-u-plaza-label",
+      "test-scene-s-boisko-label",
+      "test-scene-s-stol-label",
+      "test-scene-s-ognisko-label",
+    ]);
+
+    // From the last own scene straight to the first system scene; picking in the row does not reorder it.
+    fireEvent.click(screen.getByRole("radio", { name: "Ognisko na plaży" }));
+    fireEvent.keyDown(screen.getByRole("radio", { name: "Ognisko na plaży" }), { key: "ArrowRight" });
     expect(onChangeSpy).toHaveBeenLastCalledWith("s-boisko");
     expect(screen.getByRole("radio", { name: "Boisko piłkarskie" })).toHaveFocus();
     expect(stops()).toEqual([screen.getByRole("radio", { name: "Boisko piłkarskie" })]);
+    expect(screen.getAllByRole("radio")[0]).toBe(screen.getByRole("radio", { name: "Wieczór gier" }));
 
-    // Wrapping from the last system scene back to the first option.
+    // Wrapping from the last system scene back to the row's first tile.
     fireEvent.click(screen.getByRole("radio", { name: "Ognisko" }));
     fireEvent.keyDown(screen.getByRole("radio", { name: "Ognisko" }), { key: "ArrowRight" });
-    expect(onChangeSpy).toHaveBeenLastCalledWith(null);
-    expect(screen.getByRole("radio", { name: "Bez sceny" })).toHaveFocus();
-    expect(checked()).toEqual([screen.getByRole("radio", { name: "Bez sceny" })]);
+    expect(onChangeSpy).toHaveBeenLastCalledWith("u-gry");
+    expect(screen.getByRole("radio", { name: "Wieczór gier" })).toHaveFocus();
+    expect(checked()).toEqual([screen.getByRole("radio", { name: "Wieczór gier" })]);
   });
 
   it("Wszystkie sceny lists every scene by section and category, and Wybierz hands over the marked one", async () => {
@@ -203,8 +215,9 @@ describe("ScenePicker — one list", () => {
 
     expect(onChangeSpy).toHaveBeenLastCalledWith("s-ognisko");
     expect(screen.queryByRole("dialog")).toBeNull();
-    // The row scrolls to the picked tile, which may sit far to the right.
+    // The picked tile moves to the front of the row and is scrolled into view.
     await waitFor(() => expect(scrolled).toEqual(["Ognisko"]));
+    expect(screen.getAllByRole("radio")[0]).toBe(screen.getByRole("radio", { name: "Ognisko" }));
   });
 
   it("link points to /scenes/new and opens no dialog", async () => {
@@ -228,7 +241,7 @@ describe("ScenePicker — one list", () => {
 
     const own = await screen.findByRole("radiogroup", { name: "Scena spotkań" });
     const ania = within(own).getByRole("radio", { name: "Kuchnia u Ani" });
-    expect(within(own).getAllByRole("radio")[1]).toBe(ania);
+    expect(within(own).getAllByRole("radio")[0]).toBe(ania);
     expect(ania).toHaveAttribute("aria-checked", "true");
     expect(ania).toHaveTextContent("Scena innego organizatora");
     expect(ania).toHaveAccessibleDescription(
@@ -332,9 +345,10 @@ describe("ScenePicker — group variant", () => {
 
   it("moves and selects with the arrows, wrapping to the first option", async () => {
     vi.mocked(getSceneTemplates).mockResolvedValue(list(null));
-    renderPicker({ variant: "group", initial: "s-boisko" });
+    renderPicker({ variant: "group" });
 
     const boisko = await screen.findByRole("radio", { name: "Boisko piłkarskie" });
+    fireEvent.click(boisko);
     fireEvent.keyDown(boisko, { key: "ArrowRight" });
     const stol = screen.getByRole("radio", { name: "Stół biesiadny" });
     expect(onChangeSpy).toHaveBeenLastCalledWith("s-stol");

@@ -138,9 +138,11 @@ function savedOutsideLists(saved: SceneSource | null): { own: Option | null; sys
 
 /** The scene picker of the group edit form and the term forms: one radio
  * group in one horizontally scrolling row — the `null` option, the user's
- * own scenes, then the published system templates in category order — led
- * by the „＋ Utwórz własną scenę” tile, and „Wszystkie sceny” opening
- * `SceneChooserDialog` with every scene by category. Roving tabindex (the
+ * own scenes, then the published system templates in category order — with
+ * „＋ Utwórz” and „Wszystkie sceny” (opening `SceneChooserDialog` with every
+ * scene by category) beside the title. The scene picked when the form opens,
+ * or in the dialog, leads the row; a click in the row does not reorder it,
+ * so the tiles never jump under the pointer or the arrow keys. Roving tabindex (the
  * `LayoutTab` pattern: arrows move and select). The create link has no guard:
  * the forms' drafts live in AppDataContext and survive the trip. */
 export function ScenePicker({
@@ -153,6 +155,7 @@ export function ScenePicker({
   titlePrefix = null,
 }: ScenePickerProps) {
   const [choosing, setChoosing] = useState(false);
+  const [leadKey, setLeadKey] = useState(value ?? NULL_KEY);
   // The tile picked in the dialog, scrolled into the row once it is checked.
   const revealKey = useRef<string | null>(null);
   const templatesQuery = useSceneTemplates();
@@ -229,7 +232,9 @@ export function ScenePicker({
     ],
   }));
   const defaults = [first, ...(outside.own ? [outside.own] : [])];
-  const options = [...defaults, ...mine, ...byCategory.flatMap((c) => c.options)];
+  const listedOptions = [...defaults, ...mine, ...byCategory.flatMap((c) => c.options)];
+  const lead = listedOptions.find((option) => option.key === leadKey);
+  const options = lead ? [lead, ...listedOptions.filter((option) => option !== lead)] : listedOptions;
 
   const valueKey = value ?? NULL_KEY;
   const disabled = (option: Option) => option.unavailable && option.key !== valueKey;
@@ -331,33 +336,34 @@ export function ScenePicker({
   const note = options.find((option) => option.note !== null)?.note ?? null;
   return (
     <section aria-labelledby={titleId} className="flex flex-col">
-      <div className="flex items-center gap-2">
-        <h3 id={titleId} className="flex min-w-0 flex-1 items-center gap-2.5 font-serif text-[18px] font-extrabold text-ink">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <h3 id={titleId} className="mr-auto flex min-w-0 items-center gap-2.5 font-serif text-[18px] font-extrabold text-ink">
           {titlePrefix}
           {title}
         </h3>
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          onClick={() => setChoosing(true)}
-          className="min-h-9 flex-none rounded-full border-[1.5px] border-line bg-paper px-3 text-[13px] font-extrabold text-ink hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-        >
-          Wszystkie sceny <span aria-hidden="true">›</span>
-        </button>
+        <div className="flex flex-none gap-2">
+          <Link
+            to={SCENE_NEW_PATH}
+            className="flex min-h-9 items-center rounded-full border-[1.5px] border-dashed border-line-strong bg-cream px-3 text-[13px] font-extrabold text-primary-fg no-underline hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          >
+            <span aria-hidden="true" className="mr-1">＋</span>
+            Utwórz{" "}
+            <span className="sr-only">własną scenę</span>
+          </Link>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => setChoosing(true)}
+            className="min-h-9 rounded-full border-[1.5px] border-line bg-paper px-3 text-[13px] font-extrabold text-ink hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          >
+            Wszystkie sceny <span aria-hidden="true">›</span>
+          </button>
+        </div>
       </div>
       <p id={introId} className="mb-2 mt-1 text-[13px] text-ink-soft">
         {intro}
       </p>
-      <div className="-mx-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pt-1 pb-2">
-        <Link
-          to={SCENE_NEW_PATH}
-          className={`flex flex-none snap-start flex-col rounded-2xl border-2 border-dashed border-line-strong bg-cream p-1.5 text-left text-primary-fg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${TILE_WIDTH}`}
-        >
-          <span aria-hidden="true" className="flex aspect-[4/5] w-full items-center justify-center text-[34px]">
-            ＋
-          </span>
-          <span className="mt-1.5 text-[13px] font-extrabold">Utwórz własną scenę</span>
-        </Link>
+      <div className="-mx-1 overflow-x-auto px-1 pt-1 pb-2 snap-x snap-mandatory">
         <div role="radiogroup" aria-labelledby={titleId} aria-describedby={introId} className="flex gap-2.5">
           {options.map(renderOption)}
         </div>
@@ -378,6 +384,7 @@ export function ScenePicker({
           value={valueKey}
           onPick={(id) => {
             revealKey.current = id ?? NULL_KEY;
+            setLeadKey(id ?? NULL_KEY);
             onChange(id);
           }}
           onClose={() => setChoosing(false)}
