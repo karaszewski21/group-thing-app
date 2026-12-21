@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { getPublicOrganizationOnServer } from "../../../api/server";
-import { PublicOrganizationPage } from "../../../features/organization-public/PublicOrganizationPage";
-import { PartyProfilePage } from "../../../features/profile-public/PartyProfilePage";
-import { publicHostConfig } from "../../../lib/publicHostServer";
-import { organizationMetadata, withCanonical } from "../../../lib/publicMetadata";
-import { isPartyId } from "../../../routing/paths";
+import { getPublicOrganizationOnServer } from "../../../../api/server";
+import { PublicOrganizationPage } from "../../../../features/organization-public/PublicOrganizationPage";
+import { PartyProfilePage } from "../../../../features/profile-public/PartyProfilePage";
+import { publicHostConfig } from "../../../../lib/publicHostServer";
+import { organizationMetadata, withCanonical } from "../../../../lib/publicMetadata";
+import { isPartyId } from "../../../../routing/paths";
 
 type Props = { params: Promise<{ slug: string }> };
 

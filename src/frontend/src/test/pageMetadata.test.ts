@@ -7,7 +7,7 @@ import type { PublicOrganizationResponse } from "../api/organizations";
 import { generateMetadata as itemPageMetadata } from "../app/(public)/[slug]/product/[id]/page";
 import { generateMetadata as eventPageMetadata } from "../app/(public)/[slug]/event/[eventId]/page";
 import { generateMetadata as termPageMetadata } from "../app/(public)/[slug]/group/[groupId]/term/[termId]/page";
-import { generateMetadata as ownerPageMetadata } from "../app/(public)/[slug]/page";
+import { generateMetadata as ownerPageMetadata } from "../app/(public)/[slug]/(owner)/page";
 import { generateMetadata as groupsPageMetadata } from "../app/(public)/[slug]/groups/page";
 import { eventMetadata, itemMetadata, organizationMetadata, termMetadata, withCanonical } from "../lib/publicMetadata";
 import { DISABLED_PUBLIC_HOST, parsePublicHost } from "../routing/subdomains";

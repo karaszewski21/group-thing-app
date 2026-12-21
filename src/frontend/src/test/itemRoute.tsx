@@ -10,7 +10,7 @@ import OwnerMeetingsRouteNotFound from "../app/(public)/[slug]/meetings/not-foun
 import OwnerMeetingsRoutePage from "../app/(public)/[slug]/meetings/page";
 import OwnerRouteError from "../app/(public)/[slug]/error";
 import OwnerRouteNotFound from "../app/(public)/[slug]/not-found";
-import OwnerRoutePage from "../app/(public)/[slug]/page";
+import OwnerRoutePage from "../app/(public)/[slug]/(owner)/page";
 import GroupTermsRouteError from "../app/(public)/[slug]/group/[groupId]/terms/error";
 import GroupTermsRouteNotFound from "../app/(public)/[slug]/group/[groupId]/terms/not-found";
 import GroupTermsRoutePage from "../app/(public)/[slug]/group/[groupId]/terms/page";
