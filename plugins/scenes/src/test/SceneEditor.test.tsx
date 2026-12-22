@@ -149,23 +149,19 @@ describe("SceneEditor on the own-scene page", () => {
   it("steps the total, adds a seat from the rest, deletes the selected one from its bubble and undoes it", () => {
     render(<Harness initial={layout(THREE_SEATS, 1)} variant="own" />);
 
-    expect(screen.getByRole("heading", { name: "Miejsca" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Miejsca dla gości" })).toBeInTheDocument();
     expect(field("Ile osób może przyjść?")).toHaveValue("4");
     expect(screen.getByText("3 na zdjęciu")).toBeInTheDocument();
-    expect(screen.getByText(/kolejni goście trafią do kółka „\+1” w rogu/)).toBeInTheDocument();
+    expect(screen.getByText(/pozostali 1 w kółku „\+1” w rogu/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Ile osób może przyjść?: więcej" }));
     expect(current()).toMatchObject({ total: 5, rest: 2 });
 
-    fireEvent.click(screen.getByRole("button", { name: /Miejsce$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Kółko" }));
     expect(current()).toMatchObject({ total: 5, rest: 1 });
     expect(current().seats).toHaveLength(4);
 
     fireEvent.keyDown(seat(2), { key: "Enter" });
-    expect(screen.getByText("Miejsce 2 zaznaczone")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "W prawo" }));
-    expect(current().seats[1]).toEqual([82, 100]);
-
     const bubble = screen.getByRole("group", { name: "Miejsce 2" });
     fireEvent.click(within(bubble).getByRole("button", { name: "Usuń" }));
     expect(current().seats).toHaveLength(3);
@@ -175,25 +171,58 @@ describe("SceneEditor on the own-scene page", () => {
     expect(current().seats).toHaveLength(4);
   });
 
-  it("keeps „＋ Miejsce” blocked with a hint when every guest has a seat", () => {
+  it("says every guest has a seat and offers no „＋ Kółko” then", () => {
     render(<Harness initial={layout(THREE_SEATS)} variant="own" />);
 
-    const add = screen.getByRole("button", { name: /Miejsce$/ });
-    expect(add).toHaveAttribute("aria-disabled", "true");
-    expect(add).toHaveAccessibleDescription("Każdy gość ma miejsce na zdjęciu. Zwiększ liczbę osób, żeby dodać kolejne.");
-    fireEvent.click(add);
-    expect(current().seats).toHaveLength(3);
+    expect(screen.getByText(/Każdy ma swoje kółko na zdjęciu/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Kółko" })).not.toBeInTheDocument();
   });
 
-  it("sets the seats out evenly with „Ułóż równo” as one undo step", () => {
+  it("sets the seat size with Małe, Średnie and Duże", () => {
     render(<Harness initial={layout(THREE_SEATS)} variant="own" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Rzędy" }));
-    expect(new Set(current().seats.map((p) => p[1])).size).toBe(1);
-    expect(current().seats).toHaveLength(3);
+    const sizes = screen.getByRole("radiogroup", { name: "Wielkość kółek" });
+    expect(within(sizes).getByRole("radio", { name: "Średnie" })).toBeChecked();
+    expect(within(sizes).getByRole("radio", { name: "Duże" })).not.toBeChecked();
+    fireEvent.click(within(sizes).getByRole("radio", { name: "Małe" }));
+    expect(current().seat_size).toBe(4.5);
+    expect(within(sizes).getByRole("radio", { name: "Małe" })).toBeChecked();
+  });
 
+  it("marks the current „Ułożenie”: by hand, evenly as one undo step, and by hand again after a move", () => {
+    render(<Harness initial={layout(THREE_SEATS)} variant="own" />);
+    const tile = (name: string) => within(screen.getByRole("radiogroup", { name: "Ułożenie" })).getByRole("radio", { name });
+
+    expect(tile("Ręcznie")).toBeChecked();
+    expect(screen.getByText("3 osoby · ręcznie")).toBeInTheDocument();
+    fireEvent.click(tile("Rzędy"));
+    expect(new Set(current().seats.map((p) => p[1])).size).toBe(1);
+    expect(tile("Rzędy")).toBeChecked();
+    expect(screen.getByText("3 osoby · rzędy")).toBeInTheDocument();
+
+    fireEvent.keyDown(seat(1), { key: "ArrowDown" });
+    expect(tile("Ręcznie")).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Cofnij" }));
+    expect(tile("Rzędy")).toBeChecked();
+    fireEvent.click(tile("Ręcznie"));
+    expect(tile("Ręcznie")).toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Cofnij" }));
     expect(current().seats).toEqual(THREE_SEATS);
+  });
+
+  it("gives a new person a seat in the same arrangement up to 12 seats, then counts them in „+N”", () => {
+    render(<Harness initial={layout(THREE_SEATS)} variant="own" />);
+
+    expect(screen.queryByRole("button", { name: /^Punkt reszty/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Koło" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ile osób może przyjść?: więcej" }));
+    expect(current()).toMatchObject({ total: 4, rest: 0 });
+    expect(current().seats).toHaveLength(4);
+    expect(screen.getByRole("radio", { name: "Koło" })).toBeChecked();
+
+    fireEvent.change(field("Ile osób może przyjść?"), { target: { value: "15" } });
+    expect(current()).toMatchObject({ total: 15, rest: 3 });
+    expect(screen.getByRole("button", { name: /^Punkt reszty/ })).toHaveTextContent("+3");
   });
 
   it("shows the preview card instead of the editing controls and returns to editing", () => {
@@ -221,14 +250,17 @@ describe("SceneEditor on the own-scene page", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Zacznij od zdjęcia" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Zdjęcie miejsca spotkań" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Podgląd" })).not.toBeInTheDocument();
+    // The photo step names what makes a good photo instead of a second upload button.
+    expect(screen.getByText("JPG, PNG lub WebP, do 15 MB.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Dodaj zdjęcie")).not.toBeInTheDocument();
     const file = new File(["x"], "sala.jpg", { type: "image/jpeg" });
     fireEvent.change(screen.getByLabelText("Zrób lub wybierz zdjęcie"), { target: { files: [file] } });
     expect(onUpload).toHaveBeenCalledWith(file);
 
     fireEvent.click(screen.getByRole("button", { name: "Zacznij bez zdjęcia" }));
-    expect(screen.queryByRole("heading", { name: "Zacznij od zdjęcia" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Zdjęcie miejsca spotkań" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Podgląd" })).toBeInTheDocument();
   });
 });

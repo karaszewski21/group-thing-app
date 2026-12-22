@@ -106,6 +106,10 @@ interface StageProps {
   view: "edit" | "preview" | "thumb";
   /** Preview only: how many sample families have signed up. */
   savedCount?: number;
+  /** The caption under the organizer („gospodarz”); none when blank. */
+  organizerRole?: string;
+  /** Draws the rest handle as „+N”, and not at all for 0; without it the handle is a plain „+”. */
+  restCount?: number;
   selected?: HandleId | null;
   onSelect?: (id: HandleId | null) => void;
   onDragStart?: () => void;
@@ -119,7 +123,7 @@ interface StageProps {
 
 /** The 4:5 scene built from `sceneLayout.ts`: background, seats, organizer and rest point. */
 export function Stage(props: StageProps) {
-  const { layout, fit, background, dark, view, savedCount = 0, selected = null } = props;
+  const { layout, fit, background, dark, view, savedCount = 0, organizerRole = "", restCount, selected = null } = props;
   const handles = useRef(new Map<string, HTMLButtonElement>());
   const [natural, setNatural] = useState<NaturalSize | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -219,6 +223,17 @@ export function Stage(props: StageProps) {
     }
   }
 
+  // The caption goes above the star when a seat stands where it would be.
+  const [organizerX, organizerY] = layout.organizer;
+  const captionAbove =
+    organizerY > 24 &&
+    layout.seats.some(([x, y]) => Math.abs(x - organizerX) < 14 + layout.seat_size && y > organizerY && y - organizerY < 18 + layout.seat_size);
+  const roleCaption = organizerRole.trim() !== "" && (
+    <span className={`organizer-role${captionAbove ? " organizer-role--above" : ""}`} aria-hidden="true">
+      {organizerRole.trim()}
+    </span>
+  );
+
   function handle(id: HandleId, point: ScenePoint, text: string, variant: string) {
     const key = handleKey(id);
     const pressed = selected === id;
@@ -238,6 +253,7 @@ export function Stage(props: StageProps) {
         onKeyDown={(event) => onHandleKeyDown(event, id)}
       >
         <span aria-hidden="true">{text}</span>
+        {id === "organizer" && roleCaption}
       </button>
     );
   }
@@ -265,7 +281,7 @@ export function Stage(props: StageProps) {
         <>
           {handle("organizer", layout.organizer, "★", "organizer")}
           {layout.seats.map((point, index) => handle(index, point, String(index + 1), "seat"))}
-          {handle("rest", layout.rest_point, "+", "rest")}
+          {restCount !== 0 && handle("rest", layout.rest_point, `+${restCount ?? ""}`, "rest")}
         </>
       )}
 
@@ -296,7 +312,7 @@ export function Stage(props: StageProps) {
             </span>
           )}
           <span className="dot dot--organizer" style={at(layout.organizer, layout.seat_size)}>
-            ★
+            ★{roleCaption}
           </span>
         </>
       )}

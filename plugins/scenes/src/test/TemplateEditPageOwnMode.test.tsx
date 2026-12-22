@@ -45,36 +45,41 @@ function renderOwn() {
   );
 }
 
-const section = (name: string) => screen.getByRole("heading", { name }).closest("section")!;
+const step = (name: string) => screen.getByRole("region", { name });
+const stepHead = (name: string) => within(step(name)).getAllByRole("button")[0];
+const openStep = (name: string) => fireEvent.click(stepHead(name));
 
 describe("TemplateEditPage in own-scene mode", () => {
-  it("hides Kolejność, Opublikowany and the back link, shows the four sections and saves to /api/scenes/{id}", async () => {
+  it("hides Kolejność, Opublikowany and the back link, shows the three steps and saves to /api/scenes/{id}", async () => {
     const background = { url: "https://cdn/bg/w1600.webp", thumb_url: "https://cdn/bg/w400.webp" };
     fetchMock()
       .mockResolvedValueOnce(reply(200, ownScene({ background })))
       .mockResolvedValue(reply(200, ownScene({ background, dark: true, updated_at: "2026-12-01T10:00:01" })));
     renderOwn();
 
-    expect(await screen.findByRole("heading", { name: "Opis" })).toBeInTheDocument();
+    // With a background the editor opens on the seats.
+    expect(await screen.findByRole("region", { name: "Miejsca dla gości" })).toBeInTheDocument();
+    expect(stepHead("Miejsca dla gości")).toHaveAttribute("aria-expanded", "true");
+    expect(stepHead("Zdjęcie")).toHaveAttribute("aria-expanded", "false");
+    expect(stepHead("Nazwa i kafel")).toHaveTextContent("Ognisko na plaży · U kogoś w domu");
     expect(fetchMock()).toHaveBeenCalledWith(`/api/scenes/${SCENE_ID}`);
-    expect(screen.getByRole("heading", { name: "Miejsca" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Zdjęcie" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Kafel" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Sceny/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Kolejność")).not.toBeInTheDocument();
     expect(screen.queryByText("Opublikowany")).not.toBeInTheDocument();
-    // With a background there is nothing to ask for first.
-    expect(screen.queryByRole("heading", { name: "Zacznij od zdjęcia" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Zdjęcie miejsca spotkań" })).not.toBeInTheDocument();
 
-    const opis = section("Opis");
-    expect(within(opis).getByLabelText("Nazwa sceny")).toHaveValue("Ognisko na plaży");
-    expect(within(opis).getByLabelText("Kategoria")).toBeInTheDocument();
+    openStep("Nazwa i kafel");
+    const meta = step("Nazwa i kafel");
+    expect(within(meta).getByLabelText("Nazwa sceny")).toHaveValue("Ognisko na plaży");
+    expect(within(meta).getByLabelText("Kategoria")).toBeInTheDocument();
+    expect(within(meta).getByLabelText(/Własny obrazek/)).toBeInTheDocument();
+    expect(stepHead("Miejsca dla gości")).toHaveAttribute("aria-expanded", "false");
 
-    const zdjecie = section("Zdjęcie");
+    openStep("Zdjęcie");
+    const zdjecie = step("Zdjęcie");
     expect(within(zdjecie).getByLabelText("Zmień zdjęcie")).toBeInTheDocument();
     expect(within(zdjecie).getByRole("slider", { name: "Przybliżenie" })).toBeInTheDocument();
-    expect(within(section("Kafel")).getByLabelText("Wybierz własny obrazek")).toBeInTheDocument();
 
     fireEvent.click(within(zdjecie).getByRole("switch", { name: "Przyciemnij zdjęcie" }));
     await waitFor(() => expect(fetchMock()).toHaveBeenCalledTimes(2));
@@ -93,6 +98,7 @@ describe("TemplateEditPage in own-scene mode", () => {
     // The host shows the save status; the plugin only shows errors and conflicts.
     await waitFor(() => expect(window.PluginSDK.thisPlugin.saveState).toHaveBeenLastCalledWith("idle"));
     expect(screen.queryByText("Zapisano")).not.toBeInTheDocument();
+    expect(stepHead("Zdjęcie")).toHaveTextContent("Zdjęcie dodane · przyciemnione");
 
     uploadMock().mockResolvedValue(reply(200, ownScene({ background, updated_at: "2026-12-01T10:00:02" })));
     const file = new File(["x"], "plaza.jpg", { type: "image/jpeg" });
@@ -106,36 +112,44 @@ describe("TemplateEditPage in own-scene mode", () => {
       .mockResolvedValue(reply(200, ownScene({ organizer_role: "trener", updated_at: "2026-12-01T10:00:01" })));
     renderOwn();
 
-    const opis = await screen.findByRole("heading", { name: "Opis" }).then((h) => h.closest("section")!);
-    fireEvent.click(within(opis).getByRole("button", { name: "trener" }));
-    expect(within(opis).getByLabelText("Jak podpisać organizatora?")).toHaveValue("trener");
-    expect(within(opis).getByRole("button", { name: "trener" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(await screen.findByRole("button", { name: "Zacznij bez zdjęcia" }));
+    openStep("Nazwa i kafel");
+    const meta = step("Nazwa i kafel");
+    fireEvent.click(within(meta).getByRole("button", { name: "trener" }));
+    expect(within(meta).getByLabelText("Podpis przy gwiazdce")).toHaveValue("trener");
+    expect(screen.getByRole("button", { name: /^Miejsce organizatora/ })).toHaveTextContent("trener");
+    expect(within(meta).getByRole("button", { name: "trener" })).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(fetchMock()).toHaveBeenCalledTimes(2), { timeout: 3000 });
     expect(JSON.parse(fetchMock().mock.calls[1][1]?.body ?? "null")).toMatchObject({ organizer_role: "trener" });
   });
 
-  it("on a phone shows one section under the tabs Zdjęcie, Miejsca, Opis, Kafel, starting with the photo when there is none", async () => {
+  it("without a photo starts on step 1 with the other steps locked, then walks the steps with Dalej and Wstecz", async () => {
     fetchMock().mockResolvedValueOnce(reply(200, ownScene()));
     renderOwn();
 
-    const tabs = await screen.findByRole("navigation", { name: "Sekcje edytora" });
-    expect(within(tabs).getAllByRole("button").map((button) => button.textContent)).toEqual(["Zdjęcie", "Miejsca", "Opis", "Kafel"]);
-    expect(within(tabs).getByRole("button", { name: "Zdjęcie" })).toHaveAttribute("aria-pressed", "true");
-    expect(section("Zdjęcie")).not.toHaveClass("tab-hidden");
-    expect(section("Miejsca")).toHaveClass("tab-hidden");
-    expect(screen.getByRole("heading", { name: "Zacznij od zdjęcia" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Zdjęcie miejsca spotkań" })).toBeInTheDocument();
+    expect(stepHead("Zdjęcie")).toHaveAttribute("aria-expanded", "true");
+    expect(within(step("Zdjęcie")).getByText("JPG, PNG lub WebP, do 15 MB.")).toBeInTheDocument();
+    expect(stepHead("Miejsca dla gości")).toHaveAttribute("aria-disabled", "true");
+    openStep("Miejsca dla gości");
+    expect(stepHead("Miejsca dla gości")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("navigation", { name: "Kroki" })).not.toBeInTheDocument();
 
-    fireEvent.click(within(tabs).getByRole("button", { name: "Opis" }));
-    expect(section("Opis")).not.toHaveClass("tab-hidden");
-    expect(section("Miejsca")).toHaveClass("tab-hidden");
-    expect(section("Zdjęcie")).toHaveClass("tab-hidden");
-    expect(section("Kafel")).toHaveClass("tab-hidden");
-
-    // Picking a seat on the stage opens „Miejsca”.
     fireEvent.click(screen.getByRole("button", { name: "Zacznij bez zdjęcia" }));
+    expect(stepHead("Zdjęcie")).toHaveTextContent("Bez zdjęcia");
+    const bar = screen.getByRole("navigation", { name: "Kroki" });
+    fireEvent.click(within(bar).getByRole("button", { name: "Dalej: miejsca" }));
+    expect(stepHead("Miejsca dla gości")).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(within(bar).getByRole("button", { name: "Dalej: opis" }));
+    expect(stepHead("Nazwa i kafel")).toHaveAttribute("aria-expanded", "true");
+    expect(within(bar).queryByRole("button", { name: /Dalej/ })).not.toBeInTheDocument();
+    fireEvent.click(within(bar).getByRole("button", { name: "Wstecz" }));
+    expect(stepHead("Miejsca dla gości")).toHaveAttribute("aria-expanded", "true");
+
+    // Picking a seat on the stage opens „Miejsca dla gości”.
+    openStep("Nazwa i kafel");
     fireEvent.keyDown(screen.getByRole("button", { name: /^Miejsce 1\./ }), { key: "Enter" });
-    expect(within(tabs).getByRole("button", { name: "Miejsca" })).toHaveAttribute("aria-pressed", "true");
-    expect(section("Miejsca")).not.toHaveClass("tab-hidden");
+    expect(stepHead("Miejsca dla gości")).toHaveAttribute("aria-expanded", "true");
   });
 
   it("shows the blocked message and no editor for a blocked scene", async () => {
@@ -154,7 +168,8 @@ describe("TemplateEditPage in own-scene mode", () => {
       .mockResolvedValueOnce(reply(200, ownScene({ blocked: true })));
     renderOwn();
 
-    fireEvent.click(await screen.findByRole("switch", { name: "Przyciemnij zdjęcie" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Zacznij bez zdjęcia" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Przyciemnij zdjęcie" }));
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Ta scena jest zablokowana przez administratora.");
     fireEvent.click(within(alert).getByRole("button", { name: "Odśwież" }));

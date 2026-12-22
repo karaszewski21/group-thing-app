@@ -74,7 +74,7 @@ function AppPageView({ children }: { children: ReactNode }) {
   }
 
   return (
-    <PhoneFrame>
+    <PhoneFrame bare={matchPath(scenePath(":id"), pathname) !== null}>
       <PanelSection>{children}</PanelSection>
 
       <AppModals />

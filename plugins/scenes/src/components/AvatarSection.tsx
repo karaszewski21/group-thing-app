@@ -13,9 +13,8 @@ interface AvatarSectionProps {
   uploaded: SceneAvatar | null;
   title?: string;
   uploadLabel?: string;
-  /** Added to the section (to hide it under another phone tab). */
   className?: string;
-  /** The own scene's card: only the term-tile preview, in plain words. */
+  /** The own scene's „Nazwa i kafel” step: a box with only the term-tile preview, in plain words. */
   compact?: boolean;
   onUpload: (file: File) => void;
   onUseBackground: () => void;
@@ -55,59 +54,81 @@ export function AvatarSection({
     </div>
   );
 
+  const fileInput = (
+    <input
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (!file) return;
+        const problem = validateUpload(file);
+        setError(problem);
+        if (!problem) onUpload(file);
+      }}
+    />
+  );
+  const errorText = error && (
+    <p role="alert" className="field-error">
+      {error}
+    </p>
+  );
+
+  if (compact)
+    return (
+      <div className="tile-box">
+        <p className="row-label">{title}</p>
+        <div className="tile-choice">
+          <div className="term-tile" aria-hidden="true">
+            <Avatar src={src} fit={avatarFit} className="avatar--tile" />
+            <span className="term-tile-when">SOB 10:00</span>
+            <span className="term-tile-name">{name.trim() || "Scena"}</span>
+          </div>
+          <div className="tile-options" role="group" aria-label="Obrazek na kaflu">
+            <button type="button" className="tile-option" aria-pressed={!uploaded} onClick={() => uploaded && onUseBackground()}>
+              <b>Kadr ze zdjęcia</b>
+              <span>Ustawia się sam</span>
+            </button>
+            <label className={`tile-option file${uploaded ? " tile-option--on" : ""}`}>
+              <b>Własny obrazek</b>
+              <span>{uploaded ? "Wybrany · dotknij, żeby zmienić" : "Np. logo zajęć"}</span>
+              {fileInput}
+            </label>
+          </div>
+        </div>
+        {errorText}
+      </div>
+    );
+
   return (
-    <section className={`${compact ? "card" : "group"} ${className}`.trim()} aria-labelledby="avatar-title">
-      <h3 id="avatar-title" className={compact ? "card-title" : "step"}>
+    <section className={`group ${className}`.trim()} aria-labelledby="avatar-title">
+      <h3 id="avatar-title" className="step">
         {title}
       </h3>
-      {compact ? (
-        <>
-          <p className="hint">{uploaded ? "Na kaflu terminu jest Twój obrazek." : "Na kaflu terminu jest kadr ze zdjęcia sceny."}</p>
-          {tilePreview}
-        </>
-      ) : (
-        <>
-          <p className="hint">
-            {uploaded
-              ? "Awatar jest wgrany osobno."
-              : background
-                ? "Awatar to tło sceny w obecnym kadrze."
-                : "Bez tła i awatara kafelki pokazują awatar systemowy."}
-          </p>
-          <div className="avatar-previews">
-            <Avatar src={src} fit={avatarFit} className="avatar--tile" />
-            <Avatar src={src} fit={avatarFit} className="avatar--card" />
-            {tilePreview}
-          </div>
-        </>
-      )}
+      <p className="hint">
+        {uploaded
+          ? "Awatar jest wgrany osobno."
+          : background
+            ? "Awatar to tło sceny w obecnym kadrze."
+            : "Bez tła i awatara kafelki pokazują awatar systemowy."}
+      </p>
+      <div className="avatar-previews">
+        <Avatar src={src} fit={avatarFit} className="avatar--tile" />
+        <Avatar src={src} fit={avatarFit} className="avatar--card" />
+        {tilePreview}
+      </div>
       <div className="btns">
         <label className="outline-button file">
           {uploadLabel}
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (!file) return;
-              const problem = validateUpload(file);
-              setError(problem);
-              if (!problem) onUpload(file);
-            }}
-          />
+          {fileInput}
         </label>
         {uploaded && (
           <button type="button" className="outline-button" onClick={onUseBackground}>
-            {compact ? "Użyj kadru ze zdjęcia" : "Użyj tła sceny"}
+            Użyj tła sceny
           </button>
         )}
       </div>
-      {error && (
-        <p role="alert" className="field-error">
-          {error}
-        </p>
-      )}
+      {errorText}
     </section>
   );
 }

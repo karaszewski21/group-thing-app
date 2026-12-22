@@ -464,6 +464,7 @@ h3 {
   border-radius: 50%;
   display: grid;
   place-items: center;
+  font-family: inherit;
   font-weight: 700;
   font-size: clamp(9px, 1.4vw, 13px);
   line-height: 1;
@@ -590,9 +591,9 @@ h3 {
   font-size: 14px;
 }
 
-/* Own-scene page (/mine/:id): on a phone the stage on top, one section
-   under it and the section tabs at the bottom; on a wide screen the stage
-   beside every card. */
+/* Own-scene page (/mine/:id): on a phone the stage on top, the three steps
+   under it and „Wstecz / Dalej” at the bottom; on a wide screen the stage
+   beside the steps. */
 body:has(.editor--own) {
   background: var(--color-cream);
 }
@@ -602,21 +603,52 @@ body:has(.editor--own) {
   gap: 16px;
 }
 
+.page:has(.edit--own) {
+  max-width: none;
+  padding: 0;
+  gap: 0;
+}
+
+.edit--own {
+  gap: 0;
+}
+
+.edit--own > .banner {
+  margin: 8px 12px;
+}
+
+.editor-stage--own {
+  align-items: center;
+  gap: 0;
+  background: #f4efe7;
+}
+
 @media (min-width: 900px) {
+  /* The stage on the left stays in place; the steps scroll beside it. */
   .editor--own {
-    grid-template-columns: minmax(0, 480px) minmax(0, 1fr);
-    gap: 28px;
+    grid-template-columns: minmax(0, 1fr) 460px;
+    gap: 0;
   }
 
   .editor-stage--own {
     position: sticky;
-    top: 16px;
+    top: 0;
+    height: 100dvh;
+    justify-content: center;
+    padding: 24px;
   }
 
-  /* The whole 4:5 stage fits the frame's height. */
+  /* The whole 4:5 stage and the hint under it fit the frame's height. */
   .editor--own .stage-frame {
-    width: min(100%, calc((100dvh - 48px) * 0.8));
-    margin: 0 auto;
+    width: min(100%, 520px, calc((100dvh - 110px) * 0.8));
+  }
+
+  .editor--own .editor-panel {
+    gap: 12px;
+    min-height: 100dvh;
+    padding: 24px 28px;
+    border-left: 1px solid var(--color-line);
+    background: var(--color-paper);
   }
 }
 
@@ -643,6 +675,63 @@ body:has(.editor--own) {
   background: var(--color-orange);
   color: var(--color-ink);
   box-shadow: 0 0 0 4px rgba(255, 106, 13, 0.4);
+}
+
+.editor--own .handle--organizer,
+.editor--own .dot--organizer {
+  min-width: 34px;
+  border: 3px solid #ffffff;
+  background: #ffb000;
+  color: var(--color-ink);
+  font-size: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.editor--own .handle--organizer.handle--selected {
+  box-shadow: 0 0 0 4px rgba(255, 176, 0, 0.5);
+}
+
+.organizer-role {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  max-width: 160px;
+  overflow: hidden;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.organizer-role--above {
+  top: auto;
+  bottom: calc(100% + 5px);
+}
+
+/* „+N”: a pill of its own size, whatever the seat size. */
+.editor--own .handle--rest,
+.editor--own .dot--rest {
+  width: auto !important;
+  min-width: 44px;
+  height: 44px;
+  aspect-ratio: auto;
+  padding: 0 10px;
+  border: 2.5px dashed #ffffff;
+  border-radius: 999px;
+  background: rgba(19, 38, 29, 0.7);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.editor--own .handle--rest.handle--selected {
+  background: var(--color-orange);
+  color: var(--color-ink);
 }
 
 .stage-frame {
@@ -756,6 +845,7 @@ body:has(.editor--own) {
 }
 
 .stage-start .big-button {
+  align-self: center;
   padding: 0 16px;
   white-space: nowrap;
 }
@@ -880,7 +970,7 @@ body:has(.editor--own) {
   font-size: 16px;
 }
 
-.card .switch {
+.step-body .switch {
   justify-content: space-between;
   width: 100%;
   min-height: 44px;
@@ -889,7 +979,7 @@ body:has(.editor--own) {
   flex-direction: row-reverse;
 }
 
-.card .switch input {
+.step-body .switch input {
   appearance: none;
   position: relative;
   flex: none;
@@ -902,7 +992,7 @@ body:has(.editor--own) {
   transition: background 0.15s;
 }
 
-.card .switch input::after {
+.step-body .switch input::after {
   content: "";
   position: absolute;
   top: 3px;
@@ -914,11 +1004,11 @@ body:has(.editor--own) {
   transition: transform 0.15s;
 }
 
-.card .switch input:checked {
+.step-body .switch input:checked {
   background: var(--color-primary);
 }
 
-.card .switch input:checked::after {
+.step-body .switch input:checked::after {
   transform: translateX(18px);
 }
 
@@ -983,45 +1073,6 @@ body:has(.editor--own) {
   outline: none;
 }
 
-.split-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: 18px;
-  background: var(--color-cream);
-}
-
-.split-bar {
-  display: block;
-  height: 10px;
-  overflow: hidden;
-  border-radius: 5px;
-  background: var(--color-line-strong);
-}
-
-.split-bar span {
-  display: block;
-  height: 100%;
-  background: var(--color-primary);
-}
-
-.split-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.split-row p {
-  margin: 0;
-  font-size: 14px;
-}
-
-.split-row b {
-  color: var(--color-primary-fg);
-}
-
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -1049,60 +1100,6 @@ body:has(.editor--own) {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
   color: var(--color-primary-fg);
-}
-
-.seat-selected {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 18px;
-  background: #fff1e6;
-}
-
-.seat-selected > div:first-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.seat-selected .row-label,
-.seat-selected .hint {
-  color: #8a3704;
-}
-
-.nudge {
-  flex: none;
-  display: grid;
-  grid-template-columns: repeat(3, 40px);
-  grid-template-rows: repeat(2, 40px);
-  gap: 4px;
-}
-
-.nudge button {
-  border: 1.5px solid #f5c9a6;
-  border-radius: 12px;
-  background: #ffffff;
-  color: #8a3704;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.nudge button:nth-child(1) {
-  grid-area: 1 / 2;
-}
-
-.nudge button:nth-child(2) {
-  grid-area: 2 / 1;
-}
-
-.nudge button:nth-child(3) {
-  grid-area: 2 / 2;
-}
-
-.nudge button:nth-child(4) {
-  grid-area: 2 / 3;
 }
 
 .media-row {
@@ -1135,10 +1132,6 @@ body:has(.editor--own) {
   padding: 6px 16px;
 }
 
-.tab-bar {
-  display: none;
-}
-
 .banner {
   display: flex;
   flex-wrap: wrap;
@@ -1151,26 +1144,351 @@ body:has(.editor--own) {
   font-size: 14px;
 }
 
+/* Own-scene steps: a disclosure card per step, the open one outlined. */
+.step-card {
+  border: 1.5px solid var(--color-line);
+  border-radius: 20px;
+  background: var(--color-paper);
+}
+
+.step-card--open {
+  border: 2px solid var(--color-primary);
+  box-shadow: 0 10px 24px -18px rgba(19, 38, 29, 0.55);
+}
+
+.step-card--locked {
+  opacity: 0.55;
+}
+
+.step-heading {
+  margin: 0;
+  font-size: inherit;
+}
+
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.step-head[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.step-head:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.step-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #f1ece3;
+  color: var(--color-ink-soft);
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.step-card--open .step-num {
+  background: var(--color-ink);
+  color: #ffffff;
+}
+
+.step-num--done,
+.step-card--open .step-num--done {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.step-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.step-title {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.step-summary {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.step-chevron {
+  flex: none;
+  color: var(--color-ink-soft);
+  transition: transform 0.15s;
+}
+
+.step-card--open .step-chevron {
+  transform: rotate(180deg);
+}
+
+.step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 14px 16px;
+}
+
+.photo-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-ink-soft);
+}
+
+.photo-tips li::before {
+  content: "✓ ";
+  color: var(--color-primary-fg);
+  font-weight: 800;
+}
+
+.seats-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--color-cream);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.seats-status p {
+  flex: 1;
+  margin: 0;
+}
+
+.seats-status--full {
+  display: block;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-fg);
+  font-weight: 800;
+}
+
+.arrange {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.arrange button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 64px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.arrange button span {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.arrange button:hover {
+  border-color: var(--color-line-strong);
+}
+
+.arrange button[aria-checked="true"] {
+  border: 2px solid var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary-fg);
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: #f1ece3;
+}
+
+.segmented button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-ink-soft);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.segmented button[aria-checked="true"] {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 2px 6px -3px rgba(19, 38, 29, 0.45);
+}
+
+.tile-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 18px;
+  background: var(--color-cream);
+}
+
+.tile-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.term-tile {
+  position: relative;
+  flex: none;
+  width: 112px;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.term-tile .avatar--tile {
+  width: 100%;
+  border-radius: 0;
+}
+
+.term-tile-when {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+.term-tile-name {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 22px 8px 8px;
+  background: linear-gradient(transparent, rgba(19, 38, 29, 0.85));
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.tile-options {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.tile-option {
+  align-self: stretch;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tile-option[aria-pressed="true"],
+.tile-option--on {
+  border: 2px solid var(--color-primary);
+}
+
+.tile-option span {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-ink-soft);
+}
+
+.editor--own .warning:empty {
+  min-height: 0;
+}
+
+/* Two classes, to win over `.tc-plugin p`. */
+.editor--own .row-label,
+.editor--own .seats-status:not(.seats-status--full) p {
+  color: var(--color-ink);
+}
+
+.editor--own .seats-status--full {
+  color: var(--color-primary-fg);
+}
+
+.editor--own .stage-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink-soft);
+}
+
+.editor--own .preview-card {
+  border: 0;
+  background: var(--color-ink);
+  color: #ffffff;
+}
+
+.editor--own .preview-card .hint,
+.editor--own .preview-card .range label {
+  color: #cfe3d8;
+}
+
+.editor--own .preview-card .big-button--dark {
+  background: #ffffff;
+  color: var(--color-ink);
+}
+
+/* „Dalej” sits in the open card on a wide screen and in the bottom bar on a phone. */
+.step-bar {
+  display: none;
+}
+
 @media (max-width: 899.98px) {
-  .page:has(.edit--own) {
-    max-width: none;
-    padding: 0;
-    gap: 0;
-  }
-
-  .edit--own {
-    height: 100dvh;
-    gap: 0;
-  }
-
-  .edit--own > .banner {
-    flex: none;
-    margin: 8px 12px 0;
-  }
-
   .editor--own {
-    flex: 1;
-    min-height: 0;
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -1178,88 +1496,43 @@ body:has(.editor--own) {
   }
 
   .editor-stage--own {
-    flex: none;
-    gap: 2px;
-    padding: 12px 16px 2px;
+    padding: 16px 16px 8px;
   }
 
-  /* The 4:5 stage takes at most ~43% of the frame's height. */
+  /* The stage takes the width, up to a height that leaves the step headers in view. */
   .stage-frame {
-    width: min(100%, 34dvh);
+    width: min(100%, 62dvh);
     margin: 0 auto;
   }
 
   .editor--own .editor-panel {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    gap: 16px;
-    padding: 16px;
-    border-radius: 24px 24px 0 0;
-    background: var(--color-paper);
-    box-shadow: 0 -8px 20px -16px rgba(19, 38, 29, 0.5);
+    gap: 10px;
+    padding: 14px 16px 18px;
   }
 
-  .editor--own .card {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-  }
-
-  /* The tab names the open section; its heading stays for screen readers. */
-  .editor--own .card:not(.preview-card) > .card-title {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-
-  .tab-hidden,
-  .editor--previewing .editor-panel > :not(.preview-card) {
+  .step-next {
     display: none;
   }
 
-  .tab-bar {
-    flex: none;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: 4px 8px calc(6px + env(safe-area-inset-bottom));
-    border-top: 1px solid var(--color-line);
-    background: var(--color-paper);
-  }
-
-  .tab-bar button {
-    min-height: 56px;
+  .editor--steps .step-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    border: 0;
-    background: none;
-    color: var(--color-ink-soft);
-    font: inherit;
-    font-size: 12.5px;
-    font-weight: 800;
-    cursor: pointer;
+    gap: 10px;
+    padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-line);
+    background: rgba(255, 255, 255, 0.96);
   }
 
-  .tab-icon {
-    display: grid;
-    place-items: center;
-    width: 52px;
-    height: 30px;
-    border-radius: 999px;
+  .step-bar .big-button {
+    flex: 1;
+    min-height: 52px;
   }
 
-  .tab-bar button[aria-pressed="true"] {
-    color: var(--color-primary-fg);
-  }
-
-  .tab-bar button[aria-pressed="true"] .tab-icon {
-    background: var(--color-primary-soft);
+  .step-bar .outline-button {
+    flex: none;
+    min-height: 52px;
+    padding: 0 20px;
   }
 }

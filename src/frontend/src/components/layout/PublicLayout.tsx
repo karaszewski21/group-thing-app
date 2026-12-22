@@ -6,7 +6,7 @@ import { HEADER_BUTTON } from "../shared/headerButton";
 import { NotificationBell } from "../shared/NotificationBell";
 import { PendingActionsHost } from "./pending/PendingActionsHost";
 import { BellIcon, CalendarIcon, SearchIcon } from "../shared/appIcons";
-import { isPhoneFullScreenPath, viewPath } from "../../routing/paths";
+import { isPhoneFullScreenPath, matchPath, scenePath, viewPath } from "../../routing/paths";
 import { INBOX_PATH } from "../../routing/messagesPaths";
 import { authPath } from "../../auth/authPaths";
 import { BottomNav } from "./BottomNav";
@@ -36,6 +36,9 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   const showSearchField = pathname !== viewPath("search") && !pathname.startsWith(`${INBOX_PATH}/`);
   const phoneFullScreen = isPhoneFullScreenPath(pathname);
   const hiddenOnPhone = phoneFullScreen ? " max-[899.98px]:hidden" : "";
+  // The scene editor has its own bottom bar on a phone and a wide two-column
+  // layout on a computer, so the tab bar never covers it.
+  const sceneEditor = matchPath(scenePath(":id"), pathname) !== null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-cream">
@@ -83,9 +86,11 @@ export function PublicLayout({ children }: { children: ReactNode }) {
       <main tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
         {children}
       </main>
-      <div className={`contents${hiddenOnPhone}`}>
-        <BottomNav />
-      </div>
+      {!sceneEditor && (
+        <div className={`contents${hiddenOnPhone}`}>
+          <BottomNav />
+        </div>
+      )}
       <CookieConsentBox />
       {token && <PendingActionsHost />}
     </div>

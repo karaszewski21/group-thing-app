@@ -16,20 +16,19 @@ function renderSection(background: SceneImage | null) {
 }
 
 describe("BackgroundSection", () => {
-  it("offers „Wybierz zdjęcie” without a background, no crop, and names a wrong file before uploading", () => {
+  it("offers „Dodaj zdjęcie” without a background, no crop, and names a wrong file before uploading", () => {
     const props = renderSection(null);
 
-    expect(screen.getByRole("heading", { name: "Zdjęcie" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Wybierz zdjęcie").closest("label")).toHaveClass("outline-button", "file");
+    expect(screen.getByLabelText("Dodaj zdjęcie").closest("label")).toHaveClass("outline-button", "file");
     expect(screen.getByText("JPG, PNG lub WebP, do 15 MB.")).toBeInTheDocument();
     expect(screen.getByText("Przyciemnij zdjęcie")).toBeInTheDocument();
     expect(screen.queryByRole("slider")).not.toBeInTheDocument();
 
     const huge = new File(["x"], "big.jpg", { type: "image/jpeg" });
     Object.defineProperty(huge, "size", { value: 16 * 1024 * 1024 });
-    fireEvent.change(screen.getByLabelText("Wybierz zdjęcie"), { target: { files: [huge] } });
+    fireEvent.change(screen.getByLabelText("Dodaj zdjęcie"), { target: { files: [huge] } });
     expect(screen.getByRole("alert")).toHaveTextContent("Plik jest za duży (maks. 15 MB).");
-    fireEvent.change(screen.getByLabelText("Wybierz zdjęcie"), { target: { files: [new File(["x"], "a.gif", { type: "image/gif" })] } });
+    fireEvent.change(screen.getByLabelText("Dodaj zdjęcie"), { target: { files: [new File(["x"], "a.gif", { type: "image/gif" })] } });
     expect(screen.getByRole("alert")).toHaveTextContent("Nieobsługiwany plik — dodaj zdjęcie JPG, PNG lub WebP.");
     expect(props.onUpload).not.toHaveBeenCalled();
   });

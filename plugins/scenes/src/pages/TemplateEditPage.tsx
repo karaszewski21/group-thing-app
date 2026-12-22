@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { SCENE_CATEGORY_LABELS, type SceneCategory } from "../../../../src/frontend/src/features/scenes/sceneLayout.ts";
 import { AvatarSection } from "../components/AvatarSection";
 import { BackgroundSection } from "../components/BackgroundSection";
-import { NumberField, SceneEditor, type OwnTab, type SceneValue } from "../components/SceneEditor";
+import { NumberField, SceneEditor, type OwnStep, type SceneValue } from "../components/SceneEditor";
 import {
   ApiError,
   MESSAGES,
@@ -336,13 +336,13 @@ function TemplateEditor({ initial, adapter, onReload }: EditorProps<SceneTemplat
   );
 }
 
-const ROLE_SUGGESTIONS = ["gospodarz", "trener", "prowadząca", "opiekun"];
+const ROLE_SUGGESTIONS = ["gospodarz", "trener", "prowadząca", "opiekun", "organizator"];
 
-/** „Jak podpisać organizatora?”: free text with a few one-tap suggestions. */
+/** „Podpis przy gwiazdce”: free text with a few one-tap suggestions. */
 function RoleField({ value, error, onChange }: { value: string; error: string | null; onChange: (value: string) => void }) {
   return (
     <div className="field">
-      <TextField label="Jak podpisać organizatora?" placeholder="np. gospodarz" value={value} error={error} onChange={onChange} />
+      <TextField label="Podpis przy gwiazdce" placeholder="np. gospodarz" value={value} error={error} onChange={onChange} />
       <div className="chips" role="group" aria-label="Podpowiedzi">
         {ROLE_SUGGESTIONS.map((role) => (
           <button key={role} type="button" className="chip" aria-pressed={value.trim() === role} onClick={() => onChange(role)}>
@@ -360,9 +360,8 @@ function RoleField({ value, error, onChange }: { value: string; error: string | 
  */
 function OwnSceneEditor({ initial, adapter, onReload }: EditorProps<OwnScene>) {
   const { draft, update, autosave, name, role } = useSceneDraft(initial, adapter);
-  const [tab, setTab] = useState<OwnTab>(initial.background ? "layout" : "background");
-  const metaId = useId();
-  const hidden = (section: OwnTab) => (tab === section ? "" : "tab-hidden");
+  const [step, setStep] = useState<OwnStep>(initial.background ? "layout" : "photo");
+  const category = SCENE_CATEGORY_LABELS.find(([value]) => value === draft.category)?.[1];
 
   return (
     <div className="edit edit--own">
@@ -390,16 +389,15 @@ function OwnSceneEditor({ initial, adapter, onReload }: EditorProps<OwnScene>) {
         onChange={(next, timing) => update({ layout: next.layout, background_fit: next.fit }, timing)}
         background={draft.background?.url ?? null}
         dark={draft.dark}
-        tabs={{ current: tab, onChange: setTab }}
+        steps={{ current: step, onChange: setStep }}
         saving={autosave.status === "saving"}
         onUploadBackground={(file) => {
           autosave.upload("background", file);
-          setTab("layout");
+          setStep("layout");
         }}
-        layoutClassName={hidden("layout")}
-        panelStart={
+        photoSummary={draft.dark ? "Zdjęcie dodane · przyciemnione" : "Zdjęcie dodane"}
+        photoStep={
           <BackgroundSection
-            className={hidden("background")}
             background={draft.background}
             fit={draft.background_fit}
             onUpload={(file) => autosave.upload("background", file)}
@@ -413,28 +411,26 @@ function OwnSceneEditor({ initial, adapter, onReload }: EditorProps<OwnScene>) {
             />
           </BackgroundSection>
         }
-      >
-        <section className={`card ${hidden("meta")}`.trim()} aria-labelledby={metaId}>
-          <h3 id={metaId} className="card-title">
-            Opis
-          </h3>
-          <TextField label="Nazwa sceny" value={draft.name} error={name} onChange={(value) => update({ name: value }, "debounced")} />
-          <CategoryField value={draft.category} onChange={(category) => update({ category }, "now")} />
-          <RoleField value={draft.organizer_role ?? ""} error={role} onChange={(value) => update({ organizer_role: value }, "debounced")} />
-        </section>
-        <AvatarSection
-          className={hidden("avatar")}
-          compact
-          name={draft.name}
-          title="Kafel"
-          uploadLabel="Wybierz własny obrazek"
-          background={draft.background}
-          fit={draft.background_fit}
-          uploaded={draft.avatar_uploaded ? draft.avatar : null}
-          onUpload={(file) => autosave.upload("avatar", file)}
-          onUseBackground={() => autosave.clear("avatar")}
-        />
-      </SceneEditor>
+        organizerRole={draft.organizer_role ?? ""}
+        metaSummary={[draft.name.trim() || "Bez nazwy", draft.organizer_role?.trim() || category].filter(Boolean).join(" · ")}
+        metaStep={
+          <>
+            <TextField label="Nazwa sceny" value={draft.name} error={name} onChange={(value) => update({ name: value }, "debounced")} />
+            <CategoryField value={draft.category} onChange={(category) => update({ category }, "now")} />
+            <RoleField value={draft.organizer_role ?? ""} error={role} onChange={(value) => update({ organizer_role: value }, "debounced")} />
+            <AvatarSection
+              compact
+              name={draft.name}
+              title="Na liście spotkań"
+              background={draft.background}
+              fit={draft.background_fit}
+              uploaded={draft.avatar_uploaded ? draft.avatar : null}
+              onUpload={(file) => autosave.upload("avatar", file)}
+              onUseBackground={() => autosave.clear("avatar")}
+            />
+          </>
+        }
+      />
     </div>
   );
 }

@@ -27,6 +27,10 @@ import { invalidateSceneQueries } from "./invalidateSceneQueries";
 import { resolveSceneEditorView } from "./sceneEditorViewState";
 import { deleteConfirmBody } from "./sceneUsage";
 
+/** `height: 100%` has no definite parent height in the flex column, so the
+ * frame grows into the space left under the top bar instead. */
+const FRAME_STYLE = { height: "auto", flex: "1 1 0", minHeight: 0 } as const;
+
 const LEAVE_WHILE_SAVING = "Zapis zmian w kreatorze jeszcze trwa albo się nie udał. Wyjście może je utracić.";
 const BLOCKED_TEXT =
   "Ta scena nie jest pokazywana w grupach i terminach — w jej miejscu wyświetla się scena domyślna. Nie możesz jej wybrać w nowej grupie. Możesz ją usunąć.";
@@ -236,6 +240,7 @@ export function SceneEditorPage() {
           contextType={SCENE_EDITOR}
           path={framePath ?? "/"}
           title="Kreator sceny"
+          style={FRAME_STYLE}
         />
       );
       break;

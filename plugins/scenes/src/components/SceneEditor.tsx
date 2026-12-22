@@ -23,78 +23,70 @@ import { validateUpload } from "../domain";
 import type { SaveTiming } from "../hooks/useSceneAutosave";
 import { FitControls, Slider } from "./FitControls";
 import { Stage, type HandleId } from "./Stage";
+import { StepCard } from "./StepCard";
 
-/** The own scene's sections: one at a time under the phone tab bar, all at once on a wide screen. */
-export type OwnTab = "background" | "layout" | "meta" | "avatar";
+/** The own scene's three steps: one open at a time. */
+export type OwnStep = "photo" | "layout" | "meta";
 
-const OWN_TABS: [OwnTab, string][] = [
-  ["background", "Zdjęcie"],
-  ["layout", "Miejsca"],
-  ["meta", "Opis"],
-  ["avatar", "Kafel"],
+const OWN_STEPS: OwnStep[] = ["photo", "layout", "meta"];
+
+const NEXT_LABELS: Record<OwnStep, string> = {
+  photo: "Dalej: miejsca",
+  layout: "Dalej: opis",
+  meta: "",
+};
+
+/** „Wielkość kółek”: three sizes inside SEAT_SIZE_MIN..SEAT_SIZE_MAX. */
+const SEAT_SIZES: [string, number][] = [
+  ["Małe", 4.5],
+  ["Średnie", 6],
+  ["Duże", 8],
 ];
 
-const ARRANGEMENTS: [SeatArrangement, string][] = [
-  ["circle", "Koło"],
-  ["semicircle", "Półkole"],
-  ["rows", "Rzędy"],
+const ARRANGEMENTS: [SeatArrangement, string, string][] = [
+  ["circle", "Koło", "◯"],
+  ["semicircle", "Półkole", "◠"],
+  ["rows", "Rzędy", "☰"],
 ];
 
-const NUDGES: [string, string, number, number][] = [
-  ["W górę", "↑", 0, -1],
-  ["W lewo", "←", -1, 0],
-  ["W dół", "↓", 0, 1],
-  ["W prawo", "→", 1, 0],
-];
+/** As many people get their own seat when the total grows; the rest go to „+N”. */
+const AUTO_SEATS = 12;
+
+/** The even arrangement the seats stand in now, or null when set by hand. */
+function arrangementOf(layout: SceneLayout): SeatArrangement | null {
+  const seats = JSON.stringify(layout.seats);
+  return ARRANGEMENTS.find(([arrangement]) => JSON.stringify(arrangeSeats(layout, arrangement).seats) === seats)?.[0] ?? null;
+}
+
+/** "1 osoba", "3 osoby", "12 osób". */
+function peopleLabel(n: number): string {
+  const tens = n % 100;
+  const units = n % 10;
+  if (n === 1) return "1 osoba";
+  return units >= 2 && units <= 4 && (tens < 12 || tens > 14) ? `${n} osoby` : `${n} osób`;
+}
 
 function sizeWord(size: number): string {
-  if (size <= 3.5) return "małe";
-  if (size >= 6.5) return "duże";
+  if (size < 5.25) return "małe";
+  if (size >= 7) return "duże";
   return "średnie";
 }
 
-function TabIcon({ tab }: { tab: OwnTab }) {
-  const common = {
-    width: 22,
-    height: 22,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 2,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    "aria-hidden": true,
-  };
-  if (tab === "background")
-    return (
-      <svg {...common}>
-        <rect x="3" y="5" width="18" height="14" rx="3" />
-        <circle cx="9" cy="10" r="1.6" />
-        <path d="M21 16l-5-5-8 8" />
-      </svg>
-    );
-  if (tab === "layout")
-    return (
-      <svg {...common}>
-        <circle cx="6" cy="8" r="2.5" />
-        <circle cx="18" cy="8" r="2.5" />
-        <circle cx="6" cy="17" r="2.5" />
-        <circle cx="18" cy="17" r="2.5" />
-        <circle cx="12" cy="12.5" r="2.5" />
-      </svg>
-    );
-  if (tab === "meta")
-    return (
-      <svg {...common}>
-        <path d="M4 20h4L19 9l-4-4L4 16z" />
-        <path d="M13 7l4 4" />
-      </svg>
-    );
+function PhotoIcon() {
   return (
-    <svg {...common}>
-      <rect x="3" y="6" width="18" height="12" rx="3" />
-      <rect x="6" y="9" width="6" height="6" rx="1.5" />
-      <path d="M15 10h3M15 14h2" />
+    <svg
+      width="34"
+      height="34"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+      <circle cx="12" cy="13" r="3.5" />
     </svg>
   );
 }
@@ -105,10 +97,10 @@ function StartWithPhoto({ busy, onUpload, onSkip }: { busy: boolean; onUpload: (
   return (
     <div className="stage-start">
       <span className="stage-start-icon" aria-hidden="true">
-        <TabIcon tab="background" />
+        <PhotoIcon />
       </span>
-      <h3>Zacznij od zdjęcia</h3>
-      <p>Sala, boisko, podwórko albo stół. Potem ustawisz na nim miejsca dla gości.</p>
+      <h3>Zdjęcie miejsca spotkań</h3>
+      <p>Sala, boisko, podwórko albo stół — potem ustawisz na nim miejsca dla gości.</p>
       {busy ? (
         <p role="status" className="row-label">
           Wgrywanie zdjęcia…
@@ -307,17 +299,21 @@ interface SceneEditorProps {
   /** The „Dopasowanie” sliders; false where the page frames the background itself. */
   showFit?: boolean;
   variant?: Variant;
-  /** Rendered first in the own scene's panel (the „Zdjęcie” card). */
-  panelStart?: ReactNode;
-  /** Added to the own scene's „Miejsca” card (to hide it under another phone tab). */
-  layoutClassName?: string;
-  /** The own scene's open section and its phone tab bar. */
-  tabs?: { current: OwnTab; onChange: (tab: OwnTab) => void };
+  /** The own scene's step 1 fields („Zdjęcie”) and its one-line summary. */
+  photoStep?: ReactNode;
+  photoSummary?: string;
+  /** The own scene's step 3 fields („Nazwa i kafel”) and its one-line summary. */
+  metaStep?: ReactNode;
+  metaSummary?: string;
+  /** The own scene's caption under the organizer. */
+  organizerRole?: string;
+  /** The own scene's open step; without it every step is open. */
+  steps?: { current: OwnStep; onChange: (step: OwnStep) => void };
   /** The own scene without a background starts by asking for one. */
   onUploadBackground?: (file: File) => void;
   /** A save or upload is under way (the first photo shows „Wgrywanie zdjęcia…”). */
   saving?: boolean;
-  /** More panel sections after the seat sections. */
+  /** More panel sections after the seat sections (the admin editor). */
   children?: ReactNode;
 }
 
@@ -329,9 +325,12 @@ export function SceneEditor({
   dark,
   showFit = true,
   variant = "template",
-  panelStart,
-  layoutClassName = "",
-  tabs,
+  photoStep,
+  photoSummary = "",
+  metaStep,
+  metaSummary = "",
+  organizerRole,
+  steps,
   onUploadBackground,
   saving = false,
   children,
@@ -343,6 +342,8 @@ export function SceneEditor({
   const [view, setView] = useState<"edit" | "preview">("edit");
   const [savedCount, setSavedCount] = useState(layout.total);
   const [withoutPhoto, setWithoutPhoto] = useState(false);
+  /** „Ręcznie” picked while the seats still stand in an even arrangement. */
+  const [manual, setManual] = useState(false);
   const ids = useId();
   const lastKey = useRef<string | null>(null);
   const dragCount = useRef(0);
@@ -356,6 +357,10 @@ export function SceneEditor({
 
   const changeLayout = (next: SceneLayout, timing: SaveTiming, key: string | null = null) =>
     commit({ ...value, layout: next }, timing, key);
+
+  const arrangement = own && !manual ? arrangementOf(layout) : null;
+  /** Seats set out evenly stay so when their number changes. */
+  const rearranged = (next: SceneLayout) => (arrangement ? arrangeSeats(next, arrangement) : next);
 
   function undo() {
     const previous = history[history.length - 1];
@@ -398,20 +403,28 @@ export function SceneEditor({
 
   function remove(index: number) {
     if (layout.seats.length <= 1) return;
-    const next = removeSeat(layout, index);
+    const next = rearranged(removeSeat(layout, index));
     setSelected(Math.min(index, next.seats.length - 1));
     changeLayout(next, "now");
   }
 
   function add() {
-    const next = addSlot(layout);
-    if (next === layout) return;
+    if (layout.rest === 0) return;
+    const next = rearranged(addSlot(layout));
     setSelected(next.seats.length - 1);
     changeLayout(next, "now");
   }
 
+  /** While everyone has a seat, a larger total adds seats too, up to `AUTO_SEATS`. */
+  function changeOwnTotal(total: number) {
+    let next = setTotal(layout, total);
+    if (layout.rest === 0 && total > layout.total) next = setRest(next, Math.max(0, total - Math.max(AUTO_SEATS, layout.seats.length)));
+    changeLayout(rearranged(next), "debounced", "total");
+  }
+
   const seatsOnStage = layout.seats.length;
-  const pairs = overlaps(layout);
+  // The own scene draws no rest point while everyone has a seat.
+  const pairs = overlaps(layout).filter((pair) => !own || layout.rest > 0 || !pair.includes("reszta"));
   const canRemove = typeof selected === "number" && seatsOnStage > 1;
 
   const viewToggle = (
@@ -432,10 +445,12 @@ export function SceneEditor({
       dark={dark}
       view={view}
       savedCount={savedCount}
+      organizerRole={organizerRole}
+      restCount={own ? layout.rest : undefined}
       selected={selected}
       onSelect={(id) => {
         setSelected(id);
-        if (typeof id === "number") tabs?.onChange("layout");
+        if (typeof id === "number") steps?.onChange("layout");
       }}
       onDragStart={() => {
         dragCount.current += 1;
@@ -475,8 +490,17 @@ export function SceneEditor({
     const seatPoint = seat === null ? null : layout.seats[seat];
     const asking = view === "edit" && !background && !withoutPhoto && onUploadBackground !== undefined;
     const full = layout.rest === 0;
+    const stepIndex = steps ? OWN_STEPS.indexOf(steps.current) : -1;
+    const isOpen = (step: OwnStep) => !steps || steps.current === step;
+    const openStep = (step: OwnStep) => {
+      if (asking && step !== "photo") return;
+      setSelected(null);
+      steps?.onChange(step);
+    };
+    const nextOf = (step: OwnStep) =>
+      steps && step !== "meta" && !asking ? { label: NEXT_LABELS[step], onClick: () => openStep(OWN_STEPS[OWN_STEPS.indexOf(step) + 1]) } : undefined;
     return (
-      <div className={`editor editor--own${view === "preview" ? " editor--previewing" : ""}`}>
+      <div className={`editor editor--own${steps ? " editor--steps" : ""}`}>
         <div className="editor-stage editor-stage--own">
           <div className="stage-frame">
             {stage}
@@ -551,16 +575,24 @@ export function SceneEditor({
               </div>
             )}
           </div>
+          {view === "edit" && !asking && isOpen("layout") && (
+            <p className="stage-hint">
+              {seat === null ? "Dotknij kółka, żeby je przesunąć. Gwiazdka to organizator." : "Przeciągnij kółko albo usuń je przyciskiem."}
+            </p>
+          )}
+          {view === "edit" && background && steps?.current === "photo" && (
+            <p className="stage-hint">Przeciągnij zdjęcie, żeby ważna część trafiła pod miejsca.</p>
+          )}
           {warning}
         </div>
 
         <div className="editor-panel">
-          {view === "preview" && (
+          {view === "preview" ? (
             <section className="card preview-card" aria-labelledby="preview-title">
               <h3 id="preview-title" className="card-title">
-                Podgląd na stronie terminu
+                Tak zobaczą to goście
               </h3>
-              <p className="hint">Przykładowe rodziny zajmują miejsca w kolejności numerów.</p>
+              <p className="hint">Przykładowe rodziny zajmują miejsca po kolei. Kółka bez zdjęcia to wolne miejsca.</p>
               <Slider
                 label="Zapisanych osób"
                 value={Math.min(savedCount, layout.total)}
@@ -574,117 +606,141 @@ export function SceneEditor({
                 Wróć do edycji
               </button>
             </section>
-          )}
-          {panelStart}
-          <section className={`card ${layoutClassName}`.trim()} aria-labelledby="step-seats">
-            <h3 id="step-seats" className="card-title">
-              Miejsca
-            </h3>
-            {seat !== null && (
-              <div className="seat-selected">
-                <div>
-                  <p className="row-label">Miejsce {seat + 1} zaznaczone</p>
-                  <p className="hint">Przeciągnij je palcem albo przesuń strzałkami.</p>
-                </div>
-                <div className="nudge" role="group" aria-label={`Przesuń miejsce ${seat + 1}`}>
-                  {NUDGES.map(([label, arrow, dx, dy]) => (
-                    <button
-                      key={label}
-                      type="button"
-                      aria-label={label}
-                      onClick={() => changeLayout(placed(seat, moveBy(layout.seats[seat], dx * 2, dy * 2)), "debounced")}
-                    >
-                      {arrow}
+          ) : (
+            <>
+              <StepCard
+                number={1}
+                title="Zdjęcie"
+                summary={background ? photoSummary : asking ? "Dodaj zdjęcie albo zacznij bez niego" : "Bez zdjęcia"}
+                open={isOpen("photo")}
+                done={!asking && stepIndex > 0}
+                onOpen={steps && (() => openStep("photo"))}
+                next={nextOf("photo")}
+              >
+                {asking ? (
+                  <ul className="photo-tips">
+                    <li>Widok z góry albo z boku — tak, żeby było widać, gdzie siadają goście.</li>
+                    <li>Pionowe zdjęcie wypełni scenę najlepiej.</li>
+                    <li>JPG, PNG lub WebP, do 15 MB.</li>
+                  </ul>
+                ) : (
+                  photoStep
+                )}
+              </StepCard>
+              <StepCard
+                number={2}
+                title="Miejsca dla gości"
+                summary={`${peopleLabel(layout.total)} · ${ARRANGEMENTS.find(([id]) => id === arrangement)?.[1].toLowerCase() ?? "ręcznie"}`}
+                open={isOpen("layout")}
+                done={!asking && stepIndex > 1}
+                locked={asking}
+                onOpen={steps && (() => openStep("layout"))}
+                next={nextOf("layout")}
+              >
+                <Stepper
+                  label="Ile osób może przyjść?"
+                  hint="Bez organizatora"
+                  value={layout.total}
+                  min={MIN_TOTAL}
+                  max={MAX_TOTAL}
+                  error="Liczba osób musi być od 1 do 100."
+                  onCommit={changeOwnTotal}
+                />
+                {full ? (
+                  <p className="seats-status seats-status--full" aria-live="polite">
+                    <span aria-hidden="true">✓</span> Każdy ma swoje kółko na zdjęciu
+                  </p>
+                ) : (
+                  <div className="seats-status">
+                    <p aria-live="polite">
+                      <b>{seatsOnStage} na zdjęciu</b>, pozostali {layout.rest} w kółku „+{layout.rest}” w rogu
+                    </p>
+                    <button type="button" className="pill-button pill-button--primary" onClick={add}>
+                      <span aria-hidden="true">＋</span> Kółko
                     </button>
-                  ))}
+                  </div>
+                )}
+                <div className="field">
+                  <span id={`${ids}-arrange`} className="row-label">
+                    Ułożenie
+                  </span>
+                  <div className="arrange" role="radiogroup" aria-labelledby={`${ids}-arrange`}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={arrangement === null}
+                      onClick={() => {
+                        setSelected(null);
+                        setManual(true);
+                      }}
+                    >
+                      <span aria-hidden="true">✋</span>
+                      Ręcznie
+                    </button>
+                    {ARRANGEMENTS.map(([id, label, icon]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        role="radio"
+                        aria-checked={arrangement === id}
+                        onClick={() => {
+                          setSelected(null);
+                          setManual(false);
+                          if (arrangementOf(layout) !== id) changeLayout(arrangeSeats(layout, id), "now");
+                        }}
+                      >
+                        <span aria-hidden="true">{icon}</span>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-            <Stepper
-              label="Ile osób może przyjść?"
-              hint="Bez organizatora"
-              value={layout.total}
-              min={MIN_TOTAL}
-              max={MAX_TOTAL}
-              error="Liczba osób musi być od 1 do 100."
-              onCommit={(n) => changeLayout(setTotal(layout, n), "debounced", "total")}
-            />
-            <div className="split-box">
-              <span className="split-bar" aria-hidden="true">
-                <span style={{ width: `${(seatsOnStage / layout.total) * 100}%` }} />
-              </span>
-              <div className="split-row">
-                <p aria-live="polite">
-                  <b>{seatsOnStage} na zdjęciu</b>
-                  {layout.rest > 0 && ` · ${layout.rest} jako „+${layout.rest}”`}
-                </p>
-                <button
-                  type="button"
-                  className="pill-button pill-button--primary"
-                  aria-disabled={full || undefined}
-                  aria-describedby={`${ids}-split`}
-                  onClick={add}
-                >
-                  <span aria-hidden="true">＋</span> Miejsce
-                </button>
-              </div>
-              <p id={`${ids}-split`} className="hint">
-                {full
-                  ? "Każdy gość ma miejsce na zdjęciu. Zwiększ liczbę osób, żeby dodać kolejne."
-                  : `Gdy na zdjęciu zabraknie miejsc, kolejni goście trafią do kółka „+${layout.rest}” w rogu.`}
-              </p>
-            </div>
-            <div className="field">
-              <span id={`${ids}-arrange`} className="row-label">
-                Ułóż równo
-              </span>
-              <div className="chips" role="group" aria-labelledby={`${ids}-arrange`}>
-                {ARRANGEMENTS.map(([arrangement, label]) => (
-                  <button
-                    key={arrangement}
-                    type="button"
-                    className="chip"
-                    onClick={() => {
-                      setSelected(null);
-                      changeLayout(arrangeSeats(layout, arrangement), "now");
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <Slider
-              label="Wielkość kółek"
-              value={layout.seat_size}
-              min={SEAT_SIZE_MIN}
-              max={SEAT_SIZE_MAX}
-              step={0.1}
-              display={sizeWord(layout.seat_size)}
-              onChange={(size) => changeLayout({ ...layout, seat_size: size }, "debounced", "seat_size")}
-            />
-          </section>
-          {children}
+                <div className="field">
+                  <span id={`${ids}-size`} className="row-label">
+                    Wielkość kółek
+                  </span>
+                  <div className="segmented" role="radiogroup" aria-labelledby={`${ids}-size`}>
+                    {SEAT_SIZES.map(([label, size]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        role="radio"
+                        aria-checked={sizeWord(layout.seat_size) === sizeWord(size)}
+                        onClick={() => changeLayout({ ...layout, seat_size: size }, "now")}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </StepCard>
+              <StepCard
+                number={3}
+                title="Nazwa i kafel"
+                summary={metaSummary}
+                open={isOpen("meta")}
+                done={false}
+                locked={asking}
+                onOpen={steps && (() => openStep("meta"))}
+              >
+                {metaStep}
+              </StepCard>
+            </>
+          )}
         </div>
 
-        {tabs && (
-          <nav className="tab-bar" aria-label="Sekcje edytora">
-            {OWN_TABS.map(([tab, label]) => (
-              <button
-                key={tab}
-                type="button"
-                aria-pressed={view === "edit" && tabs.current === tab}
-                onClick={() => {
-                  setView("edit");
-                  tabs.onChange(tab);
-                }}
-              >
-                <span className="tab-icon">
-                  <TabIcon tab={tab} />
-                </span>
-                {label}
+        {steps && view === "edit" && !asking && (
+          <nav className="step-bar" aria-label="Kroki">
+            {stepIndex > 0 && (
+              <button type="button" className="outline-button" onClick={() => openStep(OWN_STEPS[stepIndex - 1])}>
+                Wstecz
               </button>
-            ))}
+            )}
+            {stepIndex < OWN_STEPS.length - 1 && (
+              <button type="button" className="big-button" onClick={() => openStep(OWN_STEPS[stepIndex + 1])}>
+                {NEXT_LABELS[steps.current]}
+              </button>
+            )}
           </nav>
         )}
       </div>
@@ -704,7 +760,6 @@ export function SceneEditor({
       </div>
 
       <div className="editor-panel">
-        {panelStart}
         <section className="group" aria-labelledby="step-seats">
           <h3 id="step-seats" className="step">
             <span>1</span> Układ miejsc

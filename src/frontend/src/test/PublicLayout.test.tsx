@@ -158,13 +158,13 @@ describe("PublicLayout", () => {
     expect(screen.getByRole("navigation", { name: "Nawigacja główna" })).toBeInTheDocument();
   });
 
-  it("the scene editor hides both global bars below 900 px, and only there", () => {
+  it("the scene editor hides the top bar below 900 px and the tab bar at every width", () => {
     mockAuth = { token: "tok" };
     renderPublicPage("/scenes/new");
 
     const topBar = screen.getByRole("navigation", { name: "Menu konta" }).closest("header");
     expect(topBar).toHaveClass("max-[899.98px]:hidden");
-    expect(screen.getByRole("navigation", { name: "Nawigacja główna" }).parentElement).toHaveClass("contents", "max-[899.98px]:hidden");
+    expect(screen.queryByRole("navigation", { name: "Nawigacja główna" })).not.toBeInTheDocument();
   });
 
   it("other pages keep both global bars on a phone", () => {
