@@ -57,46 +57,15 @@ export function GroupFormFields({ value, onChange, idPrefix, fallbackLocation, s
   function set(patch: Partial<GroupFormValue>) {
     onChange({ ...value, ...patch });
   }
-  const descriptionId = `${idPrefix}-description`;
-  const countId = `${descriptionId}-count`;
-  const hintId = `${descriptionId}-hint`;
-  const errorId = `${descriptionId}-error`;
-  const descriptionInvalid = isDescriptionTooLong(value.description);
-
   return (
     <div className="grid grid-cols-1 gap-3">
-      <Field label="Nazwa grupy">
-        <input
-          aria-label="Nazwa grupy"
-          value={value.name}
-          onChange={(e) => set({ name: e.target.value })}
-          placeholder="np. Nutki dla starszaków"
-          className={INPUT_CLASS}
-        />
-      </Field>
-      <Field label="Opis" htmlFor={descriptionId}>
-        <textarea
-          id={descriptionId}
-          value={value.description}
-          onChange={(e) => set({ description: e.target.value })}
-          rows={4}
-          aria-invalid={descriptionInvalid || undefined}
-          aria-describedby={descriptionInvalid ? `${countId} ${errorId}` : `${countId} ${hintId}`}
-          className={`${INPUT_CLASS} resize-y aria-[invalid=true]:border-danger`}
-        />
-        <p id={countId} className={`text-right text-[12px] ${descriptionInvalid ? "font-extrabold text-danger" : "text-ink-soft"}`}>
-          {descriptionLength(value.description)} / {DESCRIPTION_MAX}
-        </p>
-        {descriptionInvalid ? (
-          <p id={errorId} role="alert" className="text-[12.5px] font-semibold text-danger">
-            {DESCRIPTION_ERROR}
-          </p>
-        ) : (
-          <p id={hintId} className="text-[12.5px] text-ink-soft">
-            {DESCRIPTION_HINT}
-          </p>
-        )}
-      </Field>
+      <GroupTextFields
+        name={value.name}
+        description={value.description}
+        onName={(name) => set({ name })}
+        onDescription={(description) => set({ description })}
+        idPrefix={idPrefix}
+      />
       {savedScene && (
         <ScenePicker
           variant="group"
@@ -139,5 +108,63 @@ export function GroupFormFields({ value, onChange, idPrefix, fallbackLocation, s
         paymentUrlHint="Bez linku uczestnicy płacą na miejscu."
       />
     </div>
+  );
+}
+
+/** The group's name and description with its character count. */
+export function GroupTextFields({
+  name,
+  description,
+  onName,
+  onDescription,
+  idPrefix,
+}: {
+  name: string;
+  description: string;
+  onName: (name: string) => void;
+  onDescription: (description: string) => void;
+  idPrefix: string;
+}) {
+  const descriptionId = `${idPrefix}-description`;
+  const countId = `${descriptionId}-count`;
+  const hintId = `${descriptionId}-hint`;
+  const errorId = `${descriptionId}-error`;
+  const descriptionInvalid = isDescriptionTooLong(description);
+
+  return (
+    <>
+      <Field label="Nazwa grupy">
+        <input
+          aria-label="Nazwa grupy"
+          value={name}
+          onChange={(e) => onName(e.target.value)}
+          placeholder="np. Nutki dla starszaków"
+          className={INPUT_CLASS}
+        />
+      </Field>
+      <Field label="Opis" htmlFor={descriptionId}>
+        <textarea
+          id={descriptionId}
+          value={description}
+          onChange={(e) => onDescription(e.target.value)}
+          rows={4}
+          aria-invalid={descriptionInvalid || undefined}
+          aria-describedby={descriptionInvalid ? `${countId} ${errorId}` : `${countId} ${hintId}`}
+          className={`${INPUT_CLASS} resize-y aria-[invalid=true]:border-danger`}
+        />
+        <p id={countId} className={`text-right text-[12px] ${descriptionInvalid ? "font-extrabold text-danger" : "text-ink-soft"}`}>
+          {descriptionLength(description)} / {DESCRIPTION_MAX}
+        </p>
+        {descriptionInvalid ? (
+          <p id={errorId} role="alert" className="text-[12.5px] font-semibold text-danger">
+            {DESCRIPTION_ERROR}
+          </p>
+        ) : (
+          <p id={hintId} className="text-[12.5px] text-ink-soft">
+            {DESCRIPTION_HINT}
+          </p>
+        )}
+      </Field>
+    </>
   );
 }

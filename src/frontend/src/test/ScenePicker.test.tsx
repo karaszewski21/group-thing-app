@@ -90,9 +90,10 @@ function Harness({ variant, initial = null, saved = null, group = null }: Props)
   );
 }
 
-function renderPicker(props: Props) {
+function renderPicker(props: Props, state?: unknown) {
   return renderWithRoute(<Harness {...props} />, {
     url: "/groups/g1/edit",
+    state,
     routes: { "/scenes/new": <p>Kreator sceny</p> },
     wrapper: createQueryWrapper(),
   });
@@ -197,7 +198,7 @@ describe("ScenePicker — one list", () => {
       "U kogoś w domu · 1",
       "Sąsiedzi i osiedle · 1",
     ]);
-    expect(within(dialog).getByRole("link", { name: "Utwórz własną scenę" })).toHaveAttribute("href", "/scenes/new");
+    expect(within(dialog).getByRole("link", { name: "Utwórz własną scenę" })).toHaveAttribute("href", "/scenes/new?returnTo=%2Fgroups%2Fg1%2Fedit&picker=test");
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Dzieci i rodzina" }));
     expect(within(dialog).getAllByRole("heading", { level: 4 }).map((h) => h.textContent)).toEqual(["Dzieci i rodzina · 1"]);
@@ -225,13 +226,43 @@ describe("ScenePicker — one list", () => {
     renderPicker({ variant: "term", group: { scene_template_id: null, scene: null } });
 
     const link = await screen.findByRole("link", { name: "Utwórz własną scenę" });
-    expect(link).toHaveAttribute("href", "/scenes/new");
+    expect(link).toHaveAttribute("href", "/scenes/new?returnTo=%2Fgroups%2Fg1%2Fedit&picker=test");
     expect(link).toHaveTextContent("Utwórz własną scenę");
     fireEvent.click(link);
 
     expect(screen.queryByRole("dialog")).toBeNull();
     await waitFor(() => expect(getTestLocation().pathname).toBe("/scenes/new"));
     expect(screen.getByText("Kreator sceny")).toBeInTheDocument();
+  });
+
+  it("back from the editor picks the new scene once and puts it first; another picker's scene is ignored", async () => {
+    vi.mocked(getSceneTemplates).mockResolvedValue(list(null));
+    mine(PLAZA, GRY);
+    renderPicker({ variant: "group" }, { pickedScene: { picker: "test", sceneId: GRY.id } });
+    const picked = await screen.findByRole("radio", { name: "Wieczór gier" });
+    expect(picked).toHaveAttribute("aria-checked", "true");
+    expect(screen.getAllByRole("radio")[0]).toBe(picked);
+    expect(onChangeSpy.mock.calls).toEqual([[GRY.id]]);
+
+    cleanup();
+    onChangeSpy.mockClear();
+    renderPicker({ variant: "group" }, { pickedScene: { picker: "other", sceneId: GRY.id } });
+    await screen.findByRole("radio", { name: "Wieczór gier" });
+    expect(onChangeSpy).not.toHaveBeenCalled();
+  });
+
+  it("at the limit „Utwórz” is inert and described by the note, in the row and in the dialog", async () => {
+    vi.mocked(getSceneTemplates).mockResolvedValue(list(null));
+    vi.mocked(getMyScenes).mockResolvedValue({ scenes: [PLAZA, GRY], max_scenes: 2 });
+    renderPicker({ variant: "group" });
+    const create = await screen.findByRole("button", { name: "Utwórz własną scenę" });
+    expect(create).toHaveAttribute("aria-disabled", "true");
+    expect(create).toHaveAccessibleDescription(/Masz już 2 sceny — to limit/);
+    expect(screen.getByRole("link", { name: "Moje sceny" })).toHaveAttribute("href", "/scenes");
+    fireEvent.click(create);
+    expect(getTestLocation().pathname).toBe("/groups/g1/edit");
+    fireEvent.click(screen.getByRole("button", { name: /Wszystkie sceny/ }));
+    expect(within(screen.getByRole("dialog")).queryByRole("link")).toBeNull();
   });
 
   it("foreign current user scene shows selected with tag and note", async () => {

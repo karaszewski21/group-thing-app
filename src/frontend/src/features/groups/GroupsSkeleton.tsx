@@ -35,42 +35,44 @@ export function GroupsSkeleton() {
   );
 }
 
-/** `/groups/:id` while it loads: the header card with the scene, the stats and the member rows. */
+/** `/groups/:id` while it loads: the scene on top, the name, the actions and the setting rows. */
 export function GroupDetailsSkeleton() {
   return (
     <div aria-busy="true" className="@container mx-auto w-full max-w-250">
       <span className="sr-only">Wczytywanie grupy…</span>
-      <Skeleton className="h-3.5 w-24 rounded-md" />
-      <div className="mt-2.5 flex items-start gap-3.5 rounded-[28px] border border-line bg-paper p-3.5 @2xl:gap-6 @2xl:p-5.5">
-        <Skeleton className="aspect-[4/5] w-24 flex-none rounded-[18px] @2xl:w-44" />
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <Skeleton className="h-5 w-24 rounded-full" />
-          <Skeleton className="h-7 w-3/4 rounded-xl @2xl:h-10" />
-          <Skeleton className="h-3.5 w-28 rounded-md" />
-          <Skeleton className="h-3.5 w-full rounded-md" />
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            <Skeleton className="h-6 w-40 rounded-full" />
-            <Skeleton className="h-6 w-28 rounded-full" />
-            <Skeleton className="h-6 w-32 rounded-full" />
+      <div className="flex flex-col gap-3.5 @3xl:grid @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:items-start @3xl:gap-6">
+        <div className="-mx-[18px] -mt-[18px] bg-accent-soft px-4 pt-3 pb-4 @3xl:mx-0 @3xl:mt-0 @3xl:rounded-[28px] @3xl:p-4">
+          <div className="flex items-center justify-between">
+            <Skeleton className="size-11 rounded-full" />
+            <Skeleton className="h-8 w-24 rounded-full" />
+          </div>
+          <Skeleton className="mx-auto my-3 aspect-[4/5] w-60 max-w-full rounded-[18px] @3xl:w-full" />
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-10 w-32 rounded-lg" />
+            <Skeleton className="h-11 w-32 rounded-full" />
           </div>
         </div>
-      </div>
-      <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <Skeleton className="h-17 rounded-[18px]" />
-        <Skeleton className="h-17 rounded-[18px]" />
-      </div>
-      <div className="mt-3.5 rounded-[24px] border border-line bg-paper px-4 py-3.5">
-        <Skeleton className="h-5 w-44 rounded-lg" />
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex items-center gap-3 border-t border-line px-1 py-3 first-of-type:border-t-0">
-            <Skeleton className="h-10 w-10 flex-none rounded-full" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <Skeleton className="h-4 w-1/2 rounded-md" />
-              <Skeleton className="h-3 w-1/3 rounded-md" />
-            </div>
-            <Skeleton className="h-5 w-20 flex-none rounded-full" />
+        <div className="flex flex-col gap-3.5">
+          <Skeleton className="h-9 w-3/4 rounded-xl" />
+          <Skeleton className="h-4 w-full rounded-md" />
+          <div className="flex gap-2">
+            <Skeleton className="h-12 flex-1 rounded-full" />
+            <Skeleton className="h-12 flex-1 rounded-full" />
           </div>
-        ))}
+          <Skeleton className="h-21 rounded-3xl" />
+          <div className="rounded-3xl border border-line bg-paper px-4 py-4">
+            <Skeleton className="h-5 w-44 rounded-lg" />
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div key={i} className="mt-4 flex items-center gap-3">
+                <Skeleton className="size-10 flex-none rounded-[14px]" />
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <Skeleton className="h-3 w-1/4 rounded-md" />
+                  <Skeleton className="h-4 w-1/2 rounded-md" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

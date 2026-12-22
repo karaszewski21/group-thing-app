@@ -6,7 +6,7 @@ const NO_OP = () => {};
 
 /** The group's scene at its own 4:5 proportions, empty seats and all; a
  * plain tile without one. Decorative: the name and details are in the text. */
-export function GroupScene({ group }: { group: GroupResponse }) {
+export function GroupScene({ group }: { group: Pick<GroupResponse, "scene"> }) {
   return (
     <div aria-hidden="true" className="pointer-events-none w-full">
       {group.scene ? (

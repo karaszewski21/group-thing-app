@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- strona grupy (`/groups/<id>`): duża scena na górze z „Zmień scenę” (i „Cofnij” po zmianie), a nazwę i opis, miejsce, limit osób, wstęp i dostęp organizator zmienia na miejscu, bez formularza „Edytuj”
 - sceny grup zastępują układy krąg, boisko i stół: organizator wybiera scenę dla grupy i może ją zmienić dla pojedynczego terminu; istniejące grupy nie mają sceny (ani wizualizacji), dopóki organizator jej nie wybierze albo admin nie ustawi domyślnej sceny
 - wyszukiwarka pokazuje spotkania, grupy i organizacje jako kafelki 4:5 (scena, baner wydarzenia albo okładka i logo organizacji)
 - sekcja „Spotkania” na stronie Start też pokazuje spotkania jako kafelki 4:5, tak jak wyszukiwarka

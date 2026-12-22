@@ -2,25 +2,33 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GroupDetailsPage } from "../features/groups/GroupDetailsPage";
 import * as groupsApi from "../api/groups";
+import * as locationsApi from "../api/locations";
+import * as scenesApi from "../api/scenes";
 import * as termsApi from "../api/terms";
 import { ApiError } from "../api/client";
 import type { GroupMemberResponse, GroupResponse } from "../api/groups";
 import type { Page } from "../api/pagination";
 import type { TermResponse } from "../api/terms";
 import { termPublicPath } from "../utils/appHelpers";
-import { makeLocality, makeLocationRef } from "./fixtures/locations";
+import { makeLocality, makeLocationRef, makeLocationResponse } from "./fixtures/locations";
+import { makeScene, makeSceneList } from "./fixtures/scenes";
 import { createQueryWrapper } from "./queryClient";
-import { renderWithRoute } from "./renderWithRoute";
+import { getTestLocation, renderWithRoute } from "./renderWithRoute";
 import type { AppDataContextValue } from "../features/panel/AppDataContext";
 import { AppDataContext } from "../features/panel/appDataStore";
 
 vi.mock("../api/groups", () => ({
   getGroup: vi.fn(),
+  updateGroup: vi.fn(),
+  deleteGroup: vi.fn(),
   getGroupMembers: vi.fn(),
   getJoinCode: vi.fn(),
   regenerateJoinCode: vi.fn(),
 }));
 vi.mock("../api/terms", () => ({ getGroupTerms: vi.fn() }));
+vi.mock("../api/scenes", () => ({ getSceneTemplates: vi.fn(), getMeetingAvatar: vi.fn(), getMyScenes: vi.fn() }));
+vi.mock("../api/locations", () => ({ getMyLocations: vi.fn() }));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ token: "tok" }) }));
 const conversationHook = vi.hoisted(() => ({ openConversation: vi.fn() }));
 vi.mock("../hooks/useOpenConversation", () => ({ useOpenConversation: () => conversationHook }));
 
@@ -74,13 +82,35 @@ function termsPage(items: TermResponse[]): Page<TermResponse> {
   return { items, total: items.length, page: 1, size: 1 };
 }
 
-function renderPage() {
-  return renderWithRoute(<GroupDetailsPage />, {
-    url: `/groups/${GROUP_ID}`,
-    pattern: "/groups/:groupId",
-    routes: { "/messages/:id": <p>Wątek rozmowy</p> },
-    wrapper: createQueryWrapper(),
-  });
+const BOISKO = makeScene({ id: "s-boisko", name: "Boisko" });
+const OGNISKO = makeScene({ id: "s-ognisko", name: "Ognisko" });
+
+// Only the fields GroupDetailsPage reads from the panel state.
+const panel = {
+  myGroups: [group],
+  selectTermGroup: vi.fn(),
+  discardGroupEdit: vi.fn(),
+  load: vi.fn(),
+  showToast: vi.fn(),
+};
+
+function renderPage({ leader = false, state }: { leader?: boolean; state?: unknown } = {}) {
+  return renderWithRoute(
+    leader ? (
+      <AppDataContext.Provider value={panel as unknown as AppDataContextValue}>
+        <GroupDetailsPage />
+      </AppDataContext.Provider>
+    ) : (
+      <GroupDetailsPage />
+    ),
+    {
+      url: `/groups/${GROUP_ID}`,
+      pattern: "/groups/:groupId",
+      routes: { "/messages/:id": <p>Wątek rozmowy</p>, "/groups": <p>Moje grupy</p> },
+      state,
+      wrapper: createQueryWrapper(),
+    },
+  );
 }
 
 describe("GroupDetailsPage", () => {
@@ -90,30 +120,32 @@ describe("GroupDetailsPage", () => {
     vi.mocked(groupsApi.getGroupMembers).mockResolvedValue(members);
     vi.mocked(groupsApi.getJoinCode).mockRejectedValue(new ApiError(403, "Forbidden", null));
     vi.mocked(termsApi.getGroupTerms).mockResolvedValue(termsPage([]));
+    vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(makeSceneList([BOISKO, OGNISKO]));
+    vi.mocked(scenesApi.getMyScenes).mockResolvedValue({ scenes: [], max_scenes: 3 });
+    vi.mocked(scenesApi.getMeetingAvatar).mockResolvedValue(null);
+    vi.mocked(locationsApi.getMyLocations).mockResolvedValue([]);
     clipboardWriteText.mockResolvedValue(undefined);
   });
 
   it("renders group details and the member list", async () => {
     renderPage();
 
-    expect(await screen.findByText("2 uczestników")).toBeInTheDocument();
-    expect(screen.getByText("Prywatna (dostęp z kodem)")).toBeInTheDocument();
+    expect(await screen.findByText("2 uczestników · od 1 września 2026")).toBeInTheDocument();
+    expect(screen.getByText("Prywatna")).toBeInTheDocument();
     expect(screen.queryByText("Układ")).not.toBeInTheDocument();
     expect(screen.getByText("Warszawa — ul. Długa 1, Warszawa")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
-    expect(screen.getByText("1 września 2026")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Zobacz stronę organizatora/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Strona organizatora" })).toHaveAttribute(
       "href",
       "/maluchy",
     );
 
     expect(screen.getByText("Anna Nowak")).toBeInTheDocument();
-    expect(screen.getByText("Rodzina Nowak")).toBeInTheDocument();
+    expect(screen.getByText("Rodzina Nowak · ostatnio 10 września 2026")).toBeInTheDocument();
     expect(screen.getByText("3 terminy")).toBeInTheDocument();
-    expect(screen.getByText("ostatnio: 10 września 2026")).toBeInTheDocument();
     expect(screen.getByText("Marek Wiśniewski")).toBeInTheDocument();
     expect(screen.getByText("1 termin")).toBeInTheDocument();
-    expect(screen.getByText("ostatnio: 1 października 2026")).toBeInTheDocument();
+    expect(screen.getByText("ostatnio 1 października 2026")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
 
     expect(groupsApi.getGroup).toHaveBeenCalledWith(GROUP_ID);
@@ -130,11 +162,11 @@ describe("GroupDetailsPage", () => {
     vi.mocked(groupsApi.getGroupMembers).mockResolvedValue([]);
     renderPage();
 
-    expect(await screen.findByText("Brak uczestników")).toBeInTheDocument();
+    expect(await screen.findByText(/^Brak uczestników/)).toBeInTheDocument();
     expect(screen.getByText("Nie ustawiono")).toBeInTheDocument();
     expect(screen.getByText("Bez limitu")).toBeInTheDocument();
     expect(screen.getByText("Nikt jeszcze nie zapisał się na żaden termin tej grupy.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /Zobacz stronę organizatora/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Strona organizatora" })).not.toBeInTheDocument();
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
   });
 
@@ -166,43 +198,34 @@ describe("GroupDetailsPage", () => {
     expect(screen.queryByRole("button", { name: "Spróbuj ponownie" })).not.toBeInTheDocument();
   });
 
-  describe("stats link", () => {
-    // Only the fields GroupDetailsPage reads from the panel state.
-    const leaderPanel = { myGroups: [group], selectTermGroup: vi.fn() } as unknown as AppDataContextValue;
+  it("shows three members until all are asked for", async () => {
+    vi.mocked(groupsApi.getGroupMembers).mockResolvedValue(
+      [1, 2, 3, 4].map((n) => ({ ...members[1], party_id: `p-${n}`, display_name: `Osoba ${n}` })),
+    );
+    renderPage();
 
-    it("follows „Edytuj” for a leader of the group and opens the group's stats", async () => {
-      renderWithRoute(
-        <AppDataContext.Provider value={leaderPanel}>
-          <GroupDetailsPage />
-        </AppDataContext.Provider>,
-        { url: `/groups/${GROUP_ID}`, pattern: "/groups/:groupId", wrapper: createQueryWrapper() },
-      );
-
-      const edit = await screen.findByRole("link", { name: `Edytuj grupę ${group.name}` });
-      const stats = screen.getByRole("link", { name: "Statystyki" });
-      expect(stats).toHaveAttribute("href", `/groups/${GROUP_ID}/stats`);
-      expect(edit.nextElementSibling).toBe(stats);
-    });
-
-    it("is absent for a member", async () => {
-      renderPage();
-      await screen.findByText("Anna Nowak");
-      expect(screen.queryByRole("link", { name: /Statystyki/ })).not.toBeInTheDocument();
-    });
+    expect(await screen.findAllByRole("listitem")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Pokaż wszystkich (4)" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
   });
 
-  describe("group chat card", () => {
-    it("is shown above the code card to the organizer of a PRIVATE group and opens the group chat", async () => {
+  it("offers a member no scene change, settings, stats or delete", async () => {
+    renderPage();
+    await screen.findByText("Anna Nowak");
+
+    expect(screen.queryByRole("button", { name: /scenę/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Ustawienia grupy" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Statystyki/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Usuń grupę" })).not.toBeInTheDocument();
+  });
+
+  describe("group chat", () => {
+    it("opens the group chat for the organizer of a PRIVATE group", async () => {
       vi.mocked(groupsApi.getJoinCode).mockResolvedValue({ code: "482913" });
       conversationHook.openConversation.mockResolvedValue("conv-3");
       renderPage();
 
-      const card = await screen.findByRole("region", { name: "Czat grupy" });
-      expect(within(card).getByText("Napisz do wszystkich członków grupy.")).toBeInTheDocument();
-      const codeCard = await screen.findByRole("region", { name: "Kod dostępu" });
-      expect(card.compareDocumentPosition(codeCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-      fireEvent.click(within(card).getByRole("button", { name: "Otwórz czat grupy" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Czat grupy" }));
 
       expect(await screen.findByText("Wątek rozmowy")).toBeInTheDocument();
       expect(conversationHook.openConversation).toHaveBeenCalledWith({ kind: "GROUP", id: GROUP_ID });
@@ -212,20 +235,151 @@ describe("GroupDetailsPage", () => {
       vi.mocked(groupsApi.getJoinCode).mockRejectedValue(new ApiError(500, "Server Error", null));
       renderPage();
 
-      expect(await screen.findByRole("region", { name: "Czat grupy" })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "Czat grupy" })).toBeInTheDocument();
     });
 
     it("is absent for a member (code 403) and for a PUBLIC group", async () => {
       const { unmount } = renderPage();
       await screen.findByText("Anna Nowak");
       await waitFor(() => expect(groupsApi.getJoinCode).toHaveBeenCalled());
-      expect(screen.queryByRole("region", { name: "Czat grupy" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Czat grupy" })).not.toBeInTheDocument();
       unmount();
 
       vi.mocked(groupsApi.getGroup).mockResolvedValue({ ...group, visibility: "PUBLIC" });
       renderPage();
       await screen.findByText("Anna Nowak");
-      expect(screen.queryByRole("region", { name: "Czat grupy" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Czat grupy" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("organizer settings", () => {
+    beforeEach(() => {
+      vi.mocked(groupsApi.getJoinCode).mockResolvedValue({ code: "482913" });
+      vi.mocked(groupsApi.updateGroup).mockResolvedValue(group);
+    });
+
+    async function openRow(name: RegExp) {
+      const settings = await screen.findByRole("region", { name: "Ustawienia grupy" });
+      fireEvent.click(within(settings).getByRole("button", { name }));
+      return screen.getByRole("dialog");
+    }
+
+    it("changes the scene in a sheet and takes it back with „Cofnij”", async () => {
+      vi.mocked(groupsApi.getGroup).mockResolvedValue({ ...group, scene_template_id: BOISKO.id, scene: BOISKO });
+      renderPage({ leader: true });
+
+      fireEvent.click(await screen.findByRole("button", { name: "Zmień scenę" }));
+      const sheet = screen.getByRole("dialog", { name: "Scena grupy" });
+      fireEvent.click(await within(sheet).findByRole("radio", { name: "Ognisko" }));
+      fireEvent.click(within(sheet).getByRole("button", { name: "Ustaw tę scenę" }));
+
+      expect(await screen.findByText("Zmieniono scenę grupy")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(groupsApi.updateGroup).toHaveBeenCalledWith(GROUP_ID, { name: group.name, scene_template_id: OGNISKO.id });
+      expect(panel.discardGroupEdit).toHaveBeenCalled();
+      expect(panel.load).toHaveBeenCalledWith({ silent: true });
+
+      fireEvent.click(screen.getByRole("button", { name: "Cofnij" }));
+      expect(await screen.findByText("Przywrócono poprzednią scenę")).toBeInTheDocument();
+      expect(groupsApi.updateGroup).toHaveBeenLastCalledWith(GROUP_ID, {
+        name: group.name,
+        scene_template_id: BOISKO.id,
+      });
+    });
+
+    it("opens the scene sheet with the scene just created in the editor", async () => {
+      vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(makeSceneList([BOISKO, OGNISKO]));
+      renderPage({ leader: true, state: { pickedScene: { picker: "group-page-scene", sceneId: OGNISKO.id } } });
+
+      const sheet = await screen.findByRole("dialog", { name: "Scena grupy" });
+      expect(await within(sheet).findByRole("radio", { name: "Ognisko" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("opens the place sheet with the place just created and saves it", async () => {
+      const place = makeLocationResponse({
+        id: "loc-new",
+        locality: makeLocality({ name: "Poznań" }),
+        label: "Poznań — ul. Polna 12, Poznań",
+      });
+      vi.mocked(locationsApi.getMyLocations).mockResolvedValue([place]);
+      renderPage({ leader: true, state: { pickedLocation: { picker: "group-page-place", locationId: "loc-new" } } });
+
+      const sheet = await screen.findByRole("dialog", { name: "Gdzie się spotykacie?" });
+      expect(await within(sheet).findByRole("button", { name: /Polna 12/ })).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(within(sheet).getByRole("button", { name: "Zapisz" }));
+      await waitFor(() =>
+        expect(groupsApi.updateGroup).toHaveBeenCalledWith(GROUP_ID, {
+          name: group.name,
+          default_location_id: "loc-new",
+        }),
+      );
+    });
+
+    it("blocks „Płatne” without a price, then sends the price", async () => {
+      renderPage({ leader: true });
+      const sheet = await openRow(/^Wstęp/);
+
+      fireEvent.click(within(sheet).getByRole("button", { name: "Płatne" }));
+      const save = within(sheet).getByRole("button", { name: "Zapisz" });
+      expect(save).toHaveAttribute("aria-disabled", "true");
+      expect(save).toHaveAccessibleDescription("Wpisz cenę albo wybierz „Za darmo”.");
+      fireEvent.click(save);
+      expect(groupsApi.updateGroup).not.toHaveBeenCalled();
+
+      fireEvent.change(within(sheet).getByLabelText("Cena za osobę (zł)"), { target: { value: "65" } });
+      fireEvent.click(save);
+      await waitFor(() =>
+        expect(groupsApi.updateGroup).toHaveBeenCalledWith(GROUP_ID, {
+          name: group.name,
+          default_price: "65.00",
+          default_payment_url: null,
+        }),
+      );
+    });
+
+    it("clears the capacity and changes the visibility", async () => {
+      renderPage({ leader: true });
+      let sheet = await openRow(/^Ile osób/);
+      fireEvent.click(within(sheet).getByRole("switch", { name: "Bez limitu" }));
+      fireEvent.click(within(sheet).getByRole("button", { name: "Zapisz" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(groupsApi.updateGroup).toHaveBeenCalledWith(GROUP_ID, { name: group.name, default_capacity: null });
+
+      sheet = await openRow(/^Kto może dołączyć/);
+      fireEvent.click(within(sheet).getByRole("button", { name: /^Każdy/ }));
+      fireEvent.click(within(sheet).getByRole("button", { name: "Zapisz" }));
+      await waitFor(() =>
+        expect(groupsApi.updateGroup).toHaveBeenLastCalledWith(GROUP_ID, { name: group.name, visibility: "PUBLIC" }),
+      );
+    });
+
+    it("keeps the sheet open with the server message when the name is refused", async () => {
+      vi.mocked(groupsApi.updateGroup).mockRejectedValue(
+        new ApiError(400, "Bad Request", { message: "Nazwa zawiera niedozwolone słowa" }),
+      );
+      renderPage({ leader: true });
+      const sheet = await openRow(/^Nazwa i opis/);
+      fireEvent.change(within(sheet).getByLabelText("Nazwa grupy"), { target: { value: "Zła nazwa" } });
+      fireEvent.click(within(sheet).getByRole("button", { name: "Zapisz" }));
+
+      expect(await within(sheet).findByRole("alert")).toHaveTextContent("Nazwa zawiera niedozwolone słowa");
+      expect(within(sheet).getByLabelText("Nazwa grupy")).toHaveValue("Zła nazwa");
+    });
+
+    it("links the stats and deletes the group after confirming", async () => {
+      vi.mocked(groupsApi.deleteGroup).mockResolvedValue(undefined);
+      renderPage({ leader: true });
+
+      expect(await screen.findByRole("link", { name: "Statystyki grupy" })).toHaveAttribute(
+        "href",
+        `/groups/${GROUP_ID}/stats`,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Usuń grupę" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Usuń grupę" }));
+
+      await waitFor(() => expect(getTestLocation().pathname).toBe("/groups"));
+      expect(groupsApi.deleteGroup).toHaveBeenCalledWith(GROUP_ID);
+      expect(panel.showToast).toHaveBeenCalledWith("Usunięto grupę");
     });
   });
 
@@ -261,9 +415,9 @@ describe("GroupDetailsPage", () => {
       vi.mocked(groupsApi.getJoinCode).mockResolvedValue({ code: "482913" });
       const { unmount } = renderPage();
 
-      const card = await screen.findByRole("region", { name: "Kod dostępu" });
+      const card = await screen.findByRole("region", { name: "Zaproś do grupy" });
       expect(await within(card).findByText("482 913")).toBeInTheDocument();
-      expect(within(card).getByText("Podaj go osobom, które mają dołączyć do grupy.")).toBeInTheDocument();
+      expect(within(card).getByText("Nowe osoby wchodzą z tym kodem.")).toBeInTheDocument();
       expect(groupsApi.getJoinCode).toHaveBeenCalledWith(GROUP_ID);
       unmount();
 
@@ -271,8 +425,8 @@ describe("GroupDetailsPage", () => {
       renderPage();
       await screen.findByText("Anna Nowak");
       await waitFor(() => expect(groupsApi.getJoinCode).toHaveBeenCalledTimes(2));
-      expect(screen.queryByRole("region", { name: "Kod dostępu" })).not.toBeInTheDocument();
-      expect(screen.queryByText("Kod dostępu")).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Zaproś do grupy" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Zaproś do grupy")).not.toBeInTheDocument();
       expect(termsApi.getGroupTerms).toHaveBeenCalledTimes(1);
     });
 
@@ -282,7 +436,7 @@ describe("GroupDetailsPage", () => {
       renderPage();
 
       await screen.findByText("Anna Nowak");
-      expect(screen.queryByRole("region", { name: "Kod dostępu" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Zaproś do grupy" })).not.toBeInTheDocument();
       expect(groupsApi.getJoinCode).not.toHaveBeenCalled();
       expect(termsApi.getGroupTerms).not.toHaveBeenCalled();
     });
@@ -297,16 +451,16 @@ describe("GroupDetailsPage", () => {
             }),
         )
         .mockResolvedValue({ code: "482913" });
-      renderPage();
+      renderPage({ leader: true });
 
-      const skeleton = await screen.findByRole("region", { name: "Kod dostępu" });
+      const skeleton = await screen.findByRole("region", { name: "Zaproś do grupy" });
       expect(skeleton).toHaveAttribute("aria-busy", "true");
 
       rejectFirst(new ApiError(500, "Internal Server Error", null));
       expect(await screen.findByText("Nie udało się wczytać kodu dostępu.")).toHaveAttribute("role", "alert");
       expect(screen.queryByText(/500/)).not.toBeInTheDocument();
 
-      const card = screen.getByRole("region", { name: "Kod dostępu" });
+      const card = screen.getByRole("region", { name: "Zaproś do grupy" });
       fireEvent.click(within(card).getByRole("button", { name: "Spróbuj ponownie" }));
       expect(await screen.findByText("482 913")).toBeInTheDocument();
       expect(groupsApi.getJoinCode).toHaveBeenCalledTimes(2);
@@ -322,7 +476,7 @@ describe("GroupDetailsPage", () => {
       expect(await screen.findByText("Skopiowano kod")).toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent("Skopiowano kod");
 
-      fireEvent.click(await screen.findByRole("button", { name: "Kopiuj link z kodem" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Kopiuj link" }));
       await waitFor(() =>
         expect(clipboardWriteText).toHaveBeenLastCalledWith(
           `${window.location.origin}${termPublicPath(group, "t-today")}#code=482913`,
@@ -336,7 +490,7 @@ describe("GroupDetailsPage", () => {
       renderPage();
       expect(await screen.findByRole("button", { name: "Kopiuj kod" })).toBeInTheDocument();
       await waitFor(() => expect(termsApi.getGroupTerms).toHaveBeenCalledTimes(2));
-      expect(screen.queryByRole("button", { name: "Kopiuj link z kodem" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Kopiuj link" })).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Wygeneruj nowy kod" })).toBeInTheDocument();
     });
 

@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import type { SceneAvatarResponse } from "../../api/scenes";
 import { ModalSheet } from "../../components/shared/ModalSheet";
 import { Link } from "../../routing/navigation";
-import { SCENE_NEW_PATH } from "../../routing/paths";
 import { foldCategoryText as foldText } from "../../utils/categoryTree";
 import { SceneAvatar } from "./SceneAvatar";
 
@@ -21,8 +20,8 @@ export interface ChooserSection {
   key: string;
   label: string;
   options: ChooserOption[];
-  /** Opens the section with the „＋ Utwórz własną scenę” tile. */
-  withCreate?: boolean;
+  /** Opens the section with the „＋ Utwórz własną scenę” tile, linking here. */
+  createPath?: string;
 }
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
@@ -57,7 +56,7 @@ export function SceneChooserDialog({
       ...section,
       options: folded ? section.options.filter((o) => foldText(o.label).includes(folded)) : section.options,
     }))
-    .filter((section) => section.options.length > 0 || (section.withCreate && !folded));
+    .filter((section) => section.options.length > 0 || (section.createPath && !folded));
   const picked = sections.flatMap((s) => s.options).find((o) => o.key === pending) ?? null;
 
   return (
@@ -105,10 +104,10 @@ export function SceneChooserDialog({
                   {section.label} <span className="font-semibold tracking-normal">· {section.options.length}</span>
                 </h4>
                 <ul className="grid grid-cols-3 gap-2.5 min-[640px]:grid-cols-4 min-[900px]:grid-cols-5">
-                  {section.withCreate && !folded && (
+                  {section.createPath && !folded && (
                     <li>
                       <Link
-                        to={SCENE_NEW_PATH}
+                        to={section.createPath}
                         className={`${TILE} w-full border-dashed border-line-strong bg-cream text-primary-fg no-underline`}
                       >
                         <span aria-hidden="true" className="flex aspect-[4/5] w-full items-center justify-center text-[32px]">

@@ -6,6 +6,7 @@ import { FOCUS_CLASS } from "../../components/shared/chipStyles";
 import { ConfirmDeleteDialog } from "../../components/shared/ConfirmDeleteDialog";
 import { MY_SCENES_KEY } from "../../hooks/myScenesKey";
 import { useMyScene } from "../../hooks/useMyScene";
+import { useMyScenes } from "../../hooks/useMyScenes";
 import { usePlugins } from "../../hooks/usePlugins";
 import type { PluginSaveState } from "../../plugin-sdk/types";
 import { SCENE_EDITOR } from "../../plugins/extensionPoints";
@@ -18,13 +19,18 @@ import {
   replaceAddress,
   useAppNavigate,
   useAppParams,
+  useAppSearch,
+  useAppSearchParams,
   useNavigationGuard,
 } from "../../routing/navigation";
 import { scenePath, viewPath } from "../../routing/paths";
+import type { PickedSceneState } from "../../utils/appHelpers";
+import { isSafeReturnPath } from "../../utils/url";
 import { UnsavedChangesDialog } from "../editor/UnsavedChangesDialog";
 import { useAppData } from "../panel/appDataStore";
 import { invalidateSceneQueries } from "./invalidateSceneQueries";
 import { resolveSceneEditorView } from "./sceneEditorViewState";
+import { SceneLimitBanner } from "./SceneLimitBanner";
 import { deleteConfirmBody } from "./sceneUsage";
 
 /** `height: 100%` has no definite parent height in the flex column, so the
@@ -129,7 +135,11 @@ function SceneMenu({ deleteDisabled, onDelete }: { deleteDisabled: boolean; onDe
  * a full panel page under a host top bar. Owns the page's one plugin message
  * listener. On /scenes/new the plugin creates the draft and reports
  * `/mine/<id>`; the page then mirrors `/scenes/<id>` in the address and keeps
- * the frame as it is, so the draft is created once. */
+ * the frame as it is, so the draft is created once.
+ *
+ * Opened from a form's scene picker (`sceneCreatePath`) it carries
+ * `?returnTo=…&picker=…`: „Gotowe” then goes back to that form with the scene
+ * picked, „‹” goes back leaving the form's pick as it was. */
 export function SceneEditorPage() {
   const queryClient = useQueryClient();
   const { load } = useAppData();
@@ -139,6 +149,16 @@ export function SceneEditorPage() {
   const [initialId] = useState<string | null>(() => params.id ?? null);
   const [adoptedId, setAdoptedId] = useState<string | null>(null);
   const sceneId = adoptedId ?? initialId;
+
+  const search = useAppSearch();
+  const [searchParams] = useAppSearchParams();
+  const requestedReturn = searchParams.get("returnTo");
+  const returnTo = isSafeReturnPath(requestedReturn) ? requestedReturn : null;
+  const picker = searchParams.get("picker");
+  const exitPath = returnTo ?? viewPath("scenes");
+  const backLabel = returnTo ? "Wróć do formularza" : "Moje sceny";
+  const picked: PickedSceneState | undefined =
+    returnTo && picker && sceneId !== null ? { pickedScene: { picker, sceneId } } : undefined;
 
   const [deleted, setDeleted] = useState(false);
   const deletedRef = useRef(false);
@@ -167,7 +187,7 @@ export function SceneEditorPage() {
       if (pluginId !== point?.pluginId) return;
       const id = reportedSceneId(point.path ?? "/", path);
       if (id === null || id === sceneId) return;
-      replaceAddress(scenePath(id));
+      replaceAddress(scenePath(id) + search);
       setAdoptedId(id);
     },
   });
@@ -186,6 +206,13 @@ export function SceneEditorPage() {
     [],
   );
 
+  // The frame, once up for a new scene, stays whatever the limit reads later.
+  const [framed, setFramed] = useState(false);
+  const mine = useMyScenes(initialId === null);
+  // An unreadable list lets the create through: the server has the last word.
+  const full = !mine.loading && mine.error === null && mine.data.scenes.length >= mine.data.max_scenes;
+  const room = framed ? "free" : mine.loading ? "loading" : full ? "full" : "free";
+
   const view = resolveSceneEditorView({
     point,
     pluginsLoading,
@@ -194,8 +221,10 @@ export function SceneEditorPage() {
     scene: scene.data,
     notFound: scene.notFound,
     error: scene.error,
+    room,
     deleted,
   });
+  if (view.kind === "editor" && !framed) setFramed(true);
   if (view.kind === "notFound") notFound();
 
   // The path is fixed by the route the page opened on (`/mine/new` stays so).
@@ -222,7 +251,7 @@ export function SceneEditorPage() {
     deletedRef.current = true;
     setDeleted(true);
     queryClient.removeQueries({ queryKey: [MY_SCENES_KEY, id], exact: true });
-    navigate(viewPath("scenes"), { replace: true });
+    navigate(exitPath, { replace: true });
     void invalidateSceneQueries(queryClient, load);
   }
 
@@ -256,6 +285,13 @@ export function SceneEditorPage() {
         </div>
       );
       break;
+    case "limit":
+      body = (
+        <div className="p-[18px]">
+          <SceneLimitBanner scenes={mine.data.scenes} max={mine.data.max_scenes} withLibraryLink />
+        </div>
+      );
+      break;
     case "noEditor":
       body = <p className="p-[18px] text-sm text-ink-soft">Kreator scen jest chwilowo niedostępny.</p>;
       break;
@@ -283,13 +319,14 @@ export function SceneEditorPage() {
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-1.5 border-b border-line bg-paper px-1.5 py-2 min-[900px]:gap-3 min-[900px]:px-6 min-[900px]:py-3.5">
         <Link
-          to={viewPath("scenes")}
-          aria-label="Moje sceny"
+          to={exitPath}
+          replace={returnTo !== null}
+          aria-label={backLabel}
           className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-xl font-extrabold text-ink no-underline min-[900px]:min-h-10 min-[900px]:border-[1.5px] min-[900px]:border-line min-[900px]:bg-paper min-[900px]:px-3.5 min-[900px]:text-[13.5px] min-[900px]:hover:border-line-strong ${FOCUS_CLASS}`}
         >
           <span aria-hidden="true">‹</span>
           <span aria-hidden="true" className="max-[899.98px]:hidden">
-            &nbsp;Moje sceny
+            &nbsp;{backLabel}
           </span>
         </Link>
         <div className="flex min-w-0 flex-1 flex-col min-[900px]:flex-row min-[900px]:flex-wrap min-[900px]:items-center min-[900px]:gap-x-3">
@@ -313,7 +350,9 @@ export function SceneEditorPage() {
         </div>
         <SceneMenu deleteDisabled={deleteDisabled} onDelete={() => void openDelete()} />
         <Link
-          to={viewPath("scenes")}
+          to={exitPath}
+          replace={returnTo !== null}
+          state={picked}
           className={`inline-flex min-h-11 shrink-0 items-center rounded-full bg-primary px-5 text-[15px] font-extrabold text-on-primary no-underline min-[900px]:min-h-10 min-[900px]:text-[14px] ${FOCUS_CLASS}`}
         >
           Gotowe

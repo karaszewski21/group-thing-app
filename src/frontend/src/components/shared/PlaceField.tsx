@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useAppPathname, useAppSearch, useNavigationState } from "../../routing/navigation";
+import { useNavigationState } from "../../routing/navigation";
 import { useMyLocations } from "../../hooks/useMyLocations";
-import { placeCreatePath, type PickedLocationState } from "../../utils/appHelpers";
-import { localityDetail } from "../../utils/locationLabel";
+import type { PickedLocationState } from "../../utils/appHelpers";
 import type { FallbackLocation } from "./LocationPicker";
 import { ModalSheet } from "./ModalSheet";
+import { PlaceChoices } from "./PlaceChoices";
+import { placeOptions } from "./placeOptions";
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 const PIN = (
@@ -15,12 +16,6 @@ const PIN = (
     </svg>
   </span>
 );
-
-interface PlaceOption {
-  id: string;
-  title: string;
-  detail: string | null;
-}
 
 /** „Gdzie?” of the term and event forms: the picked place in a card with
  * „Zmień”, or „+ Wybierz miejsce”; both open a sheet with the caller's saved
@@ -49,7 +44,6 @@ export function PlaceField({
   const { data: locations, loading, error } = useMyLocations();
   const [open, setOpen] = useState(false);
   const picked = useNavigationState<PickedLocationState>()?.pickedLocation;
-  const returnTo = useAppPathname() + useAppSearch();
   const handledPick = useRef<PickedLocationState["pickedLocation"] | null>(null);
   const errorId = `${idPrefix}-error`;
   const titleId = `${idPrefix}-title`;
@@ -61,19 +55,7 @@ export function PlaceField({
     if (picked.locationId !== null) onChange(picked.locationId);
   }, [picked, idPrefix, onChange]);
 
-  const options: PlaceOption[] = locations.map((l) => ({
-    id: l.id,
-    title: l.label,
-    // The label already holds the address in most places; repeat only what it lacks.
-    detail: [l.formatted_address, localityDetail(l.locality)].find((d) => d && !l.label.includes(d)) ?? null,
-  }));
-  if (fallbackLocation && !options.some((o) => o.id === fallbackLocation.id)) {
-    options.push({
-      id: fallbackLocation.id,
-      title: fallbackLocation.deleted_at === null ? fallbackLocation.label : `${fallbackLocation.label} (usunięte)`,
-      detail: null,
-    });
-  }
+  const options = placeOptions(locations, fallbackLocation);
   const current = options.find((o) => o.id === value) ?? null;
   const tag = (id: string) => (tagged?.id === id ? tagged.text : null);
 
@@ -129,48 +111,16 @@ export function PlaceField({
       )}
       {open && (
         <ModalSheet title="Gdzie?" onClose={() => setOpen(false)}>
-          <div className="flex flex-col gap-3">
-            {options.length > 0 ? (
-              <>
-                <p id={`${idPrefix}-list`} className="text-sm font-extrabold text-ink-soft">
-                  Twoje miejsca
-                </p>
-                <ul aria-labelledby={`${idPrefix}-list`} className="flex flex-col gap-2">
-                  {options.map((o) => {
-                    const on = o.id === value;
-                    const note = [tag(o.id), o.detail].filter(Boolean).join(" · ");
-                    return (
-                      <li key={o.id}>
-                        <button
-                          type="button"
-                          aria-pressed={on}
-                          onClick={() => {
-                            onChange(o.id);
-                            setOpen(false);
-                          }}
-                          className={`flex min-h-15 w-full flex-col justify-center rounded-2xl px-3.5 py-2 text-left ${FOCUS_RING} ${
-                            on ? "border-2 border-primary bg-primary-soft" : "border-[1.5px] border-line bg-paper hover:border-line-strong"
-                          }`}
-                        >
-                          <span className="text-[15px] font-extrabold wrap-break-word text-ink">{o.title}</span>{" "}
-                          {note && <span className="text-[13px] text-ink-soft">{note}</span>}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            ) : (
-              <p className="text-sm text-ink-soft">Nie masz jeszcze zapisanych miejsc. Wrócisz tu z zachowanymi danymi.</p>
-            )}
-            <Link
-              to={placeCreatePath(returnTo, idPrefix)}
-              replace
-              className={`flex min-h-13 items-center justify-center rounded-full border-[1.5px] border-dashed border-line-strong bg-paper text-[15px] font-extrabold text-primary-fg ${FOCUS_RING}`}
-            >
-              + Nowe miejsce
-            </Link>
-          </div>
+          <PlaceChoices
+            options={options}
+            value={value}
+            onPick={(id) => {
+              onChange(id);
+              setOpen(false);
+            }}
+            idPrefix={idPrefix}
+            tagged={tagged}
+          />
         </ModalSheet>
       )}
     </div>

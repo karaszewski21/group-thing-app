@@ -7,6 +7,7 @@ import { Link } from "../../routing/navigation";
 import { SCENE_NEW_PATH, scenePath } from "../../routing/paths";
 import { SceneAvatar } from "./SceneAvatar";
 import { SCENE_CATEGORY_LABELS, seatCountLabel } from "./sceneLayout";
+import { SceneLimitBanner } from "./SceneLimitBanner";
 import { limitMessage, sceneUsageLabel } from "./sceneUsage";
 
 const TILES = "grid grid-cols-2 gap-3 min-[720px]:grid-cols-4";
@@ -48,7 +49,9 @@ function OwnScenes() {
     const { scenes, max_scenes: max } = data;
     const atLimit = scenes.length >= max;
     counter = `${scenes.length} z ${max}`;
-    const notice = atLimit ? (
+    const notice = atLimit && scenes.length > 0 ? (
+      <SceneLimitBanner scenes={scenes} max={max} messageId={noticeId} />
+    ) : atLimit ? (
       <p id={noticeId} className={`${BOX} bg-accent-soft text-accent-fg`}>
         {limitMessage(scenes.length, max)}
       </p>

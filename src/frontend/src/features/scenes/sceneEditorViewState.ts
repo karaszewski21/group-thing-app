@@ -6,6 +6,7 @@ export type SceneEditorView =
   | { kind: "notFound" }
   | { kind: "error"; message: string }
   | { kind: "blocked"; scene: MySceneResponse }
+  | { kind: "limit" }
   | { kind: "noEditor" }
   | { kind: "editor"; point: ResolvedExtensionPoint };
 
@@ -21,6 +22,10 @@ export interface SceneEditorInputs {
   notFound: boolean;
   /** A load error other than 404. */
   error: string | null;
+  /** For a new scene: whether the own-scene limit still has room, `"loading"`
+   * until known. Settled as `"free"` once the frame is up, because the draft
+   * it creates may itself use up the limit. */
+  room: "loading" | "free" | "full";
   /** The scene was deleted here; the page is leaving. */
   deleted: boolean;
 }
@@ -30,10 +35,12 @@ export interface SceneEditorInputs {
  * so the frame (and its one draft) is never remounted; only a loaded
  * blocked scene or a 404 replaces it. A deleted scene never reads as 404. */
 export function resolveSceneEditorView(inputs: SceneEditorInputs): SceneEditorView {
-  const { point, pluginsLoading, sceneId, adopted, scene, notFound, error, deleted } = inputs;
+  const { point, pluginsLoading, sceneId, adopted, scene, notFound, error, room, deleted } = inputs;
   if (deleted) return { kind: "loading" };
   if (notFound) return { kind: "notFound" };
   if (scene?.blocked) return { kind: "blocked", scene };
+  if (sceneId === null && room === "full") return { kind: "limit" };
+  if (sceneId === null && room === "loading") return { kind: "loading" };
   if (!point) return pluginsLoading ? { kind: "loading" } : { kind: "noEditor" };
   if (sceneId === null || adopted || scene) return { kind: "editor", point };
   if (error) return { kind: "error", message: error };

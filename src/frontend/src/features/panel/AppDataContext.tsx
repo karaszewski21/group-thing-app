@@ -62,7 +62,7 @@ import { newTermDraft, type TermDraft } from "../terms/termDraft";
 import { useFirstTermStepper } from "../terms/hooks/useFirstTermStepper";
 import { createEmptyItemQuickAddValue, type ItemEditDraft, type ItemQuickAddValue } from "../../utils/itemQuickAdd";
 import { defaultVisibility, ITEM_MODE_TO_RESERVATION_TYPE, RESERVATION_TYPE_TO_ITEM_MODE, type GuestTermCard, type ItemMode, type ModalKind, type NewFamilyMember, capacityText, circleTermPath, parseCapacity, parsePayment, priceText } from "../../utils/appHelpers";
-import { SCENE_NEW_PATH, type View, viewPath } from "../../routing/paths";
+import { type View, viewPath } from "../../routing/paths";
 import { AppDataContext } from "./appDataStore";
 
 /* ------------------------------------------------------------------ */
@@ -201,7 +201,7 @@ function useAppDataValue() {
     [firstGroup],
   );
   const firstTerm = useFirstTermStepper(setModal, firstTermDefaults);
-  // The stepper's „＋ Utwórz własną scenę” leaves for /scenes/new: the sheet
+  // The stepper's „＋ Utwórz własną scenę” (or „Moje sceny” at the limit) leaves for /scenes: the sheet
   // closes keeping its draft, and reopens on coming back to the page it was
   // opened on (a trip through the /scenes pages keeps it pending).
   const { closeStepperForPlace } = firstTerm;
@@ -211,7 +211,7 @@ function useAppDataValue() {
     const from = previousPathname.current;
     if (from === pathname) return;
     previousPathname.current = pathname;
-    if (pathname === SCENE_NEW_PATH && modal === "pierwszy-termin") {
+    if (isScenesPath(pathname) && modal === "pierwszy-termin") {
       sceneTripOrigin.current = from;
       closeStepperForPlace();
     } else if (sceneTripOrigin.current !== null && !isScenesPath(pathname)) {
@@ -877,6 +877,8 @@ function useAppDataValue() {
     saveChildBirthYear,
     saveRenameFamily,
     startEditGroup,
+    /** Forgets an unsaved edit form, so it cannot overwrite a change made elsewhere. */
+    discardGroupEdit: () => setEditingGroupId(null),
     saveEditGroup,
     handleDeleteItem,
   };

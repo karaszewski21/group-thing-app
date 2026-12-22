@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
+import * as plansApi from "../api/plans";
 import * as scenesApi from "../api/scenes";
 import type { MySceneListResponse, MySceneResponse } from "../api/scenes";
 import { SceneLibraryView } from "../features/scenes/SceneLibraryView";
@@ -8,6 +9,8 @@ import { makeScene, makeSceneList, makeSeats } from "./fixtures/scenes";
 import { createQueryWrapper } from "./queryClient";
 import { getTestLocation, renderWithRoute } from "./renderWithRoute";
 
+vi.mock("../api/plans", () => ({ getMyPlan: vi.fn() }));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ token: "tok" }) }));
 vi.mock("../api/scenes", () => ({
   getMyScenes: vi.fn(),
   getSceneTemplates: vi.fn(),
@@ -44,7 +47,7 @@ function renderView() {
   return renderWithRoute(<SceneLibraryView />, {
     url: "/scenes",
     pattern: "/scenes",
-    routes: { "/scenes/new": <p>Kreator</p>, "/scenes/:id": <p>Edytor</p>, "/account": <p>Konto</p> },
+    routes: { "/scenes/new": <p>Kreator</p>, "/scenes/:id": <p>Edytor</p>, "/account": <p>Konto</p>, "/organization": <p>Organizacja</p> },
     wrapper: createQueryWrapper(),
   });
 }
@@ -124,6 +127,33 @@ describe("SceneLibraryView (/scenes)", () => {
     expect(getTestLocation().pathname).toBe("/scenes");
     // The existing scenes stay listed.
     expect(screen.getByRole("link", { name: /Ognisko na plaży/ })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a person gets the Organization's higher limit", 10, true],
+    ["an organizer only gets the delete hint", null, false],
+  ])("limit banner: %s", async (_name, upgradeScenes, offered) => {
+    const limits = { groups: 3, featured: 3, scenes: 2 };
+    vi.mocked(plansApi.getMyPlan).mockResolvedValue({
+      plan: offered ? "USER" : "ORGANIZATION_BASIC",
+      name: "Plan",
+      limits,
+      usage: limits,
+      upgrade:
+        upgradeScenes === null
+          ? null
+          : { plan: "ORGANIZATION_BASIC", name: "Organizacja", limits: { ...limits, scenes: upgradeScenes } },
+    });
+    vi.mocked(scenesApi.getMyScenes).mockResolvedValue(mine([FIRE, GAMES], 2));
+    renderView();
+    const banner = await screen.findByRole("region", { name: "Limit scen" });
+    if (offered) {
+      expect(await within(banner).findByRole("link", { name: "Załóż organizację" })).toHaveAttribute("href", "/organization");
+      expect(banner).toHaveTextContent("Z organizacją zmieścisz do 10 własnych scen.");
+    } else {
+      expect(within(banner).getByRole("heading")).toHaveTextContent("Masz komplet scen");
+      expect(within(banner).queryByRole("link")).not.toBeInTheDocument();
+    }
   });
 
   it("limit 0 shows the disabled-creation message", async () => {

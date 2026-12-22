@@ -1,132 +1,46 @@
-import { useContext, useId, type ReactNode } from "react";
-import { Link, useAppParams } from "../../routing/navigation";
-import type { GroupMemberResponse, GroupResponse } from "../../api/groups";
+import { useContext, useEffect, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useAppNavigate, useAppParams, useNavigationState } from "../../routing/navigation";
+import { deleteGroup, type GroupMemberResponse, type GroupResponse } from "../../api/groups";
+import { serverMessageOr } from "../../api/problem";
 import type { TermResponse } from "../../api/terms";
+import { DeleteGroupDialog } from "./DeleteGroupDialog";
 import { JoinCodeCard } from "./JoinCodeCard";
 import { GroupScene } from "./GroupScene";
+import { GroupSettingsCard, GroupSettingSheet } from "./GroupSettings";
 import { GroupDetailsSkeleton } from "./GroupsSkeleton";
+import { returnedSheet, type GroupPageReturn, type GroupPatch, type GroupSheet } from "./groupSheets";
+import { MY_PLAN_KEY } from "../../hooks/myPlanKey";
 import { useGroupDetails } from "../../hooks/useGroupDetails";
 import { useNearestGroupTerm } from "../../hooks/useNearestGroupTerm";
 import { useJoinCode } from "../../hooks/useJoinCode";
 import { useOpenAndNavigate } from "../../hooks/useOpenAndNavigate";
-import { groupEditPath, groupStatsPath, viewPath } from "../../routing/paths";
-import { formatPrice, initials, termTime } from "../../utils/appHelpers";
+import { useUpdateGroup } from "../../hooks/useUpdateGroup";
+import { groupStatsPath, groupTermsPath, viewPath } from "../../routing/paths";
+import { formatPrice, initials, termPublicPath, termTime } from "../../utils/appHelpers";
 import dayjs from "../../utils/dayjs";
 import { pluralPl } from "../../utils/plural";
+import type { AppDataContextValue } from "../panel/AppDataContext";
 import { AppDataContext } from "../panel/appDataStore";
+import { seatCountLabel } from "../scenes/sceneLayout";
 
-const VISIBILITY_LABEL = { PUBLIC: "Publiczna", PRIVATE: "Prywatna (dostęp z kodem)" } as const;
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
-const BUTTON = `flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-extrabold ${FOCUS}`;
+const BUTTON = `flex min-h-12 flex-1 basis-36 items-center justify-center rounded-full px-4 text-[15px] font-extrabold ${FOCUS}`;
+const LINK_ROW = `flex min-h-13 w-full items-center justify-between gap-3 border-t border-line/60 px-4 text-left text-[15px] font-extrabold first:border-t-0 hover:bg-cream ${FOCUS} focus-visible:-outline-offset-2`;
 /** The most active members get the solid badge. */
 const REGULAR_FROM = 5;
+const MEMBERS_SHOWN = 3;
+/** Long enough to reach „Cofnij”. */
+const NOTICE_MS = 8000;
 
 /** Group details plus everyone who signed up for its terms (`/groups/:groupId`),
  * a panel view. It loads its own data rather than AppDataProvider's, like
- * TermAttendeesPage. The backend lets the group's organizer and its members in. */
+ * TermAttendeesPage. The backend lets the group's organizer and its members
+ * in. The organizer changes the scene and the settings here, in sheets. */
 export function GroupDetailsPage() {
   const { groupId = "" } = useAppParams();
   const { group, members, denied, notFound, error, loading, refetch } = useGroupDetails(groupId);
-  const isPrivate = group?.visibility === "PRIVATE";
-  const joinCode = useJoinCode(groupId, { enabled: isPrivate });
-  // GroupResponse carries no organizer flag: the panel's own groups say it
-  // when the panel is there, else the join-code endpoint, whose 403 alone
-  // means "not the organizer". A failed fetch must not hide the chat (the
-  // backend gates the chat itself).
-  const panel = useContext(AppDataContext);
-  const leads = panel?.myGroups.some((g) => g.id === groupId) ?? false;
-  const mayBeOrganizer = leads || joinCode.status === "ready" || joinCode.status === "error";
-  // Only the organizer gets the nearest term: its stat and the code card's link.
-  const organizerKnown = leads || joinCode.status === "ready";
-  const nearestTerm = useNearestGroupTerm(groupId, { enabled: group !== null && organizerKnown });
 
-  return (
-    <GroupDetailsBody
-      group={group}
-      members={members}
-      denied={denied}
-      notFound={notFound}
-      error={error}
-      loading={loading}
-      onRetry={() => void refetch()}
-      nearestTerm={organizerKnown ? nearestTerm : undefined}
-      organizerActions={
-        group &&
-        leads && (
-          <>
-            <Link
-              to={viewPath("add/term")}
-              onClick={() => panel?.selectTermGroup(group.id)}
-              className={`${BUTTON} bg-primary text-on-primary`}
-            >
-              + Termin
-            </Link>
-            <Link
-              to={groupEditPath(group.id)}
-              aria-label={`Edytuj grupę ${group.name}`}
-              className={`${BUTTON} border-[1.5px] border-line bg-paper text-ink hover:border-line-strong`}
-            >
-              Edytuj
-            </Link>
-            <Link
-              to={groupStatsPath(group.id)}
-              className={`${BUTTON} gap-1.5 border-[1.5px] border-line bg-paper text-ink hover:border-line-strong`}
-            >
-              <span aria-hidden="true">📊</span>
-              Statystyki
-            </Link>
-          </>
-        )
-      }
-      messageGroupCard={group && isPrivate && mayBeOrganizer && <GroupChatCard groupId={groupId} />}
-      joinCodeCard={
-        group &&
-        isPrivate && (
-          <JoinCodeCard
-            group={group}
-            code={joinCode.code}
-            status={joinCode.status}
-            onRetry={joinCode.refetch}
-            regenerate={joinCode.regenerate}
-            termId={nearestTerm?.id ?? null}
-          />
-        )
-      }
-    />
-  );
-}
-
-interface GroupDetailsBodyProps {
-  group: GroupResponse | null;
-  members: GroupMemberResponse[];
-  denied: boolean;
-  notFound: boolean;
-  error: string | null;
-  loading: boolean;
-  onRetry: () => void;
-  /** `undefined` when the caller is not known as the organizer: no stat then. */
-  nearestTerm: TermResponse | null | undefined;
-  /** „+ Termin”, „Edytuj” and „📊 Statystyki”, for the group's organizer. */
-  organizerActions: ReactNode;
-  /** Shown above the join-code card (PRIVATE groups, organizer only). */
-  messageGroupCard: ReactNode;
-  /** Shown beside the members (PRIVATE groups only). */
-  joinCodeCard: ReactNode;
-}
-
-function GroupDetailsBody({
-  group,
-  members,
-  denied,
-  notFound,
-  error,
-  loading,
-  onRetry,
-  nearestTerm,
-  organizerActions,
-  messageGroupCard,
-  joinCodeCard,
-}: GroupDetailsBodyProps) {
   if (denied) {
     return <p className="mt-3 text-[12.5px] text-ink-soft">Nie masz dostępu do tej grupy.</p>;
   }
@@ -140,7 +54,7 @@ function GroupDetailsBody({
         <p className="mt-0.5 text-[11.5px] text-ink-soft">{error}</p>
         <button
           type="button"
-          onClick={onRetry}
+          onClick={() => void refetch()}
           className="mt-3 rounded-xl border border-line bg-paper px-4 py-2 text-[13px] font-semibold text-ink transition-colors hover:bg-cream"
         >
           Spróbuj ponownie
@@ -148,186 +62,392 @@ function GroupDetailsBody({
       </div>
     );
   }
-  if (loading || !group) {
-    return <GroupDetailsSkeleton />;
+  if (loading || !group) return <GroupDetailsSkeleton />;
+  return <GroupDetails group={group} members={members} />;
+}
+
+function GroupDetails({ group, members }: { group: GroupResponse; members: GroupMemberResponse[] }) {
+  const isPrivate = group.visibility === "PRIVATE";
+  const joinCode = useJoinCode(group.id, { enabled: isPrivate });
+  // GroupResponse carries no organizer flag: the panel's own groups say it
+  // when the panel is there, else the join-code endpoint, whose 403 alone
+  // means "not the organizer". A failed fetch must not hide the chat (the
+  // backend gates the chat itself).
+  const panel = useContext(AppDataContext);
+  const leader = panel?.myGroups.some((g) => g.id === group.id) ? panel : null;
+  const mayBeOrganizer = leader !== null || joinCode.status === "ready" || joinCode.status === "error";
+  // Only the organizer gets the nearest term: its card and the code card's link.
+  const organizerKnown = leader !== null || joinCode.status === "ready";
+  const nearestTerm = useNearestGroupTerm(group.id, { enabled: organizerKnown });
+
+  const back = returnedSheet(useNavigationState<GroupPageReturn>((state) => returnedSheet(state) !== null));
+  const [open, setOpen] = useState<{ sheet: GroupSheet; returned: string | null } | null>(back);
+  const [deleting, setDeleting] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null);
+  const updateGroup = useUpdateGroup();
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  function openSheet(sheet: GroupSheet) {
+    setNotice(null); // It would lie over the sheet's fields.
+    setOpen({ sheet, returned: null });
   }
 
-  const side = messageGroupCard || joinCodeCard;
-  return (
-    <div className="@container mx-auto w-full max-w-250">
-      <Link
-        to={viewPath("groups")}
-        className={`rounded text-[13px] font-extrabold text-ink-soft hover:text-ink ${FOCUS}`}
-      >
-        ‹ Moje grupy
-      </Link>
-      <GroupHeader group={group} members={members} actions={organizerActions} />
-      <GroupStats group={group} nearestTerm={nearestTerm} />
+  async function save(patch: GroupPatch) {
+    await updateGroup(group, patch);
+    leader?.discardGroupEdit();
+    void leader?.load({ silent: true });
+  }
 
-      <div
-        className={`mt-3.5 grid grid-cols-1 items-start gap-3.5 ${side ? "@3xl:grid-cols-[340px_minmax(0,1fr)]" : ""}`}
-      >
-        {side && (
-          <div className="flex flex-col gap-3.5 [&>*]:mt-0">
-            {messageGroupCard}
-            {joinCodeCard}
+  async function saveFromSheet(patch: GroupPatch) {
+    const previous = group.scene_template_id;
+    await save(patch);
+    if (!("scene_template_id" in patch)) setNotice({ text: "Zapisano zmiany grupy" });
+    else if (patch.scene_template_id !== previous) {
+      setNotice({ text: "Zmieniono scenę grupy", undo: () => void undoScene(previous) });
+    }
+  }
+
+  async function undoScene(previous: string | null) {
+    setNotice(null);
+    try {
+      await save({ scene_template_id: previous });
+      setNotice({ text: "Przywrócono poprzednią scenę" });
+    } catch (err) {
+      setNotice({ text: serverMessageOr(err, "Nie udało się przywrócić sceny — spróbuj ponownie") });
+    }
+  }
+
+  return (
+    <>
+      <div className="@container mx-auto w-full max-w-250">
+        <div className="flex flex-col gap-3.5 @3xl:grid @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @3xl:items-start @3xl:gap-6">
+          <GroupHero group={group} onChangeScene={leader ? () => openSheet("scene") : undefined} />
+
+          <div className="flex min-w-0 flex-col gap-3.5">
+            <GroupIntro
+              group={group}
+              members={members}
+              showFacts={leader === null}
+              addTerm={leader}
+              chat={isPrivate && mayBeOrganizer}
+            />
+            {organizerKnown && <NearestTerm group={group} term={nearestTerm} />}
+            {leader && <GroupSettingsCard group={group} onOpen={openSheet} />}
           </div>
-        )}
-        <section
-          aria-labelledby="group-members-title"
-          className="rounded-[24px] border border-line bg-paper px-4 pt-3.5 pb-2"
-        >
-          <h2
-            id="group-members-title"
-            className="flex items-baseline justify-between gap-3 px-1 font-serif text-lg font-extrabold text-ink"
-          >
-            Uczestnicy terminów
-          </h2>
-          {members.length === 0 ? (
-            <p className="mt-2.5 mb-2 rounded-2xl border border-dashed border-line p-4 text-[13px] text-ink-soft">
-              Nikt jeszcze nie zapisał się na żaden termin tej grupy.
-            </p>
-          ) : (
-            <ul className="mt-1">
-              {members.map((m) => (
-                <GroupMemberRow key={m.party_id} member={m} />
-              ))}
-            </ul>
+
+          {isPrivate && mayBeOrganizer && (
+            <JoinCodeCard
+              group={group}
+              code={joinCode.code}
+              status={joinCode.status}
+              onRetry={joinCode.refetch}
+              regenerate={joinCode.regenerate}
+              termId={nearestTerm?.id ?? null}
+            />
           )}
-        </section>
+          <div className="min-w-0 @3xl:col-start-2 @3xl:row-span-2 @3xl:row-start-2">
+            <GroupMembers members={members} />
+          </div>
+          <GroupLinks group={group} onDelete={leader ? () => setDeleting(true) : undefined} />
+        </div>
+      </div>
+
+      {leader && open && (
+        <GroupSettingSheet {...open} group={group} onSave={saveFromSheet} onClose={() => setOpen(null)} />
+      )}
+      {leader && deleting && <DeleteGroup group={group} panel={leader} onClose={() => setDeleting(false)} />}
+      {leader && (
+        <div role="status" className="fixed inset-x-4 bottom-[86px] z-[120] flex justify-center empty:hidden">
+          {notice && (
+            <div className="flex min-h-12 items-center gap-4 rounded-2xl bg-ink px-5 py-2 text-sm font-semibold text-on-ink shadow-lg">
+              {notice.text}
+              {notice.undo && (
+                <button
+                  type="button"
+                  onClick={notice.undo}
+                  className={`min-h-9 rounded px-1 font-extrabold text-accent-soft underline ${FOCUS}`}
+                >
+                  Cofnij
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The scene on top: edge to edge on a phone, a card beside the settings on a wide screen. */
+function GroupHero({ group, onChangeScene }: { group: GroupResponse; onChangeScene?: () => void }) {
+  const isPrivate = group.visibility === "PRIVATE";
+  return (
+    <div className="-mx-[18px] -mt-[18px] bg-accent-soft px-4 pt-3 pb-4 @3xl:mx-0 @3xl:mt-0 @3xl:rounded-[28px] @3xl:p-4">
+      <div className="flex items-center justify-between gap-3">
+        <Link
+          to={viewPath("groups")}
+          aria-label="Wróć do Moje grupy"
+          className={`flex size-11 items-center justify-center rounded-full bg-paper text-ink ${FOCUS}`}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="size-5"
+          >
+            <path d="M15 5l-7 7 7 7" />
+          </svg>
+        </Link>
+        <span
+          className={`rounded-full px-3 py-1.5 text-[13px] font-extrabold ${
+            isPrivate ? "bg-ink text-on-ink" : "bg-primary-soft text-primary-fg"
+          }`}
+        >
+          {isPrivate ? "Prywatna" : "Publiczna"}
+        </span>
+      </div>
+      <div className="mx-auto my-3 w-60 max-w-full @3xl:w-full">
+        <GroupScene group={group} />
+      </div>
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-[15px] font-extrabold wrap-break-word text-ink">
+          <span className="block text-[13px] font-semibold text-ink-soft">Scena spotkań</span>{" "}
+          {group.scene ? `${group.scene.name} · ${seatCountLabel(group.scene.layout.seats.length)}` : "Bez sceny"}
+        </p>
+        {onChangeScene && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={onChangeScene}
+            className={`min-h-11 flex-none rounded-full bg-paper px-4 text-[15px] font-extrabold text-ink shadow-md ${FOCUS}`}
+          >
+            {group.scene ? "Zmień scenę" : "Wybierz scenę"}
+          </button>
+        )}
       </div>
     </div>
   );
 }
 
-/** The group in one card: its 4:5 scene, visibility, name, description, the
- * facts as chips and the organizer's actions. */
-function GroupHeader({
+function GroupIntro({
   group,
   members,
-  actions,
+  showFacts,
+  addTerm,
+  chat,
 }: {
   group: GroupResponse;
   members: GroupMemberResponse[];
-  actions: ReactNode;
+  /** The place, limit and price for a member; the organizer has them in the settings. */
+  showFacts: boolean;
+  /** The organizer's panel, for „+ Dodaj termin”. */
+  addTerm: AppDataContextValue | null;
+  chat: boolean;
 }) {
-  const isPrivate = group.visibility === "PRIVATE";
+  const terms = group.term_count ?? null;
+  const summary = [
+    members.length === 0
+      ? "Brak uczestników"
+      : `${members.length} ${pluralPl(members.length, "uczestnik", "uczestników", "uczestników")}`,
+    terms !== null && `${terms} ${pluralPl(terms, "termin", "terminy", "terminów")}`,
+    `od ${dayjs(group.created_at).format("D MMMM YYYY")}`,
+  ];
   return (
-    <section className="mt-2.5 flex items-start gap-3.5 rounded-[28px] border border-line bg-paper p-3.5 @2xl:gap-6 @2xl:p-5.5">
-      <div className="w-24 flex-none @2xl:w-44">
-        <GroupScene group={group} />
-      </div>
-      <div className="min-w-0 flex-1">
-        <span
-          className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-extrabold ${
-            isPrivate ? "bg-ink text-on-ink" : "bg-primary-soft text-primary-fg"
-          }`}
-        >
-          {VISIBILITY_LABEL[group.visibility]}
-        </span>
-        <h1 className="mt-1.5 font-serif text-2xl leading-tight font-extrabold tracking-tight wrap-break-word text-ink @2xl:text-[38px]">
-          {group.name}
-        </h1>
-        <p className="mt-1 text-[13px] font-bold text-ink-soft">
-          {members.length === 0
-            ? "Brak uczestników"
-            : `${members.length} ${pluralPl(members.length, "uczestnik", "uczestników", "uczestników")}`}
-        </p>
-        {group.description && (
-          <p className="mt-2 text-sm leading-normal text-ink-soft @2xl:text-[15px]">{group.description}</p>
-        )}
-        <dl className="mt-3 flex flex-wrap gap-1.5 text-[12.5px] text-ink-soft">
-          <Fact label="Domyślne miejsce">{group.default_location?.label ?? "Nie ustawiono"}</Fact>
-          <Fact label="Limit miejsc">
-            {group.default_capacity != null ? String(group.default_capacity) : "Bez limitu"}
-          </Fact>
+    <div>
+      <h1 className="font-serif text-[30px] leading-tight font-extrabold tracking-tight wrap-break-word text-ink @3xl:text-[40px]">
+        {group.name}
+      </h1>
+      {group.description && (
+        <p className="mt-1 text-[15px] leading-normal whitespace-pre-line text-ink-soft">{group.description}</p>
+      )}
+      <p className="mt-2 text-sm text-ink-soft">{summary.filter(Boolean).join(" · ")}</p>
+      {showFacts && (
+        <dl className="mt-3 flex flex-wrap gap-1.5 text-[13px] text-ink-soft">
+          <Fact label="Miejsce">{group.default_location?.label ?? "Nie ustawiono"}</Fact>
+          <Fact label="Ile osób">{group.default_capacity != null ? String(group.default_capacity) : "Bez limitu"}</Fact>
           {group.default_price && <Fact label="Cena terminu">{formatPrice(group.default_price)}</Fact>}
-          <Fact label="Od">{dayjs(group.created_at).format("D MMMM YYYY")}</Fact>
         </dl>
-        {(actions || group.organizer_slug) && (
-          <div className="mt-3.5 flex flex-wrap items-center gap-2">
-            {actions}
-            {group.organizer_slug && (
-              <Link
-                to={`/${group.organizer_slug}`}
-                className={`rounded px-1 text-[13px] font-extrabold text-primary-fg hover:underline ${FOCUS}`}
-              >
-                Zobacz stronę organizatora ›
-              </Link>
-            )}
-          </div>
-        )}
-      </div>
-    </section>
+      )}
+      {(addTerm || chat) && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {addTerm && (
+            <Link
+              to={viewPath("add/term")}
+              onClick={() => addTerm.selectTermGroup(group.id)}
+              className={`${BUTTON} bg-primary text-on-primary`}
+            >
+              + Dodaj termin
+            </Link>
+          )}
+          {chat && <GroupChatButton groupId={group.id} />}
+        </div>
+      )}
+    </div>
   );
 }
 
 /** One fact chip: a quiet label and its value, kept as a term/description pair. */
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-1 rounded-full bg-cream px-2.5 py-1">
+    <div className="flex items-center gap-1 rounded-full border border-line bg-paper px-2.5 py-1">
       <dt>{label}:</dt>
       <dd className="font-bold text-ink">{children}</dd>
     </div>
   );
 }
 
-/** Terms so far and the nearest one. */
-function GroupStats({ group, nearestTerm }: { group: GroupResponse; nearestTerm: TermResponse | null | undefined }) {
-  const terms = group.term_count ?? null;
-  if (terms === null && nearestTerm === undefined) return null;
+/** The organizer's way into the group chat. */
+function GroupChatButton({ groupId }: { groupId: string }) {
+  const { open, busy, error } = useOpenAndNavigate();
   return (
-    <div className="mt-3 grid grid-cols-2 gap-2.5">
-      {terms !== null && (
-        <div className="rounded-[18px] border border-line bg-paper px-3.5 py-3">
-          <b className="block font-serif text-2xl leading-none font-extrabold text-ink">{terms}</b>
-          <span className="mt-1 block text-[12.5px] text-ink-soft">
-            {pluralPl(terms, "termin", "terminy", "terminów")} w grupie
-          </span>
-        </div>
+    <>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => void open({ kind: "GROUP", id: groupId })}
+        className={`${BUTTON} border-[1.5px] border-line bg-paper text-ink hover:border-line-strong disabled:opacity-60`}
+      >
+        Czat grupy
+      </button>
+      {error && (
+        <p role="alert" className="w-full text-[13px] font-semibold text-danger">
+          {error}
+        </p>
       )}
-      {nearestTerm !== undefined && (
-        <div className="rounded-[18px] border border-line bg-paper px-3.5 py-3">
-          <b className="block font-serif text-lg leading-tight font-extrabold text-ink">
-            {nearestTerm ? dayjs(nearestTerm.occurs_on.slice(0, 10)).format("dd D MMM") : "—"}
-          </b>
-          <span className="mt-1 block text-[12.5px] text-ink-soft">
-            {nearestTerm
-              ? `najbliższy termin${termTime(nearestTerm.occurs_on) ? ` · ${termTime(nearestTerm.occurs_on)}` : ""}`
-              : "brak zaplanowanych"}
+    </>
+  );
+}
+
+function NearestTerm({ group, term }: { group: GroupResponse; term: TermResponse | null }) {
+  if (!term) {
+    return (
+      <p className="rounded-3xl border border-dashed border-line-strong px-4 py-3.5 text-sm text-ink-soft">
+        Brak zaplanowanych terminów.
+      </p>
+    );
+  }
+  const day = dayjs(term.occurs_on.slice(0, 10));
+  return (
+    <Link
+      to={termPublicPath(group, term.id)}
+      className={`flex items-center gap-3.5 rounded-3xl border border-line bg-paper p-3.5 hover:border-line-strong ${FOCUS}`}
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-14 flex-none flex-col items-center justify-center rounded-2xl bg-accent-soft text-accent-fg"
+      >
+        <b className="font-serif text-xl leading-none font-extrabold">{day.format("D")}</b>
+        <span className="mt-0.5 text-xs font-extrabold">{day.format("MMM")}</span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-bold text-ink-soft">Najbliższy termin</span>{" "}
+        <span className="block text-base font-extrabold text-ink">
+          <span className="sr-only">{day.format("D MMMM")}</span>{" "}
+          {[day.format("dddd"), termTime(term.occurs_on)].filter(Boolean).join(", ")}
+        </span>{" "}
+        {term.location && <span className="block text-[13px] wrap-break-word text-ink-soft">{term.location.label}</span>}
+      </span>
+      <span aria-hidden="true" className="flex-none text-lg text-ink-soft">
+        ›
+      </span>
+    </Link>
+  );
+}
+
+function GroupMembers({ members }: { members: GroupMemberResponse[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? members : members.slice(0, MEMBERS_SHOWN);
+  return (
+    <section aria-labelledby="group-members-title" className="rounded-3xl border border-line bg-paper px-4 pt-4 pb-2">
+      <h2 id="group-members-title" className="font-serif text-[19px] font-extrabold text-ink">
+        Uczestnicy
+      </h2>
+      {members.length === 0 ? (
+        <p className="mt-2.5 mb-2 rounded-2xl border border-dashed border-line p-4 text-[13px] text-ink-soft">
+          Nikt jeszcze nie zapisał się na żaden termin tej grupy.
+        </p>
+      ) : (
+        <ul className="mt-1">
+          {shown.map((m) => (
+            <GroupMemberRow key={m.party_id} member={m} />
+          ))}
+        </ul>
+      )}
+      {members.length > MEMBERS_SHOWN && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+          className={`min-h-12 w-full rounded-xl border-t border-line text-[15px] font-extrabold text-primary-fg ${FOCUS}`}
+        >
+          {all ? "Pokaż mniej" : `Pokaż wszystkich (${members.length})`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** The less used ways out of the page, then the delete. */
+function GroupLinks({ group, onDelete }: { group: GroupResponse; onDelete?: () => void }) {
+  const links = [
+    onDelete && { to: groupStatsPath(group.id), label: "Statystyki grupy" },
+    group.organizer_slug && { to: groupTermsPath(group.organizer_slug, group.id), label: "Wszystkie terminy grupy" },
+    group.organizer_slug && { to: `/${group.organizer_slug}`, label: "Strona organizatora" },
+  ].filter((link): link is { to: string; label: string } => typeof link === "object" && link !== null);
+  if (links.length === 0) return null;
+  return (
+    <div className="overflow-hidden rounded-3xl border border-line bg-paper">
+      {links.map(({ to, label }) => (
+        <Link key={to} to={to} className={`${LINK_ROW} text-ink`}>
+          {label}
+          <span aria-hidden="true" className="text-lg text-ink-soft">
+            ›
           </span>
-        </div>
+        </Link>
+      ))}
+      {onDelete && (
+        <button type="button" aria-haspopup="dialog" onClick={onDelete} className={`${LINK_ROW} text-danger`}>
+          Usuń grupę
+        </button>
       )}
     </div>
   );
 }
 
-/** The organizer's way into the group chat, styled like JoinCodeCard. */
-function GroupChatCard({ groupId }: { groupId: string }) {
-  const titleId = useId();
-  const { open, busy, error } = useOpenAndNavigate();
+function DeleteGroup({
+  group,
+  panel,
+  onClose,
+}: {
+  group: GroupResponse;
+  panel: AppDataContextValue;
+  onClose: () => void;
+}) {
+  const navigate = useAppNavigate();
+  const queryClient = useQueryClient();
 
-  return (
-    <section aria-labelledby={titleId} className="rounded-[24px] border border-line bg-paper p-4">
-      <h3 id={titleId} className="font-serif text-lg font-extrabold text-ink">
-        Czat grupy
-      </h3>
-      <p className="mt-0.5 mb-3 text-[13px] text-ink-soft">Napisz do wszystkich członków grupy.</p>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void open({ kind: "GROUP", id: groupId })}
-        className={`min-h-11 w-full rounded-full bg-primary px-4 text-sm font-extrabold text-on-primary disabled:opacity-60 ${FOCUS}`}
-      >
-        Otwórz czat grupy
-      </button>
-      {error && (
-        <p role="alert" className="mt-1.5 text-xs font-semibold text-danger">
-          {error}
-        </p>
-      )}
-    </section>
-  );
+  /** Rejects with the message `DeleteGroupDialog` shows inline. */
+  async function confirm() {
+    try {
+      await deleteGroup(group.id);
+    } catch (err) {
+      throw new Error(serverMessageOr(err, "Nie udało się usunąć grupy. Spróbuj ponownie."));
+    }
+    navigate(viewPath("groups"), { replace: true });
+    panel.showToast("Usunięto grupę");
+    await Promise.all([panel.load({ silent: true }), queryClient.invalidateQueries({ queryKey: [MY_PLAN_KEY] })]);
+  }
+
+  return <DeleteGroupDialog group={group} onConfirm={confirm} onClose={onClose} />;
 }
 
 function GroupMemberRow({ member }: { member: GroupMemberResponse }) {
@@ -343,8 +463,9 @@ function GroupMemberRow({ member }: { member: GroupMemberResponse }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-[15px] font-bold text-ink">{name}</p>
-        {member.family_name && <p className="truncate text-[12.5px] text-ink-soft">{member.family_name}</p>}
-        <p className="text-[12.5px] text-ink-soft">ostatnio: {dayjs(member.last_term_on).format("D MMMM YYYY")}</p>
+        <p className="text-[13px] text-ink-soft">
+          {[member.family_name, `ostatnio ${dayjs(member.last_term_on).format("D MMMM YYYY")}`].filter(Boolean).join(" · ")}
+        </p>
       </div>
       <span
         className={`flex-none rounded-full px-2.5 py-0.5 text-xs font-extrabold ${

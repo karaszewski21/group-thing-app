@@ -1,25 +1,24 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import type { GroupResponse } from "../../api/groups";
 import { Link } from "../../routing/navigation";
 import { DayTiles, TimeBox } from "../../components/shared/DayTiles";
 import { FormCard, FormScreen, FormSubmitBar } from "../../components/shared/FormScreen";
+import { CapacitySheetBody, EntrySheetBody } from "../../components/shared/GuestSheets";
 import { ModalSheet } from "../../components/shared/ModalSheet";
 import { PlaceField } from "../../components/shared/PlaceField";
 import { SheetRow, SheetRowsCard } from "../../components/shared/SheetRows";
-import { PaymentUrlField, PriceField, Switch } from "../../components/shared/appComponents";
 import { useAppData } from "../panel/appDataStore";
 import { useAttendanceRules } from "../../hooks/useAttendanceRules";
 import { useMyLocations } from "../../hooks/useMyLocations";
 import { ScenePicker } from "../scenes/ScenePicker";
 import { AttendancePointsPicker } from "./components/AttendancePointsPicker";
-import { CAPACITY_ERROR, parseCapacity, parsePayment, parsePrice } from "../../utils/appHelpers";
+import { parseCapacity, parsePayment, parsePrice } from "../../utils/appHelpers";
 import { TERM_PAYMENT_PREFILL_HINT } from "./termDraft";
 import { viewPath } from "../../routing/paths";
 import dayjs from "../../utils/dayjs";
 
 const TITLE = "Nowy termin";
 const DESCRIPTION_MAX = 2000;
-const NEW_LIMIT = "10";
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
 const CHOICE = `flex min-h-15 w-full items-center gap-3 rounded-2xl px-3.5 py-2 text-left ${FOCUS_RING}`;
 const CHOICE_ON = "border-2 border-primary bg-primary-soft";
@@ -269,35 +268,20 @@ export function AddTermView() {
 
       {sheet === "entry" && (
         <ModalSheet title="Wstęp" onClose={() => setSheet(null)}>
-          <div className="flex flex-col gap-4">
-            <div role="group" aria-label="Wstęp" className="grid grid-cols-2 gap-1 rounded-2xl bg-cream p-1">
-              <Segment
-                on={!paid}
-                onClick={() => {
-                  setPaidPicked(false);
-                  setTermPrice("");
-                  setTermPaymentUrl("");
-                }}
-              >
-                Za darmo
-              </Segment>
-              <Segment on={paid} onClick={() => setPaidPicked(true)}>
-                Płatne
-              </Segment>
-            </div>
-            {paid && (
-              <>
-                <PriceField label="Cena za osobę (zł)" value={termPrice} onChange={setTermPrice} />
-                <PaymentUrlField
-                  label="Link do płatności (opcjonalnie)"
-                  value={termPaymentUrl}
-                  onChange={setTermPaymentUrl}
-                  priceMissing={parsePrice(termPrice) === null}
-                />
-                {prefilledPayment && <p className="text-[13px] text-ink-soft">{TERM_PAYMENT_PREFILL_HINT}</p>}
-              </>
-            )}
-          </div>
+          <EntrySheetBody
+            paid={paid}
+            price={termPrice}
+            paymentUrl={termPaymentUrl}
+            onFree={() => {
+              setPaidPicked(false);
+              setTermPrice("");
+              setTermPaymentUrl("");
+            }}
+            onPaid={() => setPaidPicked(true)}
+            onPrice={setTermPrice}
+            onPaymentUrl={setTermPaymentUrl}
+            note={prefilledPayment ? TERM_PAYMENT_PREFILL_HINT : undefined}
+          />
           <button type="button" onClick={() => setSheet(null)} className={SHEET_DONE}>
             Gotowe
           </button>
@@ -361,78 +345,6 @@ function GroupRow({ group, canChange, onOpen }: { group: GroupResponse | null; c
       {" "}
       <span className="sr-only">(zmień grupę)</span>
     </button>
-  );
-}
-
-/** One „Dla gości” setting: its name, a hint and the current value; opens its sheet. */
-function Segment({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={`min-h-12 rounded-xl text-[15px] font-extrabold ${FOCUS_RING} ${
-        on ? "bg-paper text-ink shadow-[0_2px_6px_-3px_rgba(19,38,29,0.45)]" : "text-ink-soft"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** „Ile osób?”: a − / + stepper around the typed number and „Bez limitu”
- * (a blank value). The value stays the raw text `parseCapacity` reads. */
-function CapacitySheetBody({ value, onChange }: { value: string; onChange: (raw: string) => void }) {
-  const errorId = useId();
-  const parsed = parseCapacity(value);
-  const noLimit = value.trim() === "";
-  const step = (delta: number) => {
-    const base = typeof parsed === "number" ? parsed : Number(NEW_LIMIT);
-    onChange(String(Math.min(10_000, Math.max(1, base + delta))));
-  };
-  const stepButton = `size-11 rounded-full bg-paper text-xl font-extrabold text-ink disabled:opacity-40 ${FOCUS_RING}`;
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className={`flex items-center justify-between gap-3 ${noLimit ? "opacity-45" : ""}`}>
-        <span className="text-[15px] font-extrabold text-ink">
-          Ile osób może przyjść?
-          <span className="block text-[13px] font-semibold text-ink-soft">Bez organizatora</span>
-        </span>
-        <div className="flex flex-none items-center gap-1 rounded-full bg-cream p-1">
-          <button type="button" aria-label="Mniej osób" disabled={noLimit} onClick={() => step(-1)} className={stepButton}>
-            −
-          </button>
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            aria-label="Ile osób"
-            aria-invalid={parsed === undefined || undefined}
-            aria-describedby={parsed === undefined ? errorId : undefined}
-            disabled={noLimit}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className="w-14 bg-transparent text-center text-xl font-extrabold text-ink"
-          />
-          <button type="button" aria-label="Więcej osób" disabled={noLimit} onClick={() => step(1)} className={stepButton}>
-            +
-          </button>
-        </div>
-      </div>
-      {parsed === undefined && (
-        <p id={errorId} role="alert" className="text-[12.5px] font-semibold text-danger">
-          {CAPACITY_ERROR}
-        </p>
-      )}
-      <div className="flex min-h-12 items-center justify-between gap-3">
-        <span className="text-[15px] font-extrabold text-ink">
-          Bez limitu
-          <span className="block text-[13px] font-semibold text-ink-soft">Każdy może się zapisać</span>
-        </span>
-        <Switch checked={noLimit} label="Bez limitu" onChange={() => onChange(noLimit ? NEW_LIMIT : "")} />
-      </div>
-    </div>
   );
 }
 

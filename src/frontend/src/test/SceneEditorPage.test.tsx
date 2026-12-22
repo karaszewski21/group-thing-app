@@ -8,6 +8,8 @@ import * as scenesApi from "../api/scenes";
 import type { MySceneResponse } from "../api/scenes";
 import { SceneEditorPage } from "../features/scenes/SceneEditorPage";
 import { MY_SCENES_KEY } from "../hooks/myScenesKey";
+import { useNavigationState } from "../routing/navigation";
+import { sceneCreatePath, type PickedSceneState } from "../utils/appHelpers";
 import type { PluginSaveState } from "../plugin-sdk/types";
 import { makeScene } from "./fixtures/scenes";
 import { createTestQueryClient, withQueryClient } from "./queryClient";
@@ -17,7 +19,9 @@ import { RouteBoundary } from "./routeBoundary";
 const load = vi.fn<(options?: { silent?: boolean }) => Promise<void>>();
 
 vi.mock("../api/plugins", () => ({ getPlugins: vi.fn() }));
-vi.mock("../api/scenes", () => ({ getMyScene: vi.fn(), deleteMyScene: vi.fn() }));
+vi.mock("../api/scenes", () => ({ getMyScene: vi.fn(), getMyScenes: vi.fn(), getMeetingAvatar: vi.fn(), deleteMyScene: vi.fn() }));
+vi.mock("../api/plans", () => ({ getMyPlan: vi.fn() }));
+vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ token: null }) }));
 vi.mock("../features/panel/appDataStore", () => ({ useAppData: () => ({ load }) }));
 
 const PLUGIN_URL = "http://plugins.test/plugins/scenes/";
@@ -52,12 +56,18 @@ function NotFoundStub() {
   return <p>Nie znaleziono strony</p>;
 }
 
+/** The term form's side of the return: what the editor handed back. */
+function TermFormStub() {
+  const picked = useNavigationState<PickedSceneState>()?.pickedScene;
+  return <p>Formularz terminu: {picked ? `${picked.picker} ${picked.sceneId}` : "bez zmian"}</p>;
+}
+
 function ErrorStub() {
   return <p>Błąd strony</p>;
 }
 
 function renderPage(url: string, client: QueryClient = createTestQueryClient()) {
-  const pattern = url === "/scenes/new" ? "/scenes/new" : "/scenes/:id";
+  const pattern = url.startsWith("/scenes/new") ? "/scenes/new" : "/scenes/:id";
   renderWithRoute(
     withQueryClient(
       <RouteBoundary NotFound={NotFoundStub} ErrorPage={ErrorStub}>
@@ -65,7 +75,7 @@ function renderPage(url: string, client: QueryClient = createTestQueryClient()) 
       </RouteBoundary>,
       client,
     ),
-    { url, pattern, routes: { "/scenes": <p>Biblioteka scen</p> } },
+    { url, pattern, routes: { "/scenes": <p>Biblioteka scen</p>, "/add/term": <TermFormStub /> } },
   );
   return client;
 }
@@ -103,6 +113,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(pluginsApi.getPlugins).mockResolvedValue([scenesPlugin]);
   vi.mocked(scenesApi.getMyScene).mockResolvedValue(FIRE);
+  vi.mocked(scenesApi.getMyScenes).mockResolvedValue({ scenes: [FIRE], max_scenes: 3 });
+  vi.mocked(scenesApi.getMeetingAvatar).mockResolvedValue(null);
   load.mockResolvedValue(undefined);
 });
 
@@ -175,6 +187,47 @@ describe("SceneEditorPage (/scenes/new, /scenes/:id)", () => {
     await setSaveState("idle");
     expect(screen.getByRole("status")).toHaveTextContent("Zapisano");
     expect(deleteButton()).not.toHaveAttribute("aria-disabled");
+  });
+
+  it.each([
+    ["Gotowe", `Formularz terminu: add-term ${NEW_ID}`],
+    ["Wróć do formularza", "Formularz terminu: bez zmian"],
+  ])("opened from a form, „%s” goes back to it", async (linkName, arrived) => {
+    vi.mocked(scenesApi.getMyScene).mockResolvedValue(myScene({ id: NEW_ID, name: "Nowa scena" }));
+    renderPage(sceneCreatePath("/add/term", "add-term"));
+    await frame();
+    await post("routeChange", { path: `/mine/${NEW_ID}` });
+    // The way back survives a reload of the adopted address.
+    expect(window.location.pathname + window.location.search).toBe(
+      `/scenes/${NEW_ID}?returnTo=%2Fadd%2Fterm&picker=add-term`,
+    );
+    fireEvent.click(screen.getByRole("link", { name: linkName }));
+    expect(await screen.findByText(arrived)).toBeInTheDocument();
+    expect(getTestRouter().calls.at(-1)).toMatchObject({ method: "replace", url: "/add/term" });
+  });
+
+  it("ignores a returnTo outside the app", async () => {
+    renderPage("/scenes/new?returnTo=%2F%2Fevil.example&picker=add-term");
+    await frame();
+    expect(screen.getByRole("link", { name: "Gotowe" })).toHaveAttribute("href", "/scenes");
+  });
+
+  it("at the limit /scenes/new shows the banner and no frame", async () => {
+    vi.mocked(scenesApi.getMyScenes).mockResolvedValue({ scenes: [FIRE], max_scenes: 1 });
+    renderPage("/scenes/new");
+    expect(await screen.findByRole("region", { name: "Limit scen" })).toBeInTheDocument();
+    expect(screen.queryByTitle("Kreator sceny")).not.toBeInTheDocument();
+  });
+
+  it("the draft using up the limit keeps its frame", async () => {
+    vi.mocked(scenesApi.getMyScenes).mockResolvedValueOnce({ scenes: [], max_scenes: 1 });
+    const client = renderPage("/scenes/new");
+    const before = await frame();
+    await act(() => client.refetchQueries({ queryKey: [MY_SCENES_KEY] }));
+    expect(client.getQueryData([MY_SCENES_KEY])).toMatchObject({ scenes: [FIRE] });
+    vi.mocked(scenesApi.getMyScenes).mockResolvedValue({ scenes: [FIRE], max_scenes: 1 });
+    await act(() => client.refetchQueries({ queryKey: [MY_SCENES_KEY] }));
+    expect(await frame()).toBe(before);
   });
 
   it("registers exactly one message listener", async () => {

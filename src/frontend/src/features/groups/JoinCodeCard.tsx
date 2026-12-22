@@ -8,10 +8,11 @@ import { formatJoinCode } from "../../utils/joinCode";
 import { ConfirmDeleteDialog } from "../../components/shared/ConfirmDeleteDialog";
 import { Skeleton } from "../../components/shared/Skeleton";
 
-const BUTTON_BASE = "min-h-[44px] w-full rounded-[13px] px-4 py-[11px] text-[13.5px] font-extrabold";
-const PRIMARY_CLASS = `${BUTTON_BASE} bg-mint text-white`;
-const SECONDARY_CLASS = `${BUTTON_BASE} border-[1.5px] border-line bg-paper text-ink-soft`;
-const TEXT_CLASS = "self-center p-1.5 text-[12.5px] font-bold text-ink-soft underline";
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+const BUTTON_BASE = `min-h-12 flex-1 basis-32 rounded-full px-4 text-[15px] font-extrabold ${FOCUS}`;
+const PRIMARY_CLASS = `${BUTTON_BASE} bg-primary text-on-primary`;
+const SECONDARY_CLASS = `${BUTTON_BASE} bg-paper text-ink`;
+const TEXT_CLASS = `min-h-11 self-center rounded px-2 text-sm font-extrabold text-primary-fg underline ${FOCUS}`;
 
 interface JoinCodeCardProps {
   group: GroupResponse;
@@ -19,7 +20,7 @@ interface JoinCodeCardProps {
   status: JoinCodeStatus;
   onRetry: () => Promise<void>;
   regenerate: () => Promise<void>;
-  /** The term "Kopiuj link z kodem" points at; without one only the code is offered. */
+  /** The term „Kopiuj link” points at, with the code in it; without one only the code is offered. */
   termId: string | null;
 }
 
@@ -54,25 +55,31 @@ export function JoinCodeCard({ group, code, status, onRetry, regenerate, termId 
   if (status === "ready" && code) {
     body = (
       <>
-        <p className="rounded-[14px] bg-mint-soft py-2.5 text-center font-mono text-[30px] font-bold tracking-[.14em] text-[#12604D]">
+        <p className="rounded-2xl bg-paper py-3 text-center font-mono text-[28px] font-bold tracking-[.14em] text-ink">
           <span aria-hidden="true">{formatJoinCode(code)}</span>
           <span className="sr-only">{code.split("").join(" ")}</span>
         </p>
-        <div className="mt-3 flex flex-col gap-2">
-          <button type="button" onClick={() => void copy(code, "Skopiowano kod")} className={PRIMARY_CLASS}>
-            Kopiuj kod
-          </button>
+        <div className="mt-3 flex flex-wrap gap-2">
           {termId && (
             <button
               type="button"
               onClick={() =>
                 void copy(publicUrl(`${termPublicPath(group, termId)}#code=${code}`), "Skopiowano link")
               }
-              className={SECONDARY_CLASS}
+              className={PRIMARY_CLASS}
             >
-              Kopiuj link z kodem
+              Kopiuj link
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => void copy(code, "Skopiowano kod")}
+            className={termId ? SECONDARY_CLASS : PRIMARY_CLASS}
+          >
+            Kopiuj kod
+          </button>
+        </div>
+        <div className="mt-1 flex flex-col">
           <button type="button" onClick={() => setConfirmOpen(true)} className={TEXT_CLASS}>
             Wygeneruj nowy kod
           </button>
@@ -111,12 +118,12 @@ export function JoinCodeCard({ group, code, status, onRetry, regenerate, termId 
     <section
       aria-labelledby={titleId}
       aria-busy={status === "loading" || undefined}
-      className="mt-4 rounded-2xl border border-line bg-paper p-[15px]"
+      className="rounded-3xl bg-primary-soft p-4"
     >
-      <h3 id={titleId} className="font-serif text-[15px] font-bold text-ink">
-        Kod dostępu
+      <h3 id={titleId} className="font-serif text-[19px] font-extrabold text-ink">
+        Zaproś do grupy
       </h3>
-      <p className="mb-2.5 mt-[3px] text-xs text-ink-soft">Podaj go osobom, które mają dołączyć do grupy.</p>
+      <p className="mt-0.5 mb-3 text-[13px] text-primary-fg">Nowe osoby wchodzą z tym kodem.</p>
       {body}
       {confirmOpen && (
         <ConfirmDeleteDialog

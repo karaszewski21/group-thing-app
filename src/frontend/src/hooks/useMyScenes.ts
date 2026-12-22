@@ -16,10 +16,11 @@ interface UseMyScenesResult {
   remove: (id: string) => Promise<void>;
 }
 
-/** The caller's own scenes with their usage, and the per-user limit. */
-export function useMyScenes(): UseMyScenesResult {
+/** The caller's own scenes with their usage, and the per-user limit; reads
+ * nothing while not `enabled`. */
+export function useMyScenes(enabled = true): UseMyScenesResult {
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: MY_SCENES_QUERY_KEY, queryFn: getMyScenes });
+  const query = useQuery({ queryKey: MY_SCENES_QUERY_KEY, queryFn: getMyScenes, enabled });
   const { refetch: queryRefetch } = query;
 
   const refetch = useCallback(async () => {
@@ -40,7 +41,7 @@ export function useMyScenes(): UseMyScenesResult {
 
   return {
     data: query.data ?? NO_SCENES,
-    loading: query.isPending,
+    loading: enabled && query.isPending,
     error: query.error ? extractProblemMessage(query.error) : null,
     refetch,
     remove,

@@ -33,12 +33,16 @@ const BASE: SceneEditorInputs = {
   scene: null,
   notFound: false,
   error: null,
+  room: "free",
   deleted: false,
 };
 
 describe("resolveSceneEditorView", () => {
   it.each<[string, Partial<SceneEditorInputs>, SceneEditorView["kind"]]>([
     ["new + no id → editor", {}, "editor"],
+    ["new + limit unknown → loading", { room: "loading" }, "loading"],
+    ["new + limit used up → limit", { room: "full" }, "limit"],
+    ["existing scene at the limit → editor", { sceneId: "s-1", scene: myScene(false), room: "full" }, "editor"],
     ["new + adopted id + pending → editor", { sceneId: "s-1", adopted: true }, "editor"],
     ["adopted id + refetching (data kept) → editor", { sceneId: "s-1", adopted: true, scene: myScene(false) }, "editor"],
     ["adopted id + transient error → editor", { sceneId: "s-1", adopted: true, error: "Błąd serwera" }, "editor"],

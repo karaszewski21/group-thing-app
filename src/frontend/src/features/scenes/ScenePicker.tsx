@@ -3,11 +3,13 @@ import type { SceneAvatarResponse, SceneResponse } from "../../api/scenes";
 import { nextIndex } from "../../components/shared/rovingIndex";
 import { useMyScenes } from "../../hooks/useMyScenes";
 import { useSceneTemplates } from "../../hooks/useSceneTemplates";
-import { Link } from "../../routing/navigation";
-import { SCENE_NEW_PATH } from "../../routing/paths";
+import { Link, useAppPathname, useAppSearch, useNavigationState } from "../../routing/navigation";
+import { viewPath } from "../../routing/paths";
+import { sceneCreatePath, type PickedSceneState } from "../../utils/appHelpers";
 import { SceneAvatar } from "./SceneAvatar";
 import { SceneChooserDialog, type ChooserSection } from "./SceneChooserDialog";
 import { SCENE_CATEGORY_LABELS, seatCountLabel } from "./sceneLayout";
+import { limitMessage } from "./sceneUsage";
 
 /** A group's or term's own pick and its resolved scene, as the API returns them. */
 export interface SceneSource {
@@ -46,6 +48,8 @@ interface Option {
 
 const NULL_KEY = "none";
 const TILE_WIDTH = "w-[120px]";
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
+const CREATE = `flex min-h-9 items-center rounded-full border-[1.5px] border-dashed border-line-strong bg-cream px-3 text-[13px] font-extrabold text-primary-fg no-underline ${FOCUS}`;
 const UNPUBLISHED_TAG = { text: "niedostępny – wycofany przez admina", className: "rounded-md bg-danger-soft text-danger" };
 const BLOCKED_TAG = { text: "Zablokowana przez administratora", className: "rounded-full bg-danger-soft text-danger" };
 const FOREIGN_TAG = { text: "Scena innego organizatora", className: "rounded-full bg-accent-soft text-accent-fg" };
@@ -144,7 +148,9 @@ function savedOutsideLists(saved: SceneSource | null): { own: Option | null; sys
  * or in the dialog, leads the row; a click in the row does not reorder it,
  * so the tiles never jump under the pointer or the arrow keys. Roving tabindex (the
  * `LayoutTab` pattern: arrows move and select). The create link has no guard:
- * the forms' drafts live in AppDataContext and survive the trip. */
+ * the forms' drafts live in AppDataContext and survive the trip, and the
+ * editor's „Gotowe” comes back here with the new scene picked. At the
+ * own-scene limit the link is an inert button described by the limit note. */
 export function ScenePicker({
   variant,
   value,
@@ -155,12 +161,22 @@ export function ScenePicker({
   titlePrefix = null,
 }: ScenePickerProps) {
   const [choosing, setChoosing] = useState(false);
-  const [leadKey, setLeadKey] = useState(value ?? NULL_KEY);
+  // Back from the scene editor's „Gotowe”: the new scene, picked once.
+  const returned = useNavigationState<PickedSceneState>((state) => state.pickedScene?.picker === idPrefix)?.pickedScene;
+  const returnTo = useAppPathname() + useAppSearch();
+  const handledReturn = useRef<PickedSceneState["pickedScene"] | null>(null);
+  const [leadKey, setLeadKey] = useState(returned?.sceneId ?? value ?? NULL_KEY);
   // The tile picked in the dialog, scrolled into the row once it is checked.
   const revealKey = useRef<string | null>(null);
   const templatesQuery = useSceneTemplates();
   const myScenesQuery = useMyScenes();
   const optionRefs = useRef(new Map<string, HTMLButtonElement>());
+
+  useEffect(() => {
+    if (!returned || handledReturn.current === returned) return;
+    handledReturn.current = returned;
+    onChange(returned.sceneId);
+  }, [returned, onChange]);
 
   useEffect(() => {
     const key = revealKey.current;
@@ -173,6 +189,7 @@ export function ScenePicker({
   const titleId = `${idPrefix}-scene-title`;
   const introId = `${idPrefix}-scene-intro`;
   const noteId = `${idPrefix}-scene-note`;
+  const limitId = `${idPrefix}-scene-limit`;
   const loading = templatesQuery.loading || myScenesQuery.loading;
   const failed = templatesQuery.error !== null || myScenesQuery.error !== null;
 
@@ -209,7 +226,9 @@ export function ScenePicker({
   }
 
   const templates = templatesQuery.data.templates;
-  const myScenes = myScenesQuery.data.scenes;
+  const { scenes: myScenes, max_scenes: maxScenes } = myScenesQuery.data;
+  const atLimit = myScenes.length >= maxScenes;
+  const createPath = sceneCreatePath(returnTo, idPrefix);
   const defaultScene = templates.find((t) => t.id === templatesQuery.data.default_template_id) ?? null;
   const first = variant === "group" ? groupFirstOption(defaultScene) : termFirstOption(group);
   const savedId = saved?.scene_template_id ?? null;
@@ -329,11 +348,18 @@ export function ScenePicker({
   });
   const chooserSections: ChooserSection[] = [
     { key: "default", label: "Ustawienie domyślne", options: defaults.map(toChooser) },
-    { key: "mine", label: "Twoje sceny", options: mine.map(toChooser), withCreate: true },
+    { key: "mine", label: "Twoje sceny", options: mine.map(toChooser), createPath: atLimit ? undefined : createPath },
     ...byCategory.filter((c) => c.options.length > 0).map((c) => ({ ...c, options: c.options.map(toChooser) })),
   ];
 
   const note = options.find((option) => option.note !== null)?.note ?? null;
+  const createLabel = (
+    <>
+      <span aria-hidden="true" className="mr-1">＋</span>
+      Utwórz{" "}
+      <span className="sr-only">własną scenę</span>
+    </>
+  );
   return (
     <section aria-labelledby={titleId} className="flex flex-col">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
@@ -342,14 +368,21 @@ export function ScenePicker({
           {title}
         </h3>
         <div className="flex flex-none gap-2">
-          <Link
-            to={SCENE_NEW_PATH}
-            className="flex min-h-9 items-center rounded-full border-[1.5px] border-dashed border-line-strong bg-cream px-3 text-[13px] font-extrabold text-primary-fg no-underline hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-          >
-            <span aria-hidden="true" className="mr-1">＋</span>
-            Utwórz{" "}
-            <span className="sr-only">własną scenę</span>
-          </Link>
+          {atLimit ? (
+            <button
+              type="button"
+              aria-disabled="true"
+              aria-describedby={limitId}
+              onClick={(event) => event.preventDefault()}
+              className={`${CREATE} cursor-not-allowed opacity-50`}
+            >
+              {createLabel}
+            </button>
+          ) : (
+            <Link to={createPath} className={`${CREATE} hover:border-primary`}>
+              {createLabel}
+            </Link>
+          )}
           <button
             type="button"
             aria-haspopup="dialog"
@@ -363,6 +396,21 @@ export function ScenePicker({
       <p id={introId} className="mb-2 mt-1 text-[13px] text-ink-soft">
         {intro}
       </p>
+      {atLimit && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-2xl bg-gradient-to-br from-accent-soft to-primary-soft px-3.5 py-2.5 text-[13px] text-ink">
+          <p id={limitId} className="min-w-0 flex-1 basis-52">
+            {limitMessage(myScenes.length, maxScenes)}
+          </p>
+          {maxScenes > 0 && (
+            <Link
+              to={viewPath("scenes")}
+              className={`inline-flex min-h-9 flex-none items-center rounded-full bg-paper px-3.5 font-extrabold text-primary-fg no-underline ${FOCUS}`}
+            >
+              Moje sceny
+            </Link>
+          )}
+        </div>
+      )}
       <div className="-mx-1 overflow-x-auto px-1 pt-1 pb-2 snap-x snap-mandatory">
         <div role="radiogroup" aria-labelledby={titleId} aria-describedby={introId} className="flex gap-2.5">
           {options.map(renderOption)}

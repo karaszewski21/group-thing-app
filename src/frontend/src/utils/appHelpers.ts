@@ -2,7 +2,7 @@ import type { GroupResponse, GroupVisibility, PaymentStatus } from "../api/group
 import type { ListingMode } from "../api/itemListingPreferences";
 import type { PublicLocationResponse } from "../api/locations";
 import type { ReservationType } from "../api/reservations";
-import { viewPath, type View } from "../routing/paths";
+import { SCENE_NEW_PATH, viewPath, type View } from "../routing/paths";
 
 /* ------------------------------------------------------------------ */
 /*  Panel — współdzielone typy, stałe i czyste helpery                  */
@@ -47,6 +47,18 @@ export function placeCreatePath(returnTo: string, picker: string): string {
  * `locationId` is `null` when the user cancelled instead of saving. */
 export interface PickedLocationState {
   pickedLocation: { picker: string; locationId: string | null };
+}
+
+/** `/scenes/new` opened from a form's scene picker: „Gotowe” goes back to
+ * `returnTo` and hands the new scene to the picker named `picker`
+ * (see `PickedSceneState`). */
+export function sceneCreatePath(returnTo: string, picker: string): string {
+  return `${SCENE_NEW_PATH}?${new URLSearchParams({ returnTo, picker })}`;
+}
+
+/** Navigation state the scene editor's „Gotowe” returns with to the picker's page. */
+export interface PickedSceneState {
+  pickedScene: { picker: string; sceneId: string };
 }
 
 /** A new group starts PRIVATE until its founder has an Organization page to
