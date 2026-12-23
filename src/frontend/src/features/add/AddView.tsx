@@ -184,7 +184,7 @@ function AddTiles({ newMatchCount = 0, termHint, termCta, linkTo }: AddTilesProp
             iconTone="text-primary-fg"
             icon={<CalendarIcon c="currentColor" />}
             title="Wydarzenie"
-            hint="Jednorazowe: piknik, urodziny, giełda"
+            hint="Jednorazowe: piknik, urodziny, wymianka"
             cta="Utwórz wydarzenie"
             ctaShort="Utwórz"
           />
