@@ -94,6 +94,7 @@ describe("LandingPage", () => {
 
     expect(screen.getByRole("link", { name: "Załóż konto" })).toHaveAttribute("href", "/login?mode=register");
     expect(screen.getByRole("link", { name: "Mam już konto" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: "Jak działają punkty?" })).toHaveAttribute("href", "/about/points");
     expect(await screen.findByRole("heading", { name: "Ostatnio dodane" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Spotkania" })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Rowerek" })).toHaveAttribute("href", "/ania/product/it-1");

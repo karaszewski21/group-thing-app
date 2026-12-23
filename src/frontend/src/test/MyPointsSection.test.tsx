@@ -7,7 +7,7 @@ import * as pointsApi from "../api/points";
 import type { PointHistoryEntry, PointTransactionType, PointsSummary } from "../api/points";
 import type { Page } from "../api/pagination";
 import { AccountView } from "../features/account/AccountView";
-import { AccountPointsView } from "../features/points/AccountPointsView";
+import { MyPointsSection } from "../features/points/MyPointsSection";
 import { renderWithRoute } from "./renderWithRoute";
 import { withQueryClient } from "./queryClient";
 
@@ -65,10 +65,10 @@ function page(items: PointHistoryEntry[], pageNumber = 1, total = items.length, 
 const SUMMARY: PointsSummary = { balance: 130, held: 60, reputation: 80 };
 
 function renderPoints() {
-  return render(withQueryClient(<AccountPointsView />));
+  return render(withQueryClient(<MyPointsSection />));
 }
 
-describe("AccountPointsView", () => {
+describe("MyPointsSection", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -93,8 +93,7 @@ describe("AccountPointsView", () => {
       "60 zablokowane",
       "80 reputacja",
     ]);
-    expect(screen.queryByText(/wkrótce/)).not.toBeInTheDocument();
-    expect(screen.getByText(/^Jak zdobywać punkty:/)).toBeInTheDocument();
+    expect(screen.getByText(/^Zablokowane to punkty na rzeczy, które rezerwujesz\./)).toBeInTheDocument();
   });
 
   it.each<[PointTransactionType, Partial<PointHistoryEntry>, string, string, string, string]>([
@@ -226,13 +225,13 @@ describe("AccountView points entry", () => {
     vi.mocked(plansApi.getMyPlan).mockResolvedValue(MY_PLAN);
   });
 
-  it("shows the points and reputation tiles under the own profile link, linking to /points", async () => {
+  it("shows the points and reputation tiles under the own profile link, linking to /about/points", async () => {
     renderWithRoute(withQueryClient(<AccountView />), { url: "/account" });
 
     const link = await screen.findByRole("link", { name: "Moje punkty: 130 punktów, 80 reputacji" });
     expect(link).toHaveTextContent("130 punktów");
     expect(link).toHaveTextContent("80 reputacji");
-    expect(link).toHaveAttribute("href", "/points");
+    expect(link).toHaveAttribute("href", "/about/points");
     expect(link.compareDocumentPosition(screen.getByRole("link", { name: /^Mój profil/ }))).toBe(
       Node.DOCUMENT_POSITION_PRECEDING,
     );

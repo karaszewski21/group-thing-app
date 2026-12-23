@@ -3185,6 +3185,7 @@ describe("AppPage — redesigned navigation and pages", () => {
       [expect.stringMatching(/^\d+Oddam$/), "/items"],
       [expect.stringMatching(/^\d+Zamienię$/), "/items"],
       [expect.stringMatching(/^\d+Za punkty$/), "/items"],
+      [expect.stringMatching(/^Moje rzeczy(\d+|brak)$/), "/items"],
       ["Zarezerwowane1", "/items/reserved"],
       ["Szukambrak", "/wanted"],
       ["💬 Wiadomości", "/messages"],

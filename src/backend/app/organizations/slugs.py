@@ -45,6 +45,8 @@ RESERVED_SLUGS: frozenset[str] = frozenset(
         "account",
         "search",
         "wanted",
+        # The old own-points page, now a redirect to `/about/points`
+        # (`proxy.ts`); kept so no Organization takes the URL.
         "points",
         # The own plan and its usage (`/plan`).
         "plan",

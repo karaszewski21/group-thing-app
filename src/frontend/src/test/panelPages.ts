@@ -1,6 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
 import AccountPage from "../app/(public)/(panel)/account/page";
-import AccountPointsPage from "../app/(public)/(panel)/points/page";
 import AddPage from "../app/(public)/(panel)/add/page";
 import AddEventPage from "../app/(public)/(panel)/add/event/page";
 import AddProductPage from "../app/(public)/(panel)/add/product/page";
@@ -49,7 +48,6 @@ import WantedIdEditPage from "../app/(public)/(panel)/wanted/[id]/edit/page";
 export const PANEL_PAGES: Record<string, ComponentType> = {
   "/": HomePage,
   "/account": AccountPage,
-  "/points": AccountPointsPage,
   "/plan": PlanPage,
   "/add": AddPage,
   "/add/event": AddEventPage,

@@ -66,17 +66,9 @@ export function AccountView() {
 
         <div className="flex min-w-0 flex-col gap-[22px]">
           <section aria-labelledby="konto-rzeczy">
-            <div className="mb-2.5 flex items-baseline justify-between gap-2.5">
-              <h2 id="konto-rzeczy" className={ACCOUNT_SECTION_HEADING}>
-                Moje rzeczy
-              </h2>
-              <Link
-                to={viewPath("items")}
-                className="rounded text-sm font-extrabold text-primary-fg hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
-              >
-                Zobacz wszystkie{items.length > 0 ? ` (${items.length})` : ""}
-              </Link>
-            </div>
+            <h2 id="konto-rzeczy" className={`mb-2.5 ${ACCOUNT_SECTION_HEADING}`}>
+              Moje rzeczy
+            </h2>
             <ul className="mb-2.5 grid grid-cols-3 gap-2.5">
               {ITEM_MODES.map((mode) => (
                 <li key={mode}>
@@ -94,6 +86,11 @@ export function AccountView() {
             </ul>
             <ListCard
               rows={[
+                {
+                  label: "Moje rzeczy",
+                  meta: items.length > 0 ? String(items.length) : "brak",
+                  to: viewPath("items"),
+                },
                 {
                   label: "Zarezerwowane",
                   meta: reservationsLoading ? undefined : reservations.length > 0 ? String(reservations.length) : "brak",

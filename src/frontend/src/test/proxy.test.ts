@@ -16,6 +16,16 @@ describe("proxy", () => {
     });
   });
 
+  it("moves the old /points page to /about/points for guests and cookie holders, keeping the search", () => {
+    for (const hasSession of [false, true]) {
+      expect(resolveProxy(request({ pathname: "/points", search: "?a=1", hasSession }), BACKEND)).toEqual({
+        kind: "redirect",
+        location: "/about/points?a=1",
+        status: 301,
+      });
+    }
+  });
+
   it("rewrites / to /home for a cookie holder and lets anonymous / through", () => {
     expect(resolveProxy(request({ search: "?x=1", hasSession: true }), BACKEND)).toEqual({
       kind: "rewrite",

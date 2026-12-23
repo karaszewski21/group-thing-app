@@ -16,7 +16,6 @@ export type View =
   | "family/members/new"
   | "account"
   | "settings"
-  | "points"
   | "plan"
   | "search"
   | "wanted"
@@ -206,7 +205,6 @@ export const PROTECTED_PREFIXES: readonly string[] = [
   "/family",
   "/account/",
   "/settings",
-  "/points",
   "/plan",
   "/wanted",
   "/add/",

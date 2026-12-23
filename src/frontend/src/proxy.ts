@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authPath } from "./auth/authPaths";
-import { isAppearancePath, PROTECTED_PREFIXES } from "./routing/paths";
+import { ABOUT_POINTS_PATH, isAppearancePath, PROTECTED_PREFIXES } from "./routing/paths";
 import {
   APEX_ONLY_SEGMENTS,
   DISABLED_PUBLIC_HOST,
@@ -55,6 +55,8 @@ function resolveApexPath(
   origin = "",
 ): ProxyDecision {
   if (pathname === "/home") return { kind: "redirect", location: `${origin}/${search}` };
+  // The old „Twoje punkty” page: the own points now sit on top of the explainer.
+  if (pathname === "/points") return { kind: "redirect", location: `${origin}${ABOUT_POINTS_PATH}${search}`, status: 301 };
   const removedAgenda = removedAgendaRedirect(pathname, search);
   if (removedAgenda) return { kind: "redirect", location: origin + removedAgenda };
   if (pathname === "/" && hasSession) return { kind: "rewrite", destination: `/home${search}` };

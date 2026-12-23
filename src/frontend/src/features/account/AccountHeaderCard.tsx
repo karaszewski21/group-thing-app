@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useMyPoints } from "../../hooks/useMyPoints";
 import { Link } from "../../routing/navigation";
-import { viewPath } from "../../routing/paths";
+import { ABOUT_POINTS_PATH } from "../../routing/paths";
 import { useAppData } from "../panel/appDataStore";
 import { initialsOf } from "./initials";
 import { FOCUS_RING } from "./accountPageStyles";
@@ -50,7 +50,7 @@ export function AccountHeaderCard() {
         <div className="flex min-h-[52px] items-center gap-3 text-ink">{person}</div>
       )}
       <Link
-        to={viewPath("points")}
+        to={ABOUT_POINTS_PATH}
         aria-label={`Moje punkty: ${points?.balance ?? "–"} punktów, ${points?.reputation ?? "–"} reputacji`}
         className={`grid grid-cols-2 gap-2.5 rounded-[18px] ${FOCUS_RING}`}
       >

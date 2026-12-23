@@ -100,10 +100,12 @@ export const SUBDOMAIN_RESERVED_LABELS: ReadonlySet<string> = new Set([
 ]);
 
 /** Top-level routes that a subdomain sends to the apex: the frontend route
- * list minus the Organization sub-pages served on the subdomain itself. */
-export const APEX_ONLY_SEGMENTS: ReadonlySet<string> = new Set(
-  RESERVED_SLUGS.filter((segment) => !["groups", "items", "meetings"].includes(segment)),
-);
+ * list minus the Organization sub-pages served on the subdomain itself, plus
+ * the old `/points`, which the apex redirects to `/about/points`. */
+export const APEX_ONLY_SEGMENTS: ReadonlySet<string> = new Set([
+  ...RESERVED_SLUGS.filter((segment) => !["groups", "items", "meetings"].includes(segment)),
+  "points",
+]);
 
 const MAX_SLUG_LENGTH = 63;
 const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
