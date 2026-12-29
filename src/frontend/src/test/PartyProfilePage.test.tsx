@@ -215,7 +215,7 @@ describe("PartyProfilePage", () => {
         palette_preset: "OCEAN",
         primary_color: ocean.vars["--color-primary"],
         accent_color: ocean.vars["--color-accent"],
-        cover: { url: "https://cdn/cover.webp", thumb_url: "https://cdn/cover-t.webp" },
+        cover: { url: "https://cdn/cover.webp", thumb_url: "https://cdn/cover-t.webp", frame: null },
         avatar: { url: "https://cdn/avatar.webp", thumb_url: "https://cdn/avatar-t.webp" },
         gallery: [
           { url: "https://cdn/g1.webp", thumb_url: "https://cdn/g1-t.webp" },

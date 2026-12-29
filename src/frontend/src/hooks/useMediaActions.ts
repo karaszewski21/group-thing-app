@@ -1,6 +1,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { deleteMedia, reorderGallery, uploadMedia, type MediaKind, type MediaOwner } from "../api/media";
+import {
+  deleteMedia,
+  reorderGallery,
+  setCoverFrame,
+  uploadMedia,
+  type MediaFrame,
+  type MediaKind,
+  type MediaOwner,
+} from "../api/media";
 import { serverMessageOr } from "../api/problem";
 import { MY_ORGANIZATION_KEY } from "./useMyOrganization";
 import { MY_PROFILE_KEY } from "./useMyProfile";
@@ -9,6 +17,7 @@ import { PUBLIC_ORGANIZATION_KEY } from "./usePublicOrganization";
 
 const UPLOAD_FALLBACK = "Nie udało się wysłać zdjęcia. Spróbuj ponownie.";
 const DELETE_FALLBACK = "Nie udało się usunąć zdjęcia. Spróbuj ponownie.";
+const FRAME_FALLBACK = "Nie udało się zapisać kadru. Spróbuj ponownie.";
 const REORDER_FALLBACK = "Nie udało się zmienić kolejności. Spróbuj ponownie.";
 
 /** The keys an owner's media shows under: their own read and their public page. */
@@ -51,12 +60,16 @@ export function useMediaActions(owner: MediaOwner) {
     (mediaId: string) => mutate((target) => deleteMedia(target, mediaId), DELETE_FALLBACK),
     [mutate],
   );
+  const setFrame = useCallback(
+    (mediaId: string, frame: MediaFrame) => mutate((target) => setCoverFrame(target, mediaId, frame), FRAME_FALLBACK),
+    [mutate],
+  );
   const reorder = useCallback(
     (mediaIds: string[]) => mutate((target) => reorderGallery(target, mediaIds), REORDER_FALLBACK),
     [mutate],
   );
 
-  return { upload, remove, reorder };
+  return { upload, remove, setFrame, reorder };
 }
 
 export type MediaActions = ReturnType<typeof useMediaActions>;

@@ -18,7 +18,7 @@ const LABEL = "mb-1.5 block text-xs font-extrabold tracking-wide text-ink-soft";
  * unlocks every layout. Once founded, the name is edited on the page
  * itself, so an owner is sent there. With subdomains on, the form previews
  * the page's address; after founding, a full page load opens the page on
- * its own address with `?welcome=1` (`OrganizationWelcomeBanner`). */
+ * its own address. */
 export function OrganizationFoundPage() {
   const myOrganization = useMyOrganization();
   const { create } = useCreateMyOrganization();
@@ -43,7 +43,7 @@ export function OrganizationFoundPage() {
       const organization = await create(name);
       reloadPanel();
       // Absolute, so the facade leaves the panel with a full page load.
-      navigate(`${publicUrl(`/${organization.slug}`)}?welcome=1`);
+      navigate(publicUrl(`/${organization.slug}`));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       setSaving(false);

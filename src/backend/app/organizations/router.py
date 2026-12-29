@@ -13,7 +13,7 @@ from app.core.errors import AccessDeniedException, EntityNotFoundException
 from app.db import get_db
 from app.media import service as media
 from app.media.models import MediaKind
-from app.media.schemas import OwnerMediaResponse, ReorderMediaRequest
+from app.media.schemas import MediaFrame, OwnerMediaResponse, ReorderMediaRequest
 from app.storage.images import MAX_UPLOAD_BYTES
 from app.storage.service import ObjectStorage, get_storage
 from app.users.models import UserProfile
@@ -148,6 +148,22 @@ async def reorder_organization_media(
 ) -> list[OwnerMediaResponse]:
     organization, _ = await _require_owned(db, principal, organization_id)
     return await media.reorder_gallery(db, storage, organization.party_id, body.media_ids)
+
+
+@router.patch(
+    "/api/organizations/{organization_id}/media/{media_id}/frame",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
+async def set_organization_cover_frame(
+    organization_id: uuid.UUID,
+    media_id: uuid.UUID,
+    body: MediaFrame,
+    db: DbSession,
+    principal: EditPrincipal,
+) -> None:
+    organization, _ = await _require_owned(db, principal, organization_id)
+    await media.set_cover_frame(db, organization.party_id, media_id, body)
 
 
 @router.delete(

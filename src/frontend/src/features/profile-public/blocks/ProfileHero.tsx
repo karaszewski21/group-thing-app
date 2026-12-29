@@ -1,6 +1,7 @@
 "use client";
 
 import { familyInitials, familyTone } from "../../../components/shared/Avatar";
+import { coverFrameStyle } from "../../../utils/coverFrame";
 import { DesignButton } from "../../owner-page/DesignSheet";
 import { PhotoSlotButton } from "../../owner-page/PhotoSlotButton";
 import { SafeImage } from "../../product/ItemGallery";
@@ -21,7 +22,13 @@ export function ProfileHero() {
     <div className="px-3 pt-2.5">
       <div className="relative h-[150px] overflow-hidden rounded-[22px] lg:aspect-[366/150] lg:h-auto lg:rounded-[28px] bg-gradient-to-br from-primary from-45% to-accent">
         {profile.cover && (
-          <SafeImage src={profile.cover.url} alt="" className="absolute inset-0 block h-full w-full object-cover" placeholderSize={32} />
+          <SafeImage
+            src={profile.cover.url}
+            alt=""
+            className="absolute inset-0 block h-full w-full"
+            style={coverFrameStyle(profile.cover.frame)}
+            placeholderSize={32}
+          />
         )}
         <div className="absolute top-2.5 left-2.5 z-[2] flex items-center gap-2 lg:top-4 lg:left-4">
           <BackButton className={`gap-1.5 ${PILL}`} />

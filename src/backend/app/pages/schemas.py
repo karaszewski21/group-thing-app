@@ -21,7 +21,7 @@ from .infrastructure.groups_acl import (
     OwnerSummaryResponse,
     ReservedByResponse,
 )
-from .infrastructure.media_acl import PublicMediaResponse
+from .infrastructure.media_acl import PublicCoverResponse, PublicMediaResponse
 from .infrastructure.plans_acl import PlanCode
 from .infrastructure.scenes_acl import SceneAvatarResponse
 
@@ -215,7 +215,7 @@ class PartyProfileResponse(BaseModel):
     # The approved images only; never a pending or rejected one.
     logo: PublicMediaResponse | None
     avatar: PublicMediaResponse | None
-    cover: PublicMediaResponse | None
+    cover: PublicCoverResponse | None
     gallery: list[PublicMediaResponse]
     # The effective layout key and the theme the person chose.
     page_layout: str

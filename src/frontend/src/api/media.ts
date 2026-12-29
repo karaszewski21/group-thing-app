@@ -9,11 +9,25 @@ export interface PublicMedia {
   thumb_url: string;
 }
 
+/** Which part of a cover a banner shows, in whole percent: the image's point
+ * `x`/`y` sits at the same point of the banner, whatever its shape; `zoom`
+ * (100-300) enlarges the image around it. */
+export interface MediaFrame {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+/** `frame` is null until the owner sets it: centered. */
+export interface PublicCover extends PublicMedia {
+  frame: MediaFrame | null;
+}
+
 /** The approved images a public page shows. */
 export interface PublicMediaSet {
   logo: PublicMedia | null;
   avatar: PublicMedia | null;
-  cover: PublicMedia | null;
+  cover: PublicCover | null;
   gallery: PublicMedia[];
 }
 
@@ -26,6 +40,8 @@ export interface OwnerMedia {
   url: string;
   thumb_url: string;
   sort_order: number;
+  /** Only a COVER has one. */
+  frame: MediaFrame | null;
 }
 
 /** Whose media an editor changes: an Organization by id, or the caller's
@@ -46,6 +62,10 @@ export function uploadMedia(owner: MediaOwner, kind: MediaKind, file: File): Pro
 
 export function deleteMedia(owner: MediaOwner, mediaId: string): Promise<void> {
   return api.delete(`${mediaBase(owner)}/${encodeURIComponent(mediaId)}`);
+}
+
+export function setCoverFrame(owner: MediaOwner, mediaId: string, frame: MediaFrame): Promise<void> {
+  return api.patch(`${mediaBase(owner)}/${encodeURIComponent(mediaId)}/frame`, frame);
 }
 
 export function reorderGallery(owner: MediaOwner, mediaIds: string[]): Promise<OwnerMedia[]> {

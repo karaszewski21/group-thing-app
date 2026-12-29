@@ -69,7 +69,12 @@ async def test_createOrganization_copiesVisibleProfileMedia_freshKeysSameFilesAn
     token, person_party_id = await _register(client, "ORGANIZER", "found.copy@example.com")
     monkeypatch.setattr(settings, "moderation_image_enabled", False)
     await _upload(client, token, "AVATAR", 1)
-    await _upload(client, token, "COVER", 2)
+    cover = await _upload(client, token, "COVER", 2)
+    frame = {"x": 10, "y": 80, "zoom": 150}
+    framed = await client.patch(
+        f"/api/people/me/media/{cover['id']}/frame", json=frame, headers=_auth(token)
+    )
+    assert framed.status_code == 204, framed.text
     await _upload(client, token, "GALLERY", 3)
     monkeypatch.setattr(settings, "moderation_image_enabled", True)
     pending_avatar = await _upload(client, token, "AVATAR", 4)
@@ -118,6 +123,7 @@ async def test_createOrganization_copiesVisibleProfileMedia_freshKeysSameFilesAn
     public = await client.get(f"/api/public/organizations/{organization['slug']}")
     assert public.json()["avatar"]["url"] == f"https://cdn.test/{copies[0].large_key}"
     assert public.json()["cover"]["url"] == f"https://cdn.test/{copies[1].large_key}"
+    assert public.json()["cover"]["frame"] == frame
     assert [photo["url"] for photo in public.json()["gallery"]] == [
         f"https://cdn.test/{copies[2].large_key}"
     ]

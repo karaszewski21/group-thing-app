@@ -45,3 +45,5 @@
 - stopka strony została usunięta; link do Polityki prywatności jest teraz w Konto → „Informacje”
 - pod przyciskiem rejestracji i przy przycisku logowania przez Google jest informacja, że założenie konta oznacza akceptację Regulaminu, z linkami do Regulaminu i Polityki prywatności
 - czcionki są serwowane z naszego serwera, więc przeglądarka odwiedzającego nie łączy się już z Google Fonts
+- baner strony organizacji i profilu ma „Ustaw kadr” (w okienku „Baner”, otwiera się też samo po dodaniu banera): zdjęcie można przesunąć i przybliżyć, a jeden kadr działa we wszystkich układach, z podglądem każdego z nich; obraz zostaje bez zmian, więc kadr można poprawić bez ponownego wgrywania i sprawdzania
+- ze strony organizacji zniknęły karta „Adres Twojej strony” i baner „Twoja organizacja jest gotowa”; adres udostępnia przycisk „Udostępnij”

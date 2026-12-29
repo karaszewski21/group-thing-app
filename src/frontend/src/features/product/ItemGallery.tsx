@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { ModerationStatus, ProductPhotoResponse } from "../../api/products";
 import { PhotoPlaceholder } from "../../components/shared/Icons";
 import { PhotoViewer } from "../../components/shared/PhotoViewer";
@@ -12,12 +12,14 @@ export function SafeImage({
   className,
   placeholderSize,
   fit = "cover",
+  style,
 }: {
   src: string;
   alt: string;
   className: string;
   placeholderSize: number;
   fit?: "cover" | "contain";
+  style?: CSSProperties;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (failedSrc === src || !isValidImageUrl(src)) {
@@ -34,6 +36,7 @@ export function SafeImage({
       loading="lazy"
       referrerPolicy="no-referrer"
       onError={() => setFailedSrc(src)}
+      style={style}
       className={`${fit === "contain" ? "object-contain" : "object-cover"} ${className}`}
     />
   );

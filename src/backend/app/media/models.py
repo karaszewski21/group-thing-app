@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import DateTime, Enum, ForeignKey, Integer, SmallInteger, String, UniqueConstraint
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -43,11 +43,14 @@ class Media(BaseEntity):
 
     LOGO, AVATAR and COVER are slots: the newest APPROVED row per slot is the
     public one, and at most one unmoderated row per slot may exist. GALLERY rows are
-    shown in `sort_order`; the limit is enforced in the application layer."""
+    shown in `sort_order`; the limit is enforced in the application layer.
+
+    `frame_*` (COVER only, all set or all NULL = centered) say which part of
+    the image a banner of any shape shows; the files are never cropped."""
 
     __tablename__ = "media"
     # The claim index `ix_media_pending_created_at` and the partial unique
-    # `uq_media_one_pending_per_slot` stay migration-only.
+    # `uq_media_one_pending_per_slot` stay migration-only, as does `ck_media_frame`.
     __table_args__ = (
         UniqueConstraint(
             "owner_party_id",
@@ -79,6 +82,9 @@ class Media(BaseEntity):
         Integer, nullable=False, default=0, server_default="0"
     )
     moderation_retry_at: Mapped[datetime | None] = mapped_column(DateTime(), nullable=True)
+    frame_x: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    frame_y: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    frame_zoom: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
 
     @property
     def large_key(self) -> str:

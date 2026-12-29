@@ -304,8 +304,8 @@ describe("PublicOrganizationPage", () => {
     vi.mocked(organizationsApi.getMyOrganization).mockResolvedValue({
       ...MY_ORGANIZATION,
       media: [
-        { id: "m-1", kind: "GALLERY", status: "APPROVED", url: "https://cdn/g1.webp", thumb_url: "https://cdn/g1-t.webp", sort_order: 0 },
-        { id: "m-2", kind: "GALLERY", status: "PENDING", url: "https://cdn/g2.webp", thumb_url: "https://cdn/g2-t.webp", sort_order: 1 },
+        { id: "m-1", kind: "GALLERY", status: "APPROVED", url: "https://cdn/g1.webp", thumb_url: "https://cdn/g1-t.webp", sort_order: 0, frame: null },
+        { id: "m-2", kind: "GALLERY", status: "PENDING", url: "https://cdn/g2.webp", thumb_url: "https://cdn/g2-t.webp", sort_order: 1, frame: null },
       ],
     });
     vi.mocked(mediaApi.deleteMedia).mockResolvedValue(undefined);

@@ -36,7 +36,13 @@ from app.storage.outbox_listener import OBJECTS_DELETE
 from app.storage.service import ObjectStorage
 
 from .models import Media, MediaKind
-from .schemas import OwnerMediaResponse, PublicMediaResponse, PublicMediaSet
+from .schemas import (
+    MediaFrame,
+    OwnerMediaResponse,
+    PublicCoverResponse,
+    PublicMediaResponse,
+    PublicMediaSet,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +77,20 @@ def _public_media(media: Media, storage: ObjectStorage) -> PublicMediaResponse:
     )
 
 
+def _frame(media: Media) -> MediaFrame | None:
+    if media.frame_x is None or media.frame_y is None or media.frame_zoom is None:
+        return None
+    return MediaFrame(x=media.frame_x, y=media.frame_y, zoom=media.frame_zoom)
+
+
+def _public_cover(media: Media, storage: ObjectStorage) -> PublicCoverResponse:
+    return PublicCoverResponse(
+        url=storage.public_url(media.large_key),
+        thumb_url=storage.public_url(media.thumb_key),
+        frame=_frame(media),
+    )
+
+
 def owner_media_response(media: Media, storage: ObjectStorage) -> OwnerMediaResponse:
     link = (
         storage.public_url if media.status == ModerationStatus.APPROVED else storage.presigned_url
@@ -82,6 +102,7 @@ def owner_media_response(media: Media, storage: ObjectStorage) -> OwnerMediaResp
         url=link(media.large_key),
         thumb_url=link(media.thumb_key),
         sort_order=media.sort_order,
+        frame=_frame(media),
     )
 
 
@@ -112,7 +133,7 @@ async def load_public_media(
     return PublicMediaSet(
         logo=_public_media(logo, storage) if logo else None,
         avatar=_public_media(avatar, storage) if avatar else None,
-        cover=_public_media(cover, storage) if cover else None,
+        cover=_public_cover(cover, storage) if cover else None,
         gallery=[_public_media(row, storage) for row in gallery],
     )
 
@@ -435,6 +456,30 @@ async def delete_media(db: AsyncSession, owner_party_id: uuid.UUID, media_id: uu
     await db.commit()
 
 
+async def set_cover_frame(
+    db: AsyncSession, owner_party_id: uuid.UUID, media_id: uuid.UUID, frame: MediaFrame
+) -> None:
+    """Sets which part of the owner's cover the banners show, in any
+    moderation status. `updated_at` (the version token) stays as it is: the
+    image does not change, so a moderation decision in progress stays valid."""
+    await _lock_owner(db, owner_party_id)
+    updated = await db.scalar(
+        update(Media)
+        .where(Media.id == media_id, *_slot_filter(owner_party_id, MediaKind.COVER))
+        .values(
+            frame_x=frame.x,
+            frame_y=frame.y,
+            frame_zoom=frame.zoom,
+            updated_at=Media.updated_at,
+        )
+        .returning(Media.id)
+        .execution_options(synchronize_session=False)
+    )
+    if updated is None:
+        raise EntityNotFoundException("Media", media_id)
+    await db.commit()
+
+
 async def lock_media_parent(db: AsyncSession, media_id: uuid.UUID) -> uuid.UUID:
     """Locks the owner of `media_id` and returns their party id. The lookup is
     a scalar select, so no `Media` entity (with a version the
@@ -541,6 +586,9 @@ async def copy_media(
                 status=source.status,
                 sort_order=sort_order,
                 uploaded_by_user_id=uploaded_by_user_id,
+                frame_x=source.frame_x,
+                frame_y=source.frame_y,
+                frame_zoom=source.frame_zoom,
             )
             public = source.status == ModerationStatus.APPROVED
             for src, dst in (

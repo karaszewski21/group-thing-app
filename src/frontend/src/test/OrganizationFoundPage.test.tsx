@@ -75,7 +75,7 @@ describe("OrganizationFoundPage", () => {
     expect(getTestRouter().calls.at(-1)).toMatchObject({ method: "replace" });
   });
 
-  it("founds an organization, reloads the panel and opens its page on the subdomain with the welcome", async () => {
+  it("founds an organization, reloads the panel and opens its page on the subdomain", async () => {
     notFounded();
     vi.mocked(organizationsApi.createMyOrganization).mockResolvedValue(ORGANIZATION);
     renderPage(ON);
@@ -86,12 +86,12 @@ describe("OrganizationFoundPage", () => {
     fireEvent.change(name, { target: { value: "Muzyczne Skrzaty" } });
     fireEvent.click(submit);
 
-    await waitFor(() => expect(assignDocument).toHaveBeenCalledWith("https://muzyczne-skrzaty.gooo.pl/?welcome=1"));
+    await waitFor(() => expect(assignDocument).toHaveBeenCalledWith("https://muzyczne-skrzaty.gooo.pl/"));
     expect(organizationsApi.createMyOrganization).toHaveBeenCalledWith({ name: "Muzyczne Skrzaty" });
     expect(reloadPanel).toHaveBeenCalledTimes(1);
   });
 
-  it("with the feature off opens the page on this host with the welcome", async () => {
+  it("with the feature off opens the page on this host", async () => {
     notFounded();
     vi.mocked(organizationsApi.createMyOrganization).mockResolvedValue(ORGANIZATION);
     renderPage(OFF);
@@ -100,7 +100,7 @@ describe("OrganizationFoundPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Załóż organizację" }));
 
     await waitFor(() =>
-      expect(assignDocument).toHaveBeenCalledWith(`${window.location.origin}/muzyczne-skrzaty?welcome=1`),
+      expect(assignDocument).toHaveBeenCalledWith(`${window.location.origin}/muzyczne-skrzaty`),
     );
   });
 

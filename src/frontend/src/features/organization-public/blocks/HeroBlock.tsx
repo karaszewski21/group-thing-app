@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { PublicMedia } from "../../../api/media";
 import { familyInitials } from "../../../components/shared/Avatar";
+import { coverFrameStyle } from "../../../utils/coverFrame";
 import { isValidImageUrl } from "../../../utils/url";
 import { DesignButton } from "../../owner-page/DesignSheet";
 import { EditableName } from "../../owner-page/EditableText";
@@ -79,7 +80,14 @@ export function HeroBlock({ data, variant }: BlockProps) {
   const overCover = cover != null && coverImage.shown;
   const coverPhoto = (className: string) =>
     overCover && (
-      <img src={cover.url} alt="" referrerPolicy="no-referrer" onError={coverImage.onError} className={className} />
+      <img
+        src={cover.url}
+        alt=""
+        referrerPolicy="no-referrer"
+        onError={coverImage.onError}
+        style={coverFrameStyle(cover.frame)}
+        className={className}
+      />
     );
 
   if (variant === "compact") {

@@ -2,6 +2,12 @@ import { createContext, useContext } from "react";
 import type { OwnerMedia } from "../../api/media";
 import type { MediaActions } from "../../hooks/useMediaActions";
 
+/** One shape a page's banner takes: width divided by height. */
+export interface CoverShape {
+  label: string;
+  ratio: number;
+}
+
 /** Everything the page's blocks need to put the owner's own controls in
  * place: 📷 on the banner and the logo or avatar, ✏️ at the name and the
  * description, ＋ and a bin in the gallery, and "Zmień design". */
@@ -10,6 +16,8 @@ export interface OwnerPageEditing {
   faceKind: "LOGO" | "AVATAR";
   /** The owner's media in any moderation status. */
   media: OwnerMedia[];
+  /** The banner shapes of the page's layouts, the current layout's first. */
+  coverShapes: CoverShape[];
   actions: MediaActions;
   initials: string;
   name: { label: string; hint: string; editLabel: string; save: (name: string) => Promise<void> };

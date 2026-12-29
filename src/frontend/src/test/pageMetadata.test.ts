@@ -24,7 +24,7 @@ const ORGANIZATION: PublicOrganizationResponse = {
   description: null,
   logo: null,
   avatar: null,
-  cover: { url: "https://cdn.example/cover.webp", thumb_url: "https://cdn.example/t.webp" },
+  cover: { url: "https://cdn.example/cover.webp", thumb_url: "https://cdn.example/t.webp", frame: null },
   gallery: [],
 };
 

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import type { PublicMedia } from "../../api/media";
+import type { PublicCover, PublicMedia } from "../../api/media";
 import type { OwnerItemsPageResponse } from "../../api/ownerItems";
 import { usePublicOrganization } from "../../hooks/usePublicOrganization";
 import { Link } from "../../routing/navigation";
+import { coverFrameStyle } from "../../utils/coverFrame";
 import { Skeleton } from "./Skeleton";
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring";
@@ -16,7 +17,7 @@ interface OwnerBannerProps {
   to: string;
   backLabel: string;
   logo: PublicMedia | null;
-  cover: PublicMedia | null;
+  cover: PublicCover | null;
   round: boolean;
 }
 
@@ -42,6 +43,7 @@ function OwnerBanner({ name, to, backLabel, logo, cover, round }: OwnerBannerPro
             src={cover.url}
             alt=""
             onError={() => setCoverFailed(true)}
+            style={coverFrameStyle(cover.frame)}
             className="absolute inset-0 h-full w-full object-cover"
           />
           <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(90deg,var(--color-scrim-strong)_0%,var(--color-scrim)_70%,transparent_100%)]" />

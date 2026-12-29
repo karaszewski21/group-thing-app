@@ -29,7 +29,7 @@ const ORGANIZATION: PublicOrganizationResponse = {
   description: null,
   logo: { url: "/media/logo/w1600.webp", thumb_url: "/media/logo/w400.webp" },
   avatar: null,
-  cover: { url: "/media/cover/w1600.webp", thumb_url: "/media/cover/w400.webp" },
+  cover: { url: "/media/cover/w1600.webp", thumb_url: "/media/cover/w400.webp", frame: null },
   gallery: [],
 };
 

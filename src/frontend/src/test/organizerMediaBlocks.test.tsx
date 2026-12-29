@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { renderWithRoute } from "./renderWithRoute";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PublicMedia } from "../api/media";
+import type { PublicCover, PublicMedia } from "../api/media";
 import type { PublicOrganizationResponse } from "../api/organizations";
 import { GalleryBlock } from "../features/organization-public/blocks/GalleryBlock";
 import { HeroBlock } from "../features/organization-public/blocks/HeroBlock";
@@ -18,6 +18,10 @@ const NAME = "Rodzinny Grajdołek";
 
 function media(n: number): PublicMedia {
   return { url: `https://cdn.test/org/${n}.webp`, thumb_url: `https://cdn.test/org/${n}-thumb.webp` };
+}
+
+function coverPhoto(n: number): PublicCover {
+  return { ...media(n), frame: null };
 }
 
 function pageData(overrides: Partial<PublicOrganizationResponse> = {}): OrganizerPageData {
@@ -86,7 +90,7 @@ describe("HeroBlock media", () => {
       ["compact", "h-full"],
     ]) {
       const { container } = renderWithRoute(
-        <HeroBlock data={pageData({ cover: media(2) })} variant={variant} mode="visitor" />,
+        <HeroBlock data={pageData({ cover: coverPhoto(2) })} variant={variant} mode="visitor" />,
         { url: "/" },
       );
       const cover = container.querySelector(`img[src="${media(2).url}"]`);
@@ -98,7 +102,7 @@ describe("HeroBlock media", () => {
 
   it("drops the compact cover strip when the cover fails, keeping the top bar", () => {
     const { container } = renderWithRoute(
-      <HeroBlock data={pageData({ cover: media(2) })} variant="compact" mode="visitor" />,
+      <HeroBlock data={pageData({ cover: coverPhoto(2) })} variant="compact" mode="visitor" />,
       { url: "/" },
     );
 
@@ -109,7 +113,7 @@ describe("HeroBlock media", () => {
 
   it("keeps the centered hero's name in on-primary, below the banner, with or without a cover, and shows no address", () => {
     const { container } = renderWithRoute(
-      <HeroBlock data={pageData({ cover: media(2) })} variant="centered" mode="visitor" />,
+      <HeroBlock data={pageData({ cover: coverPhoto(2) })} variant="centered" mode="visitor" />,
       { url: "/" },
     );
     const name = screen.getByRole("heading", { level: 1, name: NAME });
@@ -126,7 +130,7 @@ describe("HeroBlock media", () => {
   });
 
   it("keeps the name and logo ring in the fixed light token over a cover, and on-primary after it fails", () => {
-    const { container } = renderWithRoute(<HeroBlock data={pageData({ cover: media(2) })} variant="cover" mode="visitor" />, { url: "/" });
+    const { container } = renderWithRoute(<HeroBlock data={pageData({ cover: coverPhoto(2) })} variant="cover" mode="visitor" />, { url: "/" });
     const name = screen.getByRole("heading", { level: 1, name: NAME });
     const ring = screen.getByText("RG");
     expect(name).toHaveClass("text-on-ink");
@@ -208,7 +212,8 @@ describe("LayoutRenderer gallery slot", () => {
     const editing: OwnerPageEditing = {
       faceKind: "LOGO",
       media: [],
-      actions: { upload: vi.fn(), remove: vi.fn(), reorder: vi.fn() },
+      coverShapes: [],
+      actions: { upload: vi.fn(), remove: vi.fn(), setFrame: vi.fn(), reorder: vi.fn() },
       initials: "RG",
       name: { label: "Nazwa", hint: "", editLabel: "Zmień nazwę", save: vi.fn() },
       about: { label: "O nas", placeholder: "", addLabel: "Dodaj opis", editLabel: "Zmień opis", save: vi.fn() },

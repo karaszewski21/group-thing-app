@@ -698,6 +698,7 @@ def test_resolveRequirement_getGroupById_stillResolvesToRow26Read() -> None:
     [
         ("POST", "/api/organizations/x/media"),
         ("PATCH", "/api/organizations/x/media/order"),
+        ("PATCH", "/api/organizations/x/media/y/frame"),
         ("DELETE", "/api/organizations/x/media/y"),
     ],
 )

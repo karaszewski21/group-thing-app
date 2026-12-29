@@ -4,6 +4,7 @@ import type { MediaKind, OwnerMedia } from "../../api/media";
 import { ModalSheet } from "../../components/shared/ModalSheet";
 import { ACCEPTED_PHOTO_TYPES, photoFileError } from "../product/itemPageShared";
 import { SafeImage } from "../product/ItemGallery";
+import { CoverFrameEditor } from "./CoverFrameEditor";
 import { useOwnerPageEditing } from "./ownerPageEditing";
 
 type SlotKind = Exclude<MediaKind, "GALLERY">;
@@ -156,19 +157,21 @@ export function PhotoSlotButton({ kind, look, className = "" }: PhotoSlotButtonP
   );
 }
 
-/** Change or remove one photo slot. Every action saves at once. */
+/** Change or remove one photo slot; every action saves at once. The banner
+ * can also be framed, and a new one goes straight to its frame. */
 function PhotoSlotSheet({ kind, onClose }: { kind: SlotKind; onClose: () => void }) {
   const editing = useOwnerPageEditing();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [framing, setFraming] = useState(false);
   if (!editing) return null;
-  const { media, actions, initials, notify } = editing;
+  const { media, coverShapes, actions, initials, notify } = editing;
   const copy = COPY[kind];
   const { approved, pending, rejected } = slotRows(media, kind);
   const shown = pending ?? approved;
   const cover = kind === "COVER";
 
-  async function run(action: () => Promise<void>, done: string) {
+  async function run(action: () => Promise<void>, done: string, after: () => void = onClose) {
     setBusy(true);
     setError(null);
     try {
@@ -179,7 +182,8 @@ function PhotoSlotSheet({ kind, onClose }: { kind: SlotKind; onClose: () => void
       return;
     }
     notify(done);
-    onClose();
+    setBusy(false);
+    after();
   }
 
   function upload(file: File) {
@@ -188,16 +192,44 @@ function PhotoSlotSheet({ kind, onClose }: { kind: SlotKind; onClose: () => void
       setError(invalid);
       return;
     }
-    void run(() => actions.upload(kind, file), copy.added);
+    void run(() => actions.upload(kind, file), copy.added, cover ? () => setFraming(true) : onClose);
   }
 
   const previewClass = cover ? "block h-28 w-full rounded-2xl" : "mx-auto block size-24 rounded-full";
+
+  const errorMessage = error && (
+    <p role="alert" className="text-[13px] font-semibold text-danger">
+      {error}
+    </p>
+  );
+
+  if (framing && shown) {
+    return (
+      <ModalSheet title="Ustaw kadr" onClose={() => (busy ? undefined : onClose())}>
+        <CoverFrameEditor
+          key={shown.id}
+          imageUrl={shown.url}
+          frame={shown.frame}
+          shapes={coverShapes}
+          busy={busy}
+          onCancel={onClose}
+          onSave={(frame) =>
+            void run(
+              () => actions.setFrame(shown.id, frame),
+              pending ? "Zapisano kadr — zobaczysz go na stronie po sprawdzeniu banera" : "Zapisano kadr",
+            )
+          }
+        />
+        {errorMessage}
+      </ModalSheet>
+    );
+  }
 
   return (
     <ModalSheet title={copy.title} onClose={() => (busy ? undefined : onClose())}>
       <div aria-busy={busy} className="flex flex-col gap-3 font-sans">
         {shown ? (
-          <SafeImage src={shown.thumb_url} alt="" className={`${previewClass} object-cover`} placeholderSize={28} />
+          <SafeImage src={shown.thumb_url} alt="" className={previewClass} placeholderSize={28} />
         ) : (
           <span
             aria-hidden="true"
@@ -226,6 +258,20 @@ function PhotoSlotSheet({ kind, onClose }: { kind: SlotKind; onClose: () => void
           <span aria-hidden="true">🖼️</span>
           {busy ? "Wysyłanie…" : approved || pending ? copy.change : copy.add}
         </PhotoPick>
+        {cover && shown && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              setFraming(true);
+            }}
+            className={`${SHEET_BUTTON} bg-cream text-ink`}
+          >
+            <span aria-hidden="true">✂️</span>
+            Ustaw kadr
+          </button>
+        )}
         {pending && (
           <button
             type="button"
@@ -260,11 +306,7 @@ function PhotoSlotSheet({ kind, onClose }: { kind: SlotKind; onClose: () => void
             Usuń odrzucone zdjęcia
           </button>
         )}
-        {error && (
-          <p role="alert" className="text-[13px] font-semibold text-danger">
-            {error}
-          </p>
-        )}
+        {errorMessage}
       </div>
     </ModalSheet>
   );

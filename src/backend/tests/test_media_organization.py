@@ -122,6 +122,7 @@ async def test_uploadGallery_moderationOn_returns201PendingPrivateFilesAppendedS
         "url": f"https://origin.test/{large}?signed",
         "thumb_url": f"https://origin.test/{thumb}?signed",
         "sort_order": 0,
+        "frame": None,
     }
     assert second["sort_order"] == 1
     assert fake_storage.objects[large].public is False

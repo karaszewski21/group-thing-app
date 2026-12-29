@@ -17,7 +17,7 @@ from app.groups.schemas import LeadershipResponse
 from app.groups.service import build_leadership_responses, list_active_leaderships_for_party
 from app.media import service as media
 from app.media.models import MediaKind
-from app.media.schemas import OwnerMediaResponse, ReorderMediaRequest
+from app.media.schemas import MediaFrame, OwnerMediaResponse, ReorderMediaRequest
 from app.storage.images import MAX_UPLOAD_BYTES
 from app.storage.service import ObjectStorage, get_storage
 
@@ -139,6 +139,18 @@ async def reorder_my_media(
 ) -> list[OwnerMediaResponse]:
     profile = await service.get_profile_by_principal(db, principal)
     return await media.reorder_gallery(db, storage, profile.party_id, body.media_ids)
+
+
+@router.patch(
+    "/api/people/me/media/{media_id}/frame",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
+async def set_my_cover_frame(
+    media_id: uuid.UUID, body: MediaFrame, db: DbSession, principal: EditPrincipal
+) -> None:
+    profile = await service.get_profile_by_principal(db, principal)
+    await media.set_cover_frame(db, profile.party_id, media_id, body)
 
 
 @router.delete(

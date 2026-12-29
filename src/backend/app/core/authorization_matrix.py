@@ -185,6 +185,7 @@ _RAW_MATRIX: tuple[_RawEntry, ...] = (
     (_methods("PATCH"), r"^/api/people/me(/appearance)?$", ("EDIT", "mcp:edit")),
     (_methods("POST"), r"^/api/people/me/media$", ("EDIT", "mcp:edit")),
     (_methods("PATCH"), r"^/api/people/me/media/order$", ("EDIT", "mcp:edit")),
+    (_methods("PATCH"), r"^/api/people/me/media/[^/]+/frame$", ("EDIT", "mcp:edit")),
     (_methods("DELETE"), r"^/api/people/me/media/[^/]+$", ("EDIT", "mcp:edit")),
     # 47: public self-registration — the party-module counterpart to row 6's
     # `/api/auth/login`. No existing row matches this literal path, so it's

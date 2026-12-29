@@ -115,6 +115,7 @@ def test_resolveRequirement_myProfileWrites_requireEdit() -> None:
         ("PATCH", "/api/people/me/appearance"),
         ("POST", "/api/people/me/media"),
         ("PATCH", "/api/people/me/media/order"),
+        ("PATCH", "/api/people/me/media/x/frame"),
         ("DELETE", "/api/people/me/media/x"),
     ):
         assert resolve_requirement(method, path) == ("EDIT", "mcp:edit"), (method, path)
@@ -230,6 +231,7 @@ async def test_uploadMyMedia_avatarModerationOn_pendingPrivateAndShownOnlyToOwne
         "url": f"https://origin.test/{base}/w1600.webp?signed",
         "thumb_url": f"https://origin.test/{base}/w400.webp?signed",
         "sort_order": 0,
+        "frame": None,
     }
     assert me.json()["media"] == [uploaded.json()]
     assert other.json()["media"] == []

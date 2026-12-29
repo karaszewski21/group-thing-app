@@ -58,6 +58,9 @@ interface ProfileOwnerPageProps {
   children: ReactNode;
 }
 
+// The wide-screen proportions of the banner in `blocks/ProfileHero.tsx`.
+const COVER_SHAPES = [{ label: "Profil", ratio: 366 / 150 }];
+
 /** The person's own profile: 📷 on the banner and the avatar, ✏️ at the name
  * and the bio, ＋ and bins in the gallery (all saved at once), and "Zmień
  * design" with the layouts and colors, which the page follows live until
@@ -77,6 +80,7 @@ export function ProfileOwnerPage({ me, children }: ProfileOwnerPageProps) {
   const editing: OwnerPageEditing = {
     faceKind: "AVATAR",
     media: me.media,
+    coverShapes: COVER_SHAPES,
     actions,
     initials: familyInitials(me.display_name),
     name: {

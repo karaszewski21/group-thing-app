@@ -267,6 +267,7 @@ async def test_mine_listsPendingAndRejectedWithSignedUrls_excludesSuperseded(
         "url": f"https://cdn.test/{logo.large_key}",
         "thumb_url": f"https://cdn.test/{logo.thumb_key}",
         "sort_order": 0,
+        "frame": None,
     }
     assert media[3]["status"] == "NEEDS_REVIEW"
     assert media[3]["url"] == f"https://origin.test/{pending_cover.large_key}?signed"

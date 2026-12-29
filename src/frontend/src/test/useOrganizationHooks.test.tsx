@@ -38,6 +38,7 @@ vi.mock("../api/media", () => ({
   uploadMedia: vi.fn(),
   deleteMedia: vi.fn(),
   reorderGallery: vi.fn(),
+  setCoverFrame: vi.fn(),
 }));
 
 const ORGANIZATION: MyOrganizationResponse = {
@@ -56,7 +57,7 @@ const ORGANIZATION: MyOrganizationResponse = {
 };
 
 function media(id: string, status: OwnerMedia["status"]): OwnerMedia {
-  return { id, kind: "GALLERY", status, url: `https://cdn/${id}`, thumb_url: `https://cdn/${id}-t`, sort_order: 0 };
+  return { id, kind: "GALLERY", status, url: `https://cdn/${id}`, thumb_url: `https://cdn/${id}-t`, sort_order: 0, frame: null };
 }
 
 function withMedia(...rows: OwnerMedia[]): MyOrganizationResponse {
@@ -259,6 +260,12 @@ describe("useMediaActions", () => {
     invalidate.mockClear();
     await act(() => result.current.remove("m1"));
     expect(mediaApi.deleteMedia).toHaveBeenCalledWith(owner, "m1");
+    expect(invalidatedPrefixes(invalidate)).toEqual(expect.arrayContaining(keys));
+
+    invalidate.mockClear();
+    const frame = { x: 10, y: 90, zoom: 120 };
+    await act(() => result.current.setFrame("m1", frame));
+    expect(mediaApi.setCoverFrame).toHaveBeenCalledWith(owner, "m1", frame);
     expect(invalidatedPrefixes(invalidate)).toEqual(expect.arrayContaining(keys));
 
     invalidate.mockClear();

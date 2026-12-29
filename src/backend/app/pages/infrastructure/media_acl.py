@@ -5,7 +5,7 @@ import `..schemas`."""
 
 from __future__ import annotations
 
-from app.media.schemas import PublicMediaResponse
+from app.media.schemas import PublicCoverResponse, PublicMediaResponse
 from app.media.service import load_public_media
 
-__all__ = ["PublicMediaResponse", "load_public_media"]
+__all__ = ["PublicCoverResponse", "PublicMediaResponse", "load_public_media"]

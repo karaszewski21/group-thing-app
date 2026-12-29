@@ -173,7 +173,7 @@ const PARTY_PROFILE: PartyProfileResponse = {
   accent_color: null,
   logo: null,
   avatar: { url: "https://cdn.test/a.webp", thumb_url: "https://cdn.test/a-t.webp" },
-  cover: { url: "https://cdn.test/c.webp", thumb_url: "https://cdn.test/c-t.webp" },
+  cover: { url: "https://cdn.test/c.webp", thumb_url: "https://cdn.test/c-t.webp", frame: null },
   gallery: [{ url: "https://cdn.test/g.webp", thumb_url: "https://cdn.test/g-t.webp" }],
   nearest: null,
   counts: { GIFT: 1, SWAP: 0, POINTS: 0 },
@@ -518,7 +518,7 @@ describe("SSR safety", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("renders the owner's welcome and address on their own subdomain right after founding", () => {
+  it("renders the owner's page with its controls on their own subdomain", () => {
     const organization: PublicOrganizationResponse = {
       slug: "zielony-krag",
       name: "Fundacja Zielony Krąg",
@@ -552,7 +552,7 @@ describe("SSR safety", () => {
     client.setQueryData([MY_ORGANIZATION_KEY, "server-session"], owner);
 
     const html = renderOnServer(
-      "/zielony-krag?welcome=1",
+      "/zielony-krag",
       "/:slug",
       <PublicHostContext.Provider value={{ config: parsePublicHost("https://gooo.pl"), currentLabel: "zielony-krag" }}>
         <PublicLayout>{ORGANIZATION_ROUTE}</PublicLayout>
@@ -561,9 +561,8 @@ describe("SSR safety", () => {
       SESSION,
     );
 
-    expect(html).toContain("Twoja organizacja jest gotowa");
-    expect(html).toContain("Adres Twojej strony");
-    expect(html).toContain("zielony-krag.gooo.pl");
+    expect(html).toContain("Fundacja Zielony Krąg");
+    expect(html).toContain("Zmień design");
     expect(html).not.toContain('href="/zielony-krag');
     expect(fetch).not.toHaveBeenCalled();
   });

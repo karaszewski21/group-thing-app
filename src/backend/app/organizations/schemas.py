@@ -7,7 +7,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.media.schemas import OwnerMediaResponse, PublicMediaResponse
+from app.media.schemas import OwnerMediaResponse, PublicCoverResponse, PublicMediaResponse
 
 from .page_layouts import PAGE_LAYOUT_KEYS, resolve_page_layout
 from .palettes import PALETTE_PRESET_KEYS
@@ -54,7 +54,7 @@ class PublicOrganizationResponse(BaseModel):
     description: str | None
     logo: PublicMediaResponse | None = None
     avatar: PublicMediaResponse | None = None
-    cover: PublicMediaResponse | None = None
+    cover: PublicCoverResponse | None = None
     gallery: list[PublicMediaResponse] = []
 
     @field_validator("page_layout")

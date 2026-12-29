@@ -99,7 +99,7 @@ describe("publicMetadata", () => {
   it.each([
     {
       label: "with a cover",
-      dto: organization({ cover: { url: "https://cdn.example/cover.webp", thumb_url: "https://cdn.example/t.webp" } }),
+      dto: organization({ cover: { url: "https://cdn.example/cover.webp", thumb_url: "https://cdn.example/t.webp", frame: null } }),
       expected: preview("Muzyczne Skrzaty", "Strona organizacji Muzyczne Skrzaty.", "https://cdn.example/cover.webp"),
     },
     {
