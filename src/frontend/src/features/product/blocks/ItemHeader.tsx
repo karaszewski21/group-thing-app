@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { ItemTileBadges } from "../../../components/shared/ItemTileBadges";
 import { TrashIcon } from "../../../components/shared/appIcons";
-import { useAppSearchParams } from "../../../routing/navigation";
+import { Link, useAppSearchParams } from "../../../routing/navigation";
+import { ABOUT_POINTS_PATH } from "../../../routing/paths";
 import dayjs from "../../../utils/dayjs";
 import { CONDITION_LABELS } from "../../../utils/productCategory";
 import { useItemPage } from "../ItemPageContext";
@@ -20,7 +21,7 @@ import { ItemStatusPill } from "./ItemStatus";
  * zamienić", the reservation, „Twoja propozycja” and the pending swap
  * proposals count, the owner's "Prywatny", a bare "Dostępna"
  * status), the category with the condition, the name and, for a POINTS
- * listing, its price. */
+ * listing, its price with what the points are. */
 export function ItemHeader() {
   const { item, actions, view, statusAsPill } = useItemPage();
   const mode = view.kind === "hidden" ? null : (actions.data?.mode ?? null);
@@ -68,10 +69,21 @@ export function ItemHeader() {
         {item.name}
       </h2>
       {pointsPrice !== null && (
-        <p className="mt-3 rounded-2xl border border-line bg-cream px-3.5 py-3">
-          <span className="block text-[12.5px] text-ink-soft">Cena</span>{" "}
-          <b className="font-serif text-[28px] leading-tight font-extrabold text-ink">{`${pointsPrice} pkt`}</b>
-        </p>
+        <div className="mt-3 rounded-2xl border border-line bg-cream px-3.5 py-3">
+          <p>
+            <span className="block text-[12.5px] text-ink-soft">Cena</span>{" "}
+            <b className="font-serif text-[28px] leading-tight font-extrabold text-ink">{`${pointsPrice} pkt`}</b>
+          </p>
+          <p className="mt-1 text-[13px] leading-normal text-ink-soft">
+            Punkty to nie pieniądze. Zbierasz je, gdy oddajesz rzeczy, wymieniasz się i przychodzisz na spotkania.{" "}
+            <Link
+              to={ABOUT_POINTS_PATH}
+              className="rounded-sm font-bold text-primary-fg underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+            >
+              Co to są punkty?
+            </Link>
+          </p>
+        </div>
       )}
     </>
   );

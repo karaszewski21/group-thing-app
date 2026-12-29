@@ -29,13 +29,13 @@ describe("AboutPointsView", () => {
     for (const name of [
       "Punkty",
       "Reputacja",
-      "Co daje co?",
       "Jak wydać punkty",
       "Kiedy przychodzą punkty?",
       "Zacznij zbierać",
     ]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
     }
+    expect(screen.getByRole("region", { name: "Co daje co?" })).toBeInTheDocument();
   });
 
   it("shows that only giving for free raises reputation", () => {

@@ -49,3 +49,4 @@
 - ze strony organizacji zniknęły karta „Adres Twojej strony” i baner „Twoja organizacja jest gotowa”; adres udostępnia przycisk „Udostępnij”
 - własną scenę grupy można poprawić bez tworzenia nowej: „Edytuj scenę” na stronie grupy i „Edytuj” przy wyborze sceny otwierają ją w kreatorze i wracają w to samo miejsce; kafelki w „Moje sceny” mają napis „Edytuj”
 - „Nowa grupa” wygląda jak strona grupy: na górze scena („Zmień scenę”, przy własnej scenie też „Edytuj scenę”), już przy zakładaniu, potem nazwa z opisem, „Kto może dołączyć?” jako dwa kafelki i ustawienia dla nowych terminów (stałe miejsce, ile osób, wstęp), każde w osobnym arkuszu — cena i link do płatności pokazują się dopiero po „Płatne”; przycisk „Dodaj grupę” jest przyklejony na dole i mówi, czego brakuje albo którą grupą w planie będzie nowa
+- strona rzeczy za punkty wyjaśnia pod ceną, skąd się biorą punkty, i ma link „Co to są punkty?”

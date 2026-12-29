@@ -103,3 +103,18 @@ describe("ItemHeader — featured pill", () => {
     expect(screen.getByText("Chcę oddać")).toBeInTheDocument();
   });
 });
+
+describe("ItemHeader — points price", () => {
+  it("explains the points under the price and links to /about/points", () => {
+    renderHeader({ ...CHOOSE, mode: "POINTS", pointsPrice: 90 }, actions({ mode: "POINTS", points_price: 90 }));
+
+    expect(screen.getByText("90 pkt")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Co to są punkty?" })).toHaveAttribute("href", "/about/points");
+  });
+
+  it("shows no points link for a free item", () => {
+    renderHeader(CHOOSE, actions());
+
+    expect(screen.queryByRole("link", { name: "Co to są punkty?" })).not.toBeInTheDocument();
+  });
+});

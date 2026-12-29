@@ -108,10 +108,7 @@ export function AboutPointsView() {
           />
         </section>
 
-        <section aria-labelledby="about-points-table" className="flex flex-col gap-3">
-          <h2 id="about-points-table" className={H2}>
-            Co daje co?
-          </h2>
+        <section aria-label="Co daje co?" className="flex flex-col gap-3">
           <table className="w-full border-separate border-spacing-0 overflow-clip rounded-[20px] border border-line bg-paper text-[14px] leading-[1.35]">
             <thead>
               <tr className="bg-cream text-left text-[12px] font-extrabold tracking-[.08em] text-ink-soft uppercase">
