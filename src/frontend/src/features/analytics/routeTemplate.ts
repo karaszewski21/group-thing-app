@@ -37,6 +37,7 @@ const STATIC_SEGMENTS: ReadonlySet<string> = new Set([
   "photos",
   "plans",
   "plugins",
+  "points",
   "product",
   "products",
   "reserved",

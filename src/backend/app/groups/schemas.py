@@ -206,9 +206,11 @@ UpdateCircleRequest = UpdateGroupRequest
 
 
 class CreateOwnCircleRequest(BaseModel):
-    """`visibility` and the defaults (place, capacity, price, payment link)
-    are honoured by `/mine/new` only; `/mine` ignores them. A link needs a
-    price (400). `description` applies on both when a Circle is created."""
+    """`visibility`, the defaults (place, capacity, price, payment link) and
+    the scene are honoured by `/mine/new` only; `/mine` ignores them. A link
+    needs a price (400). `description` applies on both when a Circle is
+    created. A scene must be a published system scene or one of the caller's
+    own unblocked scenes (400); `null` = the admin default."""
 
     name: str = Field(min_length=1, max_length=255)
     visibility: GroupVisibility | None = None
@@ -217,6 +219,7 @@ class CreateOwnCircleRequest(BaseModel):
     default_price: Decimal | None = None
     default_payment_url: str | None = None
     description: str | None = None
+    scene_template_id: uuid.UUID | None = None
 
     _strip_description = field_validator("description")(_normalize_description)
     _check_price = field_validator("default_price", mode="before")(_validate_price)

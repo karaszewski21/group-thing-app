@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../api/client";
 import * as familiesApi from "../api/families";
@@ -55,7 +55,7 @@ vi.mock("../api/locations", () => ({
 vi.mock("../api/scenes", () => ({
   getSceneTemplates: vi.fn(),
   getMeetingAvatar: vi.fn(),
-  getMyScenes: () => Promise.resolve({ scenes: [], max_scenes: 10 }),
+  getMyScenes: vi.fn(),
 }));
 vi.mock("../api/organizations", () => ({
   getMyOrganization: vi.fn(),
@@ -115,12 +115,12 @@ const group: groupsApi.GroupResponse = {
   default_payment_method: null,
 };
 
-function renderCreate() {
+function renderCreate(state?: unknown) {
   return renderWithRoute(
     <AppDataProvider>
       <GroupCreateView />
     </AppDataProvider>,
-    { url: "/groups/new", pattern: "/groups/new", wrapper: createQueryWrapper() },
+    { url: "/groups/new", pattern: "/groups/new", wrapper: createQueryWrapper(), state },
   );
 }
 
@@ -146,15 +146,52 @@ beforeEach(() => {
   vi.mocked(locationsApi.getMyLocations).mockResolvedValue([]);
   vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(makeSceneList([OGNISKO], OGNISKO.id));
   vi.mocked(scenesApi.getMeetingAvatar).mockResolvedValue(null);
+  vi.mocked(scenesApi.getMyScenes).mockResolvedValue({ scenes: [], max_scenes: 10 });
 });
 
 describe("Group form — Scena spotkań", () => {
-  it("shows the picker only when editing, and the PATCH carries the picked scene", async () => {
+  it("create: the scene on top shows the default; „Zmień scenę” picks another, which the create request carries", async () => {
+    vi.mocked(groupsApi.createAdditionalMyCircle).mockResolvedValue(group);
+    const ZABAWA = makeScene({ id: "s-zabawa", name: "Zabawa", category: "NEIGHBOURS" });
+    vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(makeSceneList([OGNISKO, ZABAWA], OGNISKO.id));
     renderCreate();
-    await screen.findByLabelText("Opis");
-    expect(screen.queryByRole("heading", { name: "Scena spotkań" })).not.toBeInTheDocument();
-    cleanup();
+    const hero = await screen.findByRole("region", { name: "Scena spotkań" });
+    expect(await within(hero).findByText(/^Ognisko ·/)).toBeInTheDocument();
+    expect(within(hero).queryByRole("link", { name: /Edytuj scenę/ })).not.toBeInTheDocument();
 
+    fireEvent.click(within(hero).getByRole("button", { name: "Zmień scenę" }));
+    const sheet = screen.getByRole("dialog", { name: "Scena spotkań" });
+    fireEvent.click(await within(sheet).findByRole("radio", { name: "Zabawa" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Gotowe" }));
+    expect(within(hero).getByText(/^Zabawa ·/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Nazwa grupy"), { target: { value: "Mamy z Ruczaju" } });
+    fireEvent.click(screen.getByRole("button", { name: "Dodaj grupę" }));
+    await waitFor(() =>
+      expect(groupsApi.createAdditionalMyCircle).toHaveBeenCalledWith(
+        expect.objectContaining({ name: "Mamy z Ruczaju", scene_template_id: ZABAWA.id }),
+      ),
+    );
+  });
+
+  it("create: back from the scene editor the own scene is picked, with „Edytuj scenę” leading back to the editor", async () => {
+    const own = { ...makeScene({ id: "s-own", name: "Sala Pomelody", category: "HOME" }), is_user_scene: true };
+    vi.mocked(scenesApi.getMyScenes).mockResolvedValue({
+      scenes: [{ ...own, blocked: false, avatar_uploaded: false, usage: { groups: 0, terms: 0 }, created_at: "", updated_at: "" }],
+      max_scenes: 10,
+    });
+    renderCreate({ pickedScene: { picker: "new-group-scene", sceneId: own.id } });
+
+    const hero = await screen.findByRole("region", { name: /^Scena spotkań/ });
+    expect(await within(hero).findByText(/^Sala Pomelody ·/)).toBeInTheDocument();
+    expect(within(hero).getByText("Scena spotkań · Twoja")).toBeInTheDocument();
+    expect(within(hero).getByRole("link", { name: /Edytuj scenę/ })).toHaveAttribute(
+      "href",
+      `/scenes/${own.id}?returnTo=%2Fgroups%2Fnew`,
+    );
+  });
+
+  it("edit: the PATCH carries the picked scene", async () => {
     vi.mocked(groupsApi.updateGroup).mockResolvedValue(group);
     renderEdit();
     expect(await screen.findByRole("radio", { name: "Domyślna" })).toHaveAttribute("aria-checked", "true");
@@ -185,16 +222,23 @@ describe("Group form — Opis", () => {
 
     expect(screen.getByText("3 / 500")).toBeInTheDocument();
     expect(screen.getByText(HINT)).toBeInTheDocument();
-    expect(textarea).toHaveAttribute("id", "add-group-description");
+    expect(textarea).toHaveAttribute("id", "new-group-description");
     expect(textarea).not.toHaveAttribute("aria-invalid");
     expect(screen.queryByText(TOO_LONG)).not.toBeInTheDocument();
   });
 
-  it.each([
-    ["create", renderCreate],
-    ["edit", renderEdit],
-  ])("the %s form places Opis between Nazwa grupy and Widoczność grupy", async (_name, render) => {
-    render();
+  it("the create form places Opis between Nazwa grupy and „Kto może dołączyć?”", async () => {
+    renderCreate();
+    const description = await screen.findByLabelText("Opis");
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+
+    expect(screen.getByLabelText("Nazwa grupy").compareDocumentPosition(description) & follows).toBeTruthy();
+    const who = screen.getByRole("heading", { name: "Kto może dołączyć?" });
+    expect(description.compareDocumentPosition(who) & follows).toBeTruthy();
+  });
+
+  it("the edit form places Opis between Nazwa grupy and Widoczność grupy", async () => {
+    renderEdit();
     const description = await screen.findByLabelText("Opis");
     const follows = Node.DOCUMENT_POSITION_FOLLOWING;
 
@@ -202,13 +246,13 @@ describe("Group form — Opis", () => {
     expect(description.compareDocumentPosition(screen.getByLabelText("Widoczność grupy")) & follows).toBeTruthy();
   });
 
-  it("over 500 characters shows the inline alert, marks the textarea invalid and disables submit", async () => {
+  it("over 500 characters shows the inline alert, marks the textarea invalid and blocks submit", async () => {
     renderCreate();
     fireEvent.change(await screen.findByLabelText("Nazwa grupy"), { target: { value: "Mamy z Ruczaju" } });
     const textarea = screen.getByLabelText("Opis");
 
     fireEvent.change(textarea, { target: { value: "a".repeat(500) } });
-    expect(screen.getByRole("button", { name: "Dodaj grupę" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Dodaj grupę" })).not.toHaveAttribute("aria-disabled");
 
     fireEvent.change(textarea, { target: { value: "a".repeat(501) } });
     const alert = screen.getByRole("alert");
@@ -218,7 +262,8 @@ describe("Group form — Opis", () => {
     const describedBy = textarea.getAttribute("aria-describedby")?.split(" ") ?? [];
     expect(describedBy).toContain(alert.id);
     expect(describedBy).toContain(screen.getByText("501 / 500").id);
-    expect(screen.getByRole("button", { name: "Dodaj grupę" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Dodaj grupę" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Popraw: opis")).toBeInTheDocument();
   });
 
   it("the create request sends the trimmed description, and a blank one as null", async () => {

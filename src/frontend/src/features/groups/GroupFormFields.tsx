@@ -37,7 +37,7 @@ export interface GroupFormValue {
   /** Raw input texts; `parsePayment` turns them into the request values. */
   defaultPrice: string;
   defaultPaymentUrl: string;
-  /** The picked scene template; `null` = the admin default. Sent by the edit form only. */
+  /** The picked scene template; `null` = the admin default. */
   sceneTemplateId: string | null;
 }
 

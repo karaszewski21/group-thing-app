@@ -166,6 +166,12 @@ function OwnSceneTile({ scene }: { scene: MySceneResponse }) {
           <span className={`${TAG} bg-cream text-ink-soft`}>{sceneUsageLabel(scene.usage)}</span>
         )}
       </span>
+      {!scene.blocked && (
+        <span className="mt-2 flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-cream text-[13px] font-extrabold text-primary-fg">
+          <span aria-hidden="true">✏️</span>
+          Edytuj
+        </span>
+      )}
     </Link>
   );
 }

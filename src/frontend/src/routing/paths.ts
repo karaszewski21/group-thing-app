@@ -172,10 +172,11 @@ export function matchPath(pattern: string, pathname: string): PathMatch | null {
   return { params };
 }
 
-/** The form screens (`FormScreen`): new item, term and event, event edit, new and edited want. They
+/** The form screens (`FormScreen`): new group, item, term and event, event edit, new and edited want. They
  * bring their own top bar and submit bar, with no panel padding around them. */
 export function isFormScreenPath(pathname: string): boolean {
   return (
+    pathname === viewPath("groups/new") ||
     pathname === viewPath("add/product") ||
     pathname === viewPath("add/term") ||
     pathname === viewPath("add/event") ||

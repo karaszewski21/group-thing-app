@@ -116,6 +116,21 @@ afterEach(() => {
 });
 
 describe("ScenePicker — one list", () => {
+  it("„Edytuj” appears only for a picked own scene and comes back with it picked", async () => {
+    vi.mocked(getSceneTemplates).mockResolvedValue(list());
+    mine(PLAZA);
+    renderPicker({ variant: "group" });
+    const system = await screen.findByRole("radio", { name: "Ognisko" });
+    fireEvent.click(system);
+    expect(screen.queryByRole("link", { name: /Edytuj/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Ognisko na plaży" }));
+    expect(screen.getByRole("link", { name: "Edytuj scenę Ognisko na plaży" })).toHaveAttribute(
+      "href",
+      "/scenes/u-plaza?returnTo=%2Fgroups%2Fg1%2Fedit&picker=test",
+    );
+  });
+
   it("one horizontal list with no section headings: first option, own scenes, system scenes; „Utwórz” beside the title", async () => {
     vi.mocked(getSceneTemplates).mockResolvedValue(list("s-ognisko"));
     mine(PLAZA, GRY);

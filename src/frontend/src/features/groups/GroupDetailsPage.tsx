@@ -12,12 +12,13 @@ import { GroupDetailsSkeleton } from "./GroupsSkeleton";
 import { returnedSheet, type GroupPageReturn, type GroupPatch, type GroupSheet } from "./groupSheets";
 import { MY_PLAN_KEY } from "../../hooks/myPlanKey";
 import { useGroupDetails } from "../../hooks/useGroupDetails";
+import { useMyScenes } from "../../hooks/useMyScenes";
 import { useNearestGroupTerm } from "../../hooks/useNearestGroupTerm";
 import { useJoinCode } from "../../hooks/useJoinCode";
 import { useOpenAndNavigate } from "../../hooks/useOpenAndNavigate";
 import { useUpdateGroup } from "../../hooks/useUpdateGroup";
-import { groupStatsPath, groupTermsPath, viewPath } from "../../routing/paths";
-import { formatPrice, initials, termPublicPath, termTime } from "../../utils/appHelpers";
+import { groupDetailsPath, groupStatsPath, groupTermsPath, viewPath } from "../../routing/paths";
+import { formatPrice, initials, sceneEditPath, termPublicPath, termTime } from "../../utils/appHelpers";
 import dayjs from "../../utils/dayjs";
 import { pluralPl } from "../../utils/plural";
 import type { AppDataContextValue } from "../panel/AppDataContext";
@@ -183,9 +184,12 @@ function GroupDetails({ group, members }: { group: GroupResponse; members: Group
   );
 }
 
-/** The scene on top: edge to edge on a phone, a card beside the settings on a wide screen. */
+/** The scene on top: edge to edge on a phone, a card beside the settings on a
+ * wide screen. The organizer edits it here when it is one of their own scenes. */
 function GroupHero({ group, onChangeScene }: { group: GroupResponse; onChangeScene?: () => void }) {
   const isPrivate = group.visibility === "PRIVATE";
+  const mine = useMyScenes(onChangeScene !== undefined).data.scenes;
+  const ownScene = mine.find((scene) => scene.id === group.scene?.id && !scene.blocked) ?? null;
   return (
     <div className="-mx-[18px] -mt-[18px] bg-accent-soft px-4 pt-3 pb-4 @3xl:mx-0 @3xl:mt-0 @3xl:rounded-[28px] @3xl:p-4">
       <div className="flex items-center justify-between gap-3">
@@ -218,20 +222,31 @@ function GroupHero({ group, onChangeScene }: { group: GroupResponse; onChangeSce
       <div className="mx-auto my-3 w-60 max-w-full @3xl:w-full">
         <GroupScene group={group} />
       </div>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="min-w-0 text-[15px] font-extrabold wrap-break-word text-ink">
           <span className="block text-[13px] font-semibold text-ink-soft">Scena spotkań</span>{" "}
           {group.scene ? `${group.scene.name} · ${seatCountLabel(group.scene.layout.seats.length)}` : "Bez sceny"}
         </p>
         {onChangeScene && (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={onChangeScene}
-            className={`min-h-11 flex-none rounded-full bg-paper px-4 text-[15px] font-extrabold text-ink shadow-md ${FOCUS}`}
-          >
-            {group.scene ? "Zmień scenę" : "Wybierz scenę"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {ownScene && (
+              <Link
+                to={sceneEditPath(ownScene.id, groupDetailsPath(group.id))}
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-[15px] font-extrabold text-on-primary no-underline shadow-md ${FOCUS}`}
+              >
+                <span aria-hidden="true">✏️</span>
+                Edytuj scenę
+              </Link>
+            )}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={onChangeScene}
+              className={`min-h-11 flex-none rounded-full bg-paper px-4 text-[15px] font-extrabold text-ink shadow-md ${FOCUS}`}
+            >
+              {group.scene ? "Zmień scenę" : "Wybierz scenę"}
+            </button>
+          </div>
         )}
       </div>
     </div>

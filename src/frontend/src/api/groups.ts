@@ -56,6 +56,8 @@ export interface CreateAdditionalCircleRequest extends CreateCircleRequest {
   /** Canonical decimal string (`"25.50"`); see `parsePrice`. */
   default_price?: string | null;
   default_payment_url?: string | null;
+  /** A published system scene or one of the caller's own; `null` = the admin default. */
+  scene_template_id?: string | null;
 }
 
 /** `PATCH /groups/{id}`: `name` is required; an omitted `visibility`

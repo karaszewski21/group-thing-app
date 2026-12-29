@@ -609,7 +609,7 @@ async function createFirstGroupFromHint() {
   fireEvent.click(await screen.findByRole("link", { name: "Zacznijmy →" }));
   const page = await screen.findByRole("region", { name: "Nowa grupa" });
   fireEvent.change(within(page).getByLabelText("Nazwa grupy"), { target: { value: "Nutki" } });
-  await within(page).findByRole("combobox", { name: "Stałe miejsce spotkań (opcjonalnie)" });
+  await within(page).findByRole("button", { name: /^Stałe miejsce/ });
 
   // The save reloads the panel: from now on the caller leads the new group.
   vi.mocked(peopleApi.getLeadershipsForPerson).mockResolvedValue([
@@ -628,6 +628,7 @@ async function createFirstGroupFromHint() {
       default_capacity: null,
       default_price: null,
       default_payment_url: null,
+      scene_template_id: null,
     }),
   );
   expect(await screen.findByText("Dodano grupę")).toBeInTheDocument();
@@ -2824,7 +2825,7 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
     renderPanel();
     const dialog = await openAddGroupPage();
 
-    expect(within(dialog).getByText("Stałe miejsce spotkań (opcjonalnie)")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: /^Stałe miejsce/ })).toBeInTheDocument();
     expect(within(dialog).queryByText("Lokalizacja")).not.toBeInTheDocument();
     fireEvent.change(within(dialog).getByPlaceholderText("np. Nutki dla starszaków"), { target: { value: "Zła nazwa" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Dodaj grupę" }));
@@ -2850,7 +2851,7 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
     expect(groupsApi.createAdditionalMyCircle).toHaveBeenCalledWith(expect.objectContaining({ name: "Rytmika" }));
   });
 
-  it("add group: the place picker's + goes to /places/new and comes back with the new place selected and the name kept", async () => {
+  it("add group: the place sheet's + goes to /places/new and comes back with the new place picked and the name kept", async () => {
     const created = makeLocationResponse({ id: "loc-new", owner_party_id: "1", source: "MANUAL" });
     vi.mocked(localitiesApi.searchLocalities).mockResolvedValue({
       results: [makeLocalitySearchResult()],
@@ -2866,7 +2867,8 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
     let page = await openAddGroupPage();
     fireEvent.change(within(page).getByPlaceholderText("np. Nutki dla starszaków"), { target: { value: "Rytmika" } });
 
-    fireEvent.click(await within(page).findByRole("link", { name: "Dodaj nowe miejsce" }));
+    fireEvent.click(within(page).getByRole("button", { name: /^Stałe miejsce/ }));
+    fireEvent.click(await within(screen.getByRole("dialog", { name: "Stałe miejsce" })).findByRole("link", { name: "+ Nowe miejsce" }));
     const placePage = await screen.findByRole("region", { name: "Nowe miejsce" });
     fireEvent.change(within(placePage).getByRole("combobox", { name: "Miejscowość" }), { target: { value: "Kę" } });
     fireEvent.click(await within(placePage).findByRole("option", { name: /Kęty/ }));
@@ -2875,7 +2877,7 @@ describe("AppPage — moderation errors inline in the add-group page and add-ter
     page = await screen.findByRole("region", { name: "Nowa grupa" });
     expect(within(page).getByPlaceholderText("np. Nutki dla starszaków")).toHaveValue("Rytmika");
     await waitFor(() =>
-      expect(within(page).getByRole("combobox", { name: "Stałe miejsce spotkań (opcjonalnie)" })).toHaveValue("loc-new"),
+      expect(within(page).getByRole("button", { name: /^Stałe miejsce/ })).toHaveTextContent("Kęty, małopolskie"),
     );
   });
 

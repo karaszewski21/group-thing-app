@@ -85,6 +85,7 @@ describe("SceneLibraryView (/scenes)", () => {
     expect(fire).toHaveAttribute("href", "/scenes/s-fire");
     expect(within(fire).getByText("9 miejsc + reszta 3")).toBeInTheDocument();
     expect(within(fire).getByText("Używana: 2 grupy, 1 termin")).toBeInTheDocument();
+    expect(within(fire).getByText("Edytuj")).toBeInTheDocument();
 
     const games = screen.getByRole("link", { name: /Wieczór gier/ });
     expect(within(games).getByText("12 miejsc")).toBeInTheDocument();

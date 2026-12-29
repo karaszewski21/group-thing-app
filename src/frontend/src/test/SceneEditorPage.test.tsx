@@ -9,7 +9,7 @@ import type { MySceneResponse } from "../api/scenes";
 import { SceneEditorPage } from "../features/scenes/SceneEditorPage";
 import { MY_SCENES_KEY } from "../hooks/myScenesKey";
 import { useNavigationState } from "../routing/navigation";
-import { sceneCreatePath, type PickedSceneState } from "../utils/appHelpers";
+import { sceneCreatePath, sceneEditPath, type PickedSceneState } from "../utils/appHelpers";
 import type { PluginSaveState } from "../plugin-sdk/types";
 import { makeScene } from "./fixtures/scenes";
 import { createTestQueryClient, withQueryClient } from "./queryClient";
@@ -204,6 +204,13 @@ describe("SceneEditorPage (/scenes/new, /scenes/:id)", () => {
     fireEvent.click(screen.getByRole("link", { name: linkName }));
     expect(await screen.findByText(arrived)).toBeInTheDocument();
     expect(getTestRouter().calls.at(-1)).toMatchObject({ method: "replace", url: "/add/term" });
+  });
+
+  it("opened from the group page, „Gotowe” and „Wróć” go back there without a pick", async () => {
+    renderPage(sceneEditPath("s-fire", "/groups/g1"));
+    await frame();
+    expect(screen.getByRole("link", { name: "Gotowe" })).toHaveAttribute("href", "/groups/g1");
+    expect(screen.getByRole("link", { name: "Wróć" })).toHaveAttribute("href", "/groups/g1");
   });
 
   it("ignores a returnTo outside the app", async () => {

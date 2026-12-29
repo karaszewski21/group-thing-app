@@ -287,6 +287,31 @@ describe("GroupDetailsPage", () => {
       });
     });
 
+    it("edits the group's scene when it is the organizer's own, else only changes it", async () => {
+      const own: scenesApi.MySceneResponse = {
+        ...makeScene({ id: "s-own", name: "Mój krąg", is_user_scene: true }),
+        blocked: false,
+        avatar_uploaded: false,
+        usage: { groups: 1, terms: 0 },
+        created_at: "2026-11-01T00:00:00Z",
+        updated_at: "2026-11-01T00:00:00Z",
+      };
+      vi.mocked(scenesApi.getMyScenes).mockResolvedValue({ scenes: [own], max_scenes: 3 });
+      vi.mocked(groupsApi.getGroup).mockResolvedValue({ ...group, scene_template_id: own.id, scene: own });
+      const { unmount } = renderPage({ leader: true });
+      expect(await screen.findByRole("link", { name: "Edytuj scenę" })).toHaveAttribute(
+        "href",
+        `/scenes/s-own?returnTo=${encodeURIComponent(`/groups/${GROUP_ID}`)}`,
+      );
+      unmount();
+
+      vi.mocked(groupsApi.getGroup).mockResolvedValue({ ...group, scene_template_id: BOISKO.id, scene: BOISKO });
+      renderPage({ leader: true });
+      expect(await screen.findByRole("button", { name: "Zmień scenę" })).toBeInTheDocument();
+      await waitFor(() => expect(scenesApi.getMyScenes).toHaveBeenCalledTimes(2));
+      expect(screen.queryByRole("link", { name: "Edytuj scenę" })).not.toBeInTheDocument();
+    });
+
     it("opens the scene sheet with the scene just created in the editor", async () => {
       vi.mocked(scenesApi.getSceneTemplates).mockResolvedValue(makeSceneList([BOISKO, OGNISKO]));
       renderPage({ leader: true, state: { pickedScene: { picker: "group-page-scene", sceneId: OGNISKO.id } } });

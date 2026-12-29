@@ -164,6 +164,7 @@ async def create_additional_circle(
     *,
     default_price: Decimal | None = None,
     default_payment_url: str | None = None,
+    scene_template_id: uuid.UUID | None = None,
 ) -> Group:
     """Non-idempotent twin of `create_own_circle` — always creates a brand
     new Circle and a brand new `Leadership` for `organizer_party_id`, never
@@ -178,7 +179,9 @@ async def create_additional_circle(
     `default_location_id` must be one of the organizer's own (PERSON party)
     live places — not the Circle's ORGANIZATION party. A
     `default_payment_url` needs a `default_price` (400 before anything is
-    created); the payment method is derived from the link."""
+    created); the payment method is derived from the link. A
+    `scene_template_id` must be assignable by the organizer (400), checked
+    under the Party lock, which comes before the template's FOR SHARE."""
     ensure_payment_url_has_price(default_price, default_payment_url)
     if default_location_id is not None:
         await locations_acl.get_owned_location(db, default_location_id, organizer_party_id)
@@ -190,7 +193,14 @@ async def create_additional_circle(
     async with mapped_transaction_conflicts(db):
         await repository.lock_owner_party(db, organizer_party_id)
         await _require_group_slot(db, organizer_party_id)
+        if scene_template_id is not None:
+            try:
+                await scenes_acl.check_assignable(db, scene_template_id, organizer_party_id, None)
+            except ValueError:
+                await db.rollback()
+                raise
         circle = await _add_circle(db, circle_name, description)
+        circle.scene_template_id = scene_template_id
         if visibility is not None:
             circle.visibility = visibility
         circle.default_location_id = default_location_id

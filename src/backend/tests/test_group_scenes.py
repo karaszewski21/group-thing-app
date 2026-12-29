@@ -283,3 +283,61 @@ async def test_patchGroupScene_saveCommittedDuringTextCheck_409KeepsConcurrentSa
     fetched = await client.get(f"/api/groups/{group['id']}", headers=auth(token))
     assert fetched.json()["name"] == "Zapis równoległy"
     assert fetched.json()["scene_template_id"] is None
+
+
+async def create_new_group(
+    client: AsyncClient, token: str, name: str, template_id: str | None
+) -> Any:
+    return await client.post(
+        "/api/groups/mine/new",
+        json={"name": name, "scene_template_id": template_id},
+        headers=auth(token),
+    )
+
+
+async def test_createNewGroup_withOwnOrSystemScene_assigned(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, _ = await register(client, "gscene.create@example.com")
+    system_id = await create_template(db_session, "Ognisko")
+    own = await client.post(
+        "/api/scenes",
+        json={"name": "Moja sala", "category": "HOME", "layout": _LAYOUT},
+        headers=auth(token),
+    )
+    assert own.status_code == 201, own.text
+
+    with_system = await create_new_group(client, token, "Krąg Ogniska", system_id)
+    with_own = await create_new_group(client, token, "Krąg Sali", own.json()["id"])
+
+    assert with_system.status_code == 201, with_system.text
+    assert with_system.json()["scene_template_id"] == system_id
+    assert with_system.json()["scene"]["id"] == system_id
+    assert with_own.status_code == 201, with_own.text
+    assert with_own.json()["scene"]["id"] == own.json()["id"]
+    assert with_own.json()["scene"]["is_user_scene"] is True
+
+
+async def test_createNewGroup_unassignableScene_400AndNoGroup(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    token, _ = await register(client, "gscene.create.bad@example.com")
+    other_token, _ = await register(client, "gscene.create.other@example.com")
+    draft_id = await create_template(db_session, "Szkic", published=False)
+    foreign = await client.post(
+        "/api/scenes",
+        json={"name": "Cudza", "category": "HOME", "layout": _LAYOUT},
+        headers=auth(other_token),
+    )
+    assert foreign.status_code == 201, foreign.text
+
+    draft = await create_new_group(client, token, "Krąg Szkicu", draft_id)
+    not_mine = await create_new_group(client, token, "Krąg Cudzy", foreign.json()["id"])
+
+    assert draft.status_code == 400
+    assert draft.json()["message"] == UNPUBLISHED_MESSAGE
+    assert not_mine.status_code == 400
+    created = await db_session.scalar(
+        text("SELECT count(*) FROM groups WHERE name IN ('Krąg Szkicu', 'Krąg Cudzy')")
+    )
+    assert created == 0

@@ -5,7 +5,7 @@ import { useMyScenes } from "../../hooks/useMyScenes";
 import { useSceneTemplates } from "../../hooks/useSceneTemplates";
 import { Link, useAppPathname, useAppSearch, useNavigationState } from "../../routing/navigation";
 import { viewPath } from "../../routing/paths";
-import { sceneCreatePath, type PickedSceneState } from "../../utils/appHelpers";
+import { sceneCreatePath, sceneEditPath, type PickedSceneState } from "../../utils/appHelpers";
 import { SceneAvatar } from "./SceneAvatar";
 import { SceneChooserDialog, type ChooserSection } from "./SceneChooserDialog";
 import { SCENE_CATEGORY_LABELS, seatCountLabel } from "./sceneLayout";
@@ -143,7 +143,7 @@ function savedOutsideLists(saved: SceneSource | null): { own: Option | null; sys
 /** The scene picker of the group edit form and the term forms: one radio
  * group in one horizontally scrolling row — the `null` option, the user's
  * own scenes, then the published system templates in category order — with
- * „＋ Utwórz” and „Wszystkie sceny” (opening `SceneChooserDialog` with every
+ * „✏️ Edytuj” (for a picked own scene), „＋ Utwórz” and „Wszystkie sceny” (opening `SceneChooserDialog` with every
  * scene by category) beside the title. The scene picked when the form opens,
  * or in the dialog, leads the row; a click in the row does not reorder it,
  * so the tiles never jump under the pointer or the arrow keys. Roving tabindex (the
@@ -229,6 +229,7 @@ export function ScenePicker({
   const { scenes: myScenes, max_scenes: maxScenes } = myScenesQuery.data;
   const atLimit = myScenes.length >= maxScenes;
   const createPath = sceneCreatePath(returnTo, idPrefix);
+  const editable = myScenes.find((scene) => scene.id === value && !scene.blocked) ?? null;
   const defaultScene = templates.find((t) => t.id === templatesQuery.data.default_template_id) ?? null;
   const first = variant === "group" ? groupFirstOption(defaultScene) : termFirstOption(group);
   const savedId = saved?.scene_template_id ?? null;
@@ -367,7 +368,17 @@ export function ScenePicker({
           {titlePrefix}
           {title}
         </h3>
-        <div className="flex flex-none gap-2">
+        <div className="flex flex-wrap gap-2">
+          {editable && (
+            <Link
+              to={sceneEditPath(editable.id, returnTo, idPrefix)}
+              className={`flex min-h-9 items-center rounded-full border-[1.5px] border-line bg-paper px-3 text-[13px] font-extrabold text-ink no-underline hover:border-line-strong ${FOCUS}`}
+            >
+              <span aria-hidden="true" className="mr-1">✏️</span>
+              Edytuj{" "}
+              <span className="sr-only">scenę {editable.name}</span>
+            </Link>
+          )}
           {atLimit ? (
             <button
               type="button"

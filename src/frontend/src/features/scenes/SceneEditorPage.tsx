@@ -139,7 +139,8 @@ function SceneMenu({ deleteDisabled, onDelete }: { deleteDisabled: boolean; onDe
  *
  * Opened from a form's scene picker (`sceneCreatePath`) it carries
  * `?returnTo=…&picker=…`: „Gotowe” then goes back to that form with the scene
- * picked, „‹” goes back leaving the form's pick as it was. */
+ * picked, „‹” goes back leaving the form's pick as it was. Without `picker`
+ * (`sceneEditPath` from the group page) both only go back. */
 export function SceneEditorPage() {
   const queryClient = useQueryClient();
   const { load } = useAppData();
@@ -156,7 +157,7 @@ export function SceneEditorPage() {
   const returnTo = isSafeReturnPath(requestedReturn) ? requestedReturn : null;
   const picker = searchParams.get("picker");
   const exitPath = returnTo ?? viewPath("scenes");
-  const backLabel = returnTo ? "Wróć do formularza" : "Moje sceny";
+  const backLabel = !returnTo ? "Moje sceny" : picker ? "Wróć do formularza" : "Wróć";
   const picked: PickedSceneState | undefined =
     returnTo && picker && sceneId !== null ? { pickedScene: { picker, sceneId } } : undefined;
 

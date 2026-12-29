@@ -377,20 +377,34 @@ function VisibilitySheet({ group, onSave, onClose }: SheetProps) {
   const [visibility, setVisibility] = useState(group.visibility);
   return (
     <SettingSheet title="Kto może dołączyć?" patch={() => ({ visibility })} onSave={onSave} onClose={onClose}>
-      <div className="flex flex-col gap-2">
-        {VISIBILITY_CHOICES.map((choice) => (
-          <button
-            key={choice.value}
-            type="button"
-            aria-pressed={visibility === choice.value}
-            onClick={() => setVisibility(choice.value)}
-            className={`${CHOICE} ${visibility === choice.value ? CHOICE_ON : CHOICE_OFF}`}
-          >
-            <span className="text-[15px] font-extrabold text-ink">{choice.label}</span>{" "}
-            <span className="text-[13px] text-ink-soft">{choice.hint}</span>
-          </button>
-        ))}
-      </div>
+      <VisibilityChoices value={visibility} onChange={setVisibility} />
     </SettingSheet>
+  );
+}
+
+/** „Każdy” or „Tylko osoby z kodem”, each with its hint: in the group page's
+ * sheet and on the new-group form. */
+export function VisibilityChoices({
+  value,
+  onChange,
+}: {
+  value: GroupVisibility;
+  onChange: (visibility: GroupVisibility) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      {VISIBILITY_CHOICES.map((choice) => (
+        <button
+          key={choice.value}
+          type="button"
+          aria-pressed={value === choice.value}
+          onClick={() => onChange(choice.value)}
+          className={`${CHOICE} ${value === choice.value ? CHOICE_ON : CHOICE_OFF}`}
+        >
+          <span className="text-[15px] font-extrabold text-ink">{choice.label}</span>{" "}
+          <span className="text-[13px] text-ink-soft">{choice.hint}</span>
+        </button>
+      ))}
+    </div>
   );
 }

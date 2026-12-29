@@ -122,6 +122,7 @@ async def create_additional_my_circle(
         description=body.description,
         default_price=body.default_price,
         default_payment_url=body.default_payment_url,
+        scene_template_id=body.scene_template_id,
     )
     return await _group_response(db, circle, storage)
 

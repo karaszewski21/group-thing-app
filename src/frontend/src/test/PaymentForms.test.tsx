@@ -81,9 +81,10 @@ vi.mock("../api/terms", () => ({
 const GROUP_ID = "6a1b2c3d-4e5f-4a6b-8c7d-0000000000a1";
 const PAY_URL = "https://pay.example.pl/krag";
 const PRICE_LABEL = "Cena domyślna (zł)";
+const SHEET_PRICE_LABEL = "Cena za osobę (zł)";
 const URL_LABEL = "Link do płatności (opcjonalnie)";
 const REQUIRES_PRICE = "Link wymaga ceny — wpisz cenę albo usuń link.";
-const PAID_LABEL = "Zajęcia płatne";
+const PAID_LABEL = "Wstęp płatny";
 
 const profile: peopleApi.MyProfileResponse = {
   id: "p1",
@@ -168,24 +169,28 @@ beforeEach(() => {
 const PREFILL_HINT = "Cena i link podpowiedziane z ustawień kręgu — możesz je zmienić.";
 
 describe("Circle form — default price and payment link", () => {
-  it("create sends the canonical default_price and the link, after the capacity field", async () => {
+  it("create: the „Wstęp” sheet sends the canonical default_price and the link; a missing price blocks submit", async () => {
     vi.mocked(groupsApi.createAdditionalMyCircle).mockResolvedValue(group);
     renderAt(<GroupCreateView />, "/groups/new", "/groups/new");
     fireEvent.change(await screen.findByLabelText("Nazwa grupy"), { target: { value: "Mamy z Ruczaju" } });
-    const paid = screen.getByRole("checkbox", { name: PAID_LABEL });
-    expect(paid).not.toBeChecked();
-    expect(screen.queryByLabelText(PRICE_LABEL)).not.toBeInTheDocument();
-    fireEvent.click(paid);
-    const price = screen.getByLabelText(PRICE_LABEL);
-    const url = screen.getByLabelText(URL_LABEL);
-    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
-    expect(screen.getByLabelText("Ile miejsc (opcjonalnie)").compareDocumentPosition(paid) & follows).toBeTruthy();
-    expect(paid.compareDocumentPosition(price) & follows).toBeTruthy();
-    expect(price.compareDocumentPosition(url) & follows).toBeTruthy();
-    expect(url).toHaveAccessibleDescription("Bez linku uczestnicy płacą na miejscu.");
+    const entryRow = screen.getByRole("button", { name: /^Wstęp/ });
+    expect(entryRow).toHaveTextContent("Za darmo");
 
-    fireEvent.change(price, { target: { value: "25,5" } });
-    fireEvent.change(url, { target: { value: ` ${PAY_URL} ` } });
+    fireEvent.click(entryRow);
+    const sheet = screen.getByRole("dialog", { name: "Wstęp" });
+    expect(within(sheet).queryByLabelText(SHEET_PRICE_LABEL)).not.toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Płatne" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Gotowe" }));
+    expect(screen.getByRole("button", { name: /^Wstęp/ })).toHaveTextContent("Podaj cenę");
+    expect(screen.getByRole("button", { name: "Dodaj grupę" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Brakuje: ceny")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Wstęp/ }));
+    const again = screen.getByRole("dialog", { name: "Wstęp" });
+    fireEvent.change(within(again).getByLabelText(SHEET_PRICE_LABEL), { target: { value: "25,5" } });
+    fireEvent.change(within(again).getByLabelText(URL_LABEL), { target: { value: ` ${PAY_URL} ` } });
+    fireEvent.click(within(again).getByRole("button", { name: "Gotowe" }));
+    expect(screen.getByRole("button", { name: /^Wstęp/ })).toHaveTextContent("25,50 zł");
     fireEvent.click(screen.getByRole("button", { name: "Dodaj grupę" }));
 
     await waitFor(() =>

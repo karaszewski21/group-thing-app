@@ -2,7 +2,7 @@ import type { GroupResponse, GroupVisibility, PaymentStatus } from "../api/group
 import type { ListingMode } from "../api/itemListingPreferences";
 import type { PublicLocationResponse } from "../api/locations";
 import type { ReservationType } from "../api/reservations";
-import { SCENE_NEW_PATH, viewPath, type View } from "../routing/paths";
+import { SCENE_NEW_PATH, scenePath, viewPath, type View } from "../routing/paths";
 
 /* ------------------------------------------------------------------ */
 /*  Panel — współdzielone typy, stałe i czyste helpery                  */
@@ -53,6 +53,12 @@ export interface PickedLocationState {
  * (see `PickedSceneState`). */
 export function sceneCreatePath(returnTo: string, picker: string): string {
   return `${SCENE_NEW_PATH}?${new URLSearchParams({ returnTo, picker })}`;
+}
+
+/** An own scene opened in the editor from another page: „Gotowe” and „‹” go
+ * back to `returnTo`; with a `picker`, „Gotowe” also picks the scene there. */
+export function sceneEditPath(sceneId: string, returnTo: string, picker?: string): string {
+  return `${scenePath(sceneId)}?${new URLSearchParams(picker ? { returnTo, picker } : { returnTo })}`;
 }
 
 /** Navigation state the scene editor's „Gotowe” returns with to the picker's page. */

@@ -421,6 +421,7 @@ function useAppDataValue() {
         default_capacity: defaultCapacity,
         default_price: payment.price,
         default_payment_url: payment.payment_url,
+        scene_template_id: groupForm.sceneTemplateId,
       });
       setGroupForm(emptyGroupForm());
       navigate(viewPath("groups"));
