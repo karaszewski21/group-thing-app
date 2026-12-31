@@ -12,14 +12,15 @@ interface EventTileProps {
   bannerThumbUrl: string | null;
 }
 
-/** An event tile, shared by the search grid and the meetings page: its 4:3
+/** An event tile, shared by the search grid and the meetings page: its
  * banner (or the brand fill with a calendar) under the date chip, then a
- * white strip with the label, title and time · place. The organizer is only
+ * white strip with the label, title and time · place. The strip keeps its
+ * height and the banner takes the rest, so a two-line title is never cut. The organizer is only
  * read out and in the tooltip. */
 export function EventTile({ href, title, subtitle, startsAt, place, bannerThumbUrl }: EventTileProps) {
   return (
     <TileLink href={href} title={title} subtitle={subtitle} className="flex flex-col bg-paper text-ink">
-      <span className="relative block aspect-[4/3] w-full flex-none overflow-hidden">
+      <span className="relative block min-h-0 w-full flex-1 overflow-hidden">
         {bannerThumbUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- a same-origin storage path, not a SafeImage URL
           <img src={bannerThumbUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
@@ -30,7 +31,7 @@ export function EventTile({ href, title, subtitle, startsAt, place, bannerThumbU
         )}
         <DateChip startsAt={startsAt} />
       </span>
-      <span className="flex min-h-0 flex-col gap-0.5 px-3 py-2.5">
+      <span className="flex flex-none flex-col gap-0.5 px-3 py-2.5">
         <span className="text-[11px] font-extrabold tracking-[.06em] text-primary-fg uppercase">Wydarzenie</span>{" "}
         <span className={TILE_TITLE_CLASS}>{title}</span>{" "}
         <FullDateLine startsAt={startsAt} subtitle={subtitle} />{" "}
